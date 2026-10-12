@@ -68,69 +68,85 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.appColorScheme.cardBackground,
-    body: SafeArea(
-      child: Consumer<InsightsNotifier>(
-        builder: (context, notifier, _) {
-          final latestInsight = notifier.latestInsight;
-          final prioritizedPatterns = notifier.prioritizedPatterns.isNotEmpty ? notifier.prioritizedPatterns : (latestInsight?.detectedPatterns ?? []);
+      body: SafeArea(
+        child: Consumer<InsightsNotifier>(
+          builder: (context, notifier, _) {
+            final latestInsight = notifier.latestInsight;
+            final prioritizedPatterns = notifier.prioritizedPatterns.isNotEmpty ? notifier.prioritizedPatterns : (latestInsight?.detectedPatterns ?? []);
 
-          final scoreSeries = InsightsScreen.scoreWindowFor(notifier, latestInsight);
-          final isLoading = (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && (notifier.isLoading || notifier.isGenerating);
+            final scoreSeries = InsightsScreen.scoreWindowFor(notifier, latestInsight);
+            final isLoading = (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && (notifier.isLoading || notifier.isGenerating);
 
-          if ((latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && notifier.errorMessage == null && !isLoading && !notifier.isSufficient) {
-            return Scaffold(
-              backgroundColor: context.appColorScheme.cardBackground,
-              appBar: GutAppBar(
-                title: AppStrings.insightsTab,
-                actions: [IconButton(icon: const Icon(LucideIcons.history), tooltip: 'Insight History', onPressed: () => context.push(AppRoutes.insightHistory))],
-              ),
-              body: Center(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p16),
-                  child: InsightBentoLearning(meals: notifier.todayMeals, symptoms: notifier.todaySymptoms, scans: notifier.todayScans),
+            if ((latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && notifier.errorMessage == null && !isLoading && !notifier.isSufficient) {
+              return Scaffold(
+                backgroundColor: context.appColorScheme.cardBackground,
+                appBar: GutAppBar(
+                  title: AppStrings.insightsTab,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(LucideIcons.history),
+                      tooltip: 'Insight History',
+                      onPressed: () => context.push(AppRoutes.insightHistory),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          }
-
-          return CustomScrollView(
-            slivers: [
-              GutSliverAppBar(
-                title: AppStrings.insightsTab,
-                actions: [IconButton(icon: const Icon(LucideIcons.history), tooltip: 'Insight History', onPressed: () => context.push(AppRoutes.insightHistory))],
-              ),
-              if (isLoading)
-                const SliverPadding(
-                  padding: EdgeInsets.all(20),
-                  sliver: SliverToBoxAdapter(child: InsightLoadingState()),
-                )
-              else ...[
-                if (notifier.errorMessage != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.all(16),
-                    sliver: SliverToBoxAdapter(
-                      child: InsightErrorStateCard(onRetry: notifier.retry, hasCachedData: latestInsight != null),
+                body: Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p16),
+                    child: InsightBentoLearning(
+                      meals: notifier.todayMeals,
+                      symptoms: notifier.todaySymptoms,
+                      scans: notifier.todayScans,
                     ),
                   ),
-                if (latestInsight != null && latestInsight.status != AIInsight.statusInsufficientData)
-                  InsightsFeed(data: latestInsight, patterns: prioritizedPatterns, series: scoreSeries, history: notifier.insightHistory)
-                else if (notifier.errorMessage == null && notifier.isSufficient)
-                  SliverPadding(
-                    padding: const EdgeInsets.all(16),
-                    sliver: SliverToBoxAdapter(
-                      child: InsightEmptyStateCard(
-                        title: 'Your logs are ready',
-                        message: 'You have enough logs for your first personalized insight.',
-                        actionLabel: 'Generate insights',
-                        onAction: () => notifier.generateNewInsight(force: true),
+                ),
+              );
+            }
+
+            return CustomScrollView(
+              slivers: [
+                GutSliverAppBar(
+                  title: AppStrings.insightsTab,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(LucideIcons.history),
+                      tooltip: 'Insight History',
+                      onPressed: () => context.push(AppRoutes.insightHistory),
+                    ),
+                  ],
+                ),
+                if (isLoading)
+                  const SliverPadding(
+                    padding: EdgeInsets.all(20),
+                    sliver: SliverToBoxAdapter(child: InsightLoadingState()),
+                  )
+                else ...[
+                  if (notifier.errorMessage != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.all(16),
+                      sliver: SliverToBoxAdapter(
+                        child: InsightErrorStateCard(onRetry: notifier.retry, hasCachedData: latestInsight != null),
                       ),
                     ),
-                  ),
+                  if (latestInsight != null && latestInsight.status != AIInsight.statusInsufficientData)
+                    InsightsFeed(data: latestInsight, patterns: prioritizedPatterns, series: scoreSeries, history: notifier.insightHistory)
+                  else if (notifier.errorMessage == null && notifier.isSufficient)
+                    SliverPadding(
+                      padding: const EdgeInsets.all(16),
+                      sliver: SliverToBoxAdapter(
+                        child: InsightEmptyStateCard(
+                          title: 'Your logs are ready',
+                          message: 'You have enough logs for your first personalized insight.',
+                          actionLabel: 'Generate insights',
+                          onAction: () => notifier.generateNewInsight(force: true),
+                        ),
+                      ),
+                    ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
-    ),
   );
 }

@@ -27,15 +27,13 @@ class InsightBentoLearning extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Top Centered Display Title (Matching Chat Empty State UI/UX)
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'Your food.\nYour symptoms.\nYour insights.',
-            style: context.displayMd.copyWith(height: 1.2, letterSpacing: -0.5),
-            textAlign: TextAlign.center,
-            softWrap: false,
-          ),
+        // Keep the headline at its semantic size and let it wrap instead of
+        // shrinking it into the available width.
+        Text(
+          'Your food.\nYour symptoms.\nYour insights.',
+          style: context.displayMd.copyWith(height: 1.2),
+          textAlign: TextAlign.center,
+          softWrap: true,
         ),
         Gap.h16,
 
@@ -54,7 +52,11 @@ class InsightBentoLearning extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           crossAxisSpacing: AppSizes.p8,
           mainAxisSpacing: AppSizes.p8,
-          childAspectRatio: 1.4,
+          childAspectRatio:
+              1.4 /
+              (MediaQuery.textScalerOf(context).scale(16) / 16)
+                  .clamp(1.0, double.infinity)
+                  .toDouble(),
           children: [
             _LearningCard(
               icon: AppIcons.scan,
@@ -102,7 +104,7 @@ class InsightBentoLearning extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Understanding Your Body', style: context.bodyBold.copyWith(fontSize: 12.sp)),
+                    Text('Understanding Your Body', style: context.bodyBold.copyWith(fontSize: AppTextRole.caption.fontSize)),
                     Gap.h2,
                     Text(
                       'Your food logs are analyzed alongside symptoms to calculate your Gut Score and uncover tailored health patterns.',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 
 /// One of the six bento surfaces from the v4 Insights design.
 ///
@@ -6,12 +7,10 @@ import 'package:flutter/material.dart';
 /// `.bento-white`) so the Dart maps 1:1 onto the reference.
 enum BentoTone { peach, mint, coral, amber, purple, white, pink }
 
-/// Shared metrics transcribed from `uploads/v4.html`.
+/// Shared layout metrics for Insights and Product Details.
 ///
-/// These values are consumed by both Insights and Product Details surfaces,
-/// so they live with the shared bento theme rather than an Insights widget
-/// barrel. CSS `letter-spacing` is authored in `em` upstream; Flutter's is
-/// absolute, so every value below is pre-multiplied by its own font size.
+/// Geometry follows the Bento source design. Typography lives in the shared
+/// [AppTextStyles] role registry and scales with Flutter's ambient TextScaler.
 abstract final class BentoMetrics {
   static const double radius = 16;
   static const double radiusSm = 12;
@@ -19,16 +18,6 @@ abstract final class BentoMetrics {
   static const double padding = 14;
   static const double gridGap = 12;
 
-  // Type scale (fontSize, letterSpacing) — em values resolved against the size.
-  static const double tagSize = 8.5;
-  static const double tagTracking = 1.36; // .16em
-  static const double eyebrowSize = 10;
-  static const double titleSize = 14.5;
-  static const double titleTracking = -0.29; // -.02em
-  static const double titleWideSize = 17;
-  static const double titleWideTracking = -0.51; // -.03em
-  static const double bodySize = 11.5;
-  static const double footSize = 11;
   static const double trackHeight = 6;
   static const double ctaHeight = 46;
   static const double ctaRadius = 12;
@@ -160,8 +149,9 @@ class InsightBentoTheme extends ThemeExtension<InsightBentoTheme> {
 
   BentoPalette bento(BentoTone tone) => bentos[tone]!;
 
-  /// v4 uses Inter Tight 300–800; registered in `pubspec.yaml`.
-  static const String fontFamily = 'InterTight';
+  /// Compatibility aliases to the shared system type families.
+  static const String fontFamily = AppTextStyles.systemTextFont;
+  static const String displayFont = AppTextStyles.systemDisplayFont;
 
   @override
   InsightBentoTheme copyWith({

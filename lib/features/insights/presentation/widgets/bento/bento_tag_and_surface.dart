@@ -2,7 +2,7 @@ part of 'bento_widgets.dart';
 
 /// Bento tag and surface presentation components.
 
-/// The uppercase pill in a bento card's corner (`.bento-tag`).
+/// A compact semantic tag in a bento card's corner (`.bento-tag`).
 class BentoTag extends StatelessWidget {
   const BentoTag({super.key, required this.tone, required this.label, this.icon, this.overrideBackground, this.overrideForeground});
 
@@ -21,22 +21,26 @@ class BentoTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Text(icon!, style: TextStyle(fontSize: 8.sp, height: 1)), Gap.w4],
-          // Flexible + ellipsis: the pill shrinks and truncates rather than
-          // pushing the row past the tile edge.
+          if (icon != null) ...[Text(icon!, style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                height: 1,
+              )), Gap.w4],
+          // Flexible text wraps at larger Dynamic Type sizes instead of
+          // truncating the tag inside a compact tile.
           Flexible(
             child: Text(
-              label.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: InsightBentoTheme.fontFamily,
-                fontSize: BentoMetrics.tagSize.sp,
-                fontWeight: FontWeight.w700,
-                letterSpacing: BentoMetrics.tagTracking,
-                color: overrideForeground ?? p.tagForeground,
-                height: 1.2,
-              ),
+              label,
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: overrideForeground ?? p.tagForeground,
+                  ),
             ),
           ),
         ],

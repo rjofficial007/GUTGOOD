@@ -65,7 +65,7 @@ class EmptyStateWidget extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: context.headingSm.copyWith(fontWeight: FontWeight.w800),
+            style: context.headingSm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight),
           ),
           Gap.h8,
           Text(

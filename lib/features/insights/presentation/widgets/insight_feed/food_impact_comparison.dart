@@ -41,7 +41,7 @@ class _ImprovingCardWidget extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scoredCount = WhyScoreSheet.resolveRecord(context)?.scoredDayCount ?? InsightValues.scores(series).where((score) => score > 0).length;
     final isBaseline = scoredCount < 2;
-    final sectionLabel = isBaseline ? 'BUILDING BASELINE' : 'YOUR PROGRESS';
+    final sectionLabel = isBaseline ? 'Building baseline' : 'Your progress';
     final headline = isBaseline ? 'No repeated pattern yet' : (data.headline.isNotEmpty ? data.headline : 'Your score is moving');
     final description = isBaseline ? 'Log another day to compare changes.' : (data.description.isNotEmpty ? data.description : 'Keep logging to understand your progress.');
     final cardBackground = isDark ? const Color(0xFF102319) : const Color(0xFFF4FAF2);
@@ -65,23 +65,36 @@ class _ImprovingCardWidget extends StatelessWidget {
           Gap.h10,
           Text(
             headline,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: primary, height: 1.15),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnote,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  height: 1.15,
+                )
+                .copyWith(
+                  color: primary,
+                ),
           ),
           Gap.h4,
           Text(
             description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: secondary, height: 1.3),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: secondary,
+                ),
           ),
           Gap.h10,
           Row(
             children: [
               Expanded(
                 child: _BaselineFactTile(
-                  label: 'LOGGED',
+                  label: 'Logged',
                   value: '$scoredCount day${scoredCount == 1 ? '' : 's'}',
                   background: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.78),
                   valueColor: primary,
@@ -91,7 +104,7 @@ class _ImprovingCardWidget extends StatelessWidget {
               Gap.w6,
               Expanded(
                 child: _BaselineFactTile(
-                  label: 'STATUS',
+                  label: 'Status',
                   value: isBaseline ? 'No trend yet' : 'Tracking',
                   background: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.78),
                   valueColor: primary,
@@ -132,7 +145,7 @@ class _WatchCardWidget extends StatelessWidget {
         ? '${data?.pattern?.frequency ?? data?.timeline.length ?? 0} observations'
         : observed > 0
         ? '$observed observation${observed == 1 ? '' : 's'} · needs more logs'
-        : 'NEEDS MORE LOGS';
+        : 'Needs more logs';
 
     final effectiveOnTap = hasTrigger
         ? (onTap ??
@@ -163,16 +176,29 @@ class _WatchCardWidget extends StatelessWidget {
           Gap.h10,
           Text(
             title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A), height: 1.15),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnote,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  height: 1.15,
+                )
+                .copyWith(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
           ),
           Gap.h4,
           Text(
             description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: body, height: 1.3),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: body,
+                ),
           ),
           Gap.h10,
           Container(
@@ -185,9 +211,16 @@ class _WatchCardWidget extends StatelessWidget {
             ),
             child: Text(
               observationText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w800, color: primary, letterSpacing: 0.25),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: primary,
+                  ),
             ),
           ),
           if (effectiveOnTap != null) ...[Gap.h10, _SideCardAction(label: 'Review', color: primary)],
@@ -247,9 +280,17 @@ class _SideCardHeader extends StatelessWidget {
       Expanded(
         child: Text(
           label,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, color: labelColor, letterSpacing: 0.45, height: 1.1),
+          softWrap: true,
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.bold,
+                height: 1.1,
+                letterSpacing: 0,
+              )
+              .copyWith(
+                color: labelColor,
+              ),
         ),
       ),
     ],
@@ -274,14 +315,29 @@ class _BaselineFactTile extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 7.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: labelColor),
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.bold,
+                letterSpacing: 0,
+              )
+              .copyWith(
+                color: labelColor,
+              ),
         ),
         Gap.h2,
         Text(
           value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w800, color: valueColor, height: 1.1),
+          softWrap: true,
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.bold,
+                height: 1.1,
+              )
+              .copyWith(
+                color: valueColor,
+              ),
         ),
       ],
     ),
@@ -300,7 +356,14 @@ class _SideCardAction extends StatelessWidget {
     children: [
       Text(
         label,
-        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: color),
+        style: AppTextStyles.resolve(
+              AppTextRole.caption,
+              display: false,
+              weight: AppTextWeight.bold,
+            )
+            .copyWith(
+              color: color,
+            ),
       ),
       Gap.w4,
       Icon(Icons.arrow_forward_rounded, size: 13.w, color: color),

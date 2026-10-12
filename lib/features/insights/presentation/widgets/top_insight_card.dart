@@ -4,7 +4,7 @@ import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
-import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -50,25 +50,47 @@ class TopInsightCard extends StatelessWidget {
                     children: [
                       Text(
                         statusText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.88), letterSpacing: 0.7),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                              letterSpacing: 0,
+                            )
+                            .copyWith(
+                              color: Colors.white.withValues(alpha: 0.88),
+                            ),
                       ),
                       Gap.h2,
                       Gap.h10,
                       Text(
                         titleText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 17.sp, fontWeight: FontWeight.w800, color: Colors.white, height: 1.12, letterSpacing: -0.35),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.body,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                              height: 1.12,
+                              letterSpacing: 0,
+                            )
+                            .copyWith(
+                              color: Colors.white,
+                            ),
                       ),
                       if (descriptionText.isNotEmpty) ...[
                         Gap.h6,
                         Text(
                           descriptionText,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.9), height: 1.3),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.medium,
+                                height: 1.3,
+                              )
+                              .copyWith(
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
                         ),
                       ],
                       if (showAction) ...[
@@ -84,7 +106,15 @@ class TopInsightCard extends StatelessWidget {
                               child: Icon(Icons.north_east_rounded, size: 15.w, color: const Color(0xFF5F57D9)),
                             ),
                             Gap.w8,
-                            Text('View observation', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.1)),
+                            Text('View observation', style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                  letterSpacing: 0,
+                                )
+                                .copyWith(
+                                  color: Colors.white,
+                                )),
                           ],
                         ),
                       ],

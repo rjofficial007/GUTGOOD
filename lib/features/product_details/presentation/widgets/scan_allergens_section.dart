@@ -36,31 +36,35 @@ class ScanAllergensSection extends StatelessWidget {
                       Expanded(
                         child: Text(
                           AppStrings.allergensLabel,
-                          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.subheadline,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              )
+                              .copyWith(
+                                color: t.textPrimary,
+                              ),
                         ),
                       ),
                       if (hasItems)
-                        InkWell(
+                        _ScanSeeAllAction(
                           onTap: () => context.push(
                             AppRoutes.scanListDetail,
                             extra: ScanListDetailArgs(kind: ScanListKind.allergens, scan: scanData),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                AppStrings.seeAll,
-                                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w700, color: t.textSecondary),
-                              ),
-                              Icon(AppIcons.chevronRight, size: 16.sp, color: t.textQuaternary),
-                            ],
                           ),
                         ),
                     ],
                   ),
                   Text(
                     hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ),

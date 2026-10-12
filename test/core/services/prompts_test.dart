@@ -6,6 +6,30 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 
 void main() {
   group('Prompts.chatSystemInstruction', () {
+    test('photo instructions preserve long dynamic context', () {
+      final longContext = List.filled(30000, 'complete-history-entry').join(' ');
+      final prompts = [
+        Prompts.chatSystemInstruction(userGoals: ['Balanced meals'], userSensitivities: ['Dairy'], mode: 'FOOD', intent: 'COMPLETE_ANALYSIS', historySummary: longContext),
+        Prompts.visionAnalysisSystemInstruction(mode: 'FOOD', userGoals: [], userSensitivities: []),
+      ];
+      for (final prompt in prompts) {
+        expect(prompt, contains('PHOTO EVIDENCE AND ESTIMATES'));
+      }
+      expect(prompts.first, contains(longContext));
+    });
+
+    test('food photo analysis separates visible facts from estimates', () {
+      final instruction = Prompts.visionAnalysisSystemInstruction(mode: 'FOOD', userGoals: [], userSensitivities: []);
+
+      expect(instruction, contains('servingsPerPack=null'));
+      expect(instruction, contains('nutritionBasis="pictured_portion"'));
+      expect(instruction, contains('Estimated typical serving:'));
+      expect(instruction, contains('Do not infer a full recipe'));
+      expect(instruction, contains('Do not make medical, antioxidant'));
+      expect(instruction, contains('confidenceByField'));
+      expect(instruction, contains('Use 50 for X and scan.score as a placeholder'));
+    });
+
     test('injects the [GUTGOOD_DATA] JSON schema body exactly once for normal (non label/menu) turns', () {
       final instruction = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
@@ -73,40 +97,10 @@ void main() {
     });
   });
 
-  group('Prompts.chatSystemInstruction — size & cacheability contract', () {
-    /// Mirrors the server-side cap in functions/src/config.ts.
-    const maxSystemChars = 24000;
-
+  group('Prompts.chatSystemInstruction — cacheability contract', () {
     /// Marker separating the cacheable static block from per-user/per-request
     /// values (see the ORDERING CONTRACT comment in prompts.dart).
     const dynamicMarker = '=================== DYNAMIC CONTEXT (not cacheable) ===================';
-
-    String buildWorstCaseProfile() => Prompts.chatSystemInstruction(
-      userGoals: List.generate(8, (i) => 'Reduce bloating and improve steady energy levels throughout the day (goal ${i + 1})'),
-      userSensitivities: List.generate(8, (i) => 'High FODMAP foods and artificial sweeteners that trigger symptoms (sensitivity ${i + 1})'),
-      userLifestyle: List.generate(6, (i) => 'Vegetarian, high stress job, gym four times a week, irregular sleep (lifestyle ${i + 1})'),
-      cyclePhase: 'Luteal',
-      communicationStyle: 'Direct & Scientific, with clinical language and precise recommendations',
-      historySummary:
-          'Over the past month the user logged 96 meals and 44 symptom entries. Recurring theme: bloating and low energy within two to four hours of dairy-heavy dinners (reported 11 times). '
-          'The user trialled oat milk on Sep 2 and reported improved morning energy for five consecutive days. They scanned 21 packaged products, mostly high-NOVA afternoon snacks, and '
-          'consistently skipped logging at weekends, which leaves a gap in the pattern evidence every Saturday and Sunday.',
-      currentTime: DateTime.now().toIso8601String(),
-      mode: 'FOOD',
-      intent: 'COMPLETE_ANALYSIS',
-    );
-
-    test('stays under the server-side MAX_SYSTEM_CHARS cap for a worst-case profile', () {
-      final instruction = buildWorstCaseProfile();
-
-      expect(
-        instruction.length,
-        lessThan(maxSystemChars),
-        reason:
-            'ai_proxy slices the system instruction to MAX_SYSTEM_CHARS. Anything above it is silently truncated, '
-            'cutting SCHEMA TYPE RULES / EVIDENCE-AWARE REASONING mid-sentence and producing malformed [GUTGOOD_DATA].',
-      );
-    });
 
     test('places a cacheable static block before any per-user or per-request value', () {
       final instruction = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], mode: 'FOOD', intent: 'COMPLETE_ANALYSIS');
@@ -130,8 +124,8 @@ void main() {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode, userGoals: [], userSensitivities: [], cyclePhase: 'Luteal');
       expect(prompt, contains('SCHEMA TYPE RULES'));
       expect(prompt, contains('"structuredBenefits"'));
-        expect(prompt, contains('swaps: four supported or []'));
-        expect(prompt, contains('same dish family (pizza→pizza; burger/fast food→complete main)'));
+      expect(prompt, contains('swaps: for FOOD + COMPLETE_ANALYSIS, return exactly four distinct optional alternatives'));
+      expect(prompt, contains('same dish family (pizza→pizza; burger/fast food→complete main)'));
       expect(prompt, contains('"impacts": [{"title"'));
     }
     for (final mode in ['LABEL', 'MENU']) {
@@ -151,6 +145,19 @@ void main() {
     expect(fullAnalysis, contains('2. Rating: **GutGood Rating: X/100**'));
     expect(rating, contains('This value MUST match scan.score'));
     expect(rating, contains('scan.score: integer 0-100 fallback only'));
+  });
+
+  test('food analysis requests complete structured data in one response', () {
+    final prompt = Prompts.chatSystemInstruction(
+      userGoals: const [],
+      userSensitivities: const [],
+      intent: 'COMPLETE_ANALYSIS',
+      mode: 'FOOD',
+    );
+
+    expect(prompt, contains('ONE-PASS COMPLETENESS'));
+    expect(prompt, contains('complete structured data block in this response'));
+    expect(prompt, contains('exactly four distinct, optional complete-dish swaps'));
   });
 
   group('Classifier vocabulary consistency', () {

@@ -40,12 +40,27 @@ extension PatternDetailSections on PatternDetailScreen {
               children: [
                 Text(
                   'What We Observed',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.compactLabel,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: theme.textPrimary,
+                      ),
                 ),
                 Gap.h3,
                 Text(
                   text,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w500, color: theme.textSecondary, height: 1.3),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: theme.textSecondary,
+                      ),
                 ),
               ],
             ),
@@ -88,11 +103,24 @@ extension PatternDetailSections on PatternDetailScreen {
                   children: [
                     Text(
                       'The Evidence',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                     Text(
                       pattern.timeframeDays > 0 ? 'Matched entries from the last ${pattern.timeframeDays} days. Missing follow-ups are unknown, not symptom-free.' : 'Matched entries from your available logs. Missing follow-ups are unknown, not symptom-free.',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                   ],
                 ),
@@ -174,14 +202,27 @@ extension PatternDetailSections on PatternDetailScreen {
             Gap.h6,
             Text(
               title,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
             Gap.h2,
             Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w600, color: theme.textSecondary),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
         ),
@@ -233,11 +274,24 @@ extension PatternDetailSections on PatternDetailScreen {
                 children: [
                   Text(
                     'Involved Foods',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.compactLabel,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: theme.textPrimary,
+                        ),
                   ),
                   Text(
                     'Foods appearing in these matched entries.',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -283,7 +337,14 @@ extension PatternDetailSections on PatternDetailScreen {
             Gap.w8,
             Text(
               'Occurrences & Factors',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
           ],
         ),
@@ -305,7 +366,14 @@ extension PatternDetailSections on PatternDetailScreen {
               children: [
                 Text(
                   'Associated Factors',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: theme.textSecondary),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: theme.textSecondary,
+                      ),
                 ),
                 Gap.h8,
                 Wrap(
@@ -322,7 +390,15 @@ extension PatternDetailSections on PatternDetailScreen {
                         ),
                         child: Text(
                           '${_patternFactorGlyph(factor.icon)} ${factor.label}',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w600, color: isDark ? theme.textPrimary : style.tagFg, height: 1.1),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                                height: 1.1,
+                              )
+                              .copyWith(
+                                color: isDark ? theme.textPrimary : style.tagFg,
+                              ),
                         ),
                       ),
                   ],
@@ -389,7 +465,14 @@ extension PatternDetailSections on PatternDetailScreen {
                   Expanded(
                     child: Text(
                       'Your Next Steps',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactFootnote,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                   ),
                 ],
@@ -397,7 +480,14 @@ extension PatternDetailSections on PatternDetailScreen {
               Gap.h3,
               Text(
                 'Recommended actions for this pattern:',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: theme.textSecondary, height: 1.2),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      height: 1.2,
+                    )
+                    .copyWith(
+                      color: theme.textSecondary,
+                    ),
               ),
               Gap.h10,
 
@@ -453,7 +543,14 @@ extension PatternDetailSections on PatternDetailScreen {
               Expanded(
                 child: Text(
                   'Supporting Evidence',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: theme.textPrimary,
+                      ),
                 ),
               ),
             ],
@@ -461,7 +558,13 @@ extension PatternDetailSections on PatternDetailScreen {
           Gap.h2,
           Text(
             'Counts cover the analysis window. A meal without a symptom entry is not treated as symptom-free.',
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           Gap.h10,
 

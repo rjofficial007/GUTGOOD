@@ -5,6 +5,7 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 
@@ -55,7 +56,7 @@ class _NotFoundHeader extends StatelessWidget {
       Text(
         AppStrings.productNotFound,
         textAlign: TextAlign.center,
-        style: context.headingMd.copyWith(fontWeight: FontWeight.w800),
+        style: context.headingMd.copyWith(fontWeight: AppTextWeight.bold.fontWeight),
       ),
       Gap.h12,
       Text(
@@ -133,17 +134,28 @@ class _ContributeButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: AppSizes.p12),
-      decoration: BoxDecoration(color: context.appColorScheme.success, borderRadius: BorderRadius.circular(AppSizes.r12)),
-      child: Center(
-        child: Text(label, style: context.bodyBold.copyWith(color: Theme.of(context).colorScheme.onPrimary)),
+  Widget build(BuildContext context) {
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
+          padding: EdgeInsets.symmetric(vertical: AppSizes.p12),
+          decoration: BoxDecoration(color: context.appColorScheme.success, borderRadius: BorderRadius.circular(AppSizes.r12)),
+          child: Center(
+            child: Text(label, style: context.bodyBold.copyWith(color: Theme.of(context).colorScheme.onPrimary)),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _OptionTile extends StatelessWidget {

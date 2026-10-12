@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
-import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
 /// Brightness-aware surface resolver for the pattern-card language.
@@ -44,7 +44,7 @@ abstract final class PatternSurface {
 ///
 /// The score heroes across Insights (feed, learning, recap, synergy) and the
 /// history cards all share one anatomy: a pastel tone wash, a 40px accent icon
-/// tile with a w800 title, a filled status pill, a big w800 figure, a
+/// tile with a semibold title, a filled status pill, a prominent figure, a
 /// data-driven chart slot, and a dot + chevron footer. [PatternHeroCard] is
 /// that anatomy; [SeriesBars], [SlotSegs] and [SparkArea] are its charts.
 ///
@@ -92,18 +92,18 @@ class PatternHeroCard extends StatelessWidget {
   final IconData? icon;
   final String? emoji;
 
-  /// Head-row title (15px w800) and its muted one-line sub (e.g. "Last 7 Days").
+  /// Head-row title and its muted supporting sublabel.
   final String title;
   final String? sub;
 
-  /// The big 44px w800 figure ("78") plus its muted suffix ("/100").
+  /// The prominent score figure ("78") plus its muted suffix ("/100").
   /// When null, the hero renders [headline] + [description] instead — the
   /// synergy multiplier variant.
   final String? value;
   final String? valueSuffix;
   final Color? valueColor;
 
-  /// Filled accent pill (uppercased): "THRIVING", "50% MAPPED", "3× RISK".
+  /// Filled accent status pill, set in natural case.
   final String? pill;
 
   /// Delta chip on the right of the value row ("↑ 5 pts").
@@ -160,24 +160,31 @@ class PatternHeroCard extends StatelessWidget {
                           Gap.h12,
                           Text(
                             headline!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: InsightBentoTheme.fontFamily,
-                              fontSize: 17.5.sp,
-                              fontWeight: FontWeight.w800,
-                              height: 1.25,
-                              letterSpacing: -0.35,
-                              color: PatternSurface.ink(context),
-                            ),
+                            softWrap: true,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.bodyComfortable,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                  height: 1.25,
+                                  letterSpacing: 0,
+                                )
+                                .copyWith(
+                                  color: PatternSurface.ink(context),
+                                ),
                           ),
                           if ((description ?? '').isNotEmpty) ...[
                             Gap.h6,
                             Text(
                               description!,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, height: 1.45, color: PatternSurface.muted(context)),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    height: 1.45,
+                                  )
+                                  .copyWith(
+                                    color: PatternSurface.muted(context),
+                                  ),
                             ),
                           ],
                         ],
@@ -207,7 +214,10 @@ class PatternHeroCard extends StatelessWidget {
           boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 14.w, offset: Offset(0, 6.w))],
         ),
         child: Center(
-          child: emoji != null ? Text(emoji!, style: TextStyle(fontSize: 17.sp, height: 1)) : Icon(icon ?? AppIcons.activity, size: 20.w, color: Colors.white),
+          child: emoji != null ? Text(emoji!, style: AppTextStyles.resolve(
+                AppTextRole.body,
+                height: 1,
+              )) : Icon(icon ?? AppIcons.activity, size: 20.w, color: Colors.white),
         ),
       ),
       Gap.w10,
@@ -217,17 +227,29 @@ class PatternHeroCard extends StatelessWidget {
           children: [
             Text(
               title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: PatternSurface.ink(context)),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.subheadline,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: PatternSurface.ink(context),
+                  ),
             ),
             if (sub != null) ...[
               Gap.h2,
               Text(
                 sub!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, color: PatternSurface.muted(context)),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                    )
+                    .copyWith(
+                      color: PatternSurface.muted(context),
+                    ),
               ),
             ],
           ],
@@ -239,45 +261,67 @@ class PatternHeroCard extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.w),
           decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(100)),
           child: Text(
-            pill!.toUpperCase(),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: Colors.white),
+            pill!,
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: Colors.white,
+                ),
           ),
         ),
       ],
     ],
   );
 
-  Widget _valueRow(BuildContext context, Color deep) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
+  Widget _valueRow(BuildContext context, Color deep) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    runSpacing: 8.w,
     children: [
       Row(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
           Text(
             value!,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: InsightBentoTheme.fontFamily,
-              fontSize: 40.sp,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.2,
-              height: 1.0,
-              fontFeatures: const [FontFeature.liningFigures(), FontFeature.tabularFigures()],
-              color: valueColor ?? PatternSurface.ink(context),
-            ),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.metric40,
+                  display: true,
+                  weight: AppTextWeight.bold,
+                  height: 1.0,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  fontFeatures: const [FontFeature.liningFigures(), FontFeature.tabularFigures()],
+                  color: valueColor ?? PatternSurface.ink(context),
+                ),
           ),
           if (valueSuffix != null) ...[
             Gap.w4,
             Text(
               valueSuffix!,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w600, color: PatternSurface.faint(context), height: 1.2),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: PatternSurface.faint(context),
+                  ),
             ),
           ],
         ],
       ),
-      const Spacer(),
-      if (chip != null) ...[
+      if (chip != null)
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -291,19 +335,35 @@ class PatternHeroCard extends StatelessWidget {
               ),
               child: Text(
                 chip!,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w700, color: chipForeground ?? deep, height: 1.2),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      height: 1.2,
+                    )
+                    .copyWith(
+                      color: chipForeground ?? deep,
+                    ),
               ),
             ),
             if (deltaSub != null) ...[
               Gap.h4,
               Text(
                 deltaSub!,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, color: PatternSurface.muted(context)),
+                softWrap: true,
+                textAlign: TextAlign.end,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                    )
+                    .copyWith(
+                      color: PatternSurface.muted(context),
+                    ),
               ),
             ],
           ],
         ),
-      ],
     ],
   );
 
@@ -318,18 +378,33 @@ class PatternHeroCard extends StatelessWidget {
       Expanded(
         child: Text(
           footLeft ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w600, color: PatternSurface.foot(context)),
+          softWrap: true,
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: PatternSurface.foot(context),
+              ),
         ),
       ),
       if (footRight != null) ...[
         Gap.w8,
-        Text(
-          footRight!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w700, color: deep),
+        Flexible(
+          child: Text(
+            footRight!,
+            softWrap: true,
+            textAlign: TextAlign.end,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: deep,
+                ),
+          ),
         ),
       ],
       if (showChevron && onTap != null) Icon(AppIcons.chevronRight, size: 15.w, color: accent),
@@ -383,7 +458,15 @@ class SeriesBars extends StatelessWidget {
                     l,
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: PatternSurface.muted(context)),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          letterSpacing: 0,
+                        )
+                        .copyWith(
+                          color: PatternSurface.muted(context),
+                        ),
                   ),
                 ),
             ],

@@ -257,13 +257,18 @@ class ScannerRepositoryImpl implements ScannerRepository {
       servedModel: _aiService.lastServedModel,
     );
 
-    // Photo scans used to take whatever score the model invented. Run the same
-    // deterministic engine used for barcode scans over the model's structured
-    // extraction instead, and attach the engine's factors as the explanation.
-    // (Values are estimates here — `nutritionEstimated` already tells the UI.)
+    // Keep the AI's food-photo score consistent with the score shown in chat.
+    // Product/barcode scans continue to use the deterministic engine.
     final visionScan = result.scan;
     if (visionScan != null) {
-      result = result.copyWith(scan: _scoreService.applyEngineScore(visionScan, deferToModelWhenNoData: true, refreshExplanation: true, onDiagnostic: AppLogger.ai));
+      result = result.copyWith(
+        scan: _scoreService.applyEngineScore(
+          visionScan,
+          deferToModelWhenNoData: true,
+          refreshExplanation: true,
+          onDiagnostic: AppLogger.ai,
+        ),
+      );
     }
 
     // Add classification info to result
@@ -302,8 +307,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
     final hydratedScan = hydrated.scan ?? scan;
 
     // 🚀 Consistent UX: Use the AI's actual conversational text in the chat bubble.
-    // Bracket-emoji decorations are stripped and the engine rating is spliced
-    // under the greeting — the number can never drift from the score gauge.
+    // Bracket-emoji decorations are stripped and the final scan rating is spliced
+    // under the greeting — the number matches the score gauge.
     final narrative = NarrativeText.sanitize(hydrated.text.isEmpty ? '' : hydrated.text);
     final bubbleText = narrative.isNotEmpty
         ? NarrativeText.injectRating(narrative, hydratedScan.score)

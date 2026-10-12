@@ -1,3 +1,4 @@
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
@@ -42,13 +43,11 @@ class ScannerScoreService {
     return flags.toList();
   }
 
-  /// Runs the deterministic scoring engine and attaches an engine-authored
-  /// score and explanation to the scan's insight.
+  /// Scores product scans deterministically and attaches the engine's
+  /// explanation. Food-photo scans retain their AI-authored score.
   ///
-  /// Product requirement §7 asks for `Data → Scoring Engine → Score → AI
-  /// Explanation` rather than `Data → LLM → arbitrary score`. The model
-  /// supplies structured inputs; it never authors the number, and the
-  /// explanation is composed from the engine's signed factors.
+  /// Product scans use the deterministic scoring engine; food-photo analyses
+  /// keep the model score so the narrative and scan result agree.
   ///
   /// When trusted [nutriscore], [novaGroup], or nutrient values are supplied,
   /// they take precedence over values already present on [scan].
@@ -70,6 +69,11 @@ class ScannerScoreService {
     List<String>? miscTags,
     ScannerDiagnosticLogger? onDiagnostic,
   }) {
+    if (scan.source?.toUpperCase() == ImageMode.food) {
+      onDiagnostic?.call('ScannerRepository: preserving food-photo model score ${scan.score}');
+      return scan;
+    }
+
     final resolvedAdditives = <String>{...?additiveItems, ...scan.additiveItems};
     final additiveConcerns = AdditiveConcernDb.resolveAll(resolvedAdditives);
     final resolvedEnergy = energyKcal ?? scan.nutrients?.calories;

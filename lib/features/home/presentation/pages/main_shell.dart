@@ -26,56 +26,59 @@ class MainShell extends StatelessWidget {
             Positioned.fill(
               child: StreakCelebrationOverlay(
                 streak: profileNotifier.profile?.streak ?? 0,
+                bestStreak: profileNotifier.profile?.longestStreak ?? 0,
                 onDismiss: profileNotifier.dismissStreakCelebration,
               ),
             ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.appColorScheme.cardBackground,
-          border: Border(
-            top: BorderSide(color: context.appColorScheme.border, width: 0.5),
-          ),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSizes.p8,
-              vertical: AppSizes.p4,
+      bottomNavigationBar: profileNotifier.showStreakCelebration
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.appColorScheme.cardBackground,
+                border: Border(
+                  top: BorderSide(color: context.appColorScheme.border, width: 0.5),
+                ),
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSizes.p8,
+                    vertical: AppSizes.p4,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _TabItem(
+                        icon: LucideIcons.messageCircle,
+                        label: AppStrings.chat,
+                        active: navigationShell.currentIndex == 0,
+                        onTap: () => navigationShell.goBranch(0),
+                      ),
+                      _TabItem(
+                        icon: LucideIcons.barChart,
+                        label: AppStrings.insightsTab,
+                        active: navigationShell.currentIndex == 1,
+                        onTap: () => navigationShell.goBranch(1),
+                      ),
+                      _TabItem(
+                        icon: LucideIcons.history,
+                        label: AppStrings.history,
+                        active: navigationShell.currentIndex == 2,
+                        onTap: () => navigationShell.goBranch(2),
+                      ),
+                      _TabItem(
+                        icon: LucideIcons.user,
+                        label: AppStrings.profileTab,
+                        active: navigationShell.currentIndex == 3,
+                        onTap: () => navigationShell.goBranch(3),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _TabItem(
-                  icon: LucideIcons.messageCircle,
-                  label: AppStrings.chat,
-                  active: navigationShell.currentIndex == 0,
-                  onTap: () => navigationShell.goBranch(0),
-                ),
-                _TabItem(
-                  icon: LucideIcons.barChart,
-                  label: AppStrings.insightsTab,
-                  active: navigationShell.currentIndex == 1,
-                  onTap: () => navigationShell.goBranch(1),
-                ),
-                _TabItem(
-                  icon: LucideIcons.history,
-                  label: AppStrings.history,
-                  active: navigationShell.currentIndex == 2,
-                  onTap: () => navigationShell.goBranch(2),
-                ),
-                _TabItem(
-                  icon: LucideIcons.user,
-                  label: AppStrings.profileTab,
-                  active: navigationShell.currentIndex == 3,
-                  onTap: () => navigationShell.goBranch(3),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -111,13 +114,15 @@ class _TabItem extends StatelessWidget {
             Gap.h4,
             Text(
               label,
-              style: context.caption.copyWith(
-                color: active
-                    ? Theme.of(context).colorScheme.primary
-                    : context.appColorScheme.textMuted,
-                fontSize: AppSizes.s10,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              ),
+              textAlign: TextAlign.center,
+              style: (active
+                      ? AppTextStyles.tabLabelSelected
+                      : AppTextStyles.tabLabel)
+                  .copyWith(
+                    color: active
+                        ? Theme.of(context).colorScheme.primary
+                        : context.appColorScheme.textMuted,
+                  ),
             ),
           ],
         ),

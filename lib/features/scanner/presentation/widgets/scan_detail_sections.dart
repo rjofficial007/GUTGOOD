@@ -5,6 +5,8 @@ import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/off_product.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additive_level_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';

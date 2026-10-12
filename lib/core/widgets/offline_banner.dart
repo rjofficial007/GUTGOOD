@@ -34,12 +34,15 @@ class OfflineBanner extends StatelessWidget {
                 size: AppSizes.icon14,
               ),
               Gap.w8,
-              Text(
-                AppStrings.noInternetConnection.toUpperCase(),
-                style: context.eyebrow.copyWith(
-                  color: AppPalette.white,
-                  fontSize: AppSizes.s10,
-                  decoration: TextDecoration.none,
+              Expanded(
+                child: Text(
+                  AppStrings.noInternetConnection,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: AppTextStyles.labelBold.copyWith(
+                    color: AppPalette.white,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
               ),
             ],

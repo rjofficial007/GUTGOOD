@@ -32,7 +32,8 @@ class ScanScoreSection extends StatelessWidget {
       ),
     );
 
-    final showBreakdown = recomputed.hasData;
+    final isFoodPhoto = scanData.source?.toUpperCase() == 'FOOD';
+    final showBreakdown = recomputed.hasData && !isFoodPhoto;
     final factors = [...recomputed.factors];
 
     // Ensure the breakdown factors sum up to the actual displayed score
@@ -42,7 +43,11 @@ class ScanScoreSection extends StatelessWidget {
     }
 
     // Use the backend AI narrative explanation if provided, otherwise clean up recomputed text.
-    var explanation = scanData.impact.isNotEmpty ? scanData.impact : recomputed.explanation;
+    var explanation = scanData.impact.isNotEmpty
+        ? scanData.impact
+        : isFoodPhoto
+        ? 'Estimated from the foods identified in this photo.'
+        : recomputed.explanation;
     if (explanation.startsWith('Score ')) {
       explanation = explanation.replaceFirst('Score ${recomputed.score} out of 100', 'Score ${scanData.score} out of 100');
     }
@@ -62,7 +67,7 @@ class ScanScoreSection extends StatelessWidget {
             children: [
               SizedBox(
                 width: 96.w,
-                child: ScoreGauge(score: scanData.score, color: band.color, fontSize: 26.sp),
+                child: ScoreGauge(score: scanData.score, color: band.color, fontSize: AppTextRole.metric26.fontSize),
               ),
               Gap.w14,
               Expanded(
@@ -76,20 +81,43 @@ class ScanScoreSection extends StatelessWidget {
                           decoration: BoxDecoration(color: band.color, borderRadius: BorderRadius.circular(100.r)),
                           child: Text(
                             band.label,
-                            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: Colors.white),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                  letterSpacing: 0,
+                                )
+                                .copyWith(
+                                  color: Colors.white,
+                                ),
                           ),
                         ),
                         Gap.w6,
                         Text(
                           '${scanData.score}/100',
-                          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: band.color),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.bold,
+                              )
+                              .copyWith(
+                                color: band.color,
+                              ),
                         ),
                       ],
                     ),
                     Gap.h6,
                     Text(
                       explanation,
-                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w500, height: 1.4, color: t.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.subheadline,
+                            display: false,
+                            weight: AppTextWeight.medium,
+                            height: 1.4,
+                          )
+                          .copyWith(
+                            color: t.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -118,49 +146,81 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final visual = Container(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+      decoration: BoxDecoration(color: widget.bandColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10.r)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(AppIcons.chartPie, size: 14.sp, color: widget.bandColor),
+          Gap.w6,
+          Text(
+            AppStrings.whyThisScore,
+            style: AppTextStyles.resolve(
+                  AppTextRole.subheadline,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: t.textPrimary,
+                ),
+          ),
+          Gap.w4,
+          AnimatedRotation(
+            turns: _open ? 0.5 : 0.0,
+            duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
+            child: Icon(Icons.keyboard_arrow_down_rounded, size: 20.sp, color: t.textSecondary),
+          ),
+        ],
+      ),
+    );
     return Column(
       children: [
-        InkWell(
+        Semantics(
+          button: true,
+          label: AppStrings.whyThisScore,
+          expanded: _open,
           onTap: () => setState(() => _open = !_open),
-          borderRadius: BorderRadius.circular(10.r),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-            decoration: BoxDecoration(color: widget.bandColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10.r)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(AppIcons.chartPie, size: 14.sp, color: widget.bandColor),
-                Gap.w6,
-                Text(
-                  AppStrings.whyThisScore,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w700, height: 1.2, color: t.textPrimary),
-                ),
-                Gap.w4,
-                AnimatedRotation(
-                  turns: _open ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(Icons.keyboard_arrow_down_rounded, size: 20.sp, color: t.textSecondary),
-                ),
-              ],
-            ),
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            borderRadius: BorderRadius.circular(10.r),
+            child: isCupertino ? SizedBox(height: 44, child: Center(child: visual)) : visual,
           ),
         ),
         if (_open) ...[
           Gap.h10,
           Container(
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(color: t.cardBackground, borderRadius: BorderRadius.circular(12.r)),
+            padding: EdgeInsets.all(14.w),
+            decoration: BoxDecoration(
+              color: t.cardBackground,
+              borderRadius: BorderRadius.circular(16.r),
+              border: Border.all(color: t.border.withValues(alpha: 0.45)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ...widget.factors.map((f) => _ScoreFactorRow(factor: f)),
-                Gap.h8,
+                for (var index = 0; index < widget.factors.length; index++) ...[
+                  if (index > 0) Gap.h10,
+                  _ScoreFactorRow(factor: widget.factors[index]),
+                ],
+                Gap.h12,
                 Divider(color: t.border.withValues(alpha: 0.4), height: 1),
-                Gap.h8,
+                Gap.h10,
                 Text(
                   AppStrings.scoreFootnote,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textQuaternary, height: 1.3),
-                  textAlign: TextAlign.center,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.regular,
+                        height: 1.35,
+                      )
+                      .copyWith(
+                        color: t.textSecondary,
+                      ),
+                  textAlign: TextAlign.start,
                 ),
               ],
             ),
@@ -180,28 +240,63 @@ class _ScoreFactorRow extends StatelessWidget {
     final t = context.bentoTheme;
     final isPos = factor.isPositive;
     final color = isPos ? t.positive : t.negative;
+    final labelParts = factor.label.split(' · ');
+    final title = labelParts.first;
+    final detail = labelParts.skip(1).join(' • ');
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 5.h),
+      padding: EdgeInsets.zero,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(4),
+            width: 22.w,
+            height: 22.w,
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(isPos ? Icons.add_rounded : Icons.remove_rounded, size: 10.sp, color: color),
+            child: Icon(isPos ? AppIcons.plus : AppIcons.minus, size: 12.sp, color: color),
           ),
           Gap.w10,
           Expanded(
-            child: Text(
-              factor.label,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w600, color: t.textPrimary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.25,
+                  ).copyWith(color: t.textPrimary),
+                ),
+                if (detail.isNotEmpty) ...[
+                  Gap.h2,
+                  Text(
+                    detail,
+                    style: AppTextStyles.resolve(
+                      AppTextRole.footnote,
+                      display: false,
+                      weight: AppTextWeight.regular,
+                      height: 1.3,
+                    ).copyWith(color: t.textSecondary),
+                  ),
+                ],
+              ],
             ),
           ),
+          Gap.w8,
           Container(
-            padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.h),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6.r)),
+            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8.r)),
             child: Text(
               '${isPos ? '+' : ''}${factor.delta}',
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: color),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: color,
+                  ),
             ),
           ),
         ],

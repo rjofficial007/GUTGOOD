@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
@@ -26,7 +27,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         slivers: [
           // Standard GutSliverAppBar
-          GutSliverAppBar(title: 'MEAL & SYMPTOM', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
+          GutSliverAppBar(title: 'Meal & symptom', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
 
           // --- Body Content --------------------------------------------------
           SliverPadding(
@@ -68,10 +69,14 @@ class MealSymptomDetailScreen extends StatelessWidget {
     final metaText = timeAfterStr.isNotEmpty ? '$reactionText • Observed $timeAfterStr after eating' : reactionText;
 
     final rawTypeLabel = style.label;
-    final severityLabel = occurrence.symptomSeverity?.toUpperCase();
+    final severityLabel = occurrence.symptomSeverity;
 
     return Container(
-      height: 160.w,
+      height:
+          160.w *
+          (MediaQuery.textScalerOf(context).scale(16) / 16)
+              .clamp(1.0, double.infinity)
+              .toDouble(),
       decoration: BoxDecoration(color: cardBgColor, borderRadius: BorderRadius.circular(24.w)),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -96,14 +101,22 @@ class MealSymptomDetailScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(100.w),
                           border: Border.all(color: accentColor.withValues(alpha: 0.40), width: 0.8.w),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4.w,
                           children: [
-                            Icon(style.icon, size: 10.w, color: accentColor),
-                            Gap.w4,
+                            Icon(style.icon, size: 12.w, color: accentColor),
                             Text(
-                              rawTypeLabel.toUpperCase(),
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, color: accentColor, letterSpacing: 0.5),
+                              rawTypeLabel,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                    height: 1.2,
+                                  )
+                                  .copyWith(
+                                    color: accentColor,
+                                  ),
                             ),
                           ],
                         ),
@@ -113,27 +126,48 @@ class MealSymptomDetailScreen extends StatelessWidget {
                       // Line 1: Bold Title
                       Text(
                         occurrence.mealName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w800, color: Colors.white, height: 1.15, letterSpacing: -0.3),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.callout,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: Colors.white,
+                            ),
                       ),
                       Gap.h2,
 
                       // Line 2: Subtitle
                       Text(
                         subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w600, color: accentColor, height: 1.2, letterSpacing: -0.1),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: accentColor,
+                            ),
                       ),
                       Gap.h4,
 
                       // Line 3: Meta bullet points
                       Text(
                         metaText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w400, color: const Color(0xFF94A3B8), height: 1.25),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.regular,
+                              height: 1.35,
+                            )
+                            .copyWith(
+                              color: const Color(0xFF94A3B8),
+                            ),
                       ),
                     ],
                   ),
@@ -147,18 +181,25 @@ class MealSymptomDetailScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(100.w),
                         border: Border.all(color: accentColor.withValues(alpha: 0.40), width: 0.8.w),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 5.w,
                         children: [
                           Container(
                             width: 5.w,
                             height: 5.w,
                             decoration: BoxDecoration(color: accentColor, shape: BoxShape.circle),
                           ),
-                          Gap.w5,
                           Text(
-                            '$severityLabel SEVERITY',
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w800, color: accentColor, letterSpacing: 0.3),
+                            '${severityLabel[0].toUpperCase()}${severityLabel.substring(1).toLowerCase()} severity',
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                )
+                                .copyWith(
+                                  color: accentColor,
+                                ),
                           ),
                         ],
                       ),
@@ -253,14 +294,29 @@ class MealSymptomDetailScreen extends StatelessWidget {
               Gap.w8,
               Text(
                 'Pattern Observation',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                style: AppTextStyles.resolve(
+                      AppTextRole.compactLabel,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: theme.textPrimary,
+                    ),
               ),
             ],
           ),
           Gap.h8,
           Text(
             explanationText,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w500, color: theme.textSecondary, height: 1.35),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.medium,
+                  height: 1.35,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
         ],
       ),
@@ -294,14 +350,29 @@ class MealSymptomDetailScreen extends StatelessWidget {
               Gap.w6,
               Text(
                 'Your Note',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w700, color: theme.textSecondary),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    )
+                    .copyWith(
+                      color: theme.textSecondary,
+                    ),
               ),
             ],
           ),
           Gap.h6,
           Text(
             '"${occurrence.notes}"',
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontStyle: FontStyle.italic, color: theme.textPrimary, height: 1.3),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.3,
+                )
+                .copyWith(
+                  fontStyle: FontStyle.italic,
+                  color: theme.textPrimary,
+                ),
           ),
         ],
       ),

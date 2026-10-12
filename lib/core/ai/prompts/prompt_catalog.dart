@@ -16,6 +16,7 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/summarization_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/symptom_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/unknown_vision_prompt.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 
 class Prompts {
   Prompts._();
@@ -140,7 +141,7 @@ $_safetyRules
 
 $_analysisDiscipline
 
-${includeSchema ? '${SchemaDefinitions.unifiedDataSchema}\n${SchemaDefinitions.typeRules}\n$_journalDataRules' : ''}${includePatternEngine ? '\n$_patternEngineRules' : ''}
+${includeSchema ? '${SchemaDefinitions.unifiedDataSchema}\n${SchemaDefinitions.typeRules}\n$_journalDataRules' : ''}${includePatternEngine && normalizedMode != ImageMode.food ? '\n$_patternEngineRules' : ''}
 
 $formatInstruction
 

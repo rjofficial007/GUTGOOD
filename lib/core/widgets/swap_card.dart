@@ -3,6 +3,7 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
@@ -14,9 +15,11 @@ class SwapCard extends StatelessWidget {
     required this.imageKeyword,
     this.imageUrl,
     required this.tag,
+    required this.cardHeight,
     this.badge,
     this.isBlackBadge = false,
     this.width,
+    this.imageHeight,
   });
   final String title;
   final String subtitle;
@@ -26,6 +29,8 @@ class SwapCard extends StatelessWidget {
   final String? badge;
   final bool isBlackBadge;
   final double? width;
+  final double? imageHeight;
+  final double cardHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +39,7 @@ class SwapCard extends StatelessWidget {
 
     return Container(
       width: cardWidth,
+      height: cardHeight,
       decoration: BoxDecoration(
         color: colorScheme.cardBackground,
         borderRadius: BorderRadius.circular(AppSizes.r20),
@@ -51,104 +57,88 @@ class SwapCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Image Area with Technical Badge
-          Stack(
-            children: [
-              Container(
-                height: 110.0.h,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: colorScheme.elevatedSurface,
-                  border: Border(bottom: BorderSide(color: colorScheme.border.withAlpha(77))),
-                ),
-                child: DynamicFoodImage(
-                  keyword: imageKeyword,
-                  imageUrl: imageUrl,
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.r20)),
+            child: Stack(
+              children: [
+                Container(
+                  height: imageHeight ?? 110.0.h,
                   width: double.infinity,
-                  height: 110.0.h,
-                  fit: BoxFit.cover,
-                  placeholder: Center(child: Icon(AppIcons.image, color: colorScheme.textMuted, size: 20)),
-                  errorWidget: Center(child: Icon(AppIcons.image, color: colorScheme.textMuted, size: 20)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.elevatedSurface,
+                    border: Border(bottom: BorderSide(color: colorScheme.border.withAlpha(77))),
+                  ),
+                  child: DynamicFoodImage(
+                    keyword: imageKeyword,
+                    imageUrl: imageUrl,
+                    width: double.infinity,
+                    height: imageHeight ?? 110.0.h,
+                    fit: BoxFit.cover,
+                    placeholder: Center(child: Icon(AppIcons.image, color: colorScheme.textMuted, size: 20)),
+                    errorWidget: Center(child: Icon(AppIcons.image, color: colorScheme.textMuted, size: 20)),
+                  ),
                 ),
-              ),
-              if (badge != null)
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colorScheme.textPrimary,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Text(
-                      badge!.toUpperCase(),
-                      style: context.captionTiny.copyWith(
-                        color: colorScheme.cardBackground,
-                        letterSpacing: 0.5,
+                if (badge != null)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colorScheme.textPrimary,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Text(
+                        badge!.toUpperCase(),
+                        style: context.caption.copyWith(color: colorScheme.cardBackground),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           
-          Padding(
-            padding: EdgeInsets.all(AppSizes.p14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: context.labelBold.copyWith(height: 1.1),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Gap.h6,
-                Text(
-                  subtitle,
-                  style: context.label.copyWith(
-                    color: colorScheme.textSecondary,
-                    height: 1.3,
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSizes.p12, vertical: AppSizes.p8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title.capitalizeFirst(), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.labelBold.copyWith(height: 1.25)),
+                  Gap.h2,
+                  Text(
+                    subtitle.capitalizeFirst(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.label.copyWith(color: colorScheme.textSecondary, height: 1.35),
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Gap.h16,
-                // Technical Tag - Colored with Border
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(50),
-                    border: Border.all(
-                      color:colorScheme.border,
-                      width: 1,
+                  const Spacer(),
+                  // Technical tag stays aligned at the bottom of every card.
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(50),
+                      border: Border.all(color: colorScheme.border, width: 1),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(AppIcons.checkCircle, size: 10, color: colorScheme.textPrimary),
+                        Gap.w8,
+                        Flexible(
+                          child: Text(
+                            tag.capitalizeFirst(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.captionBold.copyWith(color: colorScheme.textPrimary, height: 1.25),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        AppIcons.checkCircle, 
-                        size: 10, 
-                        color:colorScheme.textPrimary,
-                      ),
-                      Gap.w8,
-                      Flexible(
-                        child: Text(
-                          tag.toUpperCase(),
-                          style: context.captionBold.copyWith(
-                            color:  colorScheme.textPrimary,
-                            letterSpacing: 0.5,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

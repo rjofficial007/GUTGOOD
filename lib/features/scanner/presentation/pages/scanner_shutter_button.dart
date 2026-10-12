@@ -9,29 +9,35 @@ class _ShutterButton extends StatelessWidget {
   final bool isProcessing;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: AppStrings.capturePhoto,
-    button: true,
-    enabled: isActive && !isProcessing,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) {
-        if (isActive && !isProcessing) unawaited(HapticFeedback.mediumImpact());
-      },
-      onTap: onTap,
-      child: Container(
-        width: AppSizes.w80,
-        height: AppSizes.w80,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: AppPalette.white, width: 5),
-        ),
-        padding: const EdgeInsets.all(4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: isProcessing ? AppPalette.white70 : AppPalette.white, shape: BoxShape.circle),
-          child: isProcessing ? const Center(child: CircularProgressIndicator(color: AppPalette.black, strokeWidth: 2)) : null,
+  Widget build(BuildContext context) {
+    final isEnabled = isActive && !isProcessing && onTap != null;
+
+    return Semantics(
+      label: isProcessing ? AppStrings.processing : AppStrings.capturePhoto,
+      button: true,
+      enabled: isEnabled,
+      onTap: isEnabled ? onTap : null,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) {
+          if (isEnabled) unawaited(HapticFeedback.mediumImpact());
+        },
+        onTap: isEnabled ? onTap : null,
+        child: Container(
+          width: AppSizes.w80,
+          height: AppSizes.w80,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppPalette.white, width: 5),
+          ),
+          padding: const EdgeInsets.all(4),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: isProcessing ? AppPalette.white70 : AppPalette.white, shape: BoxShape.circle),
+            child: isProcessing ? const Center(child: CircularProgressIndicator(color: AppPalette.black, strokeWidth: 2)) : null,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

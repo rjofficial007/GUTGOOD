@@ -38,11 +38,34 @@ class _TriggerStatCol extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.45, color: theme.textTertiary)),
+                Text(label, softWrap: true, style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      height: 1.2,
+                    )
+                    .copyWith(
+                      color: theme.textTertiary,
+                    )),
                 Gap.h4,
-                Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, height: 1.2, color: theme.textPrimary)),
+                Text(value, softWrap: true, style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      height: 1.3,
+                    )
+                    .copyWith(
+                      color: theme.textPrimary,
+                    )),
                 Gap.h2,
-                Text(subtext, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, color: theme.textSecondary)),
+                Text(subtext, softWrap: true, style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      height: 1.3,
+                    )
+                    .copyWith(
+                      color: theme.textSecondary,
+                    )),
               ],
             ),
           ),

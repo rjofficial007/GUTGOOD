@@ -9,24 +9,33 @@ class BentoCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    return SizedBox(
-      width: double.infinity,
-      height: BentoMetrics.ctaHeight.w,
-      child: Material(
-        color: t.ctaBackground,
-        borderRadius: BorderRadius.circular(BentoMetrics.ctaRadius.w),
-        child: InkWell(
-          onTap: onTap,
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final scaledHeight = BentoMetrics.ctaHeight.w;
+    final targetHeight = isCupertino && scaledHeight < 44 ? 44.0 : scaledHeight;
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      enabled: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: double.infinity,
+        height: targetHeight,
+        child: Material(
+          color: t.ctaBackground,
           borderRadius: BorderRadius.circular(BentoMetrics.ctaRadius.w),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: InsightBentoTheme.fontFamily,
-                fontSize: 13.5.sp,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.27, // .02em
-                color: t.ctaForeground,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(BentoMetrics.ctaRadius.w),
+            child: Center(
+              child: Text(
+                label,
+                style: AppTextStyles.resolve(
+                      AppTextRole.footnoteComfortable,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      letterSpacing: 0,
+                    ),
               ),
             ),
           ),

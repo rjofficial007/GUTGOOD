@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,8 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 
 class AIPersonalizationOnboardingPage extends StatefulWidget {
@@ -19,10 +21,14 @@ class AIPersonalizationOnboardingPage extends StatefulWidget {
   State<AIPersonalizationOnboardingPage> createState() => _AIPersonalizationOnboardingPageState();
 }
 
-class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboardingPage> {
+class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboardingPage> with WidgetsBindingObserver {
   bool _isAnalyzing = true;
   bool _isSuccess = false;
+  bool _reduceMotion = false;
+  bool _motionPreferenceInitialized = false;
   int _statusIndex = 0;
+  Timer? _statusTimer;
+  Timer? _completionTimer;
 
   final List<String> _statusMessages = [
     AppStrings.statusScanningGoals,
@@ -36,29 +42,75 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startAnalysis();
   }
 
-  void _startAnalysis() {
-    Future.doWhile(() async {
-      await Future.delayed(const Duration(milliseconds: 700));
-      if (mounted && _isAnalyzing) {
-        setState(() {
-          _statusIndex = (_statusIndex + 1) % _statusMessages.length;
-        });
-        return true;
-      }
-      return false;
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotionPreference();
+  }
 
-    Future.delayed(const Duration(seconds: 4), () {
-      if (mounted) {
-        setState(() {
-          _isAnalyzing = false;
-          _isSuccess = true;
-        });
+  @override
+  void didChangeAccessibilityFeatures() => _syncMotionPreference(rebuild: true);
+
+  void _syncMotionPreference({bool rebuild = false}) {
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+    if (_motionPreferenceInitialized && reduceMotion == _reduceMotion) {
+      return;
+    }
+
+    _motionPreferenceInitialized = true;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _statusTimer?.cancel();
+      _statusIndex = 0;
+    } else if (_isAnalyzing) {
+      _startStatusTimer();
+    }
+    if (rebuild && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _startAnalysis() {
+    _startStatusTimer();
+    _completionTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) {
+        return;
       }
+      _statusTimer?.cancel();
+      setState(() {
+        _isAnalyzing = false;
+        _isSuccess = true;
+      });
     });
+  }
+
+  void _startStatusTimer() {
+    _statusTimer?.cancel();
+    if (_reduceMotion || !_isAnalyzing) {
+      return;
+    }
+
+    _statusTimer = Timer.periodic(const Duration(milliseconds: 700), (timer) {
+      if (!mounted || !_isAnalyzing || _reduceMotion) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _statusIndex = (_statusIndex + 1) % _statusMessages.length;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _statusTimer?.cancel();
+    _completionTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -76,7 +128,7 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
             Gap.h10,
             Text(_isSuccess ? AppStrings.gutTeaReady : AppStrings.aiPersonalizationDesc, style: context.bodyLg.copyWith(color: context.appColorScheme.textSecondary)),
           ],
-        ).animate().fadeIn(duration: 400.ms),
+        ).animateRespectingAccessibility(context).fadeIn(duration: 400.ms),
 
         // Main Center Area
         Expanded(child: Center(child: _isAnalyzing ? _buildHeroFlipText() : _buildMinimalSuccessIcon())),
@@ -86,7 +138,7 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
           Padding(
             padding: EdgeInsets.only(bottom: AppSizes.p20),
             child: GutButton(label: AppStrings.continueButton, suffixIcon: AppIcons.arrowRight, onTap: widget.onFinish, isLoading: widget.isLoading),
-          ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.2, end: 0)
+          ).animateRespectingAccessibility(context).fadeIn(delay: 400.ms).slideY(begin: 0.2, end: 0)
         else
           Gap.h32, // Reserved space for button
       ],
@@ -96,7 +148,7 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
   Widget _buildHeroFlipText() => Padding(
     padding: EdgeInsets.only(bottom: AppSizes.p100),
     child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
+      duration: AccessibilityMotion.shouldReduceMotion(context) ? Duration.zero : const Duration(milliseconds: 400),
       switchInCurve: Curves.easeOutBack,
       switchOutCurve: Curves.easeInBack,
       transitionBuilder: (child, animation) {
@@ -120,7 +172,7 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
         _statusMessages[_statusIndex],
         key: ValueKey<int>(_statusIndex),
         textAlign: TextAlign.center,
-        style: context.displayLg.copyWith(fontSize: 50.0.sp, fontWeight: FontWeight.w900, letterSpacing: -2.5, height: 1.0, color: context.appColorScheme.textPrimary),
+        style: context.displayLg.copyWith(fontSize: AppTextRole.metric50.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, height: 1.15, color: context.appColorScheme.textPrimary),
       ),
     ),
   );
@@ -133,9 +185,9 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
         height: AppSizes.p120,
         decoration: BoxDecoration(shape: BoxShape.circle, color: context.appColorScheme.textPrimary),
         child: Icon(AppIcons.check, color: context.appColorScheme.cardBackground, size: AppSizes.icon60),
-      ).animate().scale(duration: 800.ms, curve: Curves.elasticOut),
+      ).animateRespectingAccessibility(context).scale(duration: 800.ms, curve: Curves.elasticOut),
       Gap.h32,
-      Text(AppStrings.labelReady, style: context.displayMd.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1)).animate().fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0),
+      Text(AppStrings.labelReady, style: context.displayMd.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, height: 1.15)).animateRespectingAccessibility(context).fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0),
     ],
   );
 }

@@ -15,16 +15,28 @@ class _ScannerTopBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _SimpleIconButton(icon: AppIcons.x, onTap: () => context.pop()),
-        Text(
-          modeLabel.toUpperCase(),
-          style: AppTextStyles.bodySm.copyWith(color: AppPalette.white, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+        _SimpleIconButton(icon: AppIcons.x, label: AppStrings.closeScanner, onTap: () => context.pop()),
+        Flexible(
+          child: Text(
+            modeLabel,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            style: AppTextStyles.bodySm.copyWith(
+              color: AppPalette.white,
+              fontWeight: AppTextWeight.semibold.fontWeight,
+            ),
+          ),
         ),
         ValueListenableBuilder(
           valueListenable: scannerController,
           builder: (context, state, child) {
             final isTorchOn = state.torchState == TorchState.on;
-            return _SimpleIconButton(icon: isTorchOn ? AppIcons.zap : AppIcons.zapOff, iconColor: isTorchOn ? AppPalette.lime : AppPalette.white, onTap: scannerController.toggleTorch);
+            return _SimpleIconButton(
+              icon: isTorchOn ? AppIcons.zap : AppIcons.zapOff,
+              label: isTorchOn ? AppStrings.turnTorchOff : AppStrings.turnTorchOn,
+              iconColor: isTorchOn ? AppPalette.lime : AppPalette.white,
+              onTap: scannerController.toggleTorch,
+            );
           },
         ),
       ],

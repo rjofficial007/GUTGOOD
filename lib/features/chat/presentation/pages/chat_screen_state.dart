@@ -236,7 +236,14 @@ class ChatScreenState extends State<ChatScreen> {
   Future<void> _jumpToLatest() async {
     if (!_scroll.hasClients) return;
 
-    await _scroll.animateTo(_effectiveMaxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    await _scroll.animateTo(
+      _effectiveMaxScrollExtent,
+      duration: AccessibilityMotion.duration(
+        context,
+        const Duration(milliseconds: 250),
+      ),
+      curve: Curves.easeOutCubic,
+    );
 
     if (!mounted) return;
 
@@ -273,7 +280,10 @@ class ChatScreenState extends State<ChatScreen> {
       await Scrollable.ensureVisible(
         messageContext,
         alignment: 0,
-        duration: Duration(milliseconds: pass == 0 ? 350 : 120),
+        duration: AccessibilityMotion.duration(
+          context,
+          Duration(milliseconds: pass == 0 ? 350 : 120),
+        ),
         curve: Curves.easeOutCubic,
       );
     }
@@ -491,7 +501,9 @@ class ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) => UpgradeAlert(
-    dialogStyle: Platform.isAndroid ? UpgradeDialogStyle.material : UpgradeDialogStyle.cupertino,
+    dialogStyle: AppVisualStyle.useCupertinoLook
+        ? UpgradeDialogStyle.cupertino
+        : UpgradeDialogStyle.material,
     barrierDismissible: !RemoteConfigService.instance.isForceUpdateApp,
     showReleaseNotes: !kReleaseMode,
     showIgnore: !RemoteConfigService.instance.isForceUpdateApp,
@@ -510,6 +522,9 @@ class ChatScreenState extends State<ChatScreen> {
       backgroundColor: context.appColorScheme.cardBackground,
       appBar: const _ChatAppBar(),
       body: SafeArea(
+        // CupertinoTabBar includes the system bottom inset on both platforms.
+        // Do not add a second safe-area gap above the chat composer.
+        bottom: false,
         child: Column(
           children: [
             Expanded(

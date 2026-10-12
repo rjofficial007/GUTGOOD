@@ -27,16 +27,6 @@ extension ChatComposerStream on ChatComposerNotifier {
 
     await _aiSubscription?.cancel();
 
-    _flushTimer?.cancel();
-    _flushTimer = Timer.periodic(const Duration(milliseconds: 60), (_) {
-      try {
-        _flushChunkBuffer(imageUrl: imageUrl, source: source);
-      } catch (e, st) {
-        _flushTimer?.cancel();
-        AppLogger.ai('Partial response processing failed; waiting for complete response', error: e, stackTrace: st);
-      }
-    });
-
     try {
       final stream = _sendMessageStreamUseCase(
         systemInstruction: Prompts.chatSystemInstruction(
@@ -59,10 +49,11 @@ extension ChatComposerStream on ChatComposerNotifier {
       );
 
       var hapticTriggered = false;
+      var streamClosed = false;
 
       _aiSubscription = stream.listen(
         (chunk) {
-          if (_generationCancelled) return;
+          if (_generationCancelled || streamClosed) return;
           if (!hapticTriggered && chunk.isNotEmpty) {
             HapticHelper.medium();
             hapticTriggered = true;
@@ -73,12 +64,16 @@ extension ChatComposerStream on ChatComposerNotifier {
           _chunkBuffer += chunk;
         },
         onError: (e) {
+          if (streamClosed || _generationCancelled) return;
+          streamClosed = true;
+          unawaited(_aiSubscription?.cancel());
           AppLogger.ai('AI stream error', error: e);
-          _handleStreamError(e, aiLocalId);
+          unawaited(_handleStreamError(e, aiLocalId));
         },
         onDone: () {
-          if (_generationCancelled) return;
-          _finalizeStream();
+          if (streamClosed || _generationCancelled) return;
+          streamClosed = true;
+          unawaited(_finalizeStream());
         },
         cancelOnError: false,
       );
@@ -88,68 +83,7 @@ extension ChatComposerStream on ChatComposerNotifier {
     }
   }
 
-  void _flushChunkBuffer({String? imageUrl, String? source}) {
-    if (_chunkBuffer.isEmpty) return;
-    final aiLocalId = _activeAiLocalId;
-    if (aiLocalId == null) {
-      _chunkBuffer = '';
-      return;
-    }
-
-    _fullAiText += _chunkBuffer;
-    _chunkBuffer = '';
-
-    final userText = _findUserTextForAiMessage(aiLocalId);
-    final resolvedImageUrl = imageUrl ?? _findUserImageUrlForAiMessage(aiLocalId);
-    final result = _processChatTagUseCase(
-      _fullAiText,
-      userText: userText,
-      imageUrl: resolvedImageUrl,
-      source: source,
-      chatMessageId: aiLocalId,
-      isFinal: false,
-      promptVersion: AiVersions.chatPromptVersion,
-      servedModel: null,
-    );
-
-    var finalToDisplay = ChatSafetyGuardrails.apply(result.text);
-    if (finalToDisplay.isEmpty && (result.scan != null || result.swaps.isNotEmpty)) {
-      finalToDisplay = AppStrings.resultsFound;
-    }
-
-    final currentMsg = _historyNotifier.messages.firstWhere((m) => m.localId == aiLocalId);
-    final displayImageUrl = _displayImageForScan(result.scan, resolvedImageUrl);
-    final updatedMsg = currentMsg.copyWith(
-      text: finalToDisplay,
-      scanData: result.scan,
-      imageUrl: displayImageUrl,
-      imageUrls: displayImageUrl != null ? [displayImageUrl] : (result.scan?.isBarcodeScan == true ? const [] : null),
-      clearImageUrl: displayImageUrl == null && result.scan?.isBarcodeScan == true,
-      mealLogs: result.scan == null && result.meal != null ? [result.meal!] : const [],
-      symptomLogs: result.symptoms,
-      swapData: result.swaps,
-      isSwap: result.swaps.isNotEmpty,
-      analysisResult: result,
-      foodMentions: [if (result.scan == null && result.meal != null) ...result.meal!.items, if (result.scan != null) result.scan!.productName].whereType<String>().toList(),
-      symptomMentions: result.symptoms.map((e) => e.symptom).toList(),
-    );
-
-    _historyNotifier.replaceMessage(aiLocalId, updatedMsg);
-
-    // 🟢 UI PERSISTENCE: Periodically persist the MESSAGE during streaming.
-    // Domain events (meals/symptoms) are now ATOMIC and only persist once
-    // at the end in _finalizeStream to prevent partial/corrupt data.
-    final now = DateTime.now();
-    if (_lastPersistTime == null || now.difference(_lastPersistTime!).inSeconds >= 3) {
-      _lastPersistTime = now;
-      unawaited(_persistAiMessage(aiLocalId));
-    }
-
-    _notifyStateChanged();
-  }
-
   Future<void> _handleStreamError(Object error, String aiLocalId) async {
-    _flushTimer?.cancel();
     try {
       final currentMsg = _historyNotifier.messages.firstWhere(
         (m) => m.localId == aiLocalId,
@@ -160,70 +94,10 @@ extension ChatComposerStream on ChatComposerNotifier {
         return;
       }
 
-      if (_chunkBuffer.isNotEmpty || _fullAiText.isNotEmpty) {
-        _fullAiText += _chunkBuffer;
-        _chunkBuffer = '';
-        final userText = _findUserTextForAiMessage(aiLocalId);
-        final resolvedImageUrl = currentMsg.imageUrl ?? _findUserImageUrlForAiMessage(aiLocalId);
-        final result = _processChatTagUseCase(
-          _fullAiText,
-          userText: userText,
-          imageUrl: resolvedImageUrl,
-          source: currentMsg.source,
-          chatMessageId: aiLocalId,
-          isFinal: true,
-          promptVersion: AiVersions.chatPromptVersion,
-          servedModel: null,
-        );
-        final errorImageUrl = _displayImageForScan(result.scan, resolvedImageUrl);
-        final finalMsg = currentMsg.copyWith(
-          text: ChatSafetyGuardrails.apply(result.text),
-          scanData: result.scan,
-          imageUrl: errorImageUrl,
-          imageUrls: errorImageUrl != null ? [errorImageUrl] : (result.scan?.isBarcodeScan == true ? const [] : null),
-          clearImageUrl: errorImageUrl == null && result.scan?.isBarcodeScan == true,
-          mealLogs: result.scan == null && result.meal != null ? [result.meal!] : const [],
-          symptomLogs: result.symptoms,
-          swapData: result.swaps,
-          isSwap: result.swaps.isNotEmpty,
-          analysisResult: result,
-          foodMentions: [if (result.scan == null && result.meal != null) ...result.meal!.items, if (result.scan != null) result.scan!.productName].whereType<String>().toList(),
-          symptomMentions: result.symptoms.map((e) => e.symptom).toList(),
-        );
-        _historyNotifier.replaceMessage(aiLocalId, finalMsg);
-
-        // Persist any partial but valid results if we at least got the tags
-        if (_persistTagsForActiveTurn) {
-          final hydratedResult = await _persistAiResponseUseCase(result, chatMessageId: aiLocalId, imageUrl: resolvedImageUrl, source: currentMsg.source, persistedTagBlocks: _persistedTags);
-          final uploadedImageUrl = _findUserImageUrlForAiMessage(aiLocalId) ?? resolvedImageUrl;
-          final persistedScan = uploadedImageUrl != null && hydratedResult.scan != null ? hydratedResult.scan!.copyWith(userImageUrl: uploadedImageUrl) : hydratedResult.scan;
-          if (uploadedImageUrl != null && persistedScan?.scanId?.isNotEmpty == true) {
-            await _historyNotifier.patchScanUserImageUrl(scanId: persistedScan!.scanId!, imageUrl: uploadedImageUrl);
-          }
-          final persistedImageUrl = _displayImageForScan(persistedScan, uploadedImageUrl);
-          final updatedMsgWithIds = finalMsg.copyWith(
-            scanData: persistedScan,
-            imageUrl: persistedImageUrl,
-            imageUrls: persistedImageUrl != null ? [persistedImageUrl] : (persistedScan?.isBarcodeScan == true ? const [] : null),
-            clearImageUrl: persistedImageUrl == null && persistedScan?.isBarcodeScan == true,
-            mealLogs: hydratedResult.meal == null ? const [] : [hydratedResult.meal!],
-            symptomLogs: hydratedResult.symptoms,
-          );
-          _historyNotifier.replaceMessage(aiLocalId, updatedMsgWithIds);
-        }
-      }
-
       final kind = error is AiQuotaExceededException ? ChatErrorKind.quota : ChatErrorKind.connection;
-
-      final updatedMsg = _historyNotifier.messages.firstWhere((m) => m.localId == aiLocalId);
-      if (updatedMsg.text.isNotEmpty && kind != ChatErrorKind.quota) {
-        await _persistAiMessage(aiLocalId, errorKind: kind);
-        _finishTurn();
-        await _historyNotifier.precomputeSummary();
-        return;
-      }
-
-      _historyNotifier.replaceMessage(aiLocalId, updatedMsg.copyWith(text: '', errorKind: kind));
+      _chunkBuffer = '';
+      _fullAiText = '';
+      _historyNotifier.replaceMessage(aiLocalId, currentMsg.copyWith(text: '', errorKind: kind));
       _finishTurn();
     } catch (e, st) {
       AppLogger.ai('Stream error recovery failed', error: e, stackTrace: st);
@@ -237,9 +111,15 @@ extension ChatComposerStream on ChatComposerNotifier {
   }
 
   Future<void> _finalizeStream() async {
-    _flushTimer?.cancel();
     final aiLocalId = _activeAiLocalId;
     if (aiLocalId == null) {
+      _finishTurn();
+      return;
+    }
+    if (_generationCancelled) {
+      _chunkBuffer = '';
+      _fullAiText = '';
+      _historyNotifier.removeMessage(aiLocalId);
       _finishTurn();
       return;
     }
@@ -256,8 +136,8 @@ extension ChatComposerStream on ChatComposerNotifier {
       _fullAiText += _chunkBuffer;
       _chunkBuffer = '';
       final userText = _findUserTextForAiMessage(aiLocalId);
-      final resolvedImageUrl = currentMsg.imageUrl ?? _findUserImageUrlForAiMessage(aiLocalId);
-      final result = _processChatTagUseCase(
+      final resolvedImageUrl = _findUserImageUrlForAiMessage(aiLocalId) ?? currentMsg.imageUrl;
+      var result = _processChatTagUseCase(
         _fullAiText,
         userText: userText,
         imageUrl: resolvedImageUrl,
@@ -268,10 +148,27 @@ extension ChatComposerStream on ChatComposerNotifier {
         servedModel: _repository.lastServedModel,
       );
 
-      final displayImageUrl = _displayImageForScan(result.scan, resolvedImageUrl);
+      final scan = result.scan;
+      if (scan != null) {
+        final scoredScan = const ScannerScoreService().applyEngineScore(
+          scan,
+          deferToModelWhenNoData: true,
+          refreshExplanation: true,
+          onDiagnostic: AppLogger.ai,
+        );
+        result = result.copyWith(
+          scan: scoredScan,
+          text: NarrativeText.injectRating(result.text, scoredScan.score),
+        );
+      }
+
+      final scanWithUploadedImage = result.scan != null && resolvedImageUrl != null
+          ? result.scan!.copyWith(userImageUrl: resolvedImageUrl)
+          : result.scan;
+      final displayImageUrl = _displayImageForScan(scanWithUploadedImage, resolvedImageUrl);
       final finalMsg = currentMsg.copyWith(
         text: ChatSafetyGuardrails.apply(result.text),
-        scanData: result.scan,
+        scanData: scanWithUploadedImage,
         imageUrl: displayImageUrl,
         imageUrls: displayImageUrl != null ? [displayImageUrl] : (result.scan?.isBarcodeScan == true ? const [] : null),
         clearImageUrl: displayImageUrl == null && result.scan?.isBarcodeScan == true,

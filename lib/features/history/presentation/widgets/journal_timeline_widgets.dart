@@ -7,10 +7,11 @@ import 'package:gutgood/core/models/journal/journal_entry.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/app_pill_tab_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 
 class JournalFilterBar extends StatelessWidget {
@@ -33,54 +34,19 @@ class JournalFilterBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final selectedBg = isDark ? Colors.white : const Color(0xFF171717);
-    final selectedFg = isDark ? Colors.black : Colors.white;
-    final unselectedFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
-    final unselectedBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16.w, 0.w, 16.w, 4.w),
-      clipBehavior: Clip.none,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < HistoryFilter.values.length; i++) ...[
-            if (i > 0) Gap.w8,
-            GestureDetector(
-              onTap: () => onFilterChanged(HistoryFilter.values[i]),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
-                decoration: BoxDecoration(
-                  color: selectedFilter == HistoryFilter.values[i] ? selectedBg : Colors.transparent,
-                  borderRadius: BorderRadius.circular(100.w),
-                  border: Border.all(color: selectedFilter == HistoryFilter.values[i] ? selectedBg : unselectedBorder, width: 1.w),
-                  boxShadow: selectedFilter == HistoryFilter.values[i] && !isDark ? [BoxShadow(color: const Color(0xFF17171B).withValues(alpha: 0.15), blurRadius: 4.w, offset: Offset(0, 2.w))] : null,
-                ),
-                child: Text(
-                  _filterLabel(HistoryFilter.values[i]),
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 12.sp,
-                    fontWeight: selectedFilter == HistoryFilter.values[i] ? FontWeight.w800 : FontWeight.w600,
-                    color: selectedFilter == HistoryFilter.values[i] ? selectedFg : unselectedFg,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppPillTabBar(
+    tabs: HistoryFilter.values.map(_filterLabel).toList(growable: false),
+    selectedTab: _filterLabel(selectedFilter),
+    padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 4.w),
+    onChanged: (label) {
+      for (final filter in HistoryFilter.values) {
+        if (_filterLabel(filter) == label) {
+          onFilterChanged(filter);
+          break;
+        }
+      }
+    },
+  );
 }
 
 class JournalTimelineEntry extends StatelessWidget {
@@ -101,7 +67,7 @@ class JournalTimelineEntry extends StatelessWidget {
           width: 60,
           child: Column(
             children: [
-              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
+              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary, fontSize: 8)),
               Gap.h14,
               Expanded(
                 child: Stack(
@@ -216,7 +182,7 @@ class JournalTimelineEntry extends StatelessWidget {
         final isSwapMeal = meal.source?.toLowerCase() == 'swap';
         subtitle = [if (meal.items.length > 1) meal.items.skip(1).join(', '), if (!isSwapMeal && meal.notes != null && meal.notes!.isNotEmpty) meal.notes!].join(' • ');
         type = isSwapMeal ? 'Meal logged' : AppStrings.meal;
-        source = isSwapMeal ? null : meal.source?.toUpperCase() ?? AppStrings.labelLog;
+        source = isSwapMeal ? null : meal.source ?? AppStrings.labelLog;
         imageUrl = meal.photoUrl;
         typeColor = isSwapMeal ? AppPalette.green500 : AppPalette.orange;
         fallbackIcon = AppIcons.utensils;
@@ -234,84 +200,80 @@ class JournalTimelineEntry extends StatelessWidget {
         break;
     }
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(AppSizes.p14),
-        decoration: BoxDecoration(
-          color: context.appColorScheme.cardBackground,
-          borderRadius: BorderRadius.circular(AppSizes.r16),
-          border: Border.all(color: context.appColorScheme.borderSubtle),
-          boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(3), blurRadius: 10, offset: const Offset(0, 4))],
-        ),
-        child: Row(
-          children: [
-            // Image/Emoji placeholder
-            if (entry.type == JournalEntryType.symptom)
-              Container(
-                width: AppSizes.w52,
-                height: AppSizes.w52,
-                decoration: BoxDecoration(color: context.appColorScheme.errorSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
-                child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: const TextStyle(fontSize: 24))),
-              )
-            else if (imageUrl != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppSizes.r12),
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl,
+    return Semantics(
+      button: onTap != null,
+      enabled: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(AppSizes.p14),
+          decoration: BoxDecoration(
+            color: context.appColorScheme.cardBackground,
+            borderRadius: BorderRadius.circular(AppSizes.r16),
+            border: Border.all(color: context.appColorScheme.borderSubtle),
+            boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(3), blurRadius: 10, offset: const Offset(0, 4))],
+          ),
+          child: Row(
+            children: [
+              // Image/Emoji placeholder
+              if (entry.type == JournalEntryType.symptom)
+                Container(
                   width: AppSizes.w52,
                   height: AppSizes.w52,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(color: context.appColorScheme.borderSubtle),
-                  errorWidget: (context, url, error) => Container(
-                    color: context.appColorScheme.borderSubtle,
-                    child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
-                  ),
-                ),
-              )
-            else
-              Container(
-                width: AppSizes.w52,
-                height: AppSizes.w52,
-                decoration: BoxDecoration(color: context.appColorScheme.borderSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
-                child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
-              ),
-            Gap.w12,
-
-            // Text Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: context.bodyBold.copyWith(fontSize: AppSizes.s15),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        type,
-                        style: context.caption.copyWith(color: typeColor, fontWeight: FontWeight.w700),
-                      ),
-                      if (source != null) Text(' • $source', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
-                    ],
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      style: context.caption.copyWith(color: context.appColorScheme.textMuted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  decoration: BoxDecoration(color: context.appColorScheme.errorSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
+                  child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: AppTextStyles.resolve(AppTextRole.metric24))),
+                )
+              else if (imageUrl != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSizes.r12),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    width: AppSizes.w52,
+                    height: AppSizes.w52,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(color: context.appColorScheme.borderSubtle),
+                    errorWidget: (context, url, error) => Container(
+                      color: context.appColorScheme.borderSubtle,
+                      child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
                     ),
-                ],
-              ),
-            ),
+                  ),
+                )
+              else
+                Container(
+                  width: AppSizes.w52,
+                  height: AppSizes.w52,
+                  decoration: BoxDecoration(color: context.appColorScheme.borderSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
+                  child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
+                ),
+              Gap.w12,
 
-            // Trailing Section
-            if (trailing != null) ...[Gap.w8, trailing],
-          ],
+              // Text Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title.capitalizeFirst(), style: context.bodyBold.copyWith(fontSize: AppTextRole.subheadline.fontSize), softWrap: true),
+                    Wrap(
+                      spacing: AppSizes.p4,
+                      runSpacing: AppSizes.p2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          type,
+                          style: context.caption.copyWith(color: typeColor, fontWeight: AppTextWeight.bold.fontWeight),
+                        ),
+                        if (source != null) Text('• $source', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
+                      ],
+                    ),
+                    if (subtitle.isNotEmpty) Text(subtitle, style: context.caption.copyWith(color: context.appColorScheme.textMuted), softWrap: true),
+                  ],
+                ),
+              ),
+
+              // Trailing Section
+              if (trailing != null) ...[Gap.w8, trailing],
+            ],
+          ),
         ),
       ),
     );

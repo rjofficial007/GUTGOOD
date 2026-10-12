@@ -23,6 +23,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
   Timer? _autoCaptureTimer;
   bool _isSheetOpen = false;
   bool _isCapturingPhoto = false;
+  bool _isStartingScanner = false;
 
   final List<ScannerModeOption> _modes = const [
     ScannerModeOption(mode: ScannerMode.menu, label: AppStrings.restaurantMenuLabel),
@@ -42,7 +43,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     final defaultIndex = _modes.indexWhere((m) => m.mode == _currentMode);
     _modePageController = PageController(viewportFraction: 0.4, initialPage: defaultIndex != -1 ? defaultIndex : 0);
 
-    _scannerController = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, facing: CameraFacing.back, torchEnabled: false, autoStart: true);
+    _scannerController = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, facing: CameraFacing.back, torchEnabled: false, autoStart: false);
 
     unawaited(_checkPermission());
     unawaited(_initAndCheckQuota());
@@ -95,7 +96,6 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     switch (state) {
       case AppLifecycleState.resumed:
         unawaited(_checkPermission());
-        unawaited(_scannerController.start());
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
@@ -108,7 +108,22 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
   Future<void> _checkPermission() async {
     final status = await Permission.camera.status;
-    if (mounted) setState(() => _hasPermission = status.isGranted);
+    if (!mounted) return;
+    setState(() => _hasPermission = status.isGranted);
+    if (status.isGranted) await _startScannerIfNeeded();
+  }
+
+  Future<void> _startScannerIfNeeded() async {
+    if (!mounted || _isStartingScanner || _scannerController.value.isStarting || _scannerController.value.isRunning) return;
+
+    _isStartingScanner = true;
+    try {
+      await _scannerController.start();
+    } on MobileScannerException catch (error) {
+      debugPrint('Scanner: Camera start failed: $error');
+    } finally {
+      _isStartingScanner = false;
+    }
   }
 
   Future<void> _requestPermission() async {
@@ -116,7 +131,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     if (status.isPermanentlyDenied) unawaited(openAppSettings());
     if (mounted) {
       setState(() => _hasPermission = status.isGranted);
-      if (status.isGranted) unawaited(_scannerController.start());
+      if (status.isGranted) await _startScannerIfNeeded();
     }
   }
 
@@ -174,7 +189,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     if (_isSheetOpen) return;
     setState(() => _isSheetOpen = true);
 
-    final result = await showModalBottomSheet<ScanResult>(
+    final result = await BottomSheetHelper.showAdaptiveModalSheet<ScanResult>(
       context: context,
       backgroundColor: AppPalette.transparent,
       isScrollControlled: true,

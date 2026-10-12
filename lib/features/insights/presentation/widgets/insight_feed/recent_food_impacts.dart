@@ -116,15 +116,26 @@ class _FoodImpactRow extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: context.insightColor(const Color(0xFF0F172A)),
+                    ),
               ),
               Text(
                 sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                    )
+                    .copyWith(
+                      color: context.insightColor(const Color(0xFF64748B)),
+                    ),
               ),
             ],
           ),
@@ -144,9 +155,15 @@ class _FoodImpactRow extends StatelessWidget {
                     constraints: BoxConstraints(maxWidth: 76.w),
                     child: Text(
                       status,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w600, color: context.insightColor(const Color(0xFF0F172A))),
+                      softWrap: true,
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: context.insightColor(const Color(0xFF0F172A)),
+                          ),
                     ),
                   ),
                 ],
@@ -154,7 +171,14 @@ class _FoodImpactRow extends StatelessWidget {
               Gap.h2,
               Text(
                 impactLabel,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w700, color: impactColor),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    )
+                    .copyWith(
+                      color: impactColor,
+                    ),
               ),
             ],
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -11,9 +12,11 @@ import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
+import 'package:gutgood/core/utils/narrative_text.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/core/widgets/chat/registry_thumb_image.dart';
 import 'package:gutgood/core/widgets/chat/thinking_indicator.dart';
@@ -149,6 +152,7 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildUserMessage(BuildContext context, String formattedTime) => Semantics(
     label: 'User message: $text',
+    customSemanticsActions: _displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
     child: Align(
       alignment: Alignment.centerRight,
       child: Column(
@@ -174,7 +178,7 @@ class ChatBubble extends StatelessWidget {
                     if (text.isNotEmpty)
                       Text(
                         text,
-                        style: context.body.copyWith(color: context.appColorScheme.cardBackground, fontWeight: FontWeight.w500),
+                        style: context.body.copyWith(fontSize: (context.body.fontSize ?? 17) - 1, color: context.appColorScheme.cardBackground, fontWeight: AppTextWeight.medium.fontWeight),
                       ),
                     Gap.h4,
                     _buildUserStatusRow(context, formattedTime),
@@ -209,34 +213,50 @@ class ChatBubble extends StatelessWidget {
         ),
       Text(
         isSending ? AppStrings.labelSending : (sendFailed ? AppStrings.labelFailed : (isQueued ? AppStrings.labelQueued : '$formattedTime ✓✓')),
-        style: context.captionTiny.copyWith(color: context.appColorScheme.cardBackground.withAlpha(138), fontWeight: FontWeight.bold),
+        style: context.caption.copyWith(color: context.appColorScheme.cardBackground.withAlpha(138), fontWeight: AppTextWeight.medium.fontWeight),
       ),
     ],
   );
 
-  Widget _buildRetryButton(BuildContext context, String label) => Padding(
-    padding: EdgeInsets.only(bottom: AppSizes.p12),
-    child: GestureDetector(
-      onTap: onRetry,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(AppIcons.rotateCcw, size: 13, color: context.appColorScheme.error),
-          Gap.w4,
-          Text(
-            label,
-            style: context.caption.copyWith(color: context.appColorScheme.error, fontWeight: FontWeight.w700),
+  Widget _buildRetryButton(BuildContext context, String label) {
+    final retryVisual = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(AppIcons.rotateCcw, size: 13, color: context.appColorScheme.error),
+        Gap.w4,
+        Text(
+          label,
+          style: context.caption.copyWith(color: context.appColorScheme.error, fontWeight: AppTextWeight.bold.fontWeight),
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: AppSizes.p12),
+      child: Semantics(
+        container: true,
+        button: true,
+        label: label,
+        onTap: onRetry,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onRetry,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: Center(child: retryVisual),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildAiMessage(BuildContext context, String formattedTime) {
     final colorScheme = context.appColorScheme;
     final displayText = _displayText;
     return Semantics(
       label: 'Message: $displayText',
+      customSemanticsActions: displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -280,10 +300,7 @@ class ChatBubble extends StatelessWidget {
                                 Divider(color: colorScheme.borderSubtle, height: 1),
                                 Gap.h16,
                                 ScanResultInlineCard(scanData: scanData!, isEmbedded: true, onViewFullReport: onViewFullReport),
-                                if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[
-                                  Gap.h16,
-                                  _buildConsumptionQuestion(context),
-                                ],
+                                if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[Gap.h16, _buildConsumptionQuestion(context)],
                               ],
 
                               if (wasTruncated) ...[Gap.h12, _buildTrimmedRow(context)],
@@ -292,7 +309,7 @@ class ChatBubble extends StatelessWidget {
                                 children: [
                                   Icon(AppIcons.clock, size: 10, color: colorScheme.textMuted),
                                   Gap.w4,
-                                  Text(formattedTime, style: context.caption.copyWith(fontSize: 9, color: colorScheme.textMuted)),
+                                  Text(formattedTime, style: context.caption.copyWith(color: colorScheme.textMuted)),
                                   const Spacer(),
                                   _IntelligenceStamp(),
                                 ],
@@ -330,19 +347,13 @@ class ChatBubble extends StatelessWidget {
       SizedBox(
         width: double.infinity,
         child: FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
           onPressed: onScanConsumptionResolved == null || isResolvingConsumption ? null : () => onScanConsumptionResolved!(true),
           child: isResolvingConsumption
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    ),
+                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)),
                     Gap.w8,
                     const Text(AppStrings.loggingMeal),
                   ],
@@ -353,7 +364,7 @@ class ChatBubble extends StatelessWidget {
       Center(
         child: TextButton(
           onPressed: onScanConsumptionResolved == null || isResolvingConsumption ? null : () => onScanConsumptionResolved!(false),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.padded),
           child: const Text(AppStrings.justChecking),
         ),
       ),
@@ -362,15 +373,16 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildMarkdownContent(BuildContext context, String displayText) {
     final colorScheme = context.appColorScheme;
+    final chatBodyStyle = context.body.copyWith(fontSize: (context.body.fontSize ?? 17) - 1);
     return MarkdownBody(
-      data: isStreaming ? '$displayText ▌' : displayText,
-      selectable: !isStreaming,
+      data: NarrativeText.emphasizeScanLead(displayText),
+      selectable: true,
       styleSheet: MarkdownStyleSheet(
-        p: context.body.copyWith(height: 1.6, letterSpacing: -0.1),
-        strong: context.bodyBold.copyWith(color: colorScheme.textPrimary),
-        h1: context.headingSm.copyWith(fontWeight: FontWeight.w900),
-        h2: context.title.copyWith(fontWeight: FontWeight.w800),
-        listBullet: context.body,
+        p: chatBodyStyle.copyWith(height: 1.6),
+        strong: context.bodyBold.copyWith(fontSize: chatBodyStyle.fontSize, color: colorScheme.textPrimary),
+        h1: context.headingSm,
+        h2: context.title,
+        listBullet: chatBodyStyle,
         code: context.bodySm.copyWith(fontFamily: 'monospace', backgroundColor: colorScheme.elevatedSurface, color: colorScheme.textPrimary),
         codeblockPadding: const EdgeInsets.all(12),
         codeblockDecoration: BoxDecoration(
@@ -378,10 +390,10 @@ class ChatBubble extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: colorScheme.borderSubtle),
         ),
-        tableHead: context.bodyBold,
-        tableBody: context.body,
+        tableHead: context.bodyBold.copyWith(fontSize: chatBodyStyle.fontSize),
+        tableBody: chatBodyStyle,
         tableBorder: TableBorder.all(color: colorScheme.borderSubtle, width: 0.5),
-        blockquote: context.body.copyWith(color: colorScheme.textSecondary, fontStyle: FontStyle.italic),
+        blockquote: chatBodyStyle.copyWith(color: colorScheme.textSecondary, fontStyle: FontStyle.italic),
         blockquoteDecoration: BoxDecoration(
           border: Border(left: BorderSide(color: colorScheme.textPrimary, width: 2)),
           color: colorScheme.surfaceSubtle,
@@ -422,11 +434,17 @@ class ChatBubble extends StatelessWidget {
             ? Image.memory(local[i], height: size, width: size, fit: BoxFit.cover, gaplessPlayback: true)
             : RegistryThumbImage(fullUrl: imageUrls[i], hash: i < imageHashes.length ? imageHashes[i] : null, size: size, dark: dark);
 
-        return GestureDetector(
+        return Semantics(
+          button: true,
+          label: AppStrings.openImagePreview,
           onTap: () => _showFullScreenImage(context, i, heroTag),
-          child: Hero(
-            tag: heroTag,
-            child: ClipRRect(borderRadius: borderRadius, child: image),
+          excludeSemantics: true,
+          child: GestureDetector(
+            onTap: () => _showFullScreenImage(context, i, heroTag),
+            child: Hero(
+              tag: heroTag,
+              child: ClipRRect(borderRadius: borderRadius, child: image),
+            ),
           ),
         );
       }),
@@ -434,12 +452,15 @@ class ChatBubble extends StatelessWidget {
   }
 
   void _showFullScreenImage(BuildContext context, int index, String heroTag) {
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
         barrierColor: AppPalette.black.withAlpha(26),
+        transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+        reverseTransitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
         pageBuilder: (context, _, _) => ImagePreviewDialog(imageUrls: imageUrls, localImages: localImages, initialIndex: index, heroTag: heroTag),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(opacity: animation, child: child),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) => reduceMotion ? child : FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -451,7 +472,7 @@ class ChatBubble extends StatelessWidget {
       Gap.w8,
       Text(
         AppStrings.responseInterrupted,
-        style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: FontWeight.w600),
+        style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: AppTextWeight.semibold.fontWeight),
       ),
     ],
   );
@@ -464,7 +485,7 @@ class ChatBubble extends StatelessWidget {
       Flexible(
         child: Text(
           AppStrings.responseTrimmedNotice,
-          style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: FontWeight.w600),
+          style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: AppTextWeight.semibold.fontWeight),
         ),
       ),
     ],
@@ -493,12 +514,12 @@ class ChatBubble extends StatelessWidget {
             if (isQuota && onQuotaPressed != null)
               TextButton(
                 onPressed: onQuotaPressed,
-                child: Text(AppStrings.upgrade.toUpperCase(), style: context.bodyBold.copyWith(fontSize: 11, color: colorScheme.textPrimary)),
+                child: Text(AppStrings.upgrade, style: AppTextStyles.buttonSmall.copyWith(color: colorScheme.textPrimary)),
               )
             else if (onRetry != null)
               TextButton(
                 onPressed: onRetry,
-                child: Text(AppStrings.retry.toUpperCase(), style: context.bodyBold.copyWith(fontSize: 11, color: colorScheme.textPrimary)),
+                child: Text(AppStrings.retry, style: AppTextStyles.buttonSmall.copyWith(color: colorScheme.textPrimary)),
               ),
           ],
         ),
@@ -511,15 +532,9 @@ class ChatBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'What’s good? 👋',
-          style: context.headingSm.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: colorScheme.textPrimary),
-        ),
+        Text('What’s good? 👋', style: context.headingSm.copyWith(color: colorScheme.textPrimary)),
         Gap.h4,
-        Text(
-          'Snap it, scan it, or check the ingredients label.',
-          style: context.body.copyWith(fontSize: 12, color: colorScheme.textMuted, fontWeight: FontWeight.w400),
-        ),
+        Text('Snap it, scan it, or check the ingredients label.', style: context.bodySm.copyWith(color: colorScheme.textMuted)),
       ],
     );
   }
@@ -529,112 +544,71 @@ class ChatBubble extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     const cards = [
-      _GreetingActionCardData(mode: ScannerMode.food, icon: AppIcons.camera, title: AppStrings.snapFoodTitle, subtitle: AppStrings.snapFoodSubtitle, isDarkCard: true),
-      _GreetingActionCardData(mode: ScannerMode.barcode, icon: AppIcons.barcode, title: AppStrings.scanBarcodeTitle, subtitle: AppStrings.scanBarcodeSubtitle, isDarkCard: false),
-      _GreetingActionCardData(mode: ScannerMode.label, icon: AppIcons.fileText, title: AppStrings.ingredientsLabelTitle, subtitle: AppStrings.ingredientsLabelSubtitle, isDarkCard: false),
+      _GreetingActionCardData(mode: ScannerMode.food, icon: AppIcons.camera, title: AppStrings.snapFoodTitle, isDarkCard: true),
+      _GreetingActionCardData(mode: ScannerMode.barcode, icon: AppIcons.barcode, title: AppStrings.scanBarcodeTitle, isDarkCard: false),
+      _GreetingActionCardData(mode: ScannerMode.label, icon: AppIcons.fileText, title: AppStrings.ingredientsLabelTitle, isDarkCard: false),
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: cards.map((card) {
-          final isHighlighted = card.isDarkCard;
+    Widget buildCard(_GreetingActionCardData card) {
+      final isHighlighted = card.isDarkCard;
+      final cardBg = isHighlighted ? (isDarkMode ? colorScheme.textPrimary : AppPalette.black) : (isDarkMode ? colorScheme.elevatedSurface : AppPalette.white);
+      final borderColor = isHighlighted ? cardBg : (isDarkMode ? colorScheme.border : colorScheme.borderSubtle);
+      final iconColor = isHighlighted && !isDarkMode ? AppPalette.white : (isHighlighted ? AppPalette.black : colorScheme.textPrimary);
+      final titleColor = iconColor;
 
-          final Color cardBg;
-          final Color borderColor;
-          final Color iconColor;
-          final Color titleColor;
-          final Color subtitleColor;
-
-          if (isDarkMode) {
-            if (isHighlighted) {
-              cardBg = colorScheme.textPrimary;
-              borderColor = colorScheme.textPrimary;
-              iconColor = AppPalette.black;
-              titleColor = AppPalette.black;
-              subtitleColor = AppPalette.gray600;
-            } else {
-              cardBg = colorScheme.elevatedSurface;
-              borderColor = colorScheme.border;
-              iconColor = colorScheme.textPrimary;
-              titleColor = colorScheme.textPrimary;
-              subtitleColor = colorScheme.textMuted;
-            }
-          } else {
-            if (isHighlighted) {
-              cardBg = AppPalette.black;
-              borderColor = AppPalette.black;
-              iconColor = AppPalette.white;
-              titleColor = AppPalette.white;
-              subtitleColor = AppPalette.gray400;
-            } else {
-              cardBg = AppPalette.white;
-              borderColor = colorScheme.borderSubtle;
-              iconColor = colorScheme.textPrimary;
-              titleColor = colorScheme.textPrimary;
-              subtitleColor = colorScheme.textMuted;
-            }
-          }
-
-          return Padding(
-            padding: const EdgeInsets.only(right: 5),
-            child: Material(
-              color: cardBg,
+      return Expanded(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Material(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: () {
+                HapticHelper.light();
+                onScannerModeSelected?.call(card.mode);
+              },
               borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                onTap: () {
-                  HapticHelper.light();
-                  onScannerModeSelected?.call(card.mode);
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: 90,
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor, width: 1),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(card.icon, size: 22, color: iconColor),
-                      Gap.h6,
-                      Text(
-                        card.title,
-                        style: context.bodyBold.copyWith(color: titleColor, fontSize: 10, fontWeight: FontWeight.w700),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Gap.h2,
-                      Text(
-                        card.subtitle,
-                        style: context.caption.copyWith(color: subtitleColor, fontSize: 8),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(card.icon, size: 22, color: iconColor),
+                    Gap.h6,
+                    Text(
+                      card.title.replaceFirst(' ', '\n'),
+                      style: context.labelBold.copyWith(color: titleColor),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.visible,
+                    ),
+                  ],
                 ),
               ),
             ),
-          );
-        }).toList(),
-      ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        for (var index = 0; index < cards.length; index++) ...[if (index > 0) const SizedBox(width: 6), buildCard(cards[index])],
+      ],
     );
   }
 }
 
 class _GreetingActionCardData {
-  const _GreetingActionCardData({required this.mode, required this.icon, required this.title, required this.subtitle, required this.isDarkCard});
+  const _GreetingActionCardData({required this.mode, required this.icon, required this.title, required this.isDarkCard});
 
   final ScannerMode mode;
   final IconData icon;
   final String title;
-  final String subtitle;
   final bool isDarkCard;
 }
 
@@ -647,7 +621,7 @@ class _IntelligenceStamp extends StatelessWidget {
       decoration: BoxDecoration(color: colorScheme.textPrimary, borderRadius: BorderRadius.circular(50)),
       child: Text(
         AppStrings.appName,
-        style: context.captionMicro.copyWith(color: colorScheme.cardBackground, letterSpacing: 0.5, fontWeight: FontWeight.w900),
+        style: context.captionMicro.copyWith(color: colorScheme.cardBackground, fontWeight: AppTextWeight.semibold.fontWeight),
       ),
     );
   }

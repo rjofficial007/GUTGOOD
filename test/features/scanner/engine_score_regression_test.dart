@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,24 +38,20 @@ class MockAnalyticsService extends Mock implements AnalyticsService {}
 class MockStreakService extends Mock implements StreakService {}
 
 /// Builds a repository wired entirely to mocks.
-ScannerRepositoryImpl buildRepository({
-  required MockAiService ai,
-  required MockAiClassifierService classifier,
-  required MockProcessChatTagUseCase tagUseCase,
-  required MockAnalyticsService analytics,
-}) => ScannerRepositoryImpl(
-  offService: MockOffService(),
-  aiService: ai,
-  aiClassifierService: classifier,
-  chatFirestoreService: MockChatFirestoreService(),
-  historyFirestoreService: MockHistoryFirestoreService(),
-  notificationService: MockNotificationService(),
-  appStateService: MockAppStateService(),
-  analyticsService: analytics,
-  streakService: MockStreakService(),
-  processChatTagUseCase: tagUseCase,
-  eventPersister: DomainEventPersister(historyFirestoreService: MockHistoryFirestoreService()),
-);
+ScannerRepositoryImpl buildRepository({required MockAiService ai, required MockAiClassifierService classifier, required ProcessChatTagUseCase tagUseCase, required MockAnalyticsService analytics}) =>
+    ScannerRepositoryImpl(
+      offService: MockOffService(),
+      aiService: ai,
+      aiClassifierService: classifier,
+      chatFirestoreService: MockChatFirestoreService(),
+      historyFirestoreService: MockHistoryFirestoreService(),
+      notificationService: MockNotificationService(),
+      appStateService: MockAppStateService(),
+      analyticsService: analytics,
+      streakService: MockStreakService(),
+      processChatTagUseCase: tagUseCase,
+      eventPersister: DomainEventPersister(historyFirestoreService: MockHistoryFirestoreService()),
+    );
 
 ScanResult bareScan({int score = 50}) =>
     ScanResult(productName: 'Grilled chicken salad', brand: '', score: score, impactType: ImpactType.neutral, impact: 'A balanced plate', createdAt: DateTime(2026, 1, 1));
@@ -121,6 +118,61 @@ void main() {
       final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', goals: const [], sensitivities: const [], lifestyle: const [], cyclePhase: 'none');
       return result.scan;
     }
+
+    test('food photo analysis uses one AI generation and keeps its structured result', () async {
+      final repo = buildRepository(ai: mockAiService, classifier: mockClassifier, tagUseCase: ProcessChatTagUseCase(), analytics: mockAnalytics);
+      when(
+        () => mockClassifier.classifyImage(
+          imageBytes: any(named: 'imageBytes'),
+          userText: any(named: 'userText'),
+          modeHint: any(named: 'modeHint'),
+        ),
+      ).thenAnswer((_) async => const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 0.8));
+      var calls = 0;
+      final systemInstructions = <String>[];
+      when(
+        () => mockAiService.generateContent(
+          prompt: any(named: 'prompt'),
+          systemInstruction: any(named: 'systemInstruction'),
+          imageBytes: any(named: 'imageBytes'),
+          usageType: any(named: 'usageType'),
+          mode: any(named: 'mode'),
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).thenAnswer((invocation) async {
+        calls++;
+        systemInstructions.add(invocation.namedArguments[#systemInstruction] as String);
+        return '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'verdict': 'food',
+          'scan': {
+            'productName': 'Meatball Rice Bowl',
+            'score': 85,
+            'nutritionBasis': 'pictured_portion',
+            'confidenceByField': {'identification': 0.9, 'components': 0.8, 'portion': 0.7, 'nutrition': 0.6},
+            'ingredients': [
+              {'name': 'Rice', 'confidence': 0.8},
+            ],
+            'nutrients': {'calories': 650, 'proteins': 30, 'fat': 20, 'carbs': 85},
+          },
+          'insight': {
+            'summary': 'A meatball rice bowl.',
+            'positives': [
+              {'title': 'Vegetable toppings', 'detail': 'Visible vegetables add variety.'},
+            ],
+            'concerns': [],
+            'nutritionInsights': [],
+          },
+        })}[/GUTGOOD_DATA]';
+      });
+      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', goals: [], sensitivities: [], lifestyle: [], cyclePhase: 'none');
+      expect(calls, 1);
+      expect(systemInstructions.single, contains('ONE-PASS COMPLETENESS'));
+      expect(result.scan!.productName, 'Meatball Rice Bowl');
+      expect(result.scan!.nutrients!.calories, 650);
+      expect(result.scan!.rawData!['insight'], isNotEmpty);
+      expect(ProcessChatTagUseCase.photoDetailIssues(result), isEmpty);
+    });
 
     test('a photo scan with no measurable nutrients keeps the model score instead of 50', () async {
       final scan = await runVision(bareScan(score: 82));

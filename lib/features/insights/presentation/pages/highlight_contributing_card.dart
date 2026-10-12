@@ -55,15 +55,26 @@ class _ContributingCard extends StatelessWidget {
           Gap.h5,
           Text(
             title,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
+            softWrap: true,
           ),
           Text(
             subtitle,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, color: theme.textSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
+            softWrap: true,
           ),
           Gap.h3,
           Container(
@@ -77,9 +88,15 @@ class _ContributingCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     badgeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF4ADE80) : badgeTextColor),
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: isDark ? const Color(0xFF4ADE80) : badgeTextColor,
+                        ),
                   ),
                 ),
               ],

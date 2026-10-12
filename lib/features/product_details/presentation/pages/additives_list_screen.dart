@@ -7,6 +7,7 @@ import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/navigation/route_arguments.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
@@ -59,7 +60,14 @@ class AdditivesListScreen extends StatelessWidget {
                         child: Center(
                           child: Text(
                             AppStrings.noAdditivesFound,
-                            style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 13, fontWeight: FontWeight.w400),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.footnote,
+                                  display: false,
+                                  weight: AppTextWeight.regular,
+                                )
+                                .copyWith(
+                                  color: scheme.textSecondary,
+                                ),
                           ),
                         ),
                       )
@@ -105,13 +113,29 @@ class _ListHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -1.0, height: 1.1),
+                style: AppTextStyles.resolve(
+                      AppTextRole.title2,
+                      display: true,
+                      weight: AppTextWeight.bold,
+                      height: 1.1,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: scheme.textPrimary,
+                    ),
               ),
               if (subtitle.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   subtitle,
-                  style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                      )
+                      .copyWith(
+                        color: scheme.textSecondary,
+                      ),
                 ),
               ],
             ],
@@ -126,12 +150,29 @@ class _ListHeader extends StatelessWidget {
             children: [
               Text(
                 '$count',
-                style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+                style: AppTextStyles.resolve(
+                      AppTextRole.title2,
+                      display: true,
+                      weight: AppTextWeight.bold,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: scheme.textPrimary,
+                    ),
               ),
               Text(
                 'TOTAL\nADDITIVES',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 8, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: 1.0),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                      height: 1.1,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: scheme.textSecondary,
+                    ),
               ),
             ],
           ),
@@ -176,27 +217,51 @@ class _AdditiveCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          height: 1.3,
+                        )
+                        .copyWith(
+                          color: scheme.textPrimary,
+                        ),
                   ),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       _ListRiskBadge(label: concern.concernLabel, color: palette.tagForeground, background: palette.tagBackground),
                       if (concern.category.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: Text(
-                            concern.category,
-                            style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w500),
-                          ),
+                        Text(
+                          concern.category,
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.medium,
+                              )
+                              .copyWith(
+                                color: scheme.textSecondary,
+                              ),
                         ),
                     ],
                   ),
                   Gap.h6,
                   Text(
                     description,
-                    style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, height: 1.3, fontWeight: FontWeight.w400),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                          height: 1.4,
+                        )
+                        .copyWith(
+                          color: scheme.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -220,18 +285,26 @@ class _ListRiskBadge extends StatelessWidget {
   final Color background;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 4,
     children: [
       Container(
         width: 6,
         height: 6,
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
-      const SizedBox(width: 4),
       Text(
-        label.toUpperCase(),
-        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10, fontWeight: FontWeight.w800, color: color),
+        label,
+        softWrap: true,
+        style: AppTextStyles.resolve(
+              AppTextRole.caption,
+              display: false,
+              weight: AppTextWeight.semibold,
+            )
+            .copyWith(
+              color: color,
+            ),
       ),
     ],
   );
@@ -259,12 +332,28 @@ class _WhyItMattersCard extends StatelessWidget {
           Gap.h12,
           Text(
             AppStrings.whyDoesThisMatter,
-            style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+            style: AppTextStyles.resolve(
+                  AppTextRole.callout,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: scheme.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             AppStrings.whyAdditivesMatterBody,
-            style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 13, height: 1.35, fontWeight: FontWeight.w400),
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnote,
+                  display: false,
+                  weight: AppTextWeight.regular,
+                  height: 1.35,
+                )
+                .copyWith(
+                  color: scheme.textSecondary,
+                ),
           ),
         ],
       ),

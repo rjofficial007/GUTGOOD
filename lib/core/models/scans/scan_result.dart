@@ -54,6 +54,7 @@ class ScanResult extends Equatable {
     this.isSaved = false,
     this.scanId,
     this.scanConfidence,
+    this.confidenceByField = const {},
     this.scanVerdict,
     this.consumed,
     this.chatMessageId,
@@ -187,6 +188,7 @@ class ScanResult extends Equatable {
       // 🚀 Robust ID Parsing: Supports both 'scanId' and legacy 'id' keys
       scanId: (map['scanId'] ?? map['id'])?.toString(),
       scanConfidence: _parseScanConfidence(map['scanConfidence']),
+      confidenceByField: _parseConfidenceByField(map['confidenceByField']),
       scanVerdict: map['scanVerdict']?.toString(),
       consumed: map['consumed'] is bool ? map['consumed'] as bool : null,
       chatMessageId: map['chatMessageId']?.toString(),
@@ -334,6 +336,10 @@ class ScanResult extends Equatable {
   /// response. Kept on the scan as well as its meal projection.
   final double? scanConfidence;
 
+  /// Model-reported confidence for independent food-photo extraction fields.
+  /// These are estimates, not statistically calibrated probabilities.
+  final Map<String, double?> confidenceByField;
+
   /// AI verdict attached to this scan, when reported by the structured
   /// response. Kept on the scan as well as its meal projection.
   final String? scanVerdict;
@@ -353,7 +359,9 @@ class ScanResult extends Equatable {
   final String? nutritionBasis;
 
   String get nutritionBasisLabel => switch (nutritionBasis) {
-    'per_serving' => 'Per ${servingSize ?? 'serving'}',
+    'per_serving' => nutritionEstimated
+        ? 'Estimated per ${servingSize?.replaceFirst('Estimated typical serving: ', '') ?? 'assumed serving'}'
+        : 'Per ${servingSize ?? 'serving'}',
     'per_100g' => 'Per 100 g',
     'per_100ml' => 'Per 100 ml',
     'pictured_portion' => 'Estimated for pictured portion',
@@ -392,6 +400,19 @@ class ScanResult extends Equatable {
     return parsed;
   }
 
+  static Map<String, double?> _parseConfidenceByField(Object? raw) {
+    if (raw is! Map) return const {};
+    const keys = {'identification', 'components', 'portion', 'nutrition'};
+    final result = <String, double?>{};
+    for (final key in keys) {
+      if (!raw.containsKey(key)) continue;
+      final value = raw[key];
+      final score = value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
+      result[key] = score != null && score.isFinite && score >= 0 && score <= 1 ? score : null;
+    }
+    return result;
+  }
+
   static String _extractProductName(Map<String, dynamic> map) {
     final direct = map['productName']?.toString() ?? map['name']?.toString() ?? map['title']?.toString();
     if (direct != null && direct.trim().isNotEmpty) {
@@ -422,7 +443,7 @@ class ScanResult extends Equatable {
       final summary = mealBlock['summary']?.toString();
       if (summary != null && summary.trim().isNotEmpty) {
         final s = summary.trim();
-        return s.length > 40 ? '${s.substring(0, 40)}...' : s;
+        return s;
       }
       final mealType = mealBlock['mealType']?.toString();
       if (mealType != null && mealType.trim().isNotEmpty) {
@@ -535,6 +556,7 @@ class ScanResult extends Equatable {
     bool? isSaved,
     String? scanId,
     double? scanConfidence,
+    Map<String, double?>? confidenceByField,
     String? scanVerdict,
     bool? consumed,
     bool clearConsumed = false,
@@ -589,6 +611,7 @@ class ScanResult extends Equatable {
     isSaved: isSaved ?? this.isSaved,
     scanId: scanId ?? this.scanId,
     scanConfidence: scanConfidence ?? this.scanConfidence,
+    confidenceByField: confidenceByField ?? this.confidenceByField,
     scanVerdict: scanVerdict ?? this.scanVerdict,
     consumed: clearConsumed ? null : (consumed ?? this.consumed),
     chatMessageId: chatMessageId ?? this.chatMessageId,
@@ -636,6 +659,7 @@ class ScanResult extends Equatable {
     'isSaved': isSaved,
     'scanId': scanId,
     if (scanConfidence != null) 'scanConfidence': scanConfidence,
+    if (confidenceByField.isNotEmpty) 'confidenceByField': confidenceByField,
     if (scanVerdict != null) 'scanVerdict': scanVerdict,
     if (consumed != null) 'consumed': consumed,
     'chatMessageId': chatMessageId,
@@ -700,6 +724,7 @@ class ScanResult extends Equatable {
     isSaved,
     scanId,
     scanConfidence,
+    confidenceByField,
     scanVerdict,
     consumed,
     foodTags,

@@ -5,6 +5,8 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
@@ -55,12 +57,23 @@ class _AnimatedChatItemState extends State<AnimatedChatItem> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: _visible ? 1.0 : 0.0,
-    duration: const Duration(milliseconds: 280),
-    curve: Curves.easeOutCubic,
-    child: AnimatedSlide(offset: _visible ? Offset.zero : const Offset(0, 0.02), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic, child: widget.child),
-  );
+  Widget build(BuildContext context) {
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+    final visible = _visible || reduceMotion;
+    final duration = reduceMotion ? Duration.zero : const Duration(milliseconds: 280);
+
+    return AnimatedOpacity(
+      opacity: visible ? 1.0 : 0.0,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: AnimatedSlide(
+        offset: visible ? Offset.zero : const Offset(0, 0.02),
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class ChatShimmerLoading extends StatelessWidget {
@@ -124,7 +137,7 @@ class DateHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: colorScheme.borderSubtle),
             ),
-            child: Text(label.toUpperCase(), style: context.captionTiny.copyWith(color: colorScheme.textMuted)),
+            child: Text(label, style: context.caption.copyWith(fontSize: 12, color: colorScheme.textMuted)),
           ),
           Expanded(child: Divider(color: colorScheme.border.withAlpha(77))),
         ],
@@ -140,61 +153,90 @@ class AttachmentPreview extends StatelessWidget {
   final String heroTag;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Container(
-      height: 68,
-      margin: const EdgeInsets.only(bottom: 6),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          GestureDetector(
-            onTap: () {
-              Navigator.of(context).push(
-                PageRouteBuilder(
-                  opaque: false,
-                  barrierColor: AppPalette.black.withAlpha(26),
-                  pageBuilder: (context, _, _) => ImagePreviewDialog(localImages: [bytes], initialIndex: 0, heroTag: heroTag),
-                  transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(opacity: animation, child: child),
-                ),
-              );
-            },
-            child: Hero(
-              tag: heroTag,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(bytes, width: 60, height: 60, fit: BoxFit.cover, gaplessPlayback: true),
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final colors = context.appColorScheme;
+
+    void openImagePreview() {
+      final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+      Navigator.of(context).push(
+        PageRouteBuilder(
+          opaque: false,
+          barrierColor: AppPalette.black.withAlpha(26),
+          transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+          reverseTransitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+          pageBuilder: (context, _, _) => ImagePreviewDialog(localImages: [bytes], initialIndex: 0, heroTag: heroTag),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) => reduceMotion ? child : FadeTransition(opacity: animation, child: child),
+        ),
+      );
+    }
+
+    final imagePreview = Semantics(
+      button: true,
+      label: AppStrings.openImagePreview,
+      onTap: openImagePreview,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: openImagePreview,
+        child: Hero(
+          tag: heroTag,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, width: 60, height: 60, fit: BoxFit.cover, gaplessPlayback: true),
           ),
-          Positioned(
-            top: -6,
-            right: -6,
-            child: Semantics(
-              label: AppStrings.removeAttachment,
-              button: true,
-              child: GestureDetector(
-                onTap: () {
-                  HapticHelper.light();
-                  onRemove();
-                },
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: context.appColorScheme.textPrimary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: context.appColorScheme.cardBackground, width: 1.5),
-                  ),
-                  child: Icon(AppIcons.x, size: 12, color: context.appColorScheme.cardBackground),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+    final removeVisual = Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: colors.textPrimary,
+        shape: BoxShape.circle,
+        border: Border.all(color: colors.cardBackground, width: 1.5),
+      ),
+      child: Icon(AppIcons.x, size: 12, color: colors.cardBackground),
+    );
+    void removeAttachment() {
+      HapticHelper.light();
+      onRemove();
+    }
+
+    final removeAction = Semantics(
+      label: AppStrings.removeAttachment,
+      button: true,
+      onTap: removeAttachment,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: removeAttachment,
+        child: SizedBox.square(
+          dimension: isCupertino ? 44 : 22,
+          child: Center(child: removeVisual),
+        ),
+      ),
+    );
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        height: 68,
+        margin: const EdgeInsets.only(bottom: 6),
+        child: isCupertino
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [imagePreview, const SizedBox(width: 2), removeAction],
+              )
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  imagePreview,
+                  Positioned(top: -6, right: -6, child: removeAction),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 class ChatSuggestionChip extends StatelessWidget {
@@ -205,18 +247,27 @@ class ChatSuggestionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
-    return GestureDetector(
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    return Semantics(
+      button: true,
+      label: label,
       onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.only(right: AppSizes.p10),
-        padding: EdgeInsets.symmetric(horizontal: AppSizes.p18, vertical: AppSizes.p8),
-        decoration: BoxDecoration(
-          color: colorScheme.elevatedSurface,
-          borderRadius: BorderRadius.circular(AppSizes.r20),
-          border: Border.all(color: colorScheme.border.withAlpha(102)),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
+          margin: EdgeInsets.only(right: AppSizes.p10),
+          padding: EdgeInsets.symmetric(horizontal: AppSizes.p18, vertical: AppSizes.p8),
+          decoration: BoxDecoration(
+            color: colorScheme.elevatedSurface,
+            borderRadius: BorderRadius.circular(AppSizes.r20),
+            border: Border.all(color: colorScheme.border.withAlpha(102)),
+          ),
+          alignment: Alignment.center,
+          child: Text(label, style: context.label.copyWith(color: colorScheme.textPrimary.withAlpha(204))),
         ),
-        alignment: Alignment.center,
-        child: Text(label, style: context.label.copyWith(color: colorScheme.textPrimary.withAlpha(204))),
       ),
     );
   }
@@ -237,6 +288,8 @@ class ComposerIconButton extends StatelessWidget {
       label: label,
       button: true,
       enabled: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
       child: Tooltip(
         message: label,
         child: GestureDetector(
@@ -274,20 +327,9 @@ class SendStopButton extends StatelessWidget {
       final hasContent = controller.text.trim().isNotEmpty || composerNotifier.pendingAttachments.isNotEmpty;
       final colorScheme = context.appColorScheme;
 
-      if (composerNotifier.isStreaming) {
-        return ComposerActionCircle(
-          label: AppStrings.stopGenerating,
-          onTap: () {
-            HapticHelper.light();
-            composerNotifier.stopGeneration();
-          },
-          icon: Icon(AppIcons.square, color: colorScheme.cardBackground, size: 14, fill: 1.0),
-        );
-      }
-
       if (composerNotifier.isLoading) {
         return ComposerActionCircle(
-          label: 'Loading',
+          label: AppStrings.thinking,
           child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: colorScheme.cardBackground, strokeWidth: 2)),
         );
       }
@@ -315,16 +357,19 @@ class ComposerActionCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
+    final isEnabled = enabled && onTap != null;
     return Semantics(
       label: label,
       button: true,
-      enabled: enabled,
+      enabled: isEnabled,
+      onTap: isEnabled ? onTap : null,
+      excludeSemantics: true,
       child: Tooltip(
         message: label,
         child: GestureDetector(
-          onTap: onTap,
+          onTap: isEnabled ? onTap : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
             width: 44,
             height: 44,
             decoration: BoxDecoration(color: colorScheme.textPrimary, shape: borderRadius != null ? BoxShape.rectangle : BoxShape.circle, borderRadius: borderRadius),

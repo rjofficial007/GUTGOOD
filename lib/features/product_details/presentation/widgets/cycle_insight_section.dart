@@ -20,13 +20,30 @@ class CycleInsightSection extends StatelessWidget {
           BentoCardHeader(title: AppStrings.cycleInsightLabel, icon: AppIcons.sparkles, textColor: palette.tagForeground, iconColor: palette.tagForeground),
           Gap.h12,
           Text(
-            insight.phase.toUpperCase(),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w900, letterSpacing: -0.4, color: t.textPrimary),
+            insight.phase,
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.callout,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: t.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             insight.description,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w500, height: 1.5, color: t.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.subheadline,
+                  display: false,
+                  weight: AppTextWeight.medium,
+                  height: 1.5,
+                )
+                .copyWith(
+                  color: t.textSecondary,
+                ),
           ),
           if (insight.tags != null && insight.tags!.isNotEmpty) ...[
             Gap.h12,
@@ -38,14 +55,23 @@ class CycleInsightSection extends StatelessWidget {
                     (tag) => Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(color: palette.tagBackground, borderRadius: BorderRadius.circular(100)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6.w,
                         children: [
-                          Icon(_getIcon(tag.icon), size: 10.sp, color: palette.tagForeground),
-                          Gap.w6,
+                          Icon(_getIcon(tag.icon), size: 12.sp, color: palette.tagForeground),
                           Text(
-                            tag.text.toUpperCase(),
-                            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w800, letterSpacing: 1.0, color: palette.tagForeground),
+                            tag.text,
+                            softWrap: true,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                  height: 1.2,
+                                )
+                                .copyWith(
+                                  color: palette.tagForeground,
+                                ),
                           ),
                         ],
                       ),

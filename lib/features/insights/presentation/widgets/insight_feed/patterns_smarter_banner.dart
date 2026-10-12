@@ -38,12 +38,26 @@ class _InsightsLearningBannerCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: foreground),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: foreground,
+                        ),
                   ),
                   Gap.h2,
                   Text(
                     description,
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: foreground, height: 1.25),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          height: 1.25,
+                        )
+                        .copyWith(
+                          color: foreground,
+                        ),
                   ),
                 ],
               ),

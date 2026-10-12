@@ -18,9 +18,13 @@ class AlignedDayLabelsRow extends StatelessWidget {
       final chartW = totalW - (chartPadding * 2);
       const count = 7;
       const labelBoxW = 20.0;
+      final labelFontSize = AppTextRole.caption.fontSize;
+      final scaledLineHeight =
+          MediaQuery.textScalerOf(context).scale(labelFontSize) * 1.2;
+      final labelRowHeight = scaledLineHeight > 16 ? scaledLineHeight : 16.0;
 
       return SizedBox(
-        height: 16,
+        height: labelRowHeight,
         width: totalW,
         child: Stack(
           clipBehavior: Clip.none,
@@ -33,12 +37,14 @@ class AlignedDayLabelsRow extends StatelessWidget {
                 child: Text(
                   labels[i],
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 9.5.sp,
-                    fontWeight: i == todayIndex ? FontWeight.w900 : FontWeight.w700,
-                    color: i == todayIndex ? context.insightColor(const Color(0xFF0F172A)) : context.insightColor(const Color(0xFF64748B)),
-                  ),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: i == todayIndex ? AppTextWeight.bold : AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: i == todayIndex ? context.insightColor(const Color(0xFF0F172A)) : context.insightColor(const Color(0xFF64748B)),
+                      ),
                 ),
               ),
           ],

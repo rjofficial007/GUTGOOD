@@ -232,12 +232,23 @@ class _InsightBentoHistoryState extends State<InsightBentoHistory> {
         padding: EdgeInsets.fromLTRB(18.w, 2.w, 18.w, 8.w),
         child: Row(
           children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            Semantics(
+              button: true,
+              label: _searching ? AppStrings.close : AppStrings.bentoSearchInsights,
               onTap: _toggleSearch,
-              child: Padding(
-                padding: EdgeInsets.only(right: 12.w),
-                child: Icon(_searching ? AppIcons.x : AppIcons.search, size: 16.w, color: context.bentoTheme.textTertiary),
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleSearch,
+                child: AppVisualStyle.useCupertinoLook
+                    ? SizedBox.square(
+                        dimension: 44,
+                        child: Center(child: Icon(_searching ? AppIcons.x : AppIcons.search, size: 16.w, color: context.bentoTheme.textTertiary)),
+                      )
+                    : Padding(
+                        padding: EdgeInsets.only(right: 12.w),
+                        child: Icon(_searching ? AppIcons.x : AppIcons.search, size: 16.w, color: context.bentoTheme.textTertiary),
+                      ),
               ),
             ),
             Expanded(
@@ -269,33 +280,109 @@ class _InsightBentoHistoryState extends State<InsightBentoHistory> {
       if (_searching)
         Padding(
           padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 10.w),
-          child: TextField(
-            controller: _searchController,
-            autofocus: true,
-            onChanged: (v) => setState(() => _query = v),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, color: context.bentoTheme.textPrimary),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: AppStrings.bentoSearchInsights,
-              hintStyle: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, color: context.bentoTheme.textQuaternary),
-              prefixIcon: Icon(AppIcons.search, size: 16.w, color: context.bentoTheme.textTertiary),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.w),
-              filled: true,
-              fillColor: context.bentoTheme.tileBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.w),
-                borderSide: BorderSide(color: context.bentoTheme.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.w),
-                borderSide: BorderSide(color: context.bentoTheme.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.w),
-                borderSide: BorderSide(color: context.bentoTheme.textPrimary, width: 1.5),
-              ),
-            ),
-          ),
+          child: Theme.of(context).platform == TargetPlatform.iOS
+              ? cupertino.CupertinoTextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnoteComfortable,
+                        display: false,
+                      )
+                      .copyWith(
+                        color: context.bentoTheme.textPrimary,
+                      ),
+                  placeholder: AppStrings.bentoSearchInsights,
+                  placeholderStyle: AppTextStyles.resolve(
+                        AppTextRole.footnoteComfortable,
+                        display: false,
+                      )
+                      .copyWith(
+                        color: context.bentoTheme.textQuaternary,
+                      ),
+                  prefix: Padding(
+                    padding: EdgeInsetsDirectional.only(start: 12.w, end: 8.w),
+                    child: Icon(
+                      AppIcons.search,
+                      size: 16.w,
+                      color: context.bentoTheme.textTertiary,
+                    ),
+                  ),
+                  clearButtonMode: cupertino.OverlayVisibilityMode.editing,
+                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.w),
+                  cursorColor: context.bentoTheme.textPrimary,
+                  decoration: BoxDecoration(
+                    color: context.bentoTheme.tileBackground,
+                    borderRadius: BorderRadius.circular(12.w),
+                    border: Border.all(color: context.bentoTheme.border),
+                  ),
+                )
+              : TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnoteComfortable,
+                        display: false,
+                      )
+                      .copyWith(
+                        color: context.bentoTheme.textPrimary,
+                      ),
+                  cursorColor: context.bentoTheme.textPrimary,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: AppStrings.bentoSearchInsights,
+                    hintStyle: AppTextStyles.resolve(
+                          AppTextRole.footnoteComfortable,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: context.bentoTheme.textQuaternary,
+                        ),
+                    prefixIcon: Icon(AppIcons.search, size: 16.w, color: context.bentoTheme.textTertiary),
+                    prefixIconConstraints: BoxConstraints(minWidth: 36.w, minHeight: 40.w),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const ValueKey('insight-history-clear-search'),
+                            tooltip: 'Clear search',
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: Icon(
+                              cupertino.CupertinoIcons.clear_thick_circled,
+                              size: 18,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white.withValues(alpha: 0.2)
+                                  : Colors.black.withValues(alpha: 0.2),
+                            ),
+                          ),
+                    suffixIconConstraints: _query.isEmpty
+                        ? null
+                        : const BoxConstraints(minWidth: 0, minHeight: 0),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.w),
+                    filled: true,
+                    fillColor: context.bentoTheme.tileBackground,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.w),
+                      borderSide: BorderSide(color: context.bentoTheme.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.w),
+                      borderSide: BorderSide(color: context.bentoTheme.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.w),
+                      borderSide: BorderSide(color: context.bentoTheme.border),
+                    ),
+                  ),
+                ),
         ),
     ],
   );
@@ -351,18 +438,37 @@ class _InsightBentoHistoryState extends State<InsightBentoHistory> {
     ),
     child: Column(
       children: [
-        const Text('🔎', style: TextStyle(fontSize: 28, height: 1, fontFamily: InsightBentoTheme.fontFamily)),
+        Text('🔎', style: AppTextStyles.resolve(
+              AppTextRole.title1,
+              display: true,
+              height: 1,
+            )),
         Gap.h12,
         Text(
           AppStrings.bentoNoMatches,
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 14.5.sp, fontWeight: FontWeight.w600, color: context.bentoTheme.textPrimary, height: 1.2),
+          style: AppTextStyles.resolve(
+                AppTextRole.compactSubheadline,
+                display: false,
+                weight: AppTextWeight.semibold,
+                height: 1.2,
+              )
+              .copyWith(
+                color: context.bentoTheme.textPrimary,
+              ),
         ),
         Gap.h6,
         Text(
           AppStrings.bentoNoMatchesDesc,
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, color: context.bentoTheme.textTertiary, height: 1.45),
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                height: 1.45,
+              )
+              .copyWith(
+                color: context.bentoTheme.textTertiary,
+              ),
         ),
         Gap.h16,
         BentoCta(label: AppStrings.bentoClearFilters, onTap: _clearFilters),
@@ -436,15 +542,30 @@ class _MonthHeader extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: t.textTertiary, height: 1.2),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: t.textTertiary,
+                  ),
             ),
           ),
           Gap.w8,
           Text(
             AppStrings.bentoEntries(count),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.sp, color: t.textQuaternary, height: 1.2),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: t.textQuaternary,
+                ),
           ),
           Gap.w10,
           Expanded(child: Container(height: 1, color: t.border)),
@@ -462,22 +583,45 @@ class _SortChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final visual = Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.w),
+      decoration: BoxDecoration(
+        color: selected ? t.textPrimary : t.tileBackground,
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: selected ? t.textPrimary : t.border),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.resolve(
+              AppTextRole.caption,
+              display: false,
+              weight: AppTextWeight.semibold,
+              height: 1.2,
+            )
+            .copyWith(
+              color: selected ? t.cardBackground : t.textTertiary,
+            ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: label,
+      selected: selected,
       onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.w),
-        decoration: BoxDecoration(
-          color: selected ? t.textPrimary : t.tileBackground,
-          borderRadius: BorderRadius.circular(100),
-          border: Border.all(color: selected ? t.textPrimary : t.border),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w600, color: selected ? t.cardBackground : t.textTertiary, height: 1.2),
-        ),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: isCupertino
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                child: Center(child: visual),
+              )
+            : visual,
       ),
     );
   }

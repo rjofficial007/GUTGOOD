@@ -4,7 +4,7 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
-import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
 
@@ -221,41 +221,78 @@ class PatternCard extends StatelessWidget {
                               children: [
                                 Container(width: 20.w, height: 1.5.w, color: Colors.white.withValues(alpha: 0.82)),
                                 Gap.w8,
-                                Text(
-                                  '${style.label.toUpperCase()} PATTERN',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.9), letterSpacing: 1.1),
+                                Expanded(
+                                  child: Text(
+                                    '${style.label} pattern',
+                                    softWrap: true,
+                                    style: AppTextStyles.resolve(
+                                          AppTextRole.caption,
+                                          display: false,
+                                          weight: AppTextWeight.semibold,
+                                          height: 1.25,
+                                        )
+                                        .copyWith(
+                                          color: Colors.white.withValues(alpha: 0.9),
+                                        ),
+                                  ),
                                 ),
                               ],
                             ),
                             Gap.h12,
                             Text(
                               trigger,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 18.sp, fontWeight: FontWeight.w800, color: Colors.white, height: 1.12, letterSpacing: -0.35),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.body18,
+                                    display: false,
+                                    weight: AppTextWeight.bold,
+                                    height: 1.12,
+                                    letterSpacing: 0,
+                                  )
+                                  .copyWith(
+                                    color: Colors.white,
+                                  ),
                             ),
                             Gap.h4,
                             Text(
                               'Followed by $reaction',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.86)),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                  ),
                             ),
                             if (description.isNotEmpty) ...[
                               Gap.h6,
                               Text(
                                 description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w400, color: Colors.white.withValues(alpha: 0.78), height: 1.25),
+                                softWrap: true,
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      weight: AppTextWeight.regular,
+                                      height: 1.25,
+                                    )
+                                    .copyWith(
+                                      color: Colors.white.withValues(alpha: 0.78),
+                                    ),
                               ),
                             ],
                             Gap.h10,
                             Text(
                               metaText,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.86)),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                  ),
                             ),
                             Gap.h12,
                             if (interactive) Row(
@@ -273,19 +310,42 @@ class PatternCard extends StatelessWidget {
                                   child: Icon(style.icon, size: 18.w, color: style.highlightForeground),
                                 ),
                                 Gap.w8,
-                                Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 15.w, vertical: 9.w),
-                                  decoration: BoxDecoration(color: style.highlightColor, borderRadius: BorderRadius.circular(100.w)),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'Explore pattern',
-                                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: style.highlightForeground),
-                                      ),
-                                      Gap.w6,
-                                      Icon(Icons.arrow_forward_rounded, size: 13.w, color: style.highlightForeground),
-                                    ],
+                                Flexible(
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 15.w,
+                                      vertical: 9.w,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: style.highlightColor,
+                                      borderRadius: BorderRadius.circular(100.w),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'Explore pattern',
+                                            softWrap: true,
+                                            style: AppTextStyles.resolve(
+                                                  AppTextRole.caption,
+                                                  display: false,
+                                                  weight: AppTextWeight.semibold,
+                                                  height: 1.2,
+                                                )
+                                                .copyWith(
+                                                  color: style.highlightForeground,
+                                                ),
+                                          ),
+                                        ),
+                                        Gap.w6,
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 13.w,
+                                          color: style.highlightForeground,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],

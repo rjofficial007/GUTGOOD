@@ -8,6 +8,7 @@ import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 
 class SwapItContainer extends StatefulWidget {
@@ -30,7 +31,7 @@ class _SwapItContainerState extends State<SwapItContainer> {
     if (widget.swaps.length > oldWidget.swaps.length) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_swapsScroll.hasClients) {
-          _swapsScroll.animateTo(_swapsScroll.position.maxScrollExtent, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+          _swapsScroll.animateTo(_swapsScroll.position.maxScrollExtent, duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 350)), curve: Curves.easeOutCubic);
         }
       });
     }
@@ -76,8 +77,8 @@ class _SwapItContainerState extends State<SwapItContainer> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppStrings.swapItFeelBetter.toUpperCase(), style: context.eyebrow.copyWith(color: colorScheme.textPrimary)),
-                      Text(AppStrings.easySwapsDesc, style: context.label.copyWith(color: colorScheme.textMuted)),
+                      Text(AppStrings.swapItFeelBetter, style: context.title.copyWith(color: colorScheme.textPrimary)),
+                      Text(AppStrings.easySwapsDesc, softWrap: true, style: context.label.copyWith(color: colorScheme.textMuted)),
                     ],
                   ),
                 ),
@@ -94,24 +95,39 @@ class _SwapItContainerState extends State<SwapItContainer> {
           // Swaps Scroll
           Padding(
             padding: isEmbedded ? EdgeInsets.symmetric(vertical: AppSizes.p8) : EdgeInsets.all(AppSizes.p20),
-            child: SingleChildScrollView(
-              controller: _swapsScroll,
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              child: Row(
-                children: swaps.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final swap = entry.value;
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final featureSingleSwap = isEmbedded && swaps.length == 1;
+                return SingleChildScrollView(
+                  controller: _swapsScroll,
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    children: swaps.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final swap = entry.value;
 
-                  return Padding(
-                    padding: EdgeInsets.only(right: idx == swaps.length - 1 ? 0 : AppSizes.p12),
-                    child: InkWell(
-                      onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
-                      child: SwapCard(title: swap.title, subtitle: swap.subtitle, imageKeyword: swap.imageKeyword, imageUrl: swap.imageUrl, tag: swap.tag, badge: swap.badge, width: 140),
-                    ),
-                  );
-                }).toList(),
-              ),
+                      return Padding(
+                        padding: EdgeInsets.only(right: idx == swaps.length - 1 ? 0 : AppSizes.p12),
+                        child: InkWell(
+                          onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
+                          child: SwapCard(
+                            title: swap.title,
+                            subtitle: swap.subtitle,
+                            imageKeyword: swap.imageKeyword,
+                            imageUrl: swap.imageUrl,
+                            tag: swap.tag,
+                            badge: swap.badge,
+                            width: featureSingleSwap ? constraints.maxWidth : (isEmbedded ? 200 : 140),
+                            imageHeight: featureSingleSwap ? 148 : (isEmbedded ? 120 : null),
+                            cardHeight: 230,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                );
+              },
             ),
           ),
 

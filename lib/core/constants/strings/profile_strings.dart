@@ -1,7 +1,7 @@
 class ProfileStrings {
   const ProfileStrings._();
 
-  static const String profile = 'PROFILE';
+  static const String profile = 'Profile';
   static const String sectionYourProfile = 'Your Profile';
   static const String sectionPersonalization = 'Personalization';
   static const String sectionAccountSupport = 'Account & Support';
@@ -18,7 +18,7 @@ class ProfileStrings {
   static const String saveChanges = 'Save Changes';
   static const String account = 'Account';
   static const String support = 'Support';
-  static const String limits = 'LIMITS';
+  static const String limits = 'Limits';
   static const String guestAccount = 'Guest Account';
   static const String freePlan = 'Free Plan';
   static const String editProfile = 'Edit Profile';
@@ -57,7 +57,7 @@ class ProfileStrings {
   static const String dailyCheckInReminder = 'Daily Check-in Reminder';
   static const String dailyCheckInDesc = 'Your daily gut vibe check-in.';
   static const String reminderTime = 'Reminder time';
-  static const String sectionUpdates = 'UPDATES';
+  static const String sectionUpdates = 'Updates';
   static const String insightUpdatesLabel = 'Insight Updates';
   static const String insightUpdatesDesc = 'New pattern-based insights and tips';
   static const String weeklySummaryLabel = 'Weekly Summary';
@@ -104,8 +104,8 @@ class ProfileStrings {
   static const String personalizeInsightsPhase = 'Personalize insights based on your cycle phase';
   static const String streakOnFire = 'You\'re on fire today! 🔥';
   static const String streakKeepAlive = 'Keep the flame alive!';
-  static const String streakUp = 'STREAK UP!';
-  static const String daysInARow = 'DAYS IN A ROW';
+  static const String streakUp = 'Streak up!';
+  static const String daysInARow = 'Days in a row';
   static const String streakQuote = 'Small steps, big changes. Your gut will thank you!';
   static const String testPushNotification = 'Test Push Notification';
   static const String copyFcmToken = 'Copy FCM Token';
@@ -118,10 +118,10 @@ class ProfileStrings {
   static const String generateInsightDebugSubtitle = 'Force a fresh insight from current journal data';
   static const String mockDataGenerated = '30-day mock data generated; Insights refreshed.';
   static const String mockDataGenerationFailed = 'Could not generate mock data. Check your connection and try again.';
-  static const String guestAiActivity = 'GUEST ACTIVITY';
-  static const String dailyAiActivity = 'DAILY ACTIVITY';
+  static const String guestAiActivity = 'Guest activity';
+  static const String dailyAiActivity = 'Daily activity';
   static const String aiChats = 'Chats';
   static const String productScans = 'Product Scans';
   static const String upgradeForUnlimited = 'Upgrade for Unlimited Access';
-  static const String memberSince = 'MEMBER SINCE';
+  static const String memberSince = 'Member since';
 }

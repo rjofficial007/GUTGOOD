@@ -41,9 +41,16 @@ class _InvolvedFoodTile extends StatelessWidget {
           Gap.h4,
           Text(
             foodName,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           Gap.h3,
           Container(
@@ -54,13 +61,24 @@ class _InvolvedFoodTile extends StatelessWidget {
               border: Border.all(color: isDark ? const Color(0xFF22C55E).withValues(alpha: 0.3) : const Color(0xFF15803D).withValues(alpha: 0.2), width: 0.7.w),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.leaf, size: 7.5.w, color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D)),
-                Gap.w2,
-                Text(
-                  'Involved',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D), height: 1.1),
+                Icon(LucideIcons.leaf, size: 12.w, color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D)),
+                Gap.w4,
+                Expanded(
+                  child: Text(
+                    'Involved',
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          height: 1.2,
+                        )
+                        .copyWith(
+                          color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
+                        ),
+                  ),
                 ),
               ],
             ),

@@ -13,11 +13,14 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/presentation/pages/paywall_screen.dart';
 import 'package:gutgood/features/onboarding/presentation/widgets/ai_personalization_onboarding_page.dart';
 import 'package:gutgood/features/onboarding/presentation/widgets/cycle_sync_onboarding_page.dart';
+import 'package:gutgood/features/onboarding/presentation/widgets/onboarding_option_card.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
@@ -81,7 +84,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _next() {
     FocusScope.of(context).unfocus();
     if (_page < _totalPages - 1) {
-      _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      _pageController.nextPage(
+        duration: AccessibilityMotion.duration(
+          context,
+          const Duration(milliseconds: 300),
+        ),
+        curve: Curves.easeOut,
+      );
       unawaited(sl<AnalyticsService>().logEvent(name: 'onboarding_step_complete', parameters: {'step': _page}));
     } else {
       _finish();
@@ -91,7 +100,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _back() {
     FocusScope.of(context).unfocus();
     if (_page > 0) {
-      _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      _pageController.previousPage(
+        duration: AccessibilityMotion.duration(
+          context,
+          const Duration(milliseconds: 300),
+        ),
+        curve: Curves.easeOut,
+      );
       unawaited(sl<AnalyticsService>().logEvent(name: 'onboarding_step_back', parameters: {'from_step': _page}));
     } else {
       context.pop();
@@ -171,7 +186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           OnboardingHeader(
             currentStep: _page,
-            totalSteps: _totalPages - 1,
+            totalSteps: _totalPages,
             onBack: _back,
             onSkip: _page < _totalPages - 1 ? _next : null,
             showSkip: _page < _totalPages - 1, // Show skip for all except AI Personalization
@@ -234,14 +249,20 @@ class _OnboardingNamePage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Gap.h16,
-        Text(AppStrings.whatShouldWeCallYou, style: AppTextStyles.displaySm).animate().fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
+        const Text(AppStrings.whatShouldWeCallYou, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
         Gap.h10,
         Text(
           AppStrings.enterNameContinuePrompt,
           style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
-        ).animate().fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
-        Gap.h32,
-        GutTextField(controller: controller, hintText: AppStrings.enterYourNameHint, autofocus: true, textCapitalization: TextCapitalization.words).animate().fadeIn(delay: 200.ms, duration: 500.ms),
+        ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
+        Gap.h24,
+        GutTextField(controller: controller, hintText: AppStrings.enterYourNameHint, prefixIcon: AppIcons.user, autofocus: true, textCapitalization: TextCapitalization.words).animateRespectingAccessibility(context).fadeIn(delay: 200.ms, duration: 500.ms),
+        Gap.h12,
+        Row(children: [
+          Icon(AppIcons.lock, size: AppSizes.icon14, color: context.appColorScheme.textMuted),
+          Gap.w6,
+          Text('Used to personalize your GutGood experience', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
+        ]),
       ],
     ),
   );
@@ -263,13 +284,41 @@ class _OnboardingSelectionPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Gap.h16,
-        Text(title, style: AppTextStyles.displaySm).animate().fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
+        Text(title, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
         Gap.h10,
-        Text(subtitle, style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary)).animate().fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
-        Gap.h32,
+        Text(subtitle, style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary)).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
+        Gap.h20,
+        Row(children: [
+          Text('SELECT ALL THAT APPLY', style: AppTextStyles.label.copyWith(color: context.appColorScheme.textMuted, letterSpacing: 0.8, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: Text('${selections.length} selected', key: ValueKey(selections.length), style: AppTextStyles.label.copyWith(color: context.appColorScheme.textSecondary)),
+          ),
+        ]),
+        Gap.h12,
         Expanded(
           child: SingleChildScrollView(
-            child: SelectionWrap(options: options, selectedValues: selections, onToggle: onToggle).animate().fadeIn(delay: 200.ms, duration: 500.ms),
+            padding: EdgeInsets.only(bottom: AppSizes.p8),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 540 ? 3 : 2;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: options.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: AppSizes.p10,
+                  mainAxisSpacing: AppSizes.p10,
+                  childAspectRatio: 1.38,
+                ),
+                itemBuilder: (context, index) => OnboardingOptionCard(
+                  option: options[index],
+                  selected: selections.contains(options[index].label),
+                  onTap: () => onToggle(options[index].label),
+                ),
+              ).animateRespectingAccessibility(context).fadeIn(delay: 150.ms, duration: 350.ms);
+            }),
           ),
         ),
       ],
@@ -301,6 +350,6 @@ class _OnboardingFooter extends StatelessWidget {
               color: canContinue ? null : context.appColorScheme.border,
               textColor: canContinue ? null : context.appColorScheme.textMuted,
             ),
-    ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.1, end: 0);
+    ).animateRespectingAccessibility(context).fadeIn(delay: 400.ms).slideY(begin: 0.1, end: 0);
   }
 }

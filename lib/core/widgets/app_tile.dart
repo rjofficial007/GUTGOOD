@@ -3,6 +3,7 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
 class AppTile extends StatelessWidget {
@@ -31,8 +32,8 @@ class AppTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: context.bodySm.copyWith(fontWeight: FontWeight.w600)),
-                if (subtitle != null) Text(subtitle!, style: context.caption),
+                Text(title.capitalizeFirst(), style: context.bodySm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
+                if (subtitle != null) Text(subtitle!.capitalizeFirst(), style: context.caption),
               ],
             ),
           ),

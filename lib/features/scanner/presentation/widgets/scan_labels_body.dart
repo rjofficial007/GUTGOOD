@@ -64,7 +64,7 @@ Widget _tagChip(BuildContext context, String tag, {required Color color, require
   decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppSizes.r100)),
   child: Text(
     tag,
-    style: context.captionBold.copyWith(color: color, fontSize: 12.sp),
+    style: context.captionBold.copyWith(color: color, fontSize: AppTextRole.caption.fontSize),
   ),
 );
 

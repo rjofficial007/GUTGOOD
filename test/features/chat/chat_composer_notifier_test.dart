@@ -218,8 +218,8 @@ void main() {
       final pear = messages.single.swapData!.first.alternative!;
       expect(pear.whyBetterOption, contains('whole pear'));
       expect(pear.benefits.single.title, 'Fiber');
-      expect(pear.nutrition.hasData, isTrue, reason: 'supplied nutrition should reach the Swap Details screen');
-      expect(pear.nutrition.basis, contains('not verified'));
+      expect(pear.nutrition.hasData, isFalse, reason: 'generic swap macros require catalog evidence');
+      expect(pear.nutrition.basis, isNull);
       expect(messages.single.swapData![1].alternative!.nutrition.hasData, isFalse, reason: 'unknown nutrition remains hidden');
       final request = verify(
         () => repository.sendMessageStream(
@@ -426,9 +426,10 @@ void main() {
       expect(result, ChatSendError.empty);
     });
 
-    for (final failure in ['none', 'parsing', 'persistence']) {
+    for (final failure in ['none', 'parsing', 'persistence', 'repair']) {
       test('image turn releases loading after upload failure and $failure failure', () async {
         final messages = <ChatMessage>[];
+        var correctionRequests = 0;
 
         when(() => auth.currentUser).thenReturn(MockUser());
         when(() => historyNotifier.messages).thenReturn(messages);
@@ -471,7 +472,14 @@ void main() {
             intent: any(named: 'intent'),
             promptVersion: any(named: 'promptVersion'),
           ),
-        ).thenAnswer((_) => Stream.value('Hello there'));
+        ).thenAnswer((inv) {
+          final prompt = inv.namedArguments[#userText] as String;
+          if (failure == 'repair' && prompt.startsWith('Re-analyze')) {
+            correctionRequests++;
+            return Stream.value('Corrected response');
+          }
+          return Stream.value('Hello there');
+        });
         when(
           () => processChatTagUseCase.call(
             any(),
@@ -485,7 +493,18 @@ void main() {
           ),
         ).thenAnswer((inv) {
           if (failure == 'parsing') throw const FormatException('Malformed AI data');
-          return AiAnalysisResult(text: inv.positionalArguments[0] as String);
+          final text = inv.positionalArguments[0] as String;
+          if (failure == 'repair') {
+            final corrected = text == 'Corrected response';
+            return AiAnalysisResult(text: text, imageMode: 'FOOD', scan: ScanResult(
+              productName: 'Rice bowl', brand: '', score: 70,
+              impactType: ImpactType.neutral, impact: '', createdAt: DateTime(2026),
+              ingredients: const [Ingredient(name: 'Rice', impact: 'Visible', colorName: 'gray')],
+              nutrients: corrected ? const NutrientData(calories: 500) : null,
+              rawData: corrected ? {'insight': {'positives': []}} : {},
+            ));
+          }
+          return AiAnalysisResult(text: text);
         });
         when(
           () => persistAiResponseUseCase.call(
@@ -522,7 +541,7 @@ void main() {
                     intent: any(named: 'intent'),
                     promptVersion: any(named: 'promptVersion'),
                   ),
-                ).captured.single
+                ).captured.first
                 as List<Uint8List>?;
         expect(streamedImages, hasLength(1));
 
@@ -541,8 +560,14 @@ void main() {
         expect(notifier.isLoading, isFalse);
         expect(notifier.isStreaming, isFalse);
         final reply = messages.firstWhere((m) => m.role == 'ai');
-        if (failure != 'parsing') expect(reply.text, 'Hello there');
-        if (failure != 'none') expect(reply.errorKind, ChatErrorKind.connection);
+        if (failure == 'repair') {
+          expect(correctionRequests, 1);
+          expect(reply.text, 'Corrected response');
+          expect(reply.scanData!.nutrients!.calories, 500);
+        } else if (failure != 'parsing') {
+          expect(reply.text, 'Hello there');
+        }
+        if (failure == 'parsing' || failure == 'persistence') expect(reply.errorKind, ChatErrorKind.connection);
         verifyNever(() => storageService.uploadFoodImage(any()));
       });
     }

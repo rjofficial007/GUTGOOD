@@ -7,6 +7,7 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/widgets/gut_score_list_tile.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -47,7 +48,7 @@ class ScanHistoryTile extends StatelessWidget {
 
     return GutScoreListTile(
       leading: leadingWidget,
-      title: scanResult.productName,
+      title: scanResult.productName.capitalizeFirst(),
       subtitle: '${scanResult.brand} • ${createdAt != null ? DateFormatter.formatTime(createdAt!) : AppStrings.labelSavedItem}',
       score: scanResult.score,
       onTap: onTap,

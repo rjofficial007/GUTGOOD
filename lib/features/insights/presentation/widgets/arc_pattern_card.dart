@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
-import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/bento/pattern_style.dart';
 import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart';
@@ -27,17 +27,35 @@ class ArcPatternCard extends StatelessWidget {
     final toneColor = patternTone(pattern.type);
     final progress = (pattern.frequency / 5).clamp(0.0, 1.0).toDouble();
     final radius = 18.w;
+    final textScale =
+        (MediaQuery.textScalerOf(context).scale(16) / 16)
+            .clamp(1.0, double.infinity)
+            .toDouble();
+    final semanticTitle = pattern.trigger.isNotEmpty ? pattern.trigger : patternName(pattern.type);
+    final matchedEntryLabel = pattern.frequency == 1
+        ? '1 matched log entry'
+        : '${pattern.frequency} matched log entries';
+    final semanticLabel = '$semanticTitle. $matchedEntryLabel. ${pattern.evidenceLabel}.';
+
+    void openPattern() {
+      context.push(AppRoutes.patternDetail, extra: pattern);
+    }
+
+    final onCardTap = onTap ?? openPattern;
 
     return Semantics(
       button: true,
+      label: semanticLabel,
+      onTap: onCardTap,
+      excludeSemantics: true,
       child: Container(
-        height: 215.w,
+        height: 215.w * textScale,
         width: double.infinity,
         decoration: BoxDecoration(color: PatternSurface.tone(context, accentColor, toneColor), borderRadius: BorderRadius.circular(radius), boxShadow: PatternSurface.shadow(context)),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            onTap: onTap ?? () => context.push(AppRoutes.patternDetail, extra: pattern),
+            onTap: onCardTap,
             borderRadius: BorderRadius.circular(radius),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
@@ -71,10 +89,17 @@ class ArcPatternCard extends StatelessWidget {
                             Gap.w10,
                             Expanded(
                               child: Text(
-                                pattern.trigger.isNotEmpty ? pattern.trigger : patternName(pattern.type),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w800, color: PatternSurface.ink(context), letterSpacing: -0.2),
+                                semanticTitle,
+                                softWrap: true,
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.callout,
+                                      display: false,
+                                      weight: AppTextWeight.bold,
+                                      letterSpacing: 0,
+                                    )
+                                    .copyWith(
+                                      color: PatternSurface.ink(context),
+                                    ),
                               ),
                             ),
                             Container(
@@ -96,12 +121,28 @@ class ArcPatternCard extends StatelessWidget {
                           children: [
                             Text(
                               'Matched log entries',
-                              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w600, color: PatternSurface.muted(context)),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: PatternSurface.muted(context),
+                                  ),
                             ),
                             Gap.h4,
                             Text(
                               '${pattern.frequency}',
-                              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 36.sp, fontWeight: FontWeight.w800, height: 1.0, letterSpacing: -1.0, color: accentColor),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.metric36,
+                                    display: true,
+                                    weight: AppTextWeight.bold,
+                                    height: 1.0,
+                                    letterSpacing: 0,
+                                  )
+                                  .copyWith(
+                                    color: accentColor,
+                                  ),
                             ),
                             Gap.h8,
                             Container(
@@ -113,7 +154,14 @@ class ArcPatternCard extends StatelessWidget {
                               ),
                               child: Text(
                                 pattern.evidenceLabel,
-                                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, color: accentColor),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      weight: AppTextWeight.bold,
+                                    )
+                                    .copyWith(
+                                      color: accentColor,
+                                    ),
                               ),
                             ),
                           ],

@@ -194,9 +194,11 @@ class AiProxyClient implements AiClient {
     final buffer = StringBuffer();
     final fullResponseBuffer = StringBuffer(); // 🟢 NEW: For logging the full result
     var sawDone = false;
+    var loggedFirstToken = false;
 
     await for (final chunk in stream) {
-      if (buffer.isEmpty && chunk.isNotEmpty) {
+      if (!loggedFirstToken && chunk.isNotEmpty) {
+        loggedFirstToken = true;
         final firstTokenLatency = DateTime.now().difference(startTime).inMilliseconds;
         unawaited(_analyticsService.logEvent(name: 'ai_stream_first_token', parameters: {'latency_ms': firstTokenLatency, 'type': images != null ? 'scan' : 'chat'}));
       }

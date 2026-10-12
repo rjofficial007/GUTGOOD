@@ -6,6 +6,7 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:intl/intl.dart';
@@ -43,22 +44,55 @@ class ProfileHeader extends StatefulWidget {
   State<ProfileHeader> createState() => _ProfileHeaderState();
 }
 
-class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProviderStateMixin {
+class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _lottieController;
+  bool _reduceMotion = false;
+  bool _motionPreferenceInitialized = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lottieController = AnimationController(vsync: this);
     _lottieController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
+      if (status == AnimationStatus.completed && !_reduceMotion) {
         _lottieController.repeat(min: 0.58, max: 1.0);
       }
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotionPreference();
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() => _syncMotionPreference(rebuild: true);
+
+  void _syncMotionPreference({bool rebuild = false}) {
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+    if (_motionPreferenceInitialized && reduceMotion == _reduceMotion) {
+      return;
+    }
+
+    _motionPreferenceInitialized = true;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _lottieController
+        ..stop()
+        ..value = 0.58;
+    } else if (_lottieController.duration != null) {
+      _lottieController.forward(from: 0.58);
+    }
+    if (rebuild && mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _lottieController.dispose();
     super.dispose();
   }
@@ -75,6 +109,12 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final hasPhoto = widget.photoUrl != null && widget.photoUrl!.isNotEmpty;
+
+    void changeProfilePicture() {
+      HapticHelper.medium();
+      widget.onImageTap();
+    }
+
     final bannerHeight = 80.0.h;
     final avatarSize = 80.0.w;
 
@@ -105,45 +145,44 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                 // Dual-Ring Avatar (Fully inside the SizedBox for hit-testing)
                 Positioned(
                   top: bannerHeight - (avatarSize / 2) - 4,
-                  child: GestureDetector(
-                    onTap: () {
-                      HapticHelper.medium();
-                      widget.onImageTap();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppPalette.white.withAlpha(26), width: 1),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          Container(
-                            width: avatarSize,
-                            height: avatarSize,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppPalette.gray800,
-                              border: Border.all(color: AppPalette.black, width: 3),
-                              image: hasPhoto ? DecorationImage(image: CachedNetworkImageProvider(widget.photoUrl!), fit: BoxFit.cover) : null,
-                              boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(204), blurRadius: 20, offset: const Offset(0, 10))],
+                  child: Semantics(
+                    label: 'Change profile picture',
+                    button: true,
+                    onTap: changeProfilePicture,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: changeProfilePicture,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppPalette.white.withAlpha(26), width: 1),
+                        ),
+                        child: Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            Container(
+                              width: avatarSize,
+                              height: avatarSize,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppPalette.gray800,
+                                border: Border.all(color: AppPalette.black, width: 3),
+                                image: hasPhoto ? DecorationImage(image: CachedNetworkImageProvider(widget.photoUrl!), fit: BoxFit.cover) : null,
+                                boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(204), blurRadius: 20, offset: const Offset(0, 10))],
+                              ),
+                              child: !hasPhoto
+                                  ? Center(
+                                      child: Text(
+                                        _getInitials(widget.name),
+                                        style: context.displaySm.copyWith(color: AppPalette.white, fontSize: AppTextRole.metric32.fontSize, fontWeight: AppTextWeight.semibold.fontWeight),
+                                      ),
+                                    )
+                                  : null,
                             ),
-                            child: !hasPhoto
-                                ? Center(
-                                    child: Text(
-                                      _getInitials(widget.name),
-                                      style: context.displaySm.copyWith(color: AppPalette.white, fontSize: 32.sp, fontWeight: FontWeight.bold),
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          Positioned(
-                            right: 2.w,
-                            bottom: 2.w,
-                            child: Semantics(
-                              label: 'Upload Profile Picture',
-                              button: true,
+                            Positioned(
+                              right: 2.w,
+                              bottom: 2.w,
                               child: Container(
                                 padding: EdgeInsets.all(AppSizes.p6),
                                 decoration: BoxDecoration(
@@ -154,8 +193,8 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                                 child: Icon(AppIcons.camera, size: AppSizes.icon12, color: AppPalette.black),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -178,7 +217,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                     ),
                     child: Text(
                       AppStrings.premium,
-                      style: context.eyebrow.copyWith(color: AppPalette.white.withAlpha(153), fontSize: AppSizes.s8, letterSpacing: 2.0),
+                      style: context.captionBold.copyWith(color: AppPalette.white.withAlpha(153)),
                     ),
                   ),
                   Gap.h8,
@@ -186,13 +225,13 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                 Text(
                   widget.name,
                   textAlign: TextAlign.center,
-                  style: context.headingLg.copyWith(color: AppPalette.white, letterSpacing: 0.5, fontWeight: FontWeight.bold),
+                  style: context.headingLg.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
                 ),
                 Gap.h4,
                 Text(
                   widget.email.toLowerCase(),
                   textAlign: TextAlign.center,
-                  style: context.caption.copyWith(color: AppPalette.gray500, letterSpacing: 0.5),
+                  style: context.caption.copyWith(color: AppPalette.gray500),
                 ),
               ],
             ),
@@ -220,7 +259,11 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                       controller: _lottieController,
                       onLoaded: (composition) {
                         _lottieController.duration = composition.duration;
-                        _lottieController.forward(from: 50 / composition.endFrame);
+                        if (_reduceMotion) {
+                          _lottieController.value = 0.58;
+                        } else {
+                          _lottieController.forward(from: 50 / composition.endFrame);
+                        }
                       },
                     ),
                     Gap.w8,
@@ -233,7 +276,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                           children: [
                             Text(
                               '${widget.streak}',
-                              style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: FontWeight.w900),
+                              style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
                             ),
                             if (widget.longestStreak > 0) ...[
                               Gap.w6,
@@ -244,7 +287,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                             ],
                           ],
                         ),
-                        Text(AppStrings.dayStreakLabel.toUpperCase(), style: context.captionBold.copyWith(color: AppPalette.white.withAlpha(102))),
+                        Text(AppStrings.dayStreakLabel, style: context.caption.copyWith(color: AppPalette.white.withAlpha(178))),
                       ],
                     ),
                   ],
@@ -257,8 +300,8 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                       text: TextSpan(
                         children: [
                           TextSpan(
-                            text: widget.hasGutScore ? '${widget.gutScore}' : '—',
-                            style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: FontWeight.w900),
+                            text: '${widget.hasGutScore ? widget.gutScore : 0}',
+                            style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
                           ),
                           TextSpan(
                             text: '/100',
@@ -267,7 +310,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                         ],
                       ),
                     ),
-                    Text(AppStrings.gutGoodScore.toUpperCase(), style: context.captionBold.copyWith(color: AppPalette.white.withAlpha(102))),
+                    Text(AppStrings.gutGoodScore, style: context.caption.copyWith(color: AppPalette.white.withAlpha(178))),
                   ],
                 ),
               ],
@@ -324,7 +367,7 @@ class _MinimalWeeklyBubbles extends StatelessWidget {
             Gap.h8,
             Text(
               dayName,
-              style: context.caption.copyWith(fontSize: 12.sp, fontWeight: isToday ? FontWeight.bold : FontWeight.normal, color: isToday ? AppPalette.white : AppPalette.white.withAlpha(77)),
+              style: context.caption.copyWith(fontSize: AppTextRole.caption.fontSize, fontWeight: isToday ? AppTextWeight.semibold.fontWeight : AppTextWeight.regular.fontWeight, color: isToday ? AppPalette.white : AppPalette.white.withAlpha(77)),
             ),
           ],
         );

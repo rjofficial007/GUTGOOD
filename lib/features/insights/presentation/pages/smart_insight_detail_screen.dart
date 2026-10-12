@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/insight_presentation.dart';
 import 'package:gutgood/core/utils/responsive.dart';
@@ -66,7 +67,7 @@ class SmartInsightDetailScreen extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         slivers: [
           // Standard GutSliverAppBar matching PatternDetailScreen
-          GutSliverAppBar(title: 'INSIGHT DETAILS', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
+          GutSliverAppBar(title: 'Insight details', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
 
           // --- Body Content --------------------------------------------------
           SliverPadding(

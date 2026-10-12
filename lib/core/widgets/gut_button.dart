@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 
 /// The primary action button used across the GutGood application.
@@ -43,7 +44,8 @@ class _GutButtonState extends State<GutButton> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
-    
+    final isEnabled = !widget.isLoading && widget.onTap != null;
+
     final effectiveColor = widget.isOutlined
         ? (widget.color ?? colorScheme.cardBackground)
         : (widget.color ?? colorScheme.textPrimary);
@@ -55,22 +57,29 @@ class _GutButtonState extends State<GutButton> {
     return Semantics(
       label: widget.label,
       button: true,
-      enabled: !widget.isLoading && widget.onTap != null,
+      enabled: isEnabled,
+      onTap: isEnabled ? widget.onTap : null,
+      excludeSemantics: true,
       child: FocusableActionDetector(
         onFocusChange: (focus) => setState(() => _isFocused = focus),
-        mouseCursor: SystemMouseCursors.click,
+        mouseCursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call()),
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              if (isEnabled) widget.onTap!.call();
+              return null;
+            },
+          ),
         },
         child: GestureDetector(
-          onTap: widget.isLoading
-              ? null
-              : () {
+          onTap: isEnabled
+              ? () {
                   HapticHelper.light();
-                  widget.onTap?.call();
-                },
+                  widget.onTap!.call();
+                }
+              : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
             width: double.infinity,
             constraints: BoxConstraints(minHeight: widget.isSmall ? 44 : 56),
             padding: EdgeInsets.symmetric(
@@ -104,14 +113,13 @@ class _GutButtonState extends State<GutButton> {
                       children: [
                         Flexible(
                           child: Text(
-                            widget.label.toUpperCase(),
+                            widget.label,
                             textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.eyebrow.copyWith(
-                              color: effectiveTextColor,
-                              fontSize: widget.isSmall ? 10 : 12,
-                            ),
+                            softWrap: true,
+                            style: (widget.isSmall
+                                    ? AppTextStyles.buttonSmall
+                                    : AppTextStyles.button)
+                                .copyWith(color: effectiveTextColor),
                           ),
                         ),
                         if (widget.suffixIcon != null) ...[

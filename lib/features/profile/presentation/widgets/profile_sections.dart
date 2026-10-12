@@ -16,7 +16,9 @@ import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/theme_provider.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -166,7 +168,7 @@ class AppSettingsSection extends StatelessWidget {
                   : mode == ThemeMode.dark
                   ? AppStrings.dark
                   : AppStrings.light,
-              style: context.caption.copyWith(color: context.appColorScheme.textMuted, fontWeight: FontWeight.w500),
+              style: context.caption.copyWith(color: context.appColorScheme.textMuted, fontWeight: AppTextWeight.medium.fontWeight),
             ),
             onTap: () => onAppearanceTap(themeNotifier),
             showBottomBorder: false,
@@ -450,7 +452,7 @@ class AppVersionInfo extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(AppStrings.appName, style: AppTextStyles.bodyBold),
+                  const Text(AppStrings.appName, style: AppTextStyles.bodyBold),
                   Text('v${sl<AppVersionService>().appVersion} (${sl<AppVersionService>().buildVersion})', style: context.captionBold.copyWith(color: context.appColorScheme.textMuted)),
                 ],
               ),
@@ -479,6 +481,12 @@ class AIUsageCard extends StatelessWidget {
 
     final chatCount = usage?.chatCount ?? 0;
     final scanCount = usage?.scanCount ?? 0;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final upgradePill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(color: textColor, borderRadius: BorderRadius.circular(100)),
+      child: Text(AppStrings.upgrade, style: context.captionBold.copyWith(color: scheme.cardBackground)),
+    );
 
     return Container(
       margin: EdgeInsets.only(top: AppSizes.p16),
@@ -494,19 +502,28 @@ class AIUsageCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(AppStrings.limits.toUpperCase(), style: context.captionBold.copyWith(color: textColor.withAlpha(153))),
-                  Text(isAnon ? AppStrings.guestAccount : AppStrings.freePlan, style: context.bodyBold.copyWith(color: textColor, height: 1.1)),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(AppStrings.limits, style: context.captionBold.copyWith(color: textColor.withAlpha(153))),
+                    Text(
+                      isAnon ? AppStrings.guestAccount : AppStrings.freePlan,
+                      style: context.bodyBold.copyWith(color: textColor),
+                      softWrap: true,
+                    ),
+                  ],
+                ),
               ),
-              GestureDetector(
+              Semantics(
+                button: true,
+                label: AppStrings.upgrade,
                 onTap: () => unawaited(showPaywallScreen(context, onProceedWithLimited: () {})),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: textColor, borderRadius: BorderRadius.circular(100)),
-                  child: Text(AppStrings.upgrade.toUpperCase(), style: context.captionBold.copyWith(color: scheme.cardBackground)),
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => unawaited(showPaywallScreen(context, onProceedWithLimited: () {})),
+                  child: isCupertino ? SizedBox(height: 44, child: Center(child: upgradePill)) : upgradePill,
                 ),
               ),
             ],
@@ -538,7 +555,13 @@ class UsageRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label.toUpperCase(), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
+            Expanded(
+              child: Text(
+                label,
+                softWrap: true,
+                style: context.caption.copyWith(color: context.appColorScheme.textSecondary),
+              ),
+            ),
             Text('$current / $total', style: context.captionBold.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ],
         ),
@@ -564,10 +587,12 @@ class AppearanceOption extends StatelessWidget {
     label: '${AppStrings.semanticsAppearancePrefix}$title${AppStrings.semanticsAppearanceSuffix}',
     button: true,
     selected: isSelected,
+    onTap: onTap,
+    excludeSemantics: true,
     child: GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
         margin: EdgeInsets.only(bottom: AppSizes.p12),
         padding: EdgeInsets.all(AppSizes.p16),
         decoration: BoxDecoration(

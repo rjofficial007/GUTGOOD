@@ -8,6 +8,8 @@ import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
+import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/data/utils/auth_error_handler.dart';
 import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart';
@@ -82,25 +84,36 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     return Scaffold(
       backgroundColor: colorScheme.cardBackground,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const _WelcomeLogo(), Gap.h48, const _WelcomeContent()]),
-            ),
-
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSizes.p24, vertical: AppSizes.p24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _WelcomeDisclaimer(),
-                  Gap.h24,
-                  _WelcomeActions(onGetStarted: (n) => _handleGetStarted(context, n)),
-                ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [const _WelcomeLogo(), Gap.h48, const _WelcomeContent()],
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSizes.p24, vertical: AppSizes.p24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const _WelcomeDisclaimer(),
+                          Gap.h24,
+                          _WelcomeActions(onGetStarted: (n) => _handleGetStarted(context, n)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -119,12 +132,12 @@ class _WelcomeLogo extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(AppSizes.r20),
           child: Image.asset(AppAssets.appIcon, height: AppSizes.w100, width: AppSizes.w100, fit: BoxFit.cover),
-        ).animate().fadeIn(duration: 400.ms, curve: Curves.easeOutCubic).scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutCubic, duration: 500.ms),
+        ).animateRespectingAccessibility(context).fadeIn(duration: 400.ms, curve: Curves.easeOutCubic).scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutCubic, duration: 500.ms),
         Gap.h16,
         Text(
           AppStrings.appName,
-          style: AppTextStyles.eyebrow.copyWith(color: colorScheme.textPrimary, letterSpacing: 2, fontSize: AppSizes.s12),
-        ).animate().fadeIn(delay: 150.ms, duration: 400.ms).slideY(begin: 0.2, end: 0, curve: Curves.easeOutCubic),
+          style: AppTextStyles.labelBold.copyWith(color: colorScheme.textPrimary),
+        ).animateRespectingAccessibility(context).fadeIn(delay: 150.ms, duration: 400.ms).slideY(begin: 0.2, end: 0, curve: Curves.easeOutCubic),
       ],
     );
   }
@@ -141,20 +154,18 @@ class _WelcomeContent extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: AppSizes.p32),
       child: Column(
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              AppStrings.foodIsInformation,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.displayLg.copyWith(color: colorScheme.textPrimary, fontSize: AppSizes.s120, height: 1.0, letterSpacing: -2.5),
-            ),
-          ).animate().fadeIn(delay: 250.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
+          Text(
+            AppStrings.foodIsInformation,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            style: AppTextStyles.displayMd.copyWith(color: colorScheme.textPrimary),
+          ).animateRespectingAccessibility(context).fadeIn(delay: 250.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
           Gap.h20,
           Text(
             AppStrings.understandBodyNeeds2,
             textAlign: TextAlign.center,
-            style: AppTextStyles.bodyLg.copyWith(color: colorScheme.textSecondary, fontSize: AppSizes.s18, fontWeight: FontWeight.w400, height: 1.4),
-          ).animate().fadeIn(delay: 350.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
+            style: AppTextStyles.bodyLg.copyWith(color: colorScheme.textSecondary),
+          ).animateRespectingAccessibility(context).fadeIn(delay: 350.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
         ],
       ),
     );
@@ -171,8 +182,8 @@ class _WelcomeDisclaimer extends StatelessWidget {
     return Text(
       AppStrings.healthDisclaimer,
       textAlign: TextAlign.center,
-      style: AppTextStyles.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s10, height: 1.5),
-    ).animate().fadeIn(delay: 450.ms, duration: 400.ms);
+      style: AppTextStyles.caption.copyWith(color: colorScheme.textMuted),
+    ).animateRespectingAccessibility(context).fadeIn(delay: 450.ms, duration: 400.ms);
   }
 }
 
@@ -188,6 +199,20 @@ class _WelcomeActions extends StatelessWidget {
       selector: (_, n) => (n.isLoading, n.isAuthenticated),
       builder: (context, data, _) {
         final isLoading = data.$1;
+        final isCupertino = AppVisualStyle.useCupertinoLook;
+        final signInContent = RichText(
+          text: TextSpan(
+            style: AppTextStyles.body.copyWith(color: colorScheme.textSecondary),
+            children: [
+              const TextSpan(text: AppStrings.alreadyHaveAccount),
+              const TextSpan(text: ' '),
+              TextSpan(
+                text: AppStrings.signIn,
+                style: AppTextStyles.bodyBold.copyWith(color: colorScheme.textPrimary, decoration: TextDecoration.underline),
+              ),
+            ],
+          ),
+        );
 
         return Column(
           children: [
@@ -196,24 +221,19 @@ class _WelcomeActions extends StatelessWidget {
               child: GutButton(label: AppStrings.getStarted, suffixIcon: AppIcons.arrowRight, isLoading: isLoading, onTap: isLoading ? null : () => onGetStarted(context.read<GutAuthNotifier>())),
             ),
             Gap.h24,
-            GestureDetector(
+            Semantics(
+              button: true,
+              label: '${AppStrings.alreadyHaveAccount} ${AppStrings.signIn}',
               onTap: () => showAuthBottomSheet(context),
-              child: RichText(
-                text: TextSpan(
-                  style: AppTextStyles.body.copyWith(color: colorScheme.textSecondary),
-                  children: [
-                    const TextSpan(text: AppStrings.alreadyHaveAccount),
-                    const TextSpan(text: ' '),
-                    TextSpan(
-                      text: AppStrings.signIn,
-                      style: AppTextStyles.bodyBold.copyWith(color: colorScheme.textPrimary, decoration: TextDecoration.underline),
-                    ),
-                  ],
-                ),
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => showAuthBottomSheet(context),
+                child: isCupertino ? SizedBox(height: 44, child: Center(child: signInContent)) : signInContent,
               ),
             ),
           ],
-        ).animate().fadeIn(delay: 550.ms, duration: 400.ms).slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic);
+        ).animateRespectingAccessibility(context).fadeIn(delay: 550.ms, duration: 400.ms).slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic);
       },
     );
   }

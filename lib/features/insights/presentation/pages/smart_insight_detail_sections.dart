@@ -45,16 +45,31 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                     Expanded(
                       child: Text(
                         'What We Observed',
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.compactLabel,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                            )
+                            .copyWith(
+                              color: theme.textPrimary,
+                            ),
                       ),
                     ),
-                    if (isEarlyObservation) const InsightBadge('REPORTED', tone: InsightTone.warning, withDot: false, size: 8),
+                    if (isEarlyObservation) const InsightBadge('Reported', tone: InsightTone.warning, withDot: false, size: 8),
                   ],
                 ),
                 Gap.h4,
                 Text(
                   text,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w500, color: theme.textSecondary, height: 1.35),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                        height: 1.35,
+                      )
+                      .copyWith(
+                        color: theme.textSecondary,
+                      ),
                 ),
               ],
             ),
@@ -97,11 +112,25 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                   children: [
                     Text(
                       'The Evidence',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                     Text(
                       isEarlyObservation ? 'Early logged observation; missing follow-ups are unknown.' : 'Matched entries from your logs; missing follow-ups are unknown.',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary, height: 1.25),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            height: 1.25,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                   ],
                 ),
@@ -134,12 +163,26 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                       children: [
                         Text(
                           '$observationCount matched observation${observationCount == 1 ? '' : 's'} recorded',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.bold,
+                              )
+                              .copyWith(
+                                color: theme.textPrimary,
+                              ),
                         ),
                         Gap.h3,
                         Text(
                           'Keep logging to see whether this repeats. A comparison is not available yet.',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: theme.textSecondary, height: 1.3),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                height: 1.3,
+                              )
+                              .copyWith(
+                                color: theme.textSecondary,
+                              ),
                         ),
                       ],
                     ),
@@ -222,14 +265,27 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
             Gap.h6,
             Text(
               title,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
             Gap.h2,
             Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w600, color: theme.textSecondary),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
         ),
@@ -268,11 +324,24 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                 children: [
                   Text(
                     isEarlyObservation ? 'Mentioned Food' : 'Involved Foods',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.compactLabel,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF0F172A)),
+                        ),
                   ),
                   Text(
                     isEarlyObservation ? 'Named in your report — not a confirmed trigger.' : 'Foods mentioned in this insight.',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF64748B)),
+                        ),
                   ),
                 ],
               ),
@@ -316,7 +385,14 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
             Gap.w8,
             Text(
               'Occurrences & Factors',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: context.insightColor(const Color(0xFF0F172A)),
+                  ),
             ),
           ],
         ),
@@ -338,7 +414,14 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
               children: [
                 Text(
                   'Associated Factors',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: context.insightColor(const Color(0xFF64748B))),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF64748B)),
+                      ),
                 ),
                 Gap.h8,
                 Wrap(
@@ -355,7 +438,15 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                         ),
                         child: Text(
                           '${_smartInsightFactorGlyph(factor.icon)} ${factor.label}',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w600, color: context.insightColor(style.tagFg), height: 1.1),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                                height: 1.1,
+                              )
+                              .copyWith(
+                                color: context.insightColor(style.tagFg),
+                              ),
                         ),
                       ),
                   ],
@@ -394,11 +485,24 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                 children: [
                   Text(
                     InsightsCopy.relatedPatternsLabel,
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.compactLabel,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF0F172A)),
+                        ),
                   ),
                   Text(
                     'Detected patterns related to this insight.',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF64748B)),
+                        ),
                   ),
                 ],
               ),
@@ -456,12 +560,25 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                   children: [
                     Text(
                       'Your next step',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       isEarlyObservation ? 'A simple way to learn more' : 'A practical action from this insight',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: theme.textSecondary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                   ],
                 ),
@@ -473,8 +590,16 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                   borderRadius: BorderRadius.circular(999.w),
                 ),
                 child: Text(
-                  'START HERE',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w800, letterSpacing: 0.45, color: isDark ? const Color(0xFFB9AEFF) : accent),
+                  'Start here',
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                        letterSpacing: 0,
+                      )
+                      .copyWith(
+                        color: isDark ? const Color(0xFFB9AEFF) : accent,
+                      ),
                 ),
               ),
             ],
@@ -483,7 +608,14 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
           if (steps.isEmpty)
             Text(
               'Log meals and symptoms to build a more useful insight.',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary, height: 1.4),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    height: 1.4,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             )
           else ...[
             for (var i = 0; i < steps.length; i++) ...[
@@ -504,7 +636,14 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                       alignment: Alignment.center,
                       child: Text(
                         '${i + 1}',
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: isDark ? const Color(0xFFB9AEFF) : accent),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                            )
+                            .copyWith(
+                              color: isDark ? const Color(0xFFB9AEFF) : accent,
+                            ),
                       ),
                     ),
                     Gap.w10,
@@ -514,12 +653,26 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                         children: [
                           Text(
                             i == 0 && isEarlyObservation ? 'Track this' : 'Action ${i + 1}',
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                )
+                                .copyWith(
+                                  color: theme.textPrimary,
+                                ),
                           ),
                           SizedBox(height: 3.w),
                           Text(
                             steps[i],
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary, height: 1.35),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  height: 1.35,
+                                )
+                                .copyWith(
+                                  color: theme.textSecondary,
+                                ),
                           ),
                         ],
                       ),
@@ -564,13 +717,34 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
             children: [
               Icon(icon, size: 13.w, color: color),
               Gap.w5,
-              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w700, color: theme.textPrimary))),
+              Expanded(child: Text(title, softWrap: true, style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ))),
             ],
           ),
           Gap.h8,
-          Text('$value', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 21.sp, fontWeight: FontWeight.w800, color: color, height: 1)),
+          Text('$value', style: AppTextStyles.resolve(
+                AppTextRole.title2Compact,
+                display: true,
+                weight: AppTextWeight.bold,
+                height: 1,
+              )
+              .copyWith(
+                color: color,
+              )),
           Gap.h3,
-          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, color: theme.textSecondary)),
+          Text(subtitle, softWrap: true, style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+              )
+              .copyWith(
+                color: theme.textSecondary,
+              )),
         ],
       ),
     );
@@ -609,9 +783,22 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                   children: [
                     Text(
                       'What this insight used',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.footnote,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
-                    Text('$totalSamples data points considered', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: theme.textSecondary)),
+                    Text('$totalSamples data points considered', style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        )),
                   ],
                 ),
               ),

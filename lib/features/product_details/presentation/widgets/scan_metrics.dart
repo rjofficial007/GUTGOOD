@@ -9,25 +9,49 @@ class ScanMetricsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nova = NovaGroup.fromGroup(scanData.novaGroup);
-    return Row(
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final row = Row(
+      crossAxisAlignment: isCupertino ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: _MetricCard(icon: _impactIcon, color: _impactColor(context), value: _impactWord, label: 'Impact'),
+          child: _MetricCard(
+            icon: _impactIcon,
+            color: _impactColor(context),
+            value: _impactWord,
+            label: 'Impact',
+          ),
         ),
         Gap.w6,
         Expanded(
-          child: _MetricCard(icon: AppIcons.sparkles, color: _novaColor(context, nova), value: _novaWord(nova), label: nova == null ? 'Nova' : 'Nova ${nova.group}'),
+          child: _MetricCard(
+            icon: AppIcons.sparkles,
+            color: _novaColor(context, nova),
+            value: _novaWord(nova),
+            label: nova == null ? 'Nova' : 'Nova ${nova.group}',
+          ),
         ),
         Gap.w6,
         Expanded(
-          child: _MetricCard(icon: AppIcons.shield, color: _barrierColor(context), value: _barrierWord, label: 'Barrier'),
+          child: _MetricCard(
+            icon: AppIcons.shield,
+            color: _barrierColor(context),
+            value: _barrierWord,
+            label: 'Barrier',
+          ),
         ),
         Gap.w6,
         Expanded(
-          child: _MetricCard(icon: AppIcons.droplet, color: _processingColor(context, nova), value: _processingWord(nova), label: 'Food Type'),
+          child: _MetricCard(
+            icon: AppIcons.droplet,
+            color: _processingColor(context, nova),
+            value: _processingWord(nova),
+            label: 'Food Type',
+          ),
         ),
       ],
     );
+
+    return isCupertino ? IntrinsicHeight(child: row) : row;
   }
 
   IconData get _impactIcon {
@@ -160,14 +184,15 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final isNumber = RegExp(r'^\d+$').hasMatch(value);
-    final fontSize = isNumber ? 16.sp : 10.5.sp;
+    final valueRole = isNumber ? AppTextRole.callout : AppTextRole.caption;
 
     final bgStart = color.withValues(alpha: isDark ? 0.22 : 0.12);
     final bgEnd = color.withValues(alpha: isDark ? 0.12 : 0.04);
 
     return Container(
-      height: 100.h,
+      height: isCupertino ? null : 100.h,
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bgStart, bgEnd]),
         borderRadius: BorderRadius.circular(14.r),
@@ -182,7 +207,7 @@ class _MetricCard extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 4.w),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.max,
+        mainAxisSize: isCupertino ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Container(
             padding: const EdgeInsets.all(8),
@@ -194,25 +219,39 @@ class _MetricCard extends StatelessWidget {
           ),
           Gap.h2,
           SizedBox(
-            height: 28.h,
+            height: isCupertino ? null : 28.h,
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Text(
                 value,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: fontSize, fontWeight: FontWeight.w900, height: 1.1, color: color),
+                style: AppTextStyles.resolve(
+                      valueRole,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                      height: 1.1,
+                    )
+                    .copyWith(
+                      color: color,
+                    ),
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
               ),
             ),
           ),
           Gap.h2,
           Text(
             label,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: t.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: t.textSecondary,
+                ),
             textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
           ),
         ],
       ),
@@ -236,6 +275,7 @@ class _ScanFactor {
 Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required bool isPositive}) {
   final t = context.bentoTheme;
   final isDark = Theme.of(context).brightness == Brightness.dark;
+  final isCupertino = AppVisualStyle.useCupertinoLook;
 
   final accentColor = item.badgeColor ?? item.iconColor;
   final cardShade = accentColor.withValues(alpha: isDark ? 0.16 : 0.08);
@@ -255,17 +295,31 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w700, color: t.textPrimary, height: 1.2),
+              item.title.capitalizeFirst(),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnoteComfortable,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                  ),
             ),
             Gap.h2,
             Text(
-              item.subtitle,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w400, color: t.textSecondary, height: 1.3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              item.subtitle.capitalizeFirst(),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.regular,
+                    height: 1.3,
+                  )
+                  .copyWith(
+                    color: t.textSecondary,
+                  ),
+              softWrap: true,
             ),
           ],
         ),
@@ -277,7 +331,14 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
           decoration: BoxDecoration(color: valueBgColor, borderRadius: BorderRadius.circular(8.r)),
           child: Text(
             item.valueText!,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: accentColor),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                )
+                .copyWith(
+                  color: accentColor,
+                ),
           ),
         ),
       ],
@@ -304,6 +365,9 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
         onTap: item.onTap,
         borderRadius: BorderRadius.circular(14.r),
         child: Container(
+          constraints: BoxConstraints(
+            minHeight: isCupertino && item.onTap != null ? 44 : 0,
+          ),
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 11.h),
           decoration: BoxDecoration(color: cardShade, borderRadius: BorderRadius.circular(14.r)),
           child: content,

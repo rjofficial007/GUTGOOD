@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gutgood/core/constants/app_sizes.dart';
-import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
 /// Shared tag treatment used by product and symptom detail headers.
@@ -26,13 +25,23 @@ class ProductDetailHeaderTag extends StatelessWidget {
       borderRadius: BorderRadius.circular(6.r),
       border: Border.all(color: color.withValues(alpha: 0.2)),
     ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4.w,
       children: [
-        if (icon != null) ...[Icon(icon, size: 10.sp, color: color), Gap.w4],
+        if (icon != null) Icon(icon, size: 12.sp, color: color),
         Text(
           uppercaseLabel ? label.toUpperCase() : label,
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: color),
+          softWrap: true,
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.semibold,
+                height: 1.2,
+              )
+              .copyWith(
+                color: color,
+              ),
         ),
       ],
     ),

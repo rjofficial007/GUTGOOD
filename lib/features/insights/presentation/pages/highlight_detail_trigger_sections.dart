@@ -34,7 +34,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          GutSliverAppBar(title: 'FOOD & SYMPTOM PATTERN', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
+          GutSliverAppBar(title: 'Food & symptom pattern', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
 
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16.w, 4.w, 16.w, 24.w),
@@ -143,11 +143,19 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                             Gap.w4,
                             Text(
                               pattern == null
-                                  ? 'NO MATCHING PATTERN'
+                                  ? 'No matching pattern'
                                   : isSingleObservation
-                                  ? 'POSSIBLE CONNECTION'
-                                  : 'OBSERVED IN LOGS',
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: pillFg),
+                                  ? 'Possible connection'
+                                  : 'Observed in logs',
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.bold,
+                                    letterSpacing: 0,
+                                  )
+                                  .copyWith(
+                                    color: pillFg,
+                                  ),
                             ),
                           ],
                         ),
@@ -157,25 +165,33 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                       // Title
                       Text(
                         title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: InsightTheme.fontFamily,
-                          fontSize: 17.sp,
-                          fontWeight: FontWeight.w800,
-                          color: context.insightColor(const Color(0xFF0F172A)),
-                          height: 1.15,
-                          letterSpacing: -0.4,
-                        ),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.body,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                              height: 1.15,
+                              letterSpacing: 0,
+                            )
+                            .copyWith(
+                              color: context.insightColor(const Color(0xFF0F172A)),
+                            ),
                       ),
                       Gap.h4,
 
                       // Subtitle / Body Description
                       Text(
                         bodyText,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w400, color: context.insightColor(const Color(0xFF475569)), height: 1.3),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.regular,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: context.insightColor(const Color(0xFF475569)),
+                            ),
                       ),
                       Gap.h14,
 
@@ -183,7 +199,15 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                       if (isSingleObservation)
                         Text(
                           '“Keep logging to see if this happens again.”',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w700, color: pillFg, fontStyle: FontStyle.italic),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              )
+                              .copyWith(
+                                color: pillFg,
+                                fontStyle: FontStyle.italic,
+                              ),
                         ),
                     ],
                   ),
@@ -333,12 +357,25 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                 children: [
                   Text(
                     'Want a different option?',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: theme.textPrimary,
+                        ),
                   ),
                   Gap.h2,
                   Text(
                     'Explore better swaps for this food and find options that may work better for you.',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -394,8 +431,21 @@ class _LatestObservationRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(occurrence.mealName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: theme.textPrimary)),
-              Text(time.isEmpty ? date : '$date • $time', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: theme.textSecondary)),
+              Text(occurrence.mealName, softWrap: true, style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  )),
+              Text(time.isEmpty ? date : '$date • $time', softWrap: true, style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  )),
             ],
           ),
         ),
@@ -409,10 +459,24 @@ class _LatestObservationRow extends StatelessWidget {
                 children: [
                   Icon(statusIcon, size: 11.w, color: statusColor),
                   Gap.w4,
-                  Flexible(child: Text(reaction, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w600, color: theme.textPrimary))),
+                  Flexible(child: Text(reaction, softWrap: true, style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: theme.textPrimary,
+                      ))),
                 ],
               ),
-              Text(statusLabel, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w700, color: statusColor)),
+              Text(statusLabel, style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: statusColor,
+                  )),
             ],
           ),
         ),

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -11,8 +10,9 @@ import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
-import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/auth/presentation/providers/purchase_provider.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
@@ -77,7 +77,7 @@ class GutPaywallScreen extends StatelessWidget {
     if (intro != null && intro.price == 0) {
       final count = intro.periodNumberOfUnits;
       final unit = intro.periodUnit.toString().split('.').last.toLowerCase();
-      return '$count-$unit${AppStrings.freeTrialSuffix}'.toUpperCase();
+      return '$count-$unit${AppStrings.freeTrialSuffix}';
     }
     return '';
   }
@@ -100,6 +100,41 @@ class GutPaywallScreen extends StatelessWidget {
     final selectedPackage = packages.isEmpty ? null : packages.firstWhere((p) => p.identifier == selectedId, orElse: () => packages.first);
 
     final isLoaded = packages.isNotEmpty;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final legalTextStyle = AppTextStyles.footnote.copyWith(color: context.appColorScheme.textMuted);
+    Widget footerAction(String label, VoidCallback onTap, {bool isLink = false, TextAlign textAlign = TextAlign.center}) => Semantics(
+      button: !isLink,
+      link: isLink,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                textAlign: textAlign,
+                style: legalTextStyle.copyWith(
+                  fontSize: AppTextRole.caption.fontSize,
+                  fontWeight: isLink ? AppTextWeight.medium.fontWeight : AppTextWeight.semibold.fontWeight,
+                  color: isLink ? context.appColorScheme.textMuted : context.appColorScheme.textSecondary,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     final trialString = _getTrialPeriodString(selectedPackage);
     final hasTrial = trialString.isNotEmpty;
     final isBusy = purchaseProvider.isLoading || purchaseProvider.isPurchasing;
@@ -131,12 +166,9 @@ class GutPaywallScreen extends StatelessWidget {
                         children: [
                           const _PaywallHeader(),
                           Gap.h12,
-                          Text(
-                            AppStrings.paywallEyebrow,
-                            style: context.eyebrow.copyWith(fontSize: AppSizes.s10, fontWeight: FontWeight.w600),
-                          ),
+                          Text(AppStrings.paywallEyebrow, style: context.eyebrow.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
                           Gap.h4,
-                          Text(AppStrings.startHealingGut, style: context.displayMd.copyWith(fontSize: 28.0.sp, height: 1.15)),
+                          Text(AppStrings.startHealingGut, style: context.displayMd.copyWith(fontSize: AppTextRole.title1.fontSize, height: 1.15)),
                           Gap.h4,
                           Text(AppStrings.knowWhatHelps, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted)),
                           Gap.h12,
@@ -256,14 +288,17 @@ class GutPaywallScreen extends StatelessWidget {
                                 context.pop();
                                 onProceedWithLimited();
                               },
-                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size(0, isCupertino ? 44 : 32),
+                              ),
                               child: Text(
                                 AppStrings.continueLimitedAccess,
-                                style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                                style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontWeight: AppTextWeight.semibold.fontWeight, decoration: TextDecoration.underline),
                               ),
                             ),
                           ),
-                          Gap.h8,
+                          Gap.h10,
                           const _TrustRow(),
                           Gap.h10,
                           Center(
@@ -273,36 +308,34 @@ class GutPaywallScreen extends StatelessWidget {
                                     children: [
                                       SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: context.appColorScheme.textMuted)),
                                       Gap.w6,
-                                      Text(
-                                        AppStrings.restoringPurchases,
-                                        style: context.bodySm.copyWith(fontSize: AppSizes.s11, color: context.appColorScheme.textMuted),
-                                      ),
+                                      Text(AppStrings.restoringPurchases, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                                     ],
                                   )
-                                : RichText(
-                                    textAlign: TextAlign.center,
-                                    text: TextSpan(
-                                      style: context.bodySm.copyWith(fontSize: AppSizes.s11, color: context.appColorScheme.textMuted),
-                                      children: [
-                                        TextSpan(
-                                          text: AppStrings.paywallRestore,
-                                          style: context.underline,
-                                          recognizer: TapGestureRecognizer()..onTap = () => unawaited(_handleRestore(context, purchaseProvider)),
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 68,
+                                        child: footerAction(
+                                          AppStrings.paywallTerms,
+                                          () => unawaited(sl<AppService>().urlLauncher(context, sl<ConfigService>().termsConditionUrl)),
+                                          isLink: true,
+                                          textAlign: TextAlign.left,
                                         ),
-                                        const TextSpan(text: '  |  '),
-                                        TextSpan(
-                                          text: AppStrings.paywallTerms,
-                                          style: context.underline,
-                                          recognizer: TapGestureRecognizer()..onTap = () => unawaited(sl<AppService>().urlLauncher(context, sl<ConfigService>().termsConditionUrl)),
+                                      ),
+                                      _FooterDot(color: context.appColorScheme.textDisabled),
+                                      footerAction(AppStrings.paywallRestore, () => unawaited(_handleRestore(context, purchaseProvider)), textAlign: TextAlign.center),
+                                      _FooterDot(color: context.appColorScheme.textDisabled),
+                                      SizedBox(
+                                        width: 68,
+                                        child: footerAction(
+                                          AppStrings.paywallPrivacy,
+                                          () => unawaited(sl<AppService>().urlLauncher(context, sl<ConfigService>().privacyPolicyUrl)),
+                                          isLink: true,
+                                          textAlign: TextAlign.right,
                                         ),
-                                        const TextSpan(text: '  |  '),
-                                        TextSpan(
-                                          text: AppStrings.paywallPrivacy,
-                                          style: context.underline,
-                                          recognizer: TapGestureRecognizer()..onTap = () => unawaited(sl<AppService>().urlLauncher(context, sl<ConfigService>().privacyPolicyUrl)),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                           ),
                         ],
@@ -319,6 +352,22 @@ class GutPaywallScreen extends StatelessWidget {
   }
 }
 
+class _FooterDot extends StatelessWidget {
+  const _FooterDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: AppSizes.p8),
+    child: Container(
+      width: AppSizes.p4,
+      height: AppSizes.p4,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    ),
+  );
+}
+
 // =============================================================================
 // HEADER
 // =============================================================================
@@ -329,22 +378,32 @@ class _PaywallHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final closeTargetSize = isCupertino ? 44.0 : 30.0;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(AppStrings.gutgoodTitle, style: context.headingLg.copyWith(fontSize: AppSizes.s18)),
+        Text(AppStrings.gutgoodTitle, style: context.headingLg.copyWith(fontSize: AppTextRole.body18.fontSize)),
         Semantics(
           button: true,
           label: AppStrings.close,
-          child: GestureDetector(
-            onTap: () => context.pop(),
-            child: Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: isDark ? AppPalette.darkElevated : AppPalette.gray100, shape: BoxShape.circle),
-              child: Icon(AppIcons.x, size: AppSizes.icon16, color: context.appColorScheme.textPrimary),
+          onTap: () => context.pop(),
+          excludeSemantics: true,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: closeTargetSize, minHeight: closeTargetSize),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => context.pop(),
+              child: Center(
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: isDark ? AppPalette.darkElevated : AppPalette.gray100, shape: BoxShape.circle),
+                  child: Icon(AppIcons.x, size: AppSizes.icon16, color: context.appColorScheme.textPrimary),
+                ),
+              ),
             ),
           ),
         ),
@@ -381,9 +440,9 @@ class _FeatureCard extends StatelessWidget {
           child: Icon(icon, size: AppSizes.icon14, color: iconColor),
         ),
         Gap.h6,
-        Text(title, style: context.bodyBold.copyWith(fontSize: AppSizes.s11, height: 1.2)),
+        Text(title, softWrap: true, style: context.labelBold.copyWith(height: 1.25)),
         Gap.h2,
-        Text(subtitle, style: context.caption.copyWith(fontSize: 10.0, color: context.appColorScheme.textMuted, height: 1.15)),
+        Text(subtitle, softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textMuted, height: 1.3)),
       ],
     ),
   );
@@ -404,6 +463,7 @@ class _PaywallPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.appColorScheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final storeProduct = package.storeProduct;
     final isAnnual = package.packageType == PackageType.annual;
     final intro = storeProduct.introductoryPrice;
@@ -426,92 +486,101 @@ class _PaywallPlanCard extends StatelessWidget {
       }
     }
 
-    return GestureDetector(
+    final semanticLabel = [
+      if (isAnnual) AppStrings.yearly else AppStrings.monthly,
+      storeProduct.priceString,
+      periodString.trim(),
+      if (hasFreeTrial) '${intro.periodNumberOfUnits} ${intro.periodUnit.name.toLowerCase()}${intro.periodNumberOfUnits == 1 ? '' : 's'} free trial',
+      if (savingsAmt != null) AppStrings.savePercent(savingsAmt),
+      ?monthlyEquivalentText,
+      if (originalPriceText != null) 'Original price $originalPriceText',
+    ].whereType<String>().where((detail) => detail.trim().isNotEmpty).join(', ');
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      selected: isSelected,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? scheme.successSubtle : scheme.cardBackground,
-          borderRadius: BorderRadius.circular(AppSizes.r12),
-          border: Border.all(color: isSelected ? scheme.success : scheme.border, width: isSelected ? 1.5 : 1.0),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: isSelected ? scheme.success : scheme.textMuted.withAlpha(102), width: 1.5),
-              ),
-              child: Center(
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? scheme.success : AppPalette.transparent),
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
+          duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? scheme.successSubtle : scheme.cardBackground,
+            borderRadius: BorderRadius.circular(AppSizes.r12),
+            border: Border.all(color: isSelected ? scheme.success : scheme.border, width: isSelected ? 1.5 : 1.0),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: isSelected ? scheme.success : scheme.textMuted.withAlpha(102), width: 1.5),
+                ),
+                child: Center(
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: isSelected ? scheme.success : AppPalette.transparent),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(isAnnual ? AppStrings.yearly : AppStrings.monthly, style: context.bodyBold.copyWith(fontSize: AppSizes.s15)),
-                      if (isAnnual) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(color: scheme.successSubtle, borderRadius: BorderRadius.circular(100)),
-                          child: Text(AppStrings.bestValue, style: context.captionBold.copyWith(fontSize: 9.0, color: scheme.success)),
-                        ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(isAnnual ? AppStrings.yearly : AppStrings.monthly, style: context.bodyBold.copyWith(fontSize: AppTextRole.subheadline.fontSize)),
+                        if (isAnnual) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(color: scheme.successSubtle, borderRadius: BorderRadius.circular(100)),
+                            child: Text(
+                              AppStrings.bestValue,
+                              style: context.captionBold.copyWith(fontSize: AppTextRole.caption.fontSize, color: scheme.success),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  if (hasFreeTrial)
-                    Text(
-                      '${intro.periodNumberOfUnits} ${intro.periodUnit.name.toLowerCase()}${intro.periodNumberOfUnits == 1 ? '' : 's'} FREE TRIAL',
-                      style: context.bodyBold.copyWith(color: scheme.success, fontSize: AppSizes.s11, letterSpacing: 0.2),
                     ),
-                  if (savingsAmt != null)
+                    if (hasFreeTrial)
+                      Text(
+                        '${intro.periodNumberOfUnits} ${intro.periodUnit.name.toLowerCase()}${intro.periodNumberOfUnits == 1 ? '' : 's'} free trial',
+                        softWrap: true,
+                        style: context.captionBold.copyWith(color: scheme.success),
+                      ),
+                    if (savingsAmt != null)
+                      Text(AppStrings.savePercent(savingsAmt), style: context.captionBold.copyWith(color: scheme.success))
+                    else if (!isAnnual)
+                      Text(AppStrings.cancelAnytime, style: context.caption.copyWith(color: scheme.textMuted)),
+                    if (monthlyEquivalentText != null) Text(monthlyEquivalentText, style: context.caption.copyWith(color: scheme.textMuted)),
+                  ],
+                ),
+              ),
+
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(storeProduct.priceString, style: context.bodyBold.copyWith(fontSize: AppTextRole.callout.fontSize)),
+                  Text(periodString.trim(), style: context.caption.copyWith(color: scheme.textMuted)),
+                  if (originalPriceText != null)
                     Text(
-                      AppStrings.savePercent(savingsAmt),
-                      style: context.bodyBold.copyWith(color: scheme.success, fontSize: AppSizes.s11),
-                    )
-                  else if (!isAnnual)
-                    Text(
-                      AppStrings.cancelAnytime,
-                      style: context.bodySm.copyWith(color: scheme.textMuted, fontSize: AppSizes.s11),
-                    ),
-                  if (monthlyEquivalentText != null)
-                    Text(
-                      monthlyEquivalentText,
-                      style: context.bodySm.copyWith(color: scheme.textMuted, fontSize: AppSizes.s11),
+                      originalPriceText,
+                      style: context.caption.copyWith(color: scheme.textMuted.withAlpha(153), decoration: TextDecoration.lineThrough),
                     ),
                 ],
               ),
-            ),
-
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(storeProduct.priceString, style: context.bodyBold.copyWith(fontSize: AppSizes.s16)),
-                Text(
-                  periodString.trim(),
-                  style: context.bodySm.copyWith(color: scheme.textMuted, fontSize: AppSizes.s11),
-                ),
-                if (originalPriceText != null)
-                  Text(
-                    originalPriceText,
-                    style: context.bodySm.copyWith(color: scheme.textMuted.withAlpha(153), decoration: TextDecoration.lineThrough, fontSize: AppSizes.s10),
-                  ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -532,20 +601,26 @@ class _SubscribeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final isEnabled = !isLoading && onTap != null;
+
+    void activate() {
+      if (!isEnabled) return;
+      HapticHelper.light();
+      onTap!.call();
+    }
 
     return Semantics(
       button: true,
       label: label,
-      enabled: !isLoading && onTap != null,
+      enabled: isEnabled,
+      onTap: isEnabled ? activate : null,
+      excludeSemantics: true,
       child: GestureDetector(
-        onTap: isLoading
-            ? null
-            : () {
-                HapticHelper.light();
-                onTap?.call();
-              },
+        onTap: isEnabled ? activate : null,
         child: Container(
           width: double.infinity,
+          constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
           padding: EdgeInsets.symmetric(vertical: AppSizes.p12),
           decoration: BoxDecoration(color: colorScheme.textPrimary, borderRadius: BorderRadius.circular(AppSizes.r12)),
           alignment: Alignment.center,
@@ -560,7 +635,7 @@ class _SubscribeButton extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: context.bodyBold.copyWith(fontSize: AppSizes.s16, color: colorScheme.cardBackground),
+                      style: context.bodyBold.copyWith(fontSize: AppTextRole.callout.fontSize, color: colorScheme.cardBackground),
                     ),
                     Gap.w8,
                     Icon(AppIcons.arrowRight, size: AppSizes.icon18, color: colorScheme.cardBackground),
@@ -584,32 +659,28 @@ class _TrustRow extends StatelessWidget {
     final scheme = context.appColorScheme;
 
     Widget item(IconData icon, String label) => Expanded(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: AppSizes.icon24, color: scheme.textMuted),
-          Gap.w4,
-          Flexible(
-            child: Text(
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: AppSizes.p6, vertical: AppSizes.p8),
+        decoration: BoxDecoration(color: scheme.surfaceSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: AppSizes.icon18, color: scheme.textMuted),
+            Gap.h4,
+            Text(
               label,
-              textAlign: TextAlign.start,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.bodySm.copyWith(height: 1.1, fontSize: AppSizes.s11, color: scheme.textMuted),
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: context.caption.copyWith(color: scheme.textMuted, height: 1.15),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
     return Row(
-      children: [
-        item(AppIcons.lock, AppStrings.trustSecurePayment),
-        Container(width: 1, height: 24, color: scheme.border),
-        item(AppIcons.shieldCheck, AppStrings.trustCancelAnytime),
-        Container(width: 1, height: 24, color: scheme.border),
-        item(AppIcons.heart, AppStrings.trustHealthierYou),
-      ],
+      children: [item(AppIcons.lock, AppStrings.trustSecurePayment), Gap.w6, item(AppIcons.shieldCheck, AppStrings.trustCancelAnytime), Gap.w6, item(AppIcons.heart, AppStrings.trustHealthierYou)],
     );
   }
 }

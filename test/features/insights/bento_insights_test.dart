@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsAction;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -431,6 +434,54 @@ void main() {
       expect(find.text('Your observations'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'iOS Food Intelligence filters expose full-size accessible targets',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        addTearDown(semantics.dispose);
+
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(size: Size(320, 568)),
+              child: Builder(
+                builder: (context) {
+                  Responsive.init(context);
+                  return const FoodIntelligenceScreen();
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final allFilter = find.bySemanticsLabel('All');
+        expect(allFilter, findsOneWidget);
+        final allFilterTarget = find
+            .ancestor(
+              of: find.text('All'),
+              matching: find.byType(InkWell),
+            )
+            .first;
+        expect(tester.getSize(allFilterTarget).width, greaterThanOrEqualTo(44));
+        expect(tester.getSize(allFilterTarget).height, 44);
+
+        final filterSemantics = tester.getSemantics(allFilter);
+        expect(filterSemantics.flagsCollection.isButton, isTrue);
+        expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      },
+    );
   });
 
   group('Screen 08 — top foods', () {
@@ -631,6 +682,132 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'iOS history sort chips provide accessible 44pt targets',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        addTearDown(semantics.dispose);
+
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+        await pumpBento(
+          tester,
+          InsightBentoHistory(
+            insights: const [],
+            onTapInsight: (_) {},
+          ),
+        );
+
+        final gainsTarget = find
+            .ancestor(
+              of: find.text('Gains'),
+              matching: find.byType(GestureDetector),
+            )
+            .first;
+        expect(tester.getSize(gainsTarget).width, greaterThanOrEqualTo(44));
+        expect(tester.getSize(gainsTarget).height, greaterThanOrEqualTo(44));
+
+        final gainsSemantics = tester.getSemantics(
+          find.bySemanticsLabel('Gains'),
+        );
+        expect(gainsSemantics.flagsCollection.isButton, isTrue);
+        expect(gainsSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      },
+    );
+
+    testWidgets('Android history search can clear text with the iOS-style affordance', (tester) async {
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
+
+      final previousPlatform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+      await pumpBento(
+        tester,
+        InsightBentoHistory(
+          insights: const [],
+          onTapInsight: (_) {},
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Search insights'));
+      await tester.pumpAndSettle();
+      final searchField = find.byType(TextField);
+      final materialSearchField = tester.widget<TextField>(searchField);
+      final bentoTheme = AppTheme.lightTheme.extension<InsightBentoTheme>()!;
+      expect(materialSearchField.cursorColor, bentoTheme.textPrimary);
+      final enabledBorder =
+          materialSearchField.decoration!.enabledBorder! as OutlineInputBorder;
+      final focusedBorder =
+          materialSearchField.decoration!.focusedBorder! as OutlineInputBorder;
+      expect(focusedBorder.borderSide.color, enabledBorder.borderSide.color);
+
+      await tester.enterText(searchField, 'oats');
+      await tester.pump();
+
+      final clearButton = find.byKey(const ValueKey('insight-history-clear-search'));
+      expect(clearButton, findsOneWidget);
+      await tester.tap(clearButton);
+      await tester.pump();
+
+      expect(tester.widget<TextField>(searchField).controller?.text, isEmpty);
+      expect(clearButton, findsNothing);
+    });
+
+    testWidgets(
+      'iOS segmented tabs provide accessible 44pt targets',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        addTearDown(semantics.dispose);
+
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(size: Size(375, 667)),
+              child: Builder(
+                builder: (context) {
+                  Responsive.init(context);
+                  return Scaffold(
+                    body: Center(
+                      child: BentoSegmentedTabs(
+                        tabs: const ['Today', 'Week'],
+                        selectedIndex: 0,
+                        onChanged: (_) {},
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final weekTarget = find
+            .ancestor(
+              of: find.text('Week'),
+              matching: find.byType(GestureDetector),
+            )
+            .first;
+        expect(tester.getSize(weekTarget).height, 44);
+        expect(tester.getSize(weekTarget).width, greaterThanOrEqualTo(44));
+
+        final weekSemantics = tester.getSemantics(
+          find.bySemanticsLabel('Week'),
+        );
+        expect(weekSemantics.flagsCollection.isButton, isTrue);
+        expect(weekSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
       },
     );
 

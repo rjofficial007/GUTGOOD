@@ -99,8 +99,19 @@ extension ChatComposerUploads on ChatComposerNotifier {
             imageHashes: firstHash == null ? null : [firstHash],
             clearImageUrl: displayImageUrl == null && updatedScan?.isBarcodeScan == true,
           );
-          final savedAiMessage = await _repository.saveMessage(updatedAiMessage);
-          _historyNotifier.replaceMessage(aiLocalId, savedAiMessage.copyWith(clearLocalImages: true));
+          // Upload recovery must never rewrite an in-flight AI placeholder.
+          // A full save here can race final response persistence and replace
+          // the completed message with the earlier empty placeholder.
+          _historyNotifier.replaceMessage(aiLocalId, updatedAiMessage.copyWith(clearLocalImages: true));
+          // The AI placeholder is only persisted after the stream completes.
+          // Firestore update() on that not-yet-created doc is denied; the final
+          // save already includes these image fields. Patch only if it exists.
+          if (aiMsg.firestoreId != null) {
+            await _repository.patchMessageImageUrls(localId: aiLocalId, imageUrls: updatedAiMessage.imageUrls);
+            if (updatedAiMessage.imageHashes.isNotEmpty) {
+              await _repository.patchMessageImageHashes(localId: aiLocalId, imageHashes: updatedAiMessage.imageHashes);
+            }
+          }
           final scanId = updatedScan?.scanId;
           if (scanId?.trim().isNotEmpty == true) {
             await _historyNotifier.patchScanUserImageUrl(scanId: scanId!, imageUrl: url);

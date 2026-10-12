@@ -35,16 +35,30 @@ class FoodTile extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w700, height: 1.1, color: PatternSurface.ink(context)),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        height: 1.2,
+                      )
+                      .copyWith(
+                        color: PatternSurface.ink(context),
+                      ),
                 ),
                 Gap.h2,
                 Text(
                   stat,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: dark ? statColor : _getDeepStatColor(statColor), height: 1.2),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        height: 1.25,
+                      )
+                      .copyWith(
+                        color: dark ? statColor : _getDeepStatColor(statColor),
+                      ),
                 ),
               ],
             ),
@@ -142,10 +156,17 @@ class _EmojiArt extends StatelessWidget {
     width: size.w,
     height: size.w,
     child: Center(
-      child: Text(
-        emoji,
-        style: TextStyle(fontSize: (size * 0.72).sp, height: 1),
-        textScaler: TextScaler.noScaling,
+      child: ExcludeSemantics(
+        child: Text(
+          emoji,
+          // Decorative emoji artwork follows tile dimensions; food names remain
+          // available as scalable text in the adjacent content.
+          style: AppTextStyles.fromSize(
+                (size * 0.72).sp,
+                height: 1,
+              ),
+          textScaler: TextScaler.noScaling,
+        ),
       ),
     ),
   );

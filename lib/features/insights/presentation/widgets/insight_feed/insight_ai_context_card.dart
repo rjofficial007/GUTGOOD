@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
@@ -17,6 +19,7 @@ class InsightAiContextCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final result = interpretation;
 
     return Container(
@@ -45,13 +48,28 @@ class InsightAiContextCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'GUTGOOD INTELLIGENCE',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: theme.purple, letterSpacing: 0.7),
+                      'GutGood intelligence',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: theme.purple,
+                          ),
                     ),
 
                     Text(
                       'How your logged patterns may connect',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -62,14 +80,30 @@ class InsightAiContextCard extends StatelessWidget {
           if (result != null) ...[
             Text(
               result.summary,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w500, color: theme.textPrimary, height: 1.42),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.medium,
+                    height: 1.42,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
             Gap.h10,
             _disclosure(theme, 'A cautious summary of rule-detected observations. Associations are not proof of cause or a medical diagnosis.'),
           ] else ...[
             Text(
               'GutGood brings repeated associations from different areas together in a cautious, plain-language summary.',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w500, color: theme.textSecondary, height: 1.4),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.medium,
+                    height: 1.4,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
             Gap.h8,
             _disclosure(theme, 'This uses detected pattern summaries such as areas, food/context labels, timing, and counts—not raw chat, journal notes, or photos.'),
@@ -77,7 +111,15 @@ class InsightAiContextCard extends StatelessWidget {
               Gap.h8,
               Text(
                 errorMessage!,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w600, color: theme.error, height: 1.35),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      height: 1.35,
+                    )
+                    .copyWith(
+                      color: theme.error,
+                    ),
               ),
             ],
             Gap.h12,
@@ -97,8 +139,13 @@ class InsightAiContextCard extends StatelessWidget {
                   foregroundColor: theme.purple,
                   side: BorderSide(color: theme.purple.withValues(alpha: 0.42)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.w)),
+                  minimumSize: isCupertino ? const Size(0, 44) : null,
                   padding: EdgeInsets.symmetric(vertical: 12.w, horizontal: 14.w),
-                  textStyle: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800),
+                  textStyle: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      ),
                 ),
               ),
             ),
@@ -106,7 +153,14 @@ class InsightAiContextCard extends StatelessWidget {
             Center(
               child: Text(
                 'Optional · nothing is generated until you tap',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w500, color: theme.textTertiary),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.medium,
+                    )
+                    .copyWith(
+                      color: theme.textTertiary,
+                    ),
               ),
             ),
           ],
@@ -123,7 +177,15 @@ class InsightAiContextCard extends StatelessWidget {
       Expanded(
         child: Text(
           text,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w500, color: theme.textTertiary, height: 1.35),
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.medium,
+                height: 1.35,
+              )
+              .copyWith(
+                color: theme.textTertiary,
+              ),
         ),
       ),
     ],

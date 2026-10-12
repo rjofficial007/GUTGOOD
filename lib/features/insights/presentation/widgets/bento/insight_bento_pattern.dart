@@ -30,27 +30,34 @@ class InsightBentoPattern extends StatelessWidget {
           // 3. Metrics Grid
           Row(
             children: [
-              _MetricCard(value: '${pattern.frequency}', label: 'MATCHED LOGS', color: accent),
+              _MetricCard(value: '${pattern.frequency}', label: 'Matched logs', color: accent),
               Gap.w10,
-              _MetricCard(value: '${pattern.totalSimilarMeals}', label: 'MEALS LOGGED', color: accent),
+              _MetricCard(value: '${pattern.totalSimilarMeals}', label: 'Meals logged', color: accent),
               Gap.w10,
-              _MetricCard(value: pattern.typicalDelay?.trim().isNotEmpty == true ? pattern.typicalDelay! : 'Not recorded', label: 'ONSET TIMING', color: accent),
+              _MetricCard(value: pattern.typicalDelay?.trim().isNotEmpty == true ? pattern.typicalDelay! : 'Not recorded', label: 'Onset timing', color: accent),
             ],
           ),
           Gap.h16,
           // 4. Biological Root
           _SectionCard(
-            title: 'WHAT WE OBSERVED',
+            title: 'What we observed',
             color: accent,
             child: Text(
               pattern.description,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.sp, color: PatternSurface.isDark(context) ? const Color(0xFFC3C9D4) : const Color(0xFF3A3F47), height: 1.55),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    height: 1.55,
+                  )
+                  .copyWith(
+                    color: PatternSurface.isDark(context) ? const Color(0xFFC3C9D4) : const Color(0xFF3A3F47),
+                  ),
             ),
           ),
           if (pattern.involvedFoods.isNotEmpty) ...[
             Gap.h16,
             _SectionCard(
-              title: 'FOODS IN THESE MEALS',
+              title: 'Foods in these meals',
               color: accent,
               child: Wrap(
                 spacing: 8.w,
@@ -66,7 +73,7 @@ class InsightBentoPattern extends StatelessWidget {
           // 6. Recent Episodes
           if (pattern.occurrences.isNotEmpty)
             _SectionCard(
-              title: 'RECENT EPISODES',
+              title: 'Recent episodes',
               color: accent,
               child: Column(
                 children: [for (final o in pattern.occurrences.take(4)) _EpisodeRow(occurrence: o, color: accent)],
@@ -76,7 +83,7 @@ class InsightBentoPattern extends StatelessWidget {
           // 7. Common Factors
           if (pattern.commonFactors.isNotEmpty)
             _SectionCard(
-              title: 'COMMON FACTORS',
+              title: 'Common factors',
               color: accent,
               child: Wrap(
                 spacing: 6.w,
@@ -88,12 +95,14 @@ class InsightBentoPattern extends StatelessWidget {
                       decoration: BoxDecoration(color: accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(999)),
                       child: Text(
                         f.label,
-                        style: TextStyle(
-                          fontFamily: InsightBentoTheme.fontFamily,
-                          fontSize: 11.5.sp,
-                          fontWeight: FontWeight.w600,
-                          color: PatternSurface.isDark(context) ? accent : _getTextAccent(pattern.type),
-                        ),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                            )
+                            .copyWith(
+                              color: PatternSurface.isDark(context) ? accent : _getTextAccent(pattern.type),
+                            ),
                       ),
                     ),
                 ],
@@ -107,14 +116,26 @@ class InsightBentoPattern extends StatelessWidget {
           Center(
             child: Text(
               'Missing symptom follow-ups are treated as unknown, not symptom-free.',
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F)),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F),
+                  ),
             ),
           ),
           Gap.h14,
           Center(
             child: Text(
               pattern.timeframeDays > 0 ? 'Based on your logs · last ${pattern.timeframeDays} days' : 'Based on your logged data',
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, color: PatternSurface.isDark(context) ? const Color(0xFF6E7683) : const Color(0xFF9AA0A8)),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: PatternSurface.isDark(context) ? const Color(0xFF6E7683) : const Color(0xFF9AA0A8),
+                  ),
             ),
           ),
         ]),
@@ -163,31 +184,41 @@ class _HeroMascotCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${pattern.type} pattern'.toUpperCase(),
-              style: TextStyle(
-                fontFamily: InsightBentoTheme.fontFamily,
-                fontSize: 10.5.sp,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-                color: PatternSurface.isDark(context) ? accent : _getTextAccent(pattern.type),
-              ),
+              '${_sentenceCase(pattern.type)} pattern',
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: PatternSurface.isDark(context) ? accent : _getTextAccent(pattern.type),
+                  ),
             ),
             Gap.h4,
             Text(
               '${pattern.trigger} \u{2192} ${pattern.reaction}',
-              style: TextStyle(
-                fontFamily: InsightBentoTheme.fontFamily,
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w800,
-                color: PatternSurface.isDark(context) ? const Color(0xFFF5F7FA) : const Color(0xFF1F2430),
-                height: 1.22,
-              ),
+              style: AppTextStyles.resolve(
+                    AppTextRole.body18,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                    height: 1.22,
+                  )
+                  .copyWith(
+                    color: PatternSurface.isDark(context) ? const Color(0xFFF5F7FA) : const Color(0xFF1F2430),
+                  ),
             ),
           ],
         ),
       ),
     ],
   );
+
+  String _sentenceCase(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized.isEmpty) return normalized;
+    return '${normalized[0].toUpperCase()}${normalized.substring(1)}';
+  }
 
   IconData _getIcon(String type) => switch (type) {
     BodyPattern.typeBloating => AppIcons.wind,
@@ -226,7 +257,14 @@ class _MetaPill extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: filled ? FontWeight.w700 : FontWeight.w600, color: filled ? Colors.white : color),
+      style: AppTextStyles.resolve(
+            AppTextRole.caption,
+            display: false,
+            weight: filled ? AppTextWeight.semibold : AppTextWeight.semibold,
+          )
+          .copyWith(
+            color: filled ? Colors.white : color,
+          ),
     ),
   );
 }
@@ -246,13 +284,27 @@ class _MetricCard extends StatelessWidget {
         children: [
           Text(
             value,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w800, color: color),
+            style: AppTextStyles.resolve(
+                  AppTextRole.callout,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                )
+                .copyWith(
+                  color: color,
+                ),
           ),
           Gap.h4,
           Text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.5.sp, color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F), letterSpacing: 0.5),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F),
+                ),
           ),
         ],
       ),
@@ -281,9 +333,19 @@ class _SectionCard extends StatelessWidget {
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
             ),
             Gap.w10,
-            Text(
-              title.toUpperCase(),
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: color),
+            Expanded(
+              child: Text(
+                title,
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    )
+                    .copyWith(
+                      color: color,
+                    ),
+              ),
             ),
           ],
         ),
@@ -308,7 +370,14 @@ class _EpisodeRow extends StatelessWidget {
           width: 40.w,
           child: Text(
             _formatDate(occurrence.date),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: color),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                )
+                .copyWith(
+                  color: color,
+                ),
           ),
         ),
         Expanded(
@@ -317,16 +386,24 @@ class _EpisodeRow extends StatelessWidget {
             children: [
               Text(
                 occurrence.mealName,
-                style: TextStyle(
-                  fontFamily: InsightBentoTheme.fontFamily,
-                  fontSize: 12.5.sp,
-                  fontWeight: FontWeight.w600,
-                  color: PatternSurface.isDark(context) ? const Color(0xFFF5F7FA) : const Color(0xFF1F2430),
-                ),
+                style: AppTextStyles.resolve(
+                      AppTextRole.compactFootnote,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    )
+                    .copyWith(
+                      color: PatternSurface.isDark(context) ? const Color(0xFFF5F7FA) : const Color(0xFF1F2430),
+                    ),
               ),
               Text(
                 '${occurrence.reaction} \u00b7 ${occurrence.timeAfter}',
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F)),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                    )
+                    .copyWith(
+                      color: PatternSurface.isDark(context) ? const Color(0xFF8D96A5) : const Color(0xFF71767F),
+                    ),
               ),
             ],
           ),
@@ -368,13 +445,28 @@ class _RecommendationCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'RECOMMENDATION',
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Colors.white.withValues(alpha: 0.9)),
+          'Recommendation',
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.bold,
+                letterSpacing: 0,
+              )
+              .copyWith(
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
         ),
         Gap.h8,
         Text(
           pattern.recommendation?.trim().isNotEmpty == true ? pattern.recommendation! : 'No specific recommendation is available for this pattern yet.',
-          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, color: Colors.white, height: 1.5),
+          style: AppTextStyles.resolve(
+                AppTextRole.footnoteComfortable,
+                display: false,
+                height: 1.5,
+              )
+              .copyWith(
+                color: Colors.white,
+              ),
         ),
       ],
     ),

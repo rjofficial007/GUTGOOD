@@ -25,13 +25,30 @@ class _InsightsEmptyState extends StatelessWidget {
             children: [
               Text(
                 headline,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 30.sp, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -0.7, color: foreground),
+                style: AppTextStyles.resolve(
+                      AppTextRole.metric30,
+                      display: true,
+                      weight: AppTextWeight.bold,
+                      height: 1.12,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: foreground,
+                    ),
                 textAlign: TextAlign.center,
               ),
               Gap.h12,
               Text(
                 description,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w400, color: foreground, height: 1.4),
+                style: AppTextStyles.resolve(
+                      AppTextRole.footnote,
+                      display: false,
+                      weight: AppTextWeight.regular,
+                      height: 1.4,
+                    )
+                    .copyWith(
+                      color: foreground,
+                    ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -40,16 +57,13 @@ class _InsightsEmptyState extends StatelessWidget {
       ),
     );
 
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.68,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: centeredCopy),
-          Gap.h20,
-          banner,
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: centeredCopy),
+        Gap.h20,
+        banner,
+      ],
     );
   }
 }

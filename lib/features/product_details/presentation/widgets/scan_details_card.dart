@@ -9,46 +9,82 @@ class ScanDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    final date = DateFormat('MMM dd, yyyy • hh:mm a').format(scanData.createdAt);
+    final date = DateFormat('MMM d • h:mm a').format(scanData.createdAt);
 
-    return Container(
-      padding: EdgeInsets.all(BentoMetrics.padding.w),
-      decoration: BoxDecoration(color: t.cardBackground, borderRadius: BorderRadius.circular(BentoMetrics.radius.w)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const BentoCardHeader(title: 'SCAN DETAILS'),
-          Gap.h12,
-          _detailRow(context, AppStrings.analyzedOn, date, AppIcons.calendar),
-          Gap.h8,
-          _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
-          Gap.h8,
-          _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
-          Gap.h8,
-          _detailRow(context, AppStrings.nutritionFactsLabel, scanData.nutritionEstimated ? 'Estimated' : 'Reported', AppIcons.fileText),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: t.positive.withAlpha(20), shape: BoxShape.circle),
+              child: Icon(AppIcons.fileText, size: 22.sp, color: t.positive),
+            ),
+            Gap.w12,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Scan details',
+                    style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                  ),
+                  Text(
+                    'Details about this scan.',
+                    style: AppTextStyles.resolve(AppTextRole.footnote, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Gap.h16,
+        _detailRow(context, AppStrings.analyzedOn, date, AppIcons.calendar),
+        _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
+        _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
+        _detailRow(context, AppStrings.nutritionFactsLabel, scanData.nutritionEstimated ? 'Estimated' : 'Reported', AppIcons.fileText),
+      ],
     );
   }
 
   Widget _detailRow(BuildContext context, String label, String value, IconData icon) {
     final t = context.bentoTheme;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-      decoration: BoxDecoration(color: t.border.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8.r)),
+      margin: EdgeInsets.only(bottom: 8.h),
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
+      decoration: BoxDecoration(color: t.positive.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10.r)),
       child: Row(
         children: [
-          Icon(icon, size: 14.sp, color: t.textTertiary),
-          Gap.w8,
-          Text(
-            label,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w500, color: t.textSecondary),
+          Container(
+            padding: EdgeInsets.all(6.w),
+            decoration: BoxDecoration(color: t.positive.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(icon, size: 14.sp, color: t.positive),
           ),
+          Gap.w10,
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.medium).copyWith(color: t.textSecondary),
+                  ),
+                ),
+                Gap.w8,
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

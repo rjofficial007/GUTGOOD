@@ -13,6 +13,7 @@ import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -27,7 +28,7 @@ import 'package:provider/provider.dart';
 /// Shows a unified authentication bottom sheet.
 /// [customMessage] can be used to provide context (e.g., "Sign in to save your results").
 /// [onSuccess] is called after a successful authentication.
-Future<AuthUser?> showAuthBottomSheet(BuildContext context, {String? customMessage, VoidCallback? onSuccess}) => showModalBottomSheet<AuthUser?>(
+Future<AuthUser?> showAuthBottomSheet(BuildContext context, {String? customMessage, VoidCallback? onSuccess}) => BottomSheetHelper.showAdaptiveModalSheet<AuthUser?>(
   context: context,
   isScrollControlled: true,
   // 🟢 Fix: Ensure the sheet is on the same navigator as the login screen.
@@ -179,6 +180,32 @@ class _LoginSheetState extends State<_LoginSheet> {
   Widget build(BuildContext context) {
     final authNotifier = context.watch<GutAuthNotifier>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final legalTextStyle = context.caption.copyWith(
+      color: context.appColorScheme.textMuted,
+      height: 1.4,
+      fontSize: AppTextRole.caption.fontSize,
+    );
+
+    Widget legalLink(String label, VoidCallback onTap) => Semantics(
+      link: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: Text(
+              label,
+              style: legalTextStyle.copyWith(color: AppPalette.blueLink),
+            ),
+          ),
+        ),
+      ),
+    );
 
     return GutSheetWrapper(
       children: [
@@ -250,27 +277,46 @@ class _LoginSheetState extends State<_LoginSheet> {
 
         if (authNotifier.isLoading) ...[Gap.h24, CircularProgressIndicator(color: context.appColorScheme.textPrimary)],
         Gap.h32,
-        Text.rich(
-          TextSpan(
-            text: AppStrings.bySigningInNotice,
+        if (isCupertino)
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TextSpan(
-                text: AppStrings.termsOfService,
-                recognizer: _termsRecognizer,
-                style: const TextStyle(color: AppPalette.blueLink),
-              ),
-              const TextSpan(text: ' ${AppStrings.andLabel} '),
-              TextSpan(
-                text: AppStrings.privacyPolicy,
-                recognizer: _privacyRecognizer,
-                style: const TextStyle(color: AppPalette.blueLink),
-              ),
-              const TextSpan(text: '.'),
+              Text(AppStrings.bySigningInNotice, style: legalTextStyle),
+              legalLink(AppStrings.termsOfService, _onTermsTap),
+              Text(' ${AppStrings.andLabel} ', style: legalTextStyle),
+              legalLink(AppStrings.privacyPolicy, _onPrivacyTap),
+              Text('.', style: legalTextStyle),
             ],
+          )
+        else
+          Text.rich(
+            TextSpan(
+              text: AppStrings.bySigningInNotice,
+              children: [
+                TextSpan(
+                  text: AppStrings.termsOfService,
+                  recognizer: _termsRecognizer,
+                  style: AppTextStyles.inheritedStyle
+                      .copyWith(
+                        color: AppPalette.blueLink,
+                      ),
+                ),
+                const TextSpan(text: ' ${AppStrings.andLabel} '),
+                TextSpan(
+                  text: AppStrings.privacyPolicy,
+                  recognizer: _privacyRecognizer,
+                  style: AppTextStyles.inheritedStyle
+                      .copyWith(
+                        color: AppPalette.blueLink,
+                      ),
+                ),
+                const TextSpan(text: '.'),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            style: legalTextStyle,
           ),
-          textAlign: TextAlign.center,
-          style: context.caption.copyWith(color: context.appColorScheme.textMuted, height: 1.4, fontSize: AppSizes.s12),
-        ),
         Gap.h24,
       ],
     );

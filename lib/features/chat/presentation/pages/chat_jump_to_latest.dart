@@ -14,6 +14,8 @@ class _JumpToLatestButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: AppStrings.jumpToLatest,
+      onTap: onTap,
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         child: Container(

@@ -62,16 +62,16 @@ extension HighlightHealingSections on HighlightDetailScreen {
         ? theme.errorSoft
         : theme.cardSubtle;
 
-    final appBarTitle = isBaseline ? 'BUILDING BASELINE' : 'YOUR PROGRESS';
+    final appBarTitle = isBaseline ? 'Building baseline' : 'Your progress';
     final statusLabel = isBaseline
-        ? 'FIRST BASELINE'
+        ? 'First baseline'
         : isImproving
         ? isEarlyProgress
-              ? 'EARLY PROGRESS'
-              : 'IMPROVING'
+              ? 'Early progress'
+              : 'Improving'
         : isDeclining
-        ? 'AREA TO WATCH'
-        : 'STEADY';
+        ? 'Area to watch'
+        : 'Steady';
     final headline = isBaseline
         ? (hasScore ? 'Your starting point is here.' : 'Your baseline is taking shape.')
         : diff != 0
@@ -181,7 +181,14 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 child: hasScore
                     ? Text(
                         '$currentScore',
-                        style: TextStyle(fontFamily: InsightTheme.displayFont, fontSize: currentScore == 100 ? 16.sp : 20.sp, fontWeight: FontWeight.w800, color: accent),
+                        style: AppTextStyles.resolve(
+                              currentScore == 100 ? AppTextRole.callout : AppTextRole.title3,
+                              display: true,
+                              weight: AppTextWeight.bold,
+                            )
+                            .copyWith(
+                              color: accent,
+                            ),
                       )
                     : Icon(LucideIcons.calendar, size: 18.w, color: accent),
               ),
@@ -189,15 +196,31 @@ extension HighlightHealingSections on HighlightDetailScreen {
               Expanded(
                 child: Text(
                   statusLabel,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w900, letterSpacing: 0.65, color: accent),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                        letterSpacing: 0,
+                      )
+                      .copyWith(
+                        color: accent,
+                      ),
                 ),
               ),
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.w),
                 decoration: BoxDecoration(color: theme.card.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(999.w)),
                 child: Text(
-                  hasScore ? 'NO TREND YET' : 'READY TO LOG',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.35, color: accent),
+                  hasScore ? 'No trend yet' : 'Ready to log',
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                        letterSpacing: 0,
+                      )
+                      .copyWith(
+                        color: accent,
+                      ),
                 ),
               ),
             ],
@@ -205,12 +228,28 @@ extension HighlightHealingSections on HighlightDetailScreen {
           Gap.h12,
           Text(
             headline,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 22.sp, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -0.5, color: theme.textPrimary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.title2,
+                  display: true,
+                  weight: AppTextWeight.bold,
+                  height: 1.05,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           Gap.h8,
           Text(
             body,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, height: 1.4, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.4,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           Gap.h12,
           Container(
@@ -230,18 +269,40 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'BASELINE STATUS',
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w900, letterSpacing: 0.55, color: accent),
+                        'Baseline status',
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                              letterSpacing: 0,
+                            )
+                            .copyWith(
+                              color: accent,
+                            ),
                       ),
                       Gap.h3,
                       Text(
                         statusDetail,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                            )
+                            .copyWith(
+                              color: theme.textPrimary,
+                            ),
                       ),
                       Gap.h2,
                       Text(
                         statusNote,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, height: 1.3, color: theme.textSecondary),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: theme.textSecondary,
+                            ),
                       ),
                     ],
                   ),
@@ -314,7 +375,15 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Gap.w5,
                     Text(
                       statusLabel,
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: accent),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: accent,
+                          ),
                     ),
                   ],
                 ),
@@ -322,19 +391,42 @@ extension HighlightHealingSections on HighlightDetailScreen {
               const Spacer(),
               Text(
                 deltaText,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: accent),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: accent,
+                    ),
               ),
             ],
           ),
           Gap.h10,
           Text(
             headline,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 20.sp, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -0.45, color: theme.textPrimary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.title3,
+                  display: true,
+                  weight: AppTextWeight.bold,
+                  height: 1.05,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             body,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, height: 1.35, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.35,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           Gap.h12,
           Row(
@@ -349,12 +441,26 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   children: [
                     Text(
                       scoreText,
-                      style: TextStyle(fontFamily: InsightTheme.displayFont, fontSize: 40.sp, height: 0.9, color: accent),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.metric40,
+                            display: true,
+                            height: 0.9,
+                          )
+                          .copyWith(
+                            color: accent,
+                          ),
                     ),
                     Gap.h6,
                     Text(
                       scoreDetail,
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w700, color: theme.textTertiary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: theme.textTertiary,
+                          ),
                     ),
                   ],
                 ),
@@ -367,13 +473,28 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Row(
                       children: [
                         Text(
-                          '7-DAY SCORE',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: theme.textTertiary),
+                          '7-day score',
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.bold,
+                                letterSpacing: 0,
+                              )
+                              .copyWith(
+                                color: theme.textTertiary,
+                              ),
                         ),
                         const Spacer(),
                         Text(
                           hasHistory ? 'Trend' : 'Starting point',
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: accent),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              )
+                              .copyWith(
+                                color: accent,
+                              ),
                         ),
                       ],
                     ),
@@ -402,7 +523,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: _BaselineMetric(label: 'WEEKLY COVERAGE', value: coverageLabel, detail: coverageDetail, color: accent),
+                    child: _BaselineMetric(label: 'Weekly coverage', value: coverageLabel, detail: coverageDetail, color: accent),
                   ),
                   Container(
                     width: 1.w,
@@ -410,7 +531,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     color: accent.withValues(alpha: 0.16),
                   ),
                   Expanded(
-                    child: _BaselineMetric(label: 'SCORE RANGE', value: rangeLabel, detail: hasHistory ? '7-day low to high' : 'Starting point', color: accent),
+                    child: _BaselineMetric(label: 'Score range', value: rangeLabel, detail: hasHistory ? '7-day low to high' : 'Starting point', color: accent),
                   ),
                 ],
               ),
@@ -478,15 +599,30 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isBaseline ? 'WHAT WE\'RE LEARNING' : 'EVIDENCE SNAPSHOT',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.65, color: accent),
+                      isBaseline ? 'What we\'re learning' : 'Evidence snapshot',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: accent,
+                          ),
                     ),
                     Gap.h3,
                     Text(
                       title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, height: 1.15, color: theme.textPrimary),
+                      softWrap: true,
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            height: 1.15,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -496,7 +632,14 @@ extension HighlightHealingSections on HighlightDetailScreen {
           Gap.h10,
           Text(
             description,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, height: 1.35, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.35,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           Gap.h10,
           Wrap(
@@ -590,13 +733,29 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PROGRESS HIGHLIGHTS',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.65, color: theme.success),
+                      'Progress highlights',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: theme.success,
+                          ),
                     ),
                     Gap.h3,
                     Text(
                       'Signals from your recent logs',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, height: 1.15, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            height: 1.15,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -614,7 +773,14 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 Expanded(
                   child: Text(
                     items[index],
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, height: 1.35, color: theme.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          height: 1.35,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ),
                   ),
                 ),
               ],
@@ -657,13 +823,29 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'YOUR NEXT BEST STEP',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.65, color: accent),
+                      'Your next best step',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: accent,
+                          ),
                     ),
                     Gap.h3,
                     Text(
                       'One small log makes the next comparison stronger.',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, height: 1.15, color: theme.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.compactLabel,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            height: 1.15,
+                          )
+                          .copyWith(
+                            color: theme.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -683,14 +865,28 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   alignment: Alignment.center,
                   child: Text(
                     '${index + 1}',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w800, color: accent),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: accent,
+                        ),
                   ),
                 ),
                 Gap.w8,
                 Expanded(
                   child: Text(
                     items[index],
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, height: 1.35, color: theme.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          height: 1.35,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ),
                   ),
                 ),
               ],
@@ -777,25 +973,43 @@ class _BaselineMetric extends StatelessWidget {
           children: [
             Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.45, color: theme.textTertiary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: theme.textTertiary,
+                  ),
             ),
             Gap.h3,
             Text(
               value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w900, color: color),
+              style: AppTextStyles.resolve(
+                    AppTextRole.compactLabel,
+                    display: false,
+                    weight: AppTextWeight.bold,
+                  )
+                  .copyWith(
+                    color: color,
+                  ),
             ),
             Text(
               detail,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, color: theme.textSecondary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
         ),
@@ -823,7 +1037,14 @@ class _EvidencePill extends StatelessWidget {
         Gap.w4,
         Text(
           label,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w700, color: color),
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: color,
+              ),
         ),
       ],
     ),
@@ -859,12 +1080,25 @@ class _BaselineSectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                style: AppTextStyles.resolve(
+                      AppTextRole.compactSubheadline,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: theme.textPrimary,
+                    ),
               ),
               Gap.h2,
               Text(
                 subtitle,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary),
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                    )
+                    .copyWith(
+                      color: theme.textSecondary,
+                    ),
               ),
             ],
           ),

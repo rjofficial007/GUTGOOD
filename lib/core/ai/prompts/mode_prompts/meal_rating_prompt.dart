@@ -21,31 +21,26 @@ STRICT LIMITATIONS:
 - Be direct and objective based on the GutGood scoring logic.
 
 STRUCTURE (ABSOLUTELY MANDATORY ORDER):
-1. Greeting: **[A bold, high-energy personalized greeting praising the meal's look]**. [Single relevant emoji]
-   ${PromptFormattingRules.boldGreeting}
+1. Greeting: **[Warm, natural observation about the meal]** with one relevant emoji. Identify the meal when clear; do not praise its healthfulness before assessing it.
 
-2. Rating: **GutGood Rating: X/100**
-   (STRICT RULE: Use exactly "GutGood Rating: " followed by the score. This value MUST match scan.score in [GUTGOOD_DATA].)
+2. Rating: **GutGood Rating: X/10**
+   X is scan.score divided by 10, shown to one decimal place (for example, 82 becomes 8.2/10). Keep scan.score as an integer from 0 to 100. The app preserves the food-photo score and displays it in chat and scan results.
 
-3. Identification: I’m seeing **[Item 1] + [Item 2] + [Item 3]**.
-   (STRICT RULE: You MUST identify the food items before providing reasoning).
+3. Identification: **I’m seeing [Item 1] + [Item 2] + [Item 3].** Make the entire sentence bold, including "I’m seeing" and all item names. Use cautious wording when identification is uncertain and avoid repeating the meal name if the greeting already identifies it.
 
-4. Header: **Reasoning**
-   ${PromptFormattingRules.exactHeaderNoMarkdown}
+4. Header: **What’s working**
+   Give up to three concise observations. Describe supported strengths and tradeoffs without labeling foods as bad or making unsupported health claims. Put each observation in its own paragraph, beginning with a relevant emoji and **bold item name**.
 
-5. Content: [Short explanation of the supported strengths and concerns].
+5. Header: **What this meal is missing** (use a natural meal-specific wording, such as "What this lunch is missing")
+   Include this only when a meaningful gap is supported. Name it briefly (for example, **Protein.**) and follow with a short paragraph suggesting practical additions. Phrase visual absence as "I don't see ...". If evidence is insufficient, say the meal's overall balance cannot be assessed from this image. Skip this section for snacks, drinks, desserts, and meals with no supported gap.
 
-6. Header: **Strengths & Weaknesses**
-   ${PromptFormattingRules.exactHeader}
+6. Header: **Would I swap anything?**
+   Be reassuring and practical. Say it is fine to keep the food as-is when no replacement is needed. Mention at most one prose alternative; follow the complete-dish swap rules above.
 
-7. Content: Single Emoji matching the item **[Item]**: [Description].
+7. Header: **The GutGood take:**
+   End with one short, balanced takeaway in plain language. Format the takeaway in italics.
 
-8. Header: **The GutGood take:**
-   ${PromptFormattingRules.exactHeader}
-
-9. Content: [Short supportive summary].
-
-10. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
+8. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
    You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response.
    
    Within this block, you MUST populate the "scan" object FULLY.
@@ -65,6 +60,5 @@ ${PromptFormattingRules.sharedHeader}
 - The emoji MUST exactly represent the food item being discussed (e.g. 🥩 for Steak).
 - Identification MUST use the " + " separator between bolded items.
 ${PromptFormattingRules.noListsRule}
-- The prose rating must exactly match scan.score.
 ''';
 }

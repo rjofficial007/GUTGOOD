@@ -111,33 +111,43 @@ class _SymptomHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                AppStrings.symptomAnalysis.toUpperCase(),
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: (BentoMetrics.eyebrowSize * 0.95).sp, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: t.textSecondary),
+                AppStrings.symptomAnalysis,
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.footnote,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                      height: 1.3,
+                    )
+                    .copyWith(
+                      color: t.textSecondary,
+                    ),
               ),
               Gap.h6,
               Text(
                 symptom.symptom,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: InsightBentoTheme.fontFamily,
-                  fontSize: (BentoMetrics.titleWideSize * 1.05).sp,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: BentoMetrics.titleWideTracking,
-                  height: 1.2,
-                  color: t.textPrimary,
-                ),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.title2Compact,
+                      display: true,
+                      weight: AppTextWeight.semibold,
+                      height: 1.2,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: t.textPrimary,
+                    ),
               ),
               Gap.h10,
               Wrap(
                 spacing: 6.w,
                 runSpacing: 6.h,
                 children: [
-                  if (symptom.severity != null) ProductDetailHeaderTag(label: 'Severity ${symptom.severity}/10', color: _severityColor(symptom.severity!), uppercaseLabel: true),
-                  ProductDetailHeaderTag(label: DateFormatter.formatFull(symptom.eventTime), color: t.textSecondary, uppercaseLabel: true),
+                  if (symptom.severity != null) ProductDetailHeaderTag(label: 'Severity ${symptom.severity}/10', color: _severityColor(symptom.severity!)),
+                  ProductDetailHeaderTag(label: DateFormatter.formatFull(symptom.eventTime), color: t.textSecondary),
                   if (symptom.foodName != null && symptom.foodName!.isNotEmpty)
-                    ProductDetailHeaderTag(label: 'After ${symptom.foodName}', color: t.positive, icon: AppIcons.utensils, uppercaseLabel: true),
-                  if (symptom.source != null && symptom.source!.isNotEmpty) ProductDetailHeaderTag(label: symptom.source!.toUpperCase(), color: t.textSecondary, uppercaseLabel: true),
+                    ProductDetailHeaderTag(label: 'After ${symptom.foodName}', color: t.positive, icon: AppIcons.utensils),
+                  if (symptom.source != null && symptom.source!.isNotEmpty) ProductDetailHeaderTag(label: symptom.source!, color: t.textSecondary),
                 ],
               ),
             ],
@@ -192,34 +202,60 @@ class _SymptomSeveritySection extends StatelessWidget {
             children: [
               SizedBox(
                 width: 96.w,
-                child: ScoreGauge(score: (severity * 10).clamp(0, 100), color: color, label: 'SEVERITY', fontSize: 26.sp),
+                child: ScoreGauge(score: (severity * 10).clamp(0, 100), color: color, label: 'Severity', fontSize: AppTextRole.metric26.fontSize),
               ),
               Gap.w14,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6.w,
+                      runSpacing: 4.h,
                       children: [
                         Container(
                           padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
                           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(100.r)),
                           child: Text(
-                            bandLabel.toUpperCase(),
-                            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: Colors.white),
+                            bandLabel,
+                            softWrap: true,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                  height: 1.2,
+                                )
+                                .copyWith(
+                                  color: Colors.white,
+                                ),
                           ),
                         ),
-                        Gap.w6,
                         Text(
                           '$severity/10',
-                          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w800, color: color),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              )
+                              .copyWith(
+                                color: color,
+                              ),
                         ),
                       ],
                     ),
                     Gap.h6,
                     Text(
                       explanation,
-                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w500, height: 1.4, color: t.textPrimary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.subheadline,
+                            display: false,
+                            weight: AppTextWeight.medium,
+                            height: 1.4,
+                          )
+                          .copyWith(
+                            color: t.textPrimary,
+                          ),
                     ),
                   ],
                 ),
@@ -268,7 +304,7 @@ class _SymptomSeveritySection extends StatelessWidget {
     if (symptom.mood != null && symptom.mood!.isNotEmpty) {
       factors.add(
         _SymptomFactor(
-          label: 'Mood State · ${symptom.mood!.toUpperCase()}',
+          label: 'Mood state · ${symptom.mood}',
           isNegative: ['anxious', 'stressed', 'sad', 'irritated', 'low'].contains(symptom.mood!.toLowerCase()),
           phrase: 'emotional state logged',
         ),

@@ -26,7 +26,7 @@ class PremiumBadge extends StatelessWidget {
           Gap.w4,
           Text(
             AppStrings.premium,
-            style: AppTextStyles.overline.copyWith(color: context.appColorScheme.textPrimary, fontSize: 10.0.sp),
+            style: AppTextStyles.captionBold.copyWith(color: context.appColorScheme.textPrimary),
           ),
         ],
       ),

@@ -37,6 +37,7 @@ class _NotificationArchiveScreenState extends State<NotificationArchiveScreen> {
     ),
   );
 
+
   Widget _buildBody(BuildContext context) {
     final notifier = context.watch<InsightsNotifier>();
     final alerts = notifier.healthAlerts;
@@ -110,9 +111,8 @@ class _AlertTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           alert.title,
+                          softWrap: true,
                           style: context.labelBold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (!alert.isRead)
@@ -127,10 +127,9 @@ class _AlertTile extends StatelessWidget {
 
                   Gap.h4,
                   Text(
-                    '${alert.type.replaceAll('_', ' ').toUpperCase()} • ${DateFormatter.formatFull(alert.createdAt)}',
-                    style: context.captionBold.copyWith(color: context.appColorScheme.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    '${alert.type.replaceAll('_', ' ')} • ${DateFormatter.formatFull(alert.createdAt)}',
+                    softWrap: true,
+                    style: context.caption.copyWith(color: context.appColorScheme.textMuted),
                   ),
                 ],
               ),

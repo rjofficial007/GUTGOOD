@@ -1,9 +1,9 @@
 # 4. Frontend & Integration Specification
 
-> **Design System Basis:** Apple Human Interface Guidelines (HIG) adapted to Flutter
+> **Design System Basis:** Apple Human Interface Guidelines (HIG), iPhone-first
 > **Theme Engine:** `AppPalette` + `AppColorScheme` (`ThemeExtension`)
-> **Bento Typography:** Bundled `InterTight` Variable Font Family
-> **Current source alignment:** 2026-10-03
+> **Typography:** Native iOS system text/display aliases; no custom UI font is registered
+> **Current source alignment:** 2026-10-11
 > **Document Purpose:** Complete frontend design tokens, component ownership, layout specifications, and external integration contracts.
 
 ---
@@ -59,40 +59,46 @@ Accessible via `context.appColorScheme`:
 ## 2. Typography Specification
 
 ### 2.1 Standard UI Typography (`AppTextStyles`)
-Primary UI adheres to the iOS Dynamic Type scale:
+The scale follows iOS system text styles and uses logical points. Reading text is 17pt; headings use restrained semibold weights, and secondary information uses 13pt/12pt roles. All standard roles inherit Flutter's ambient text scaler.
 
-| Style Name | Size (pt) | Weight | Line Height | Application |
-|---|---|---|---|---|
-| `displaySm` | 34pt | Bold (w700) | 41pt | Large Screen Titles |
-| `headingLg` | 28pt | Bold (w700) | 34pt | Primary Section Headers |
-| `headingMd` | 22pt | Bold (w700) | 28pt | Card Titles, Sheet Headers |
-| `headingSm` | 20pt | Semibold (w600) | 25pt | Sub-headers, Dialog Titles |
-| `headline` | 17pt | Semibold (w600) | 22pt | List Row Titles, Button Labels |
-| `bodyLg` | 17pt | Regular (w400) | 22pt | **Primary Reading Floor** |
-| `body` | 16pt | Regular (w400) | 21pt | Callouts, Input Text |
-| `bodySm` | 15pt | Regular (w400) | 20pt | Subhead Info, Secondary Lists |
-| `label` | 13pt | Regular (w400) | 18pt | Footnotes, Meta Information |
-| `caption` | 12pt | Regular (w400) | 16pt | Eyebrow Labels, Badges |
-| `caption2` | 11pt | Regular (w400) | 13pt | Micro Badges, Timestamps |
+| iOS role / app alias | Size (pt) | Weight | Line height | Typical use |
+|---|---:|---|---:|---|
+| Large Title / `largeTitle`, `displaySm` | 34 | Regular (w400) | 1.18 | Screen-level titles |
+| Title 1 / `title1`, `headingLg` | 28 | Regular / Semibold | 1.22 | Large section titles |
+| Title 2 / `title2`, `headingMd` | 22 | Regular / Semibold | 1.25 | Card or sheet headings |
+| Title 3 / `title3`, `headingSm` | 20 | Regular / Semibold | 1.30 | Subsection headings |
+| Headline / `headline`, `title` | 17 | Semibold (w600) | 1.30 | Navigation, controls, row titles |
+| Body / `bodyText`, `bodyLg` | 17 | Regular (w400) | 1.45 | **Primary reading style** |
+| Callout / `callout`, `body` | 16 | Regular (w400) | 1.40 | Compact body copy, inputs |
+| Subheadline / `subheadline`, `bodySm` | 15 | Regular (w400) | 1.40 | Supporting copy |
+| Footnote / `footnote`, `label` | 13 | Regular (w400) | 1.35 | Form help and secondary information |
+| Caption 1 / `caption1`, `caption` | 12 | Regular (w400) | 1.30 | Tab labels, metadata |
+| Caption 2 / `caption2`, `captionTiny` | 11 | Regular (w400) | 1.25 | Dense, secondary metadata only |
+| Buttons / `button`, `buttonSmall` | 17 / 15 | Semibold (w600) | 1.25 / 1.30 | Primary and compact actions |
 
-### 2.2 Bento Insights Typography (`InterTight`)
-For the dynamic Insights bento grid, GutGood uses bundled `InterTight` variable font weights (`assets/fonts/InterTight-*.ttf`):
-* `InterTight-Light` (300)
-* `InterTight-Regular` (400)
-* `InterTight-Medium` (500)
-* `InterTight-SemiBold` (600)
-* `InterTight-Bold` (700)
-* `InterTight-ExtraBold` (800)
+Legacy names (`heading*`, `body*`, `label*`, `caption*`) remain as aliases so existing screens use the shared scale while they are migrated. Large illustrative numerals/display styles remain distinct from the semantic heading scale. The light and dark `ThemeData.textTheme`, Material controls, Cupertino text theme, app bars, inputs, and button styles are wired to these tokens.
 
-### 2.3 Dynamic Type Guardrails
-To prevent UI clipping while honoring accessibility settings:
-```dart
-MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35)
-```
+Standard app styles use Flutter's `CupertinoSystemText` / `CupertinoSystemDisplay` aliases. Reading, control, and metadata roles use the text alias; 20pt-and-up title/display roles and prominent numerals use the display alias. On iOS these resolve to Apple's system SF faces without bundling or registering SF assets. The main app's Insights and Bento themes reference the same aliases; the former InterTight custom font registration has been removed. GenZ Insights is intentionally excluded from this typography extraction and retains its existing `SF Pro Rounded` family name and CSS fallback list. See [Flutter's `TextStyle.fontFamily` API](https://api.flutter.dev/flutter/painting/TextStyle/fontFamily.html) for the supported system-family alias behavior and non-Apple fallback.
+
+### 2.2 Dynamic Type and wrapping
+`Text` and standard Material/Cupertino controls retain Flutter's ambient `MediaQuery.textScaler`; the app does not cap accessibility sizes or force text to shrink. `Responsive.readableSp` now returns point sizes without viewport-width/height scaling, with a 12pt floor for legacy ad-hoc compact sizes. The explicit iOS `caption2` semantic role remains 11pt. The legacy `.sp` extension remains for proportional icon/geometry sizes and decorative emoji artwork; emoji is the sole intentional `TextScaler.noScaling` use identified in the audit. Welcome content, chat action cards, scanner mode labels, journal metadata, Insights cards, and buttons now wrap/expand rather than relying on aggressive fit-to-width or fixed one-line clipping.
+
+Compact and accessibility text sizes, long strings, dense cards, chat, controls, sheets and dark mode still require on-device visual verification. `AccessibilityMotion` continues to suppress app-owned motion when Reduce Motion or Flutter's `disableAnimations` flag is active; route transitions otherwise delegate to the platform's normal builder.
 
 ---
 
 ## 3. Core Component Architecture
+
+### 3.0 Shared visual system and platform-native behavior
+
+- Existing `AppVisualStyle`, Material/Cupertino widget selection, GoRouter route stacks, platform transition builders, and system-back behavior are preserved. This typography pass targets iPhone/iOS conventions; it adds no Android-, tablet-, or desktop-specific type sizing or layout optimization. Shared semantic theme roles remain available to existing Material controls.
+- The main shell retains the pre-existing custom row-style bottom bar and `StatefulNavigationShell.goBranch`; only its label typography uses the shared 12pt tab-label tokens. The selected state remains the existing non-green theme primary, and the safe-area inset and route ownership remain unchanged.
+- Insights, History, and Profile use collapsible `CupertinoSliverNavigationBar` large titles on both platforms. Secondary All Scans, Saved Foods, Insight History, and Notifications archive screens follow the same visual pattern. History refresh controls use the shared iOS-style sliver indicator while retaining the same refresh callbacks. Insights and journal filters use grouped segmented-control styling with 44pt minimum targets on both platforms.
+- Shared app bars retain the established leading-title defaults and any existing explicit centered-title overrides. `GutSliverAppBar` keeps Flutter's `SliverAppBar` and forwards `floating`, `pinned`, `snap`, and `forceElevated`, preserving scroll interaction; typography changes do not alter title alignment or back/navigation behavior.
+- `GutTextField` and Bento Insights search keep their existing native input widgets and keyboard behavior. This typography pass targets iPhone/iOS conventions; it does not add Android-, tablet-, or desktop-specific text sizing. Reusable controls and feature screens use the shared system-font aliases and remain subject to ambient Dynamic Type.
+- The shared modal-sheet helper preserves Android's Material bottom-sheet route and iOS's Cupertino modal route. Sheet content follows the common appearance. Journal date/time pickers and the optional meal selector retain native platform selection behavior; the Android confirmation sheet keeps Material modal routing. Informational alerts share Cupertino-styled alert content while retaining the Android Material dialog route.
+- Chat keeps Android's Material text input and keyboard behavior, while iOS uses its Cupertino field. Suggestion chips share 44pt targets. The shared tab bar includes the real platform's bottom system inset; the chat composer does not add a second bottom gap, and Scaffold still handles keyboard resizing.
+- Transient feedback uses the shared restrained floating snackbar style on both platforms. Icons continue to come from the cross-platform Lucide icon package; the app does not bundle Apple-only SF Symbols or fonts.
 
 ```
                                     [GutGood UI System]
@@ -101,16 +107,16 @@ MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35)
       ▼                    ▼                 ▼                 ▼                   ▼
  [GutAppBar]         [GutTextField]   [GutSectionCard]   [InsightsFeed]     [OfflineBanner]
  • Frosted Glass     • Focus Border   • 12pt Radius       • Modular Grid    • Non-blocking
- • Dynamic Title     • Clear Button   • Hairline Stroke   • InterTight Type • Connection Alert
+ • Dynamic Title     • Clear Button   • Hairline Stroke   • SF System Type • Connection Alert
 ```
 
 ### 3.1 `GutAppBar`
-* **Style:** iOS-native frosted glass top bar utilizing `BackdropFilter` with blur σ=25 and 85% background opacity.
-* **Behavior:** Seamless title collapse when scrolled under a large title header.
+* **Style:** Preserves the established leading-title defaults and existing explicit centered-title overrides, with semantic surface colors, zero-elevation app-bar treatment, and a subtle hairline on sliver bars.
+* **Behavior:** `GutSliverAppBar` remains a Flutter `SliverAppBar` and forwards its floating, pinned, snap, and force-elevation settings. Primary large-title screens use `CupertinoSliverNavigationBar` directly on both platforms.
 
 ### 3.2 `GutTextField` & `GutSearchField`
-* **Border States:** 1pt `gray200` default border; 2pt `success` border on active focus; 1.5pt `error` border on validation error.
-* **Affordances:** Integrated trailing clear button (`X`) and prefix icon slot.
+* **Style:** Cupertino and Material input implementations share the same semantic fill, border, hint, prefix-icon, and cursor colors; Android keeps the Material input widget and its keyboard/selection behavior.
+* **Affordances:** Optional prefix icon and content padding; non-obscured `GutTextField` controls and Bento history search share a trailing clear action on both platforms while populated. Password fields and the chat composer omit it.
 
 ### 3.3 `GutSection` & `GutSectionCard`
 * **Card Radius:** Standardized `12pt` continuous rounded border (`BorderRadius.circular(12)`).
@@ -122,7 +128,7 @@ MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35)
 * **Deterministic view models:** `InsightFeedDerivations` builds improving/watch data and applies deterministic fallbacks before widgets render.
 * **Bento surfaces:** `lib/features/insights/presentation/widgets/bento/` owns the separate Bento cards, charts, recap, history, and pattern screens.
 * **Grid spans:** Supports compact metrics, horizontal patterns, and hero Gut Score/experiment blocks.
-* **Theme styling:** Uses `InterTight` typography and shared `InsightTheme` / `InsightBentoTheme` extensions. No standalone legacy-version widget path is retained.
+* **Theme styling:** Uses the shared native system typography aliases through `InsightTheme` / `InsightBentoTheme`, with semantic point sizes and ambient text scaling. No standalone legacy-version widget path is retained.
 
 ### 3.5 `ScannerOverlay`
 * **Visuals:** Camera viewfinder with rounded corner target guides, active scanning laser line animation, and flash toggle button.
@@ -155,7 +161,7 @@ MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35)
 | `p32` / `xxl` | 32pt | Modal sheet top margin |
 
 ### 4.2 Minimum Touch Targets
-* **Rule:** All interactive buttons, switches, checkboxes, and chips must maintain a minimum touch target area of **44×44pt**.
+* **Shared rule:** Interactive buttons, switches, checkboxes, and chips use a minimum **44×44pt/dp** hit target on both platforms, while preserving their existing action callbacks and Android system-navigation behavior.
 
 ---
 

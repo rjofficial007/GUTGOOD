@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 
@@ -30,23 +32,34 @@ class GutSheetHeader extends StatelessWidget {
             Expanded(
               child: Text(title, textAlign: TextAlign.center, style: context.headingSm),
             ),
-            if (showCloseButton)
-              IconButton(
-                onPressed: onClose ?? () => context.pop(),
-                icon: Icon(AppIcons.x, size: AppSizes.icon16, color: context.appColorScheme.textSecondary),
-                style: IconButton.styleFrom(
-                  backgroundColor: context.appColorScheme.elevatedSurface,
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(32, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
+            if (showCloseButton) _buildCloseButton(context),
             if (!showCloseButton) Gap.w4,
           ],
         ),
       ],
     ),
   );
+
+  Widget _buildCloseButton(BuildContext context) {
+    final onPressed = onClose ?? () => context.pop();
+    final colors = context.appColorScheme;
+
+    return cupertino.CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(44, 44),
+      onPressed: onPressed,
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: colors.elevatedSurface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.center,
+        child: Icon(AppIcons.x, size: AppSizes.icon16, color: colors.textSecondary, semanticLabel: AppStrings.close),
+      ),
+    );
+  }
 }
 
 class GutSheetWrapper extends StatelessWidget {

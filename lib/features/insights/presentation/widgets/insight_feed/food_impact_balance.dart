@@ -82,12 +82,26 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
                             children: [
                               Text(
                                 '$observations',
-                                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 22.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.title2,
+                                      display: true,
+                                      weight: AppTextWeight.bold,
+                                    )
+                                    .copyWith(
+                                      color: context.insightColor(const Color(0xFF0F172A)),
+                                    ),
                               ),
                               Text(
                                 'total\nobservations',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, height: 1.15, color: secondary),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      height: 1.15,
+                                    )
+                                    .copyWith(
+                                      color: secondary,
+                                    ),
                               ),
                             ],
                           ),
@@ -159,9 +173,14 @@ class _ImpactBalanceLegend extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: context.insightColor(const Color(0xFF64748B)),
+                  ),
             ),
           ),
         ],
@@ -170,16 +189,28 @@ class _ImpactBalanceLegend extends StatelessWidget {
         padding: EdgeInsets.only(left: 13.w, top: 2.w),
         child: Text(
           '$value%',
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+          style: AppTextStyles.resolve(
+                AppTextRole.compactLabel,
+                display: false,
+                weight: AppTextWeight.bold,
+              )
+              .copyWith(
+                color: context.insightColor(const Color(0xFF0F172A)),
+              ),
         ),
       ),
       Padding(
         padding: EdgeInsets.only(left: 13.w),
         child: Text(
           '$observations observation${observations == 1 ? '' : 's'}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, color: context.insightColor(const Color(0xFF64748B))),
+          softWrap: true,
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+              )
+              .copyWith(
+                color: context.insightColor(const Color(0xFF64748B)),
+              ),
         ),
       ),
     ],

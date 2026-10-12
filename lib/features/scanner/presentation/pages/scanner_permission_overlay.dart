@@ -12,6 +12,7 @@ class _PermissionOverlay extends StatelessWidget {
       backgroundColor: AppPalette.transparent,
       elevation: 0,
       leading: IconButton(
+        tooltip: AppStrings.close,
         icon: Icon(AppIcons.x, color: context.appColorScheme.textPrimary),
         onPressed: () => context.pop(),
       ),
@@ -30,7 +31,7 @@ class _PermissionOverlay extends StatelessWidget {
             Text(
               AppStrings.allowCameraAccess,
               textAlign: TextAlign.center,
-              style: AppTextStyles.headingMd.copyWith(color: context.appColorScheme.textPrimary, fontWeight: FontWeight.bold),
+              style: AppTextStyles.headingMd.copyWith(color: context.appColorScheme.textPrimary, fontWeight: AppTextWeight.semibold.fontWeight),
             ),
             Gap.h16,
             Text(

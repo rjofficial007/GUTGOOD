@@ -1,4 +1,4 @@
-/// Confidence-gating thresholds for AI-derived data.
+/// Persistence confidence thresholds for AI-derived data.
 ///
 /// GutGood auto-saves AI-extracted data into permanent history. For ordinary
 /// meal/symptom extraction, low confidence is kept chat-only; scans are kept
@@ -98,8 +98,9 @@ class AiVersions {
 
   /// J-4 §17: chat builder (`Prompts.chatSystemInstruction`) version, stamped
   /// on ChatMessage + the scan/meal/symptom records extracted from chat turns.
-  /// Version 3 adds complete nullable swap macro fields to the response schema.
-  static const int chatPromptVersion = 5;
+  /// Version 10 requires four optional complete-dish swaps for identifiable
+  /// food-photo analyses.
+  static const int chatPromptVersion = 10;
 
   /// Independent version for the Better Food Swaps request/cache contract.
   static const int swapPromptVersion = 3;
@@ -108,7 +109,9 @@ class AiVersions {
   /// `barcodeAnalysisSystemInstruction`, `productAnalysisPrompt`) version,
   /// stamped on ScanResults from the scanner flows. Builder identity comes
   /// from `ScanResult.source` ('chat' vs image-mode/barcode values).
-  static const int visionPromptVersion = 3;
+  /// Version 8 requires four optional complete-dish swaps for identifiable
+  /// food-photo scans.
+  static const int visionPromptVersion = 8;
 
   /// Optional, user-requested synthesis of multiple rule-detected Insight
   /// patterns. This prompt cannot change scores, counts, or detected patterns.

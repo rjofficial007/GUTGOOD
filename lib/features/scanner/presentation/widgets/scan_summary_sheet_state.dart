@@ -175,14 +175,13 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
             children: [
               Text(
                 scanData.productName,
-                style: context.title.copyWith(fontSize: 20.sp, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -0.5),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                style: context.title.copyWith(fontSize: AppTextRole.title3.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, height: 1.2),
+                softWrap: true,
               ),
               const SizedBox(height: 2),
               Text(
                 scanData.brand,
-                style: context.body.copyWith(color: scheme.textSecondary, fontSize: 15.sp, fontWeight: FontWeight.w500),
+                style: context.body.copyWith(color: scheme.textSecondary, fontSize: AppTextRole.subheadline.fontSize, fontWeight: AppTextWeight.medium.fontWeight),
               ),
               Gap.h12,
               Row(
@@ -201,11 +200,11 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                     children: [
                       Text(
                         '${scanData.score}/100',
-                        style: context.title.copyWith(fontSize: 19.sp, fontWeight: FontWeight.w700, height: 1.0),
+                        style: context.title.copyWith(fontSize: AppTextRole.title3Compact.fontSize, fontWeight: AppTextWeight.bold.fontWeight, height: 1.0),
                       ),
                       Text(
                         band.label,
-                        style: context.body.copyWith(color: scheme.textMuted, fontSize: 15.sp, fontWeight: FontWeight.w500, height: 1.3),
+                        style: context.body.copyWith(color: scheme.textMuted, fontSize: AppTextRole.subheadline.fontSize, fontWeight: AppTextWeight.medium.fontWeight, height: 1.3),
                       ),
                     ],
                   ),
@@ -231,7 +230,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
           children: [
             Text(
               title,
-              style: context.title.copyWith(fontSize: 20.sp, fontWeight: FontWeight.w900),
+              style: context.title.copyWith(fontSize: AppTextRole.title3.fontSize, fontWeight: AppTextWeight.semibold.fontWeight),
             ),
             const Spacer(),
             if (subtitle != null) Text(subtitle, style: context.bodySm.copyWith(color: scheme.textMuted)),
@@ -261,16 +260,19 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
             children: [
               Icon(AppIcons.salad, color: scheme.info, size: 16.sp),
               Gap.w10,
-              Text(
-                'HEALTH INTELLIGENCE',
-                style: context.labelBold.copyWith(color: scheme.info, fontSize: 11.5.sp, letterSpacing: 1.0, fontWeight: FontWeight.w900),
+              Expanded(
+                child: Text(
+                  'Health intelligence',
+                  softWrap: true,
+                  style: context.labelBold.copyWith(color: scheme.info),
+                ),
               ),
             ],
           ),
           Gap.h12,
           Text(
             result.impact,
-            style: context.body.copyWith(fontWeight: FontWeight.w600, fontSize: 15.sp, height: 1.4, color: scheme.textPrimary),
+            style: context.body.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, fontSize: AppTextRole.subheadline.fontSize, height: 1.4, color: scheme.textPrimary),
           ),
         ],
       ),

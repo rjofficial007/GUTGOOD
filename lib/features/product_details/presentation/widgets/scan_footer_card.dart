@@ -30,12 +30,26 @@ class ScanFooterCard extends StatelessWidget {
                 children: [
                   Text(
                     AppStrings.scanFooterTitle,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.mint),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.mint,
+                        ),
                   ),
                   Gap.h2,
                   Text(
                     AppStrings.scanFooterBody,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textTertiary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textTertiary,
+                        ),
                   ),
                 ],
               ),

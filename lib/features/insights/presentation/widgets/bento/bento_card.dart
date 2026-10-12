@@ -3,7 +3,7 @@ part of 'bento_widgets.dart';
 /// Bento card surface presentation components.
 
 /// A single bento tile. Mirrors `.bento-card` in the mock: a tinted gradient
-/// surface, an uppercase tag pill, a title, optional body copy, and an
+/// surface, a semantic tag pill, a title, optional body copy, and an
 /// optional hairline footer row.
 class BentoCard extends StatelessWidget {
   const BentoCard({
@@ -30,10 +30,10 @@ class BentoCard extends StatelessWidget {
   final bool spanTwo;
   final String? tag;
 
-  /// Emoji rendered before the tag text, matching the mock's `🔍 PATTERN…`.
+  /// Emoji rendered before the tag text, matching the mock's search marker.
   final String? tagIcon;
 
-  /// Right-aligned counter in the tag row (`94% MATCH`, `+18%`, `3 LOGS`).
+  /// Right-aligned counter or short status in the tag row.
   final String? badge;
   final String title;
   final String? body;
@@ -130,10 +130,17 @@ class BentoCard extends StatelessWidget {
         Flexible(
           child: Text(
             badge!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
             textAlign: TextAlign.end,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w700, color: p.tagForeground, height: 1.2),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: p.tagForeground,
+                ),
           ),
         ),
       ],
@@ -141,17 +148,29 @@ class BentoCard extends StatelessWidget {
   );
 
   Widget _title(InsightBentoTheme t) {
-    final size = spanTwo ? BentoMetrics.titleWideSize : BentoMetrics.titleSize;
-    final tracking = spanTwo ? BentoMetrics.titleWideTracking : BentoMetrics.titleTracking;
+    final role = spanTwo ? AppTextRole.title3 : AppTextRole.subheadline;
     return Text(
       title,
-      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: size.sp, fontWeight: FontWeight.w600, letterSpacing: tracking, height: 1.25, color: t.textPrimary),
+      style: AppTextStyles.resolve(
+        role,
+        display: false,
+        weight: AppTextWeight.semibold,
+        height: 1.25,
+      ).copyWith(color: t.textPrimary),
     );
   }
 
   Widget _body(InsightBentoTheme t) => Text(
     body!,
-    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w400, height: 1.4, color: t.textSecondary),
+    style: AppTextStyles.resolve(
+          AppTextRole.subheadline,
+          display: false,
+          weight: AppTextWeight.regular,
+          height: 1.4,
+        )
+        .copyWith(
+          color: t.textSecondary,
+        ),
   );
 
   Widget _footer(InsightBentoTheme t, BentoPalette p) => Container(
@@ -167,21 +186,34 @@ class BentoCard extends StatelessWidget {
           Expanded(
             child: Text(
               footLeft!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w600, color: p.footForeground, height: 1.2),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: p.footForeground,
+                  ),
             ),
           ),
         if (footRight != null) ...[
           Gap.w8,
-          // Same treatment as footLeft: a rigid Text here is the one part of
-          // the footer that can still push past the card edge.
+          // Flexible width allows right-side metadata to wrap at large sizes.
           Flexible(
             child: Text(
               footRight!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w600, color: p.footForeground, height: 1.2),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: p.footForeground,
+                  ),
             ),
           ),
         ],

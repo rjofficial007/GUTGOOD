@@ -56,7 +56,7 @@ class _IngredientsBody extends StatelessWidget {
           Gap.w6,
           Text(label, style: context.bodySm.copyWith(color: scheme.textPrimary)),
           Gap.w4,
-          Text('· $verdictText', style: context.labelBold.copyWith(color: color, fontSize: 12.sp)),
+          Text('· $verdictText', style: context.labelBold.copyWith(color: color, fontSize: AppTextRole.caption.fontSize)),
         ],
       ),
     );
@@ -75,10 +75,10 @@ class _IngredientsBody extends StatelessWidget {
             Expanded(
               child: Text(
                 detail.text,
-                style: context.bodySm.copyWith(fontWeight: isAllergen ? FontWeight.w800 : FontWeight.w600, color: isAllergen ? scheme.error : scheme.textPrimary),
+                style: context.bodySm.copyWith(fontWeight: isAllergen ? AppTextWeight.bold.fontWeight : AppTextWeight.semibold.fontWeight, color: isAllergen ? scheme.error : scheme.textPrimary),
               ),
             ),
-            if (percentText != null) ...[Gap.w8, Text(percentText, style: context.labelBold.copyWith(color: scheme.textSecondary, fontSize: 12.sp))],
+            if (percentText != null) ...[Gap.w8, Text(percentText, style: context.labelBold.copyWith(color: scheme.textSecondary, fontSize: AppTextRole.caption.fontSize))],
           ],
         ),
         if (detail.subIngredients.isNotEmpty)
@@ -96,7 +96,7 @@ class _IngredientsBody extends StatelessWidget {
                 Gap.w4,
                 Text(
                   'Allergen',
-                  style: context.labelBold.copyWith(color: scheme.error, fontSize: 11.5.sp, fontWeight: FontWeight.w700),
+                  style: context.labelBold.copyWith(color: scheme.error, fontSize: AppTextRole.caption.fontSize, fontWeight: AppTextWeight.bold.fontWeight),
                 ),
               ],
             ),

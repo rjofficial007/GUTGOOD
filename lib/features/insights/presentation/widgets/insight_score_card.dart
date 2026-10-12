@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_states.dart';
 
 /// Score and comparison are separate: absence of a comparison is not a gain.
@@ -23,14 +24,14 @@ class InsightScoreCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('YOUR GUT SCORE', style: theme.textTheme.labelLarge?.copyWith(letterSpacing: 1.2, color: colors.onSurfaceVariant)),
+          Text('Your gut score', style: theme.textTheme.labelLarge?.copyWith(letterSpacing: 0, color: colors.onSurfaceVariant)),
           const SizedBox(height: 12),
           Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Semantics(
               label: value == null ? 'Gut score unavailable' : 'Gut score $value out of 100',
               excludeSemantics: true,
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: value == null ? '0' : '$value', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -2)),
+                TextSpan(text: value == null ? '0' : '$value', style: theme.textTheme.displayLarge?.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, letterSpacing: 0)),
                 TextSpan(text: ' / 100', style: theme.textTheme.titleMedium?.copyWith(color: colors.onSurfaceVariant)),
               ])),
             ),

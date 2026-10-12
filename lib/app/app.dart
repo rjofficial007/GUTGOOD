@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:gutgood/app/router/app_router.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
+import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/theme_provider.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/offline_banner.dart';
@@ -97,8 +100,10 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
       themeMode: themeNotifier.themeMode,
       builder: (context, child) {
         Responsive.init(context);
-
-        return GestureDetector(
+        final materialTheme = Theme.of(context);
+        final appContent = GestureDetector(
+          // This is only a background keyboard-dismiss gesture, not an app action.
+          excludeFromSemantics: true,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: Stack(
             children: [
@@ -107,6 +112,28 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
               const Positioned.fill(child: VerificationOverlay()),
             ],
           ),
+        );
+
+        final colors = context.appColorScheme;
+        return cupertino.CupertinoTheme(
+          data: cupertino.CupertinoThemeData(
+            brightness: materialTheme.brightness,
+            primaryColor: colors.success,
+            primaryContrastingColor: colors.cardBackground,
+            barBackgroundColor: colors.cardBackground.withValues(alpha: 0.94),
+            scaffoldBackgroundColor: colors.screenBackground,
+            selectionHandleColor: colors.success,
+            textTheme: cupertino.CupertinoTextThemeData(
+              textStyle: AppTextStyles.body.copyWith(color: colors.textPrimary),
+              actionTextStyle: AppTextStyles.button.copyWith(color: colors.success),
+              actionSmallTextStyle: AppTextStyles.buttonSmall.copyWith(color: colors.success),
+              tabLabelTextStyle: AppTextStyles.tabLabel.copyWith(color: colors.textSecondary),
+              navTitleTextStyle: AppTextStyles.title.copyWith(color: colors.textPrimary),
+              navLargeTitleTextStyle: AppTextStyles.largeTitle.copyWith(color: colors.textPrimary),
+              navActionTextStyle: AppTextStyles.button.copyWith(color: colors.success),
+            ),
+          ),
+          child: appContent,
         );
       },
     );

@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -26,6 +28,99 @@ void main() {
       },
     ),
   );
+
+  testWidgets('iOS Insights filters retain 44pt targets on narrow screens', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.iOS),
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(256, 667)),
+          child: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return Scaffold(
+                body: CustomScrollView(
+                  slivers: [
+                    InsightsFeed(
+                      data: AIInsight(gutScore: 70, updatedAt: DateTime.now()),
+                      patterns: const [],
+                      series: const [0, 70, 0, 0, 0, 0, 0],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final filterText = find.text('For You');
+    final filterTarget = find
+        .ancestor(of: filterText, matching: find.byType(GestureDetector))
+        .first;
+    expect(tester.getSize(filterTarget).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(filterTarget).height, greaterThanOrEqualTo(44));
+
+    final filterSemantics = tester.getSemantics(
+      find.bySemanticsLabel('For You'),
+    );
+    expect(filterSemantics.flagsCollection.isButton, isTrue);
+    expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+  });
+
+  testWidgets('Android Insights filters use the shared Cupertino styling', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.android),
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(256, 667)),
+          child: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return Scaffold(
+                body: CustomScrollView(
+                  slivers: [
+                    InsightsFeed(
+                      data: AIInsight(gutScore: 70, updatedAt: DateTime.now()),
+                      patterns: const [],
+                      series: const [0, 70, 0, 0, 0, 0, 0],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final filterText = find.text('For You');
+    final filterTarget = find
+        .ancestor(of: filterText, matching: find.byType(GestureDetector))
+        .first;
+    expect(tester.getSize(filterTarget).height, 44);
+    final stickyHeader = tester.widget<SliverPersistentHeader>(
+      find.byType(SliverPersistentHeader),
+    );
+    expect(
+      stickyHeader.delegate.minExtent,
+      closeTo(44 + 14 * 256 / 393, 0.01),
+    );
+    expect(
+      tester.widget<Text>(filterText).style?.fontWeight,
+      FontWeight.w700,
+    );
+  });
 
   testWidgets(
     'uses the centered empty state for Patterns and keeps the learning banner',

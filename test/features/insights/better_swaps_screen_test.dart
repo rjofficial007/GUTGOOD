@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'dart:ui' show SemanticsAction;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -29,6 +32,7 @@ void main() {
     foodId: 'quinoa',
     name: 'Quinoa',
     reason: 'A whole-grain alternative with a similar texture.',
+    category: 'Grain',
   );
 
   setUp(() async {
@@ -93,6 +97,91 @@ void main() {
         promptVersion: any(named: 'promptVersion'),
       ),
     );
+  });
+
+  testWidgets('iOS category filters provide 44pt targets and semantics', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(375, 667)),
+          child: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return const BetterSwapsScreen(
+                swap: FoodSwap(
+                  id: 'oats',
+                  source: SwapSource(foodId: 'oats', name: 'Steel Cut Oats'),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final target = find
+        .ancestor(
+          of: find.text('All Swaps'),
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    expect(tester.getSize(target).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(target).height, 44);
+
+    final filterSemantics = tester.getSemantics(
+      find.bySemanticsLabel('All Swaps'),
+    );
+    expect(filterSemantics.flagsCollection.isButton, isTrue);
+    expect(filterSemantics.flagsCollection.isSelected.toBoolOrNull(), isTrue);
+    expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+  });
+
+  testWidgets('Android category filters use the shared 44pt target', (
+    tester,
+  ) async {
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(375, 667)),
+          child: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return const BetterSwapsScreen(
+                swap: FoodSwap(
+                  id: 'oats',
+                  source: SwapSource(foodId: 'oats', name: 'Steel Cut Oats'),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final target = find
+        .ancestor(
+          of: find.text('All Swaps'),
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    expect(tester.getSize(target).height, 44);
   });
 
   testWidgets('generates and caches swaps after a cache miss', (tester) async {

@@ -24,12 +24,26 @@ class _SymptomFactorRow extends StatelessWidget {
           Expanded(
             child: Text(
               factor.label,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.bodySize.sp, fontWeight: FontWeight.w600, color: t.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.subheadline,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                  ),
             ),
           ),
           Text(
             factor.phrase,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w500, color: t.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnote,
+                  display: false,
+                  weight: AppTextWeight.medium,
+                )
+                .copyWith(
+                  color: t.textSecondary,
+                ),
           ),
         ],
       ),

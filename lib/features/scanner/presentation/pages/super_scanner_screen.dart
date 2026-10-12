@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/barcode_validator.dart';
-import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
 import 'package:gutgood/features/auth/presentation/utils/quota_guard.dart';
 import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier.dart';

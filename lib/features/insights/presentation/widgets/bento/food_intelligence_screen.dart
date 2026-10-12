@@ -37,20 +37,11 @@ class _FoodIntelligenceScreenState extends State<FoodIntelligenceScreen> {
         child: Column(
           children: [
             _TopFoodsPageHeader(title: 'Food Intelligence', subtitle: 'Foods and responses found in your meal logs.', onInfo: () => _showFoodIntelligenceInfo(context)),
-            SizedBox(
-              height: 38.w,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                physics: const BouncingScrollPhysics(),
-                itemCount: 4,
-                separatorBuilder: (_, _) => SizedBox(width: 8.w),
-                itemBuilder: (context, index) {
-                  const filters = ['All', 'Most Positive', 'Most Negative', 'Most Logged'];
-                  final filter = filters[index];
-                  return _TopFoodsFilterChip(label: filter, selected: filter == _selectedFilter, onTap: () => setState(() => _selectedFilter = filter));
-                },
-              ),
+            AppPillTabBar(
+              tabs: const ['All', 'Most Positive', 'Most Negative', 'Most Logged'],
+              selectedTab: _selectedFilter,
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              onChanged: (filter) => setState(() => _selectedFilter = filter),
             ),
             Gap.h12,
             Expanded(
@@ -140,15 +131,11 @@ class _FoodIntelligenceScreenState extends State<FoodIntelligenceScreen> {
   }
 
   void _showFoodIntelligenceInfo(BuildContext context) {
-    showDialog<void>(
+    DialogHelper.showInfoDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('About Food Intelligence'),
-        content: const Text(
+      title: 'About Food Intelligence',
+      message:
           'These foods and responses come from your logged meal history. The tabs reorder your foods by positive observations, negative observations, or response count. Associations in your logs do not prove that a food caused a response.',
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Got it'))],
-      ),
     );
   }
 
@@ -278,13 +265,26 @@ class _FoodIntelligenceHeroCard extends StatelessWidget {
             children: [
               Text(
                 '$positiveRatio%',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 24.sp, fontWeight: FontWeight.w800, color: theme.success),
+                style: AppTextStyles.resolve(
+                      AppTextRole.metric24,
+                      display: true,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: theme.success,
+                    ),
               ),
               Gap.w8,
               Expanded(
                 child: Text(
                   totalCount == 0 ? 'Log meals to build your food balance.' : 'of your tracked foods are supportive',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                      )
+                      .copyWith(
+                        color: theme.textSecondary,
+                      ),
                 ),
               ),
             ],
@@ -359,9 +359,15 @@ class _HeroStatPill extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    )
+                    .copyWith(
+                      color: theme.textPrimary,
+                    ),
               ),
             ),
           ],
@@ -398,13 +404,27 @@ class _EmptyFoodIntelligenceCard extends StatelessWidget {
           Gap.h12,
           Text(
             filter == 'All' ? 'No Food Intelligence Items Yet' : 'No $filter Foods Recorded Yet',
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.compactLabel,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             'Keep logging your meals and food scans to discover which foods support or affect your gut health.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textTertiary, height: 1.4),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.4,
+                )
+                .copyWith(
+                  color: theme.textTertiary,
+                ),
           ),
           Gap.h16,
           ElevatedButton.icon(
@@ -418,7 +438,11 @@ class _EmptyFoodIntelligenceCard extends StatelessWidget {
             icon: Icon(LucideIcons.plus, size: 16.w),
             label: Text(
               'Log a Meal',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w700),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  ),
             ),
             onPressed: () => openScannerAndProcessResult(context, 'meal'),
           ),

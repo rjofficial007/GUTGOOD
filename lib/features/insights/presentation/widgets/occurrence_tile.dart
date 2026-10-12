@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/features/insights/presentation/pages/meal_symptom_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
@@ -103,27 +104,45 @@ class OccurrenceTile extends StatelessWidget {
                       // Meal Name
                       Text(
                         occurrence.mealName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.insightColor(const Color(0xFF0F172A)), height: 1.2),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              weight: AppTextWeight.semibold,
+                              height: 1.2,
+                            )
+                            .copyWith(
+                              color: context.insightColor(const Color(0xFF0F172A)),
+                            ),
                       ),
                       const SizedBox(height: 2),
 
                       // Reaction / Symptom (Red/Status Color, no icon)
                       Text(
                         reactionStr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: context.insightColor(statusColor), height: 1.1),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              weight: AppTextWeight.semibold,
+                              height: 1.1,
+                            )
+                            .copyWith(
+                              color: context.insightColor(statusColor),
+                            ),
                       ),
                       const SizedBox(height: 3),
 
                       // Date & Time
                       Text(
                         timeStr.isNotEmpty ? '$dateStr • $timeStr' : dateStr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: context.insightColor(const Color(0xFF64748B)), height: 1.1),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              weight: AppTextWeight.medium,
+                              height: 1.1,
+                            )
+                            .copyWith(
+                              color: context.insightColor(const Color(0xFF64748B)),
+                            ),
                       ),
                     ],
                   ),

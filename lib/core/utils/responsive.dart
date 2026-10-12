@@ -23,8 +23,18 @@ class Responsive {
   // Keep text proportional to the smaller viewport dimension.
   static double get scaleText => math.min(scaleWidth, scaleHeight);
 
-  // Scaled pixel (for fonts)
+  // Legacy viewport-scaled size; retain for non-text geometry and decorative
+  // text art kept at a tile-relative size. Readable text should use readableSp.
   static double sp(double size) => size * scaleText;
+
+  /// Readable text stays in logical points across iPhone sizes. Flutter's
+  /// ambient TextScaler applies Dynamic Type after this floor; viewport width
+  /// must not shrink a text style before the user's accessibility setting.
+  static double readableSp(double size) => ensureReadableFontSize(size);
+
+  /// Keeps ad-hoc compact metadata at 12pt minimum without capping Dynamic Type.
+  /// Native semantic caption2 styles may still use Apple's 11pt role.
+  static double ensureReadableFontSize(double size) => size < 12 ? 12 : size;
 
   // Relative width
   static double w(double width) => width * scaleWidth;
@@ -41,5 +51,6 @@ extension ResponsiveExtension on num {
   double get h => Responsive.h(toDouble());
   static double _sp(num val) => Responsive.sp(val.toDouble());
   double get sp => _sp(this);
+  double get readableSp => Responsive.readableSp(toDouble());
   double get r => Responsive.r(toDouble());
 }

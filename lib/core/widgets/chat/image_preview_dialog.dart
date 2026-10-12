@@ -3,7 +3,9 @@ import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 
 class ImagePreviewDialog extends StatefulWidget {
   const ImagePreviewDialog({
@@ -48,6 +50,12 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
         widget.localImages != null && widget.localImages!.isNotEmpty;
     final count = hasLocal ? widget.localImages!.length : widget.imageUrls.length;
     final opacity = (1 - (_dragOffset.abs() / 300)).clamp(0.0, 1.0);
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+    final closeVisual = Container(
+      padding: const EdgeInsets.all(8),
+      decoration: const BoxDecoration(color: AppPalette.white15, shape: BoxShape.circle),
+      child: const Icon(Icons.close, color: AppPalette.white, size: 20),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -58,6 +66,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
             // iOS Style Blurred Background
             Positioned.fill(
               child: GestureDetector(
+                excludeFromSemantics: true,
                 onTap: () => Navigator.of(context).pop(),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(
@@ -83,8 +92,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                     setState(() => _dragOffset += details.delta.dy);
                   },
                   onVerticalDragEnd: (details) {
-                    if (_dragOffset.abs() > 80 ||
-                        details.primaryVelocity!.abs() > 400) {
+                    final velocity = details.primaryVelocity?.abs() ?? 0;
+                    if (_dragOffset.abs() > 80 || velocity > 400) {
                       Navigator.of(context).pop();
                     } else {
                       setState(() {
@@ -94,7 +103,9 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                     }
                   },
                   child: AnimatedContainer(
-                    duration: _isDragging ? Duration.zero : const Duration(milliseconds: 200),
+                    duration: _isDragging || reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
                     transform: Matrix4.translationValues(0, _dragOffset, 0),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -160,7 +171,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                             children: List.generate(
                               count,
                               (index) => AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
+                                duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 4,
                                 ),
@@ -190,18 +201,17 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                   alignment: Alignment.topRight,
                   child: Opacity(
                     opacity: opacity,
-                    child: GestureDetector(
+                    child: Semantics(
+                      button: true,
+                      label: AppStrings.close,
                       onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: AppPalette.white15,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.close,
-                          color: AppPalette.white,
-                          size: 20,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.of(context).pop(),
+                        child: SizedBox.square(
+                          dimension: 44,
+                          child: Center(child: closeVisual),
                         ),
                       ),
                     ),

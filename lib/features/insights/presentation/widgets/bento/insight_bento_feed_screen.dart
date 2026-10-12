@@ -87,7 +87,14 @@ class InsightBentoFeed extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(4.w, 12.w, 4.w, 4.w),
           child: Text(
             AppStrings.highlights,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.callout,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: t.textPrimary,
+                ),
           ),
         ),
       ),

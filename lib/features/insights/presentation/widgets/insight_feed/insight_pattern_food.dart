@@ -34,17 +34,23 @@ class InsightPatternPill extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: InsightUiKit.text(context, size: 12, weight: FontWeight.w600),
+                  softWrap: true,
+                  style: InsightUiKit.text(
+                    context,
+                    role: AppTextRole.captionComfortable,
+                    weight: AppTextWeight.semibold,
+                  ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   Gap.h2,
                   Text(
                     subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: InsightUiKit.text(context, size: 11, color: t.textTertiary),
+                    softWrap: true,
+                    style: InsightUiKit.text(
+                      context,
+                      role: AppTextRole.captionComfortable,
+                      color: t.textTertiary,
+                    ),
                   ),
                 ],
                 if (badge != null && badge!.isNotEmpty) ...[Gap.h4, InsightBadge(badge!, tone: InsightTone.success, size: 8.5)],

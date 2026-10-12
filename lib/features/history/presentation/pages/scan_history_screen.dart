@@ -6,6 +6,7 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
@@ -59,67 +60,71 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<HistoryNotifier>();
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+
+    final scrollView = CustomScrollView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      slivers: [
+        const GutSliverAppBar(title: AppStrings.history),
+        // Pinned Filter Bar (Stacked/Sticky at the top matching InsightsScreen)
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _StickyJournalFilterDelegate(
+            isCupertino: isCupertino,
+            child: Container(
+              color: context.appColorScheme.cardBackground,
+              alignment: Alignment.centerLeft,
+              child: JournalFilterBar(selectedFilter: notifier.currentFilter, onFilterChanged: notifier.setFilter),
+            ),
+          ),
+        ),
+
+        if (notifier.isLoading && notifier.filteredEntries.isEmpty)
+          const _HistoryHubLoading()
+        else if (notifier.filteredEntries.isEmpty)
+          const _HistoryEmptyState()
+        else
+          _TimelineBody(entries: notifier.filteredEntries),
+
+        if (notifier.scansLoadingMore || notifier.mealsLoadingMore || notifier.symptomsLoadingMore)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+          ),
+
+        SliverToBoxAdapter(child: Gap.h40),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: context.appColorScheme.cardBackground,
-      body: RefreshIndicator(
-        onRefresh: notifier.refreshAll,
-        color: context.appColorScheme.textPrimary,
-        child: CustomScrollView(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            const GutSliverAppBar(title: AppStrings.history),
-
-            // Pinned Filter Bar (Stacked/Sticky at the top matching InsightsScreen)
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _StickyJournalFilterDelegate(
-                child: Container(
-                  color: context.appColorScheme.cardBackground,
-                  alignment: Alignment.centerLeft,
-                  child: JournalFilterBar(selectedFilter: notifier.currentFilter, onFilterChanged: notifier.setFilter),
-                ),
-              ),
-            ),
-
-            if (notifier.isLoading && notifier.filteredEntries.isEmpty)
-              const _HistoryHubLoading()
-            else if (notifier.filteredEntries.isEmpty)
-              const _HistoryEmptyState()
-            else
-              _TimelineBody(entries: notifier.filteredEntries),
-
-            if (notifier.scansLoadingMore || notifier.mealsLoadingMore || notifier.symptomsLoadingMore)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                ),
-              ),
-
-            SliverToBoxAdapter(child: Gap.h40),
-          ],
-        ),
-      ),
+      body: scrollView,
     );
   }
 }
 
 class _StickyJournalFilterDelegate extends SliverPersistentHeaderDelegate {
-  _StickyJournalFilterDelegate({required this.child});
+  _StickyJournalFilterDelegate({required this.child, required this.isCupertino});
   final Widget child;
+  final bool isCupertino;
+
+  double get _extent => isCupertino ? 44 + 10.w : 44.w;
 
   @override
-  double get minExtent => 44.w;
+  double get minExtent => _extent;
   @override
-  double get maxExtent => 44.w;
+  double get maxExtent => _extent;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => child;
 
   @override
-  bool shouldRebuild(_StickyJournalFilterDelegate oldDelegate) => true;
+  bool shouldRebuild(_StickyJournalFilterDelegate oldDelegate) => oldDelegate.isCupertino != isCupertino || oldDelegate.child != child;
 }
 
 class _HistoryHubLoading extends StatelessWidget {
@@ -167,9 +172,9 @@ class _TimelineBody extends StatelessWidget {
       final entryDate = DateTime(entry.createdAt.year, entry.createdAt.month, entry.createdAt.day);
 
       if (entryDate == today) {
-        headerKey = '${AppStrings.today.toUpperCase()} • ${_formatMonthDay(entry.createdAt)}';
+        headerKey = '${AppStrings.today} • ${_formatMonthDay(entry.createdAt)}';
       } else if (entryDate == yesterday) {
-        headerKey = '${AppStrings.yesterday.toUpperCase()} • ${_formatMonthDay(entry.createdAt)}';
+        headerKey = '${AppStrings.yesterday} • ${_formatMonthDay(entry.createdAt)}';
       } else {
         headerKey = _formatMonthDay(entry.createdAt);
       }
@@ -201,7 +206,7 @@ class _TimelineBody extends StatelessWidget {
   }
 
   String _formatMonthDay(DateTime date) {
-    final months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${months[date.month - 1]} ${date.day}';
   }
 

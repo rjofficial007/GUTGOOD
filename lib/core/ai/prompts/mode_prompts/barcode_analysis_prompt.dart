@@ -43,7 +43,7 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 
 CONCISENESS RULE:
-To ensure the response is not truncated, limit the "ingredients" list to the top 10 most relevant ingredients for gut health. Use concise language for all narrative fields.
+Include every ingredient available in the product data. Keep narrative fields clear and useful.
 
 FORMATTING RULES:
 ${PromptFormattingRules.sharedHeader}

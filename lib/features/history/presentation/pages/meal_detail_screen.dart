@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/responsive.dart';
@@ -27,7 +28,7 @@ class MealDetailScreen extends StatelessWidget {
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          GutSliverAppBar(title: 'MEAL DETAILS', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
+          GutSliverAppBar(title: 'Meal details', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16.w, 4.w, 16.w, 28.w),
             sliver: SliverList(
@@ -46,17 +47,41 @@ class MealDetailScreen extends StatelessWidget {
                   ),
                   Gap.h16,
                 ],
-                Text(title, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 22.sp, fontWeight: FontWeight.w900, height: 1.15, color: theme.textPrimary)),
+                Text(title, softWrap: true, style: AppTextStyles.resolve(
+                      AppTextRole.title2,
+                      display: true,
+                      weight: AppTextWeight.semibold,
+                      height: 1.3,
+                    )
+                    .copyWith(
+                      color: theme.textPrimary,
+                    )),
                 Gap.h8,
                 Row(
                   children: [
                     Icon(LucideIcons.circleCheck, size: 15.w, color: AppPalette.green500),
                     Gap.w5,
-                    Text('Meal logged', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: AppPalette.green500)),
+                    Text('Meal logged', style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: AppPalette.green500,
+                        )),
                     Gap.w8,
-                    Text('•', style: TextStyle(color: theme.textTertiary)),
+                    Text('•', style: AppTextStyles.inheritedStyle
+                        .copyWith(
+                          color: theme.textTertiary,
+                        )),
                     Gap.w8,
-                    Flexible(child: Text(DateFormatter.formatFull(meal.eventTime), style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary))),
+                    Flexible(child: Text(DateFormatter.formatFull(meal.eventTime), style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ))),
                   ],
                 ),
                 Gap.h16,
@@ -84,7 +109,14 @@ class MealDetailScreen extends StatelessWidget {
                   _MealDetailCard(
                     title: 'Notes',
                     icon: LucideIcons.notebookPen,
-                    children: [Text(meal.notes!, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, height: 1.4, color: theme.textSecondary))],
+                    children: [Text(meal.notes!, style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          height: 1.4,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ))],
                   ),
                 ],
                 if (tags.isNotEmpty) ...[
@@ -101,7 +133,14 @@ class MealDetailScreen extends StatelessWidget {
                             Container(
                               padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
                               decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(20.w)),
-                              child: Text(_titleCase(tag.replaceAll('_', ' ')), style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w600, color: theme.textSecondary)),
+                              child: Text(_titleCase(tag.replaceAll('_', ' ')), style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: theme.textSecondary,
+                                  )),
                             ),
                         ],
                       ),
@@ -151,7 +190,14 @@ class _MealDetailCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16.w, color: theme.textSecondary),
               Gap.w8,
-              Text(title, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w800, color: theme.textPrimary)),
+              Text(title, style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  )),
             ],
           ),
           Gap.h10,
@@ -179,10 +225,23 @@ class _DetailRow extends StatelessWidget {
           Icon(icon, size: 14.w, color: theme.textTertiary),
           Gap.w8,
           if (label.isNotEmpty) ...[
-            SizedBox(width: 74.w, child: Text(label, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: theme.textSecondary))),
+            SizedBox(width: 74.w, child: Text(label, style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ))),
             Gap.w8,
           ],
-          Expanded(child: Text(value, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w600, color: theme.textPrimary))),
+          Expanded(child: Text(value, style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: theme.textPrimary,
+              ))),
         ],
       ),
     );

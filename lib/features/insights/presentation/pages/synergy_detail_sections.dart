@@ -54,8 +54,15 @@ extension SynergyDetailSections on SynergyDetailScreen {
                           Icon(style.icon, size: 10.w, color: style.tagFg),
                           Gap.w4,
                           Text(
-                            pattern == null ? 'INSIGHT' : style.label,
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w700, color: style.tagFg),
+                            pattern == null ? 'Insight' : style.label,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                )
+                                .copyWith(
+                                  color: style.tagFg,
+                                ),
                           ),
                         ],
                       ),
@@ -70,7 +77,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
                       ),
                       child: Text(
                         pattern?.evidenceLabel ?? 'Early observation',
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: style.tagFg),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                            )
+                            .copyWith(
+                              color: style.tagFg,
+                            ),
                       ),
                     ),
                   ],
@@ -80,25 +94,33 @@ extension SynergyDetailSections on SynergyDetailScreen {
                 // Title
                 Text(
                   title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w800,
-                    color: context.insightColor(const Color(0xFF0F172A)),
-                    height: 1.15,
-                    letterSpacing: -0.3,
-                  ),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.subheadline,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                        height: 1.15,
+                        letterSpacing: 0,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF0F172A)),
+                      ),
                 ),
                 Gap.h4,
 
                 // Description
                 Text(
                   sub,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w500, color: context.insightColor(const Color(0xFF334155)), height: 1.3),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF334155)),
+                      ),
                 ),
                 Gap.h10,
 
@@ -117,7 +139,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
                       Gap.w4,
                       Text(
                         pattern == null ? 'Insight summary' : 'Observed pattern',
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w700, color: Colors.white),
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                            )
+                            .copyWith(
+                              color: Colors.white,
+                            ),
                       ),
                     ],
                   ),
@@ -163,7 +192,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
                     ),
                     child: Text(
                       '${frequencyCount}x seen',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: Colors.white,
+                          ),
                     ),
                   ),
                 ),
@@ -206,12 +242,27 @@ extension SynergyDetailSections on SynergyDetailScreen {
               children: [
                 Text(
                   'What We Observed',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.compactLabel,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF0F172A)),
+                      ),
                 ),
                 Gap.h3,
                 Text(
                   observationText,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w500, color: context.insightColor(const Color(0xFF475569)), height: 1.3),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF475569)),
+                      ),
                 ),
               ],
             ),
@@ -252,11 +303,24 @@ extension SynergyDetailSections on SynergyDetailScreen {
                   children: [
                     Text(
                       'The Evidence',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.footnoteComfortable,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: context.insightColor(const Color(0xFF0F172A)),
+                          ),
                     ),
                     Text(
                       'Counts are matched log entries; missing follow-ups are unknown.',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                          )
+                          .copyWith(
+                            color: context.insightColor(const Color(0xFF64748B)),
+                          ),
                     ),
                   ],
                 ),
@@ -303,14 +367,27 @@ extension SynergyDetailSections on SynergyDetailScreen {
           Gap.h6,
           Text(
             title,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnoteComfortable,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                )
+                .copyWith(
+                  color: context.insightColor(const Color(0xFF0F172A)),
+                ),
           ),
           Gap.h2,
           Text(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w600, color: context.insightColor(const Color(0xFF64748B))),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: context.insightColor(const Color(0xFF64748B)),
+                ),
           ),
         ],
       ),
@@ -326,6 +403,25 @@ extension SynergyDetailSections on SynergyDetailScreen {
     if (foods.isEmpty) {
       return const SizedBox.shrink();
     }
+
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final viewAllLabel = Row(
+      children: [
+        Text(
+          'View All',
+          style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: context.insightColor(const Color(0xFF0F172A)),
+              ),
+        ),
+        Gap.w2,
+        Icon(Icons.arrow_forward_rounded, size: 11.w, color: context.insightColor(const Color(0xFF0F172A))),
+      ],
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,26 +442,39 @@ extension SynergyDetailSections on SynergyDetailScreen {
                 children: [
                   Text(
                     'Involved Foods',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.compactLabel,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF0F172A)),
+                        ),
                   ),
                   Text(
                     'Foods included in this observed pattern.',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: context.insightColor(const Color(0xFF64748B))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF64748B)),
+                        ),
                   ),
                 ],
               ),
             ),
-            GestureDetector(
+            Semantics(
+              button: true,
+              label: 'View all involved foods',
               onTap: () => context.push(AppRoutes.foodIntelligence),
-              child: Row(
-                children: [
-                  Text(
-                    'View All',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w700, color: context.insightColor(const Color(0xFF0F172A))),
-                  ),
-                  Gap.w2,
-                  Icon(Icons.arrow_forward_rounded, size: 11.w, color: context.insightColor(const Color(0xFF0F172A))),
-                ],
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.push(AppRoutes.foodIntelligence),
+                child: isCupertino
+                    ? SizedBox(height: 44, child: Center(child: viewAllLabel))
+                    : viewAllLabel,
               ),
             ),
           ],
@@ -427,7 +536,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
                 Expanded(
                   child: Text(
                     'Your Next Steps',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.compactFootnote,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF0F172A)),
+                        ),
                   ),
                 ),
               ],
@@ -437,7 +553,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
               insight?.actionsList.isNotEmpty == true || insight?.topInsight?.nextSteps.isNotEmpty == true
                   ? 'Suggestions based on this insight.'
                   : 'No personalized next steps are available yet.',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: context.insightColor(const Color(0xFF475569)), height: 1.2),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: context.insightColor(const Color(0xFF475569)),
+                  ),
             ),
             Gap.h10,
 
@@ -461,7 +584,13 @@ extension SynergyDetailSections on SynergyDetailScreen {
                 subtitleColor: context.insightColor(const Color(0xFF475569)),
               ),
             ] else ...[
-              Text('No personalized next step is available yet.', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: context.insightColor(const Color(0xFF64748B)))),
+              Text('No personalized next step is available yet.', style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: context.insightColor(const Color(0xFF64748B)),
+                  )),
             ],
           ],
         ),
@@ -497,7 +626,14 @@ extension SynergyDetailSections on SynergyDetailScreen {
               Expanded(
                 child: Text(
                   'Supporting Evidence',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF0F172A)),
+                      ),
                 ),
               ),
               Icon(LucideIcons.info, size: 13.w, color: context.insightColor(const Color(0xFF94A3B8))),
@@ -506,7 +642,13 @@ extension SynergyDetailSections on SynergyDetailScreen {
           Gap.h2,
           Text(
             'Based on your logged data.',
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: context.insightColor(const Color(0xFF475569))),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: context.insightColor(const Color(0xFF475569)),
+                ),
           ),
           Gap.h10,
 

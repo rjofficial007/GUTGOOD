@@ -18,6 +18,7 @@ class _ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
+    final isCupertino = Theme.of(context).platform == TargetPlatform.iOS;
 
     final historyNotifier = context.watch<ChatHistoryNotifier>();
 
@@ -30,7 +31,7 @@ class _ChatComposer extends StatelessWidget {
         color: colorScheme.cardBackground,
         border: Border(top: BorderSide(color: colorScheme.border.withValues(alpha: 0.5))),
       ),
-      padding: EdgeInsets.fromLTRB(0, AppSizes.p12, 0, MediaQuery.paddingOf(context).bottom + AppSizes.p12),
+      padding: EdgeInsets.fromLTRB(0, AppSizes.p12, 0, AppSizes.p12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -63,16 +64,33 @@ class _ChatComposer extends StatelessWidget {
                         Gap.w4,
 
                         Expanded(
-                          child: GutTextField(
-                            textCapitalization: TextCapitalization.sentences,
-                            controller: controller,
-                            maxLines: 5,
-                            minLines: 1,
-                            onChanged: (_) => onChanged(),
-                            hintText: composerNotifier.isStreaming ? AppStrings.thinking : AppStrings.askAnything,
-                            borderless: true,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                          ),
+                          child: isCupertino
+                              ? cupertino.CupertinoTextField(
+                                  textCapitalization: TextCapitalization.sentences,
+                                  controller: controller,
+                                  maxLines: 5,
+                                  minLines: 1,
+                                  onChanged: (_) => onChanged(),
+                                  placeholder: composerNotifier.isStreaming ? AppStrings.thinking : AppStrings.askAnything,
+                                  placeholderStyle: context.body.copyWith(color: colorScheme.textMuted),
+                                  style: context.body.copyWith(color: colorScheme.textPrimary),
+                                  cursorColor: colorScheme.success,
+                                  decoration: const BoxDecoration(color: Colors.transparent),
+                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                )
+                              : GutTextField(
+                                  textCapitalization: TextCapitalization.sentences,
+                                  controller: controller,
+                                  maxLines: 5,
+                                  minLines: 1,
+                                  onChanged: (_) => onChanged(),
+                                  hintText: composerNotifier.isStreaming ? AppStrings.thinking : AppStrings.askAnything,
+                                  cursorColor: colorScheme.success,
+                                  hintColor: colorScheme.textMuted,
+                                  borderless: true,
+                                  showClearButton: false, // Chat keeps the iOS composer’s clear-free layout.
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                ),
                         ),
 
                         ComposerIconButton(

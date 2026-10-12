@@ -29,25 +29,10 @@ class BentoSegmentedTabs extends StatelessWidget {
                 children: [
                   for (var i = 0; i < tabs.length; i++) ...[
                     if (i > 0) SizedBox(width: 18.w),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    _BentoSegmentedTab(
+                      label: tabs[i],
+                      isSelected: i == selectedIndex,
                       onTap: () => onChanged(i),
-                      child: Container(
-                        padding: EdgeInsets.only(bottom: 6.w),
-                        decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: i == selectedIndex ? t.textPrimary : Colors.transparent, width: 2)),
-                        ),
-                        child: Text(
-                          tabs[i],
-                          style: TextStyle(
-                            fontFamily: InsightBentoTheme.fontFamily,
-                            fontSize: 13.5.sp,
-                            fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w500,
-                            color: i == selectedIndex ? t.textPrimary : t.textQuaternary,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ],
@@ -60,10 +45,68 @@ class BentoSegmentedTabs extends StatelessWidget {
               padding: EdgeInsets.only(bottom: 6.w),
               child: Text(
                 trailingLabel!,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w500, color: t.textQuaternary, height: 1.2),
+                style: AppTextStyles.resolve(
+                      AppTextRole.footnoteComfortable,
+                      display: false,
+                      weight: AppTextWeight.medium,
+                      height: 1.2,
+                    )
+                    .copyWith(
+                      color: t.textQuaternary,
+                    ),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _BentoSegmentedTab extends StatelessWidget {
+  const _BentoSegmentedTab({required this.label, required this.isSelected, required this.onTap});
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.bentoTheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final visual = Container(
+      padding: EdgeInsets.only(bottom: 6.w),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: isSelected ? t.textPrimary : Colors.transparent, width: 2)),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.resolve(
+              AppTextRole.footnoteComfortable,
+              display: false,
+              weight: isSelected ? AppTextWeight.semibold : AppTextWeight.medium,
+              height: 1.2,
+            )
+            .copyWith(
+              color: isSelected ? t.textPrimary : t.textQuaternary,
+            ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: label,
+      selected: isSelected,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: isCupertino
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                child: Align(alignment: Alignment.bottomCenter, child: visual),
+              )
+            : visual,
       ),
     );
   }

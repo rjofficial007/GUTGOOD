@@ -9,6 +9,7 @@ import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
 class VerificationOverlay extends StatelessWidget {
@@ -63,7 +64,7 @@ class VerificationOverlay extends StatelessWidget {
                     // Animated Logo Scale
                     TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0.8, end: 1.0),
-                      duration: const Duration(milliseconds: 800),
+                      duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 800)),
                       curve: Curves.elasticOut,
                       builder: (context, value, child) => Transform.scale(scale: value, child: child),
                       child: Container(
@@ -78,7 +79,7 @@ class VerificationOverlay extends StatelessWidget {
                     // Status Text
                     Text(
                       title,
-                      style: context.headingSm.copyWith(fontWeight: FontWeight.w900),
+                      style: context.headingSm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight),
                     ),
                     Gap.h12,
                     Text(subtitle, style: context.body.copyWith(color: context.appColorScheme.textSecondary)),

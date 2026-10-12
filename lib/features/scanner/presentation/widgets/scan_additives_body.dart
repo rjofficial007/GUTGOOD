@@ -36,8 +36,8 @@ class _AdditivesBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(c.displayTitle, style: context.labelBold.copyWith(color: scheme.textPrimary, fontSize: 12.sp)),
-              if (c.name.isNotEmpty && c.name.toLowerCase() != c.displayTitle.toLowerCase()) Text(c.name, style: context.bodySm, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(c.displayTitle, style: context.labelBold.copyWith(color: scheme.textPrimary, fontSize: AppTextRole.caption.fontSize)),
+              if (c.name.isNotEmpty && c.name.toLowerCase() != c.displayTitle.toLowerCase()) Text(c.name, style: context.bodySm, softWrap: true),
             ],
           ),
         ),
@@ -46,7 +46,7 @@ class _AdditivesBody extends StatelessWidget {
           decoration: BoxDecoration(color: colors.pillBackground, borderRadius: BorderRadius.circular(AppSizes.r100)),
           child: Text(
             c.level.label,
-            style: context.labelBold.copyWith(color: colors.accent, fontSize: 11.5.sp, fontWeight: FontWeight.w700),
+            style: context.labelBold.copyWith(color: colors.accent, fontSize: AppTextRole.caption.fontSize, fontWeight: AppTextWeight.bold.fontWeight),
           ),
         ),
       ],

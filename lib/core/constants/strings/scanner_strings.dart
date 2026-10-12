@@ -52,7 +52,7 @@ class ScannerStrings {
   static const String safetyCautions = 'Safety Cautions';
   static const String upgradeLabel = 'Upgrade';
   static const String pointsUnit = 'pts';
-  static const String phase = 'PHASE';
+  static const String phase = 'Phase';
   static const String cleanComposition = 'Clean Composition';
   static const String weeklyGutRecap = 'Weekly Gut Recap';
   static const String last7DaysReady = 'Your last 7 days are ready.';
@@ -61,7 +61,7 @@ class ScannerStrings {
   static const String loadingIdentifyingTriggers = 'Identifying triggers...';
   static const String loadingMatchingGoals = 'Matching your goals...';
   static const String loadingSynthesizingInsights = 'Synthesizing insights...';
-  static const String labelSavedItem = 'SAVED ITEM';
+  static const String labelSavedItem = 'Saved item';
   static const String analyzeWithAi = 'Analyze with Intelligence';
 
   // --- Guided Scanner UX ---
@@ -94,16 +94,16 @@ class ScannerStrings {
   static const String gutHealthImpact = 'How you might feel';
   static const String whatToWatch = 'What to watch';
   static const String clinicalAudit = 'What works for you';
-  static const String nutritionAnalytics = 'POWER STATS';
+  static const String nutritionAnalytics = 'Power stats';
   static const String productMetadata = 'Scan details';
   static const String expertSummary = 'What this means for you';
   static const String inflammatoryTrigger = 'Inflammatory trigger';
-  static const String alert = 'ALERT';
-  static const String caution = 'CAUTION';
+  static const String alert = 'Alert';
+  static const String caution = 'Caution';
   static String analyzedPer(String size) => 'Analyzed per $size';
 
   // Scan Results rebuild: demo sections, score explainability, additive details.
-  static const String gutScoreLabel = 'GUT SCORE';
+  static const String gutScoreLabel = 'Gut score';
   static const String whyThisScore = 'Why this score';
   static const String scoreFootnote = 'Score starts at 50, then food facts move it up or down.';
   static const String topThingsToKnow = 'Top things to know';
@@ -130,7 +130,7 @@ class ScannerStrings {
   static const String concernLevel = 'Concern level';
   static const String allAdditives = 'All additives';
   static const String additivesSubtitle = 'These are the additives in this product and how they may impact your health.';
-  static const String totalAdditives = 'TOTAL ADDITIVES';
+  static const String totalAdditives = 'Total additives';
   static const String whyDoesThisMatter = 'Why does this matter?';
   static const String whyAdditivesMatterBody =
       'Some additives are safe, while others may cause issues for certain people or impact gut health over time. We look at the type of additive, the latest research and your overall diet patterns.';

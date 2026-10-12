@@ -6,7 +6,16 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 /// A standardized list tile displaying a leading image or icon,
 /// title and subtitle metadata, and a trailing circular score progress gauge.
 class GutScoreListTile extends StatelessWidget {
-  const GutScoreListTile({super.key, required this.leading, required this.title, required this.subtitle, required this.score, required this.onTap, this.scoreColor, this.trackColor});
+  const GutScoreListTile({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.score,
+    required this.onTap,
+    this.scoreColor,
+    this.trackColor,
+  });
 
   final Widget leading;
   final String title;
@@ -20,63 +29,72 @@ class GutScoreListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveScoreColor = scoreColor ?? context.appColorScheme.textPrimary;
     final effectiveTrackColor = trackColor ?? context.appColorScheme.borderSubtle;
+    final semanticLabel = [
+      title,
+      if (subtitle.trim().isNotEmpty) subtitle,
+      'Gut score $score out of 100',
+    ].join(', ');
 
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: semanticLabel,
       onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.only(bottom: AppSizes.p12),
-        padding: EdgeInsets.all(AppSizes.p12),
-        decoration: BoxDecoration(
-          color: context.appColorScheme.elevatedSurface,
-          borderRadius: BorderRadius.circular(AppSizes.r20),
-          border: Border.all(color: context.appColorScheme.borderSubtle),
-        ),
-        child: Row(
-          children: [
-            // 1. Leading Image / Icon Widget
-            SizedBox(width: AppSizes.w52, height: AppSizes.w52, child: leading),
-            Gap.w16,
-            // 2. Info (Title & Subtitle)
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: context.bodyBold.copyWith(fontSize: AppSizes.s15),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Gap.h4,
-                  Text(
-                    subtitle,
-                    style: context.caption.copyWith(color: context.appColorScheme.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: EdgeInsets.only(bottom: AppSizes.p12),
+          padding: EdgeInsets.all(AppSizes.p12),
+          decoration: BoxDecoration(
+            color: context.appColorScheme.elevatedSurface,
+            borderRadius: BorderRadius.circular(AppSizes.r20),
+            border: Border.all(color: context.appColorScheme.borderSubtle),
+          ),
+          child: Row(
+            children: [
+              // 1. Leading Image / Icon Widget
+              SizedBox(width: AppSizes.w52, height: AppSizes.w52, child: leading),
+              Gap.w16,
+              // 2. Info (Title & Subtitle)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      softWrap: true,
+                      style: context.bodyBold.copyWith(fontSize: AppTextRole.subheadline.fontSize),
+                    ),
+                    Gap.h4,
+                    Text(
+                      subtitle,
+                      softWrap: true,
+                      style: context.caption.copyWith(color: context.appColorScheme.textMuted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Gap.w12,
-            // 3. Score Badge (Circular Progress Gauge)
-            SizedBox(
-              width: AppSizes.w52,
-              height: AppSizes.w52,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CircularProgressIndicator(
-                    value: (score / 100).clamp(0.0, 1.0),
-                    strokeWidth: 5,
-                    strokeCap: StrokeCap.round,
-                    backgroundColor: effectiveTrackColor,
-                    valueColor: AlwaysStoppedAnimation<Color>(effectiveScoreColor),
-                  ),
-                  Text('$score', style: context.labelBold),
-                ],
+              Gap.w12,
+              // 3. Score Badge (Circular Progress Gauge)
+              SizedBox(
+                width: AppSizes.w52,
+                height: AppSizes.w52,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: (score / 100).clamp(0.0, 1.0),
+                      strokeWidth: 5,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: effectiveTrackColor,
+                      valueColor: AlwaysStoppedAnimation<Color>(effectiveScoreColor),
+                    ),
+                    Text('$score', style: context.labelBold),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

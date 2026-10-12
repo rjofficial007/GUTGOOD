@@ -11,6 +11,7 @@ class _SuggestionChipsSection extends StatelessWidget {
   Widget build(BuildContext context) => Selector<ChatHistoryNotifier, int>(
     selector: (_, n) => n.messages.length,
     builder: (context, count, _) {
+      final isCupertino = AppVisualStyle.useCupertinoLook;
       final suggestions = [
         AppStrings.suggestRateMeal,
         AppStrings.suggestBetterSwap,
@@ -21,8 +22,16 @@ class _SuggestionChipsSection extends StatelessWidget {
         AppStrings.menuPhotoPrompt,
       ];
 
+      final baseHeight = isCupertino ? 44.0 : 38.0;
+      final textScale =
+          (MediaQuery.textScalerOf(context).scale(16) / 16)
+              .clamp(1.0, double.infinity)
+              .toDouble();
+
       return Container(
-        height: 38,
+        // Grow the horizontal suggestion row with Dynamic Type so chip labels
+        // retain a comfortable minimum target without clipping vertically.
+        height: baseHeight * textScale,
         margin: EdgeInsets.only(bottom: AppSizes.p12),
         child: ListView.builder(
           scrollDirection: Axis.horizontal,

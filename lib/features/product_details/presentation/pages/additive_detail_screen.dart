@@ -7,6 +7,8 @@ import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
@@ -123,18 +125,35 @@ class AdditiveDetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         concern.name,
-                        style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.1),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.callout,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: scheme.textPrimary,
+                            ),
                       ),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
                         children: [
                           _BentoRiskPill(label: concern.riskLabel, palette: palette),
                           if (concern.category.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                concern.category,
-                                style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w500),
-                              ),
+                            Text(
+                              concern.category,
+                              softWrap: true,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.medium,
+                                  )
+                                  .copyWith(
+                                    color: scheme.textSecondary,
+                                  ),
                             ),
                         ],
                       ),
@@ -148,7 +167,15 @@ class AdditiveDetailScreen extends StatelessWidget {
           // Description
           Text(
             description,
-            style: TextStyle(color: scheme.textPrimary.withValues(alpha: 0.8), fontFamily: InsightBentoTheme.fontFamily, fontSize: width < 380 ? 13 : 13.5, height: 1.35, fontWeight: FontWeight.w400),
+            style: AppTextStyles.resolve(
+                  width < 380 ? AppTextRole.footnote : AppTextRole.footnoteComfortable,
+                  display: false,
+                  weight: AppTextWeight.regular,
+                  height: 1.35,
+                )
+                .copyWith(
+                  color: scheme.textPrimary.withValues(alpha: 0.8),
+                ),
           ),
           Gap.h10,
           // Grid
@@ -203,14 +230,30 @@ class AdditiveDetailScreen extends StatelessWidget {
           Gap.h10,
           Text(
             title,
-            style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.1),
+            style: AppTextStyles.resolve(
+                  AppTextRole.compactLabel,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  height: 1.1,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: scheme.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             text,
-            style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, height: 1.3, fontWeight: FontWeight.w400),
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.regular,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: scheme.textSecondary,
+                ),
+            softWrap: true,
           ),
         ],
       ),
@@ -238,12 +281,28 @@ class AdditiveDetailScreen extends StatelessWidget {
           Gap.h10,
           Text(
             AppStrings.impactOnYourScore,
-            style: TextStyle(color: scheme.textPrimary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.1),
+            style: AppTextStyles.resolve(
+                  AppTextRole.compactLabel,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  height: 1.1,
+                  letterSpacing: 0,
+                )
+                .copyWith(
+                  color: scheme.textPrimary,
+                ),
           ),
           Gap.h6,
           Text(
             _impactBody(concern.level),
-            style: TextStyle(color: scheme.textSecondary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 12, height: 1.3),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: scheme.textSecondary,
+                ),
           ),
         ],
       ),
@@ -276,12 +335,26 @@ class AdditiveDetailScreen extends StatelessWidget {
                 children: [
                   Text(
                     AppStrings.tipTitle,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w700, color: t.mint),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.mint,
+                        ),
                   ),
                   Gap.h2,
                   Text(
                     _tip(concern),
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w400, color: t.textTertiary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textTertiary,
+                        ),
                   ),
                 ],
               ),
@@ -292,47 +365,83 @@ class AdditiveDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRelatedSection(BuildContext context, List<AdditiveConcern> related, List<AdditiveConcern> relatedAll, double width) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4.w),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Text(
-                AppStrings.relatedAdditives.toUpperCase(),
-                style: TextStyle(color: context.bentoTheme.textTertiary, fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, letterSpacing: 1.2),
-              ),
-            ),
-            if (relatedAll.length > related.length)
-              InkWell(
-                onTap: () => context.push(
-                  AppRoutes.additivesList,
-                  extra: AdditiveListArgs(items: relatedAll, title: AppStrings.relatedAdditives),
+  Widget _buildRelatedSection(BuildContext context, List<AdditiveConcern> related, List<AdditiveConcern> relatedAll, double width) {
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4.w),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  AppStrings.relatedAdditives,
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: context.bentoTheme.textTertiary,
+                      ),
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      AppStrings.seeAll,
-                      style: TextStyle(color: context.bentoTheme.positive, fontSize: 13.sp, fontWeight: FontWeight.w700, fontFamily: InsightBentoTheme.fontFamily),
+              ),
+              if (relatedAll.length > related.length)
+                Semantics(
+                  button: true,
+                  label: AppStrings.seeAll,
+                  onTap: () => context.push(
+                    AppRoutes.additivesList,
+                    extra: AdditiveListArgs(items: relatedAll, title: AppStrings.relatedAdditives),
+                  ),
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: () => context.push(
+                      AppRoutes.additivesList,
+                      extra: AdditiveListArgs(items: relatedAll, title: AppStrings.relatedAdditives),
                     ),
-                    Gap.w2,
-                    Icon(Icons.chevron_right_rounded, color: context.bentoTheme.positive, size: 18.w),
-                  ],
+                    child: SizedBox(
+                      height: isCupertino ? 44 : null,
+                      child: Center(
+                        heightFactor: isCupertino ? null : 1,
+                        child: Row(
+                          children: [
+                            Text(
+                              AppStrings.seeAll,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.footnote,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: context.bentoTheme.positive,
+                                  ),
+                            ),
+                            Gap.w2,
+                            Icon(Icons.chevron_right_rounded, color: context.bentoTheme.positive, size: 18.w),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
-      Gap.h12,
-      Column(children: List.generate(related.length, (index) => _relatedAdditiveRow(context, related[index], width: width))),
-    ],
-  );
+        Gap.h12,
+        Column(children: List.generate(related.length, (index) => _relatedAdditiveRow(context, related[index], width: width))),
+      ],
+    );
+  }
 
   Widget _relatedAdditiveRow(BuildContext context, AdditiveConcern additive, {required double width}) {
     final t = context.bentoTheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final levelColors = AdditiveLevelColors.of(context, additive.level);
     final dotColor = additiveConcernColor(context, additive.level);
 
@@ -344,6 +453,7 @@ class AdditiveDetailScreen extends StatelessWidget {
           onTap: () => context.push(AppRoutes.additiveDetail, extra: additive),
           borderRadius: BorderRadius.circular(12),
           child: Container(
+            constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
             decoration: BoxDecoration(color: levelColors.background, borderRadius: BorderRadius.circular(12)),
             child: Row(
@@ -360,15 +470,28 @@ class AdditiveDetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         additive.displayTitle,
-                        maxLines: 1,
-                        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w600, color: t.textPrimary),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.subheadline,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                            )
+                            .copyWith(
+                              color: t.textPrimary,
+                            ),
                       ),
                       const SizedBox(height: 1),
                       Text(
                         additive.whyFlagged.isNotEmpty ? additive.whyFlagged : additive.whatItIs,
-                        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.footnote,
+                              display: false,
+                              weight: AppTextWeight.regular,
+                            )
+                            .copyWith(
+                              color: t.textSecondary,
+                            ),
+                        softWrap: true,
                       ),
                     ],
                   ),
@@ -404,18 +527,26 @@ class _BentoRiskPill extends StatelessWidget {
   final BentoPalette palette;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 4,
     children: [
       Container(
         width: 6,
         height: 6,
         decoration: BoxDecoration(color: palette.tagForeground, shape: BoxShape.circle),
       ),
-      const SizedBox(width: 4),
       Text(
-        label.toUpperCase(),
-        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10, fontWeight: FontWeight.w800, color: palette.tagForeground),
+        label,
+        softWrap: true,
+        style: AppTextStyles.resolve(
+              AppTextRole.caption,
+              display: false,
+              weight: AppTextWeight.semibold,
+            )
+            .copyWith(
+              color: palette.tagForeground,
+            ),
       ),
     ],
   );

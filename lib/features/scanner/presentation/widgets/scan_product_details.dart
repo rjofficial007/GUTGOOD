@@ -127,7 +127,7 @@ class ScanProductDetails extends StatelessWidget {
           children: [
             Text(
               'Product details',
-              style: context.title.copyWith(fontSize: 20.sp, fontWeight: FontWeight.w900),
+              style: context.title.copyWith(fontSize: AppTextRole.title3.fontSize, fontWeight: AppTextWeight.semibold.fontWeight),
             ),
             const Spacer(),
             Text('Open Food Facts', style: context.bodySm.copyWith(color: context.appColorScheme.textMuted)),

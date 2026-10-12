@@ -26,10 +26,8 @@
  * Stream responses are `text/event-stream` with frames:
  *   data: {"d":"delta"}\n\n  ...      data: [DONE]\n\n
  * Fatal errors are reported as the last frame: data: {"error":"..."}\n\n
- * P3-4: when the input was middle-out truncated or the output hit
- * `finish_reason: length`, a meta frame precedes [DONE]:
- * data: {"truncated":true,"truncation":"input"|"output"|"both"}\n\n
- * (`json`/`plain` modes return the same two fields alongside `text`.)
+ * If the provider reaches its maximum completion-token capacity, a meta frame
+ * reports that the output ended early.
  * J-4: every response also echoes `promptVersion` (as sent) and the serving
  * `model` in the same meta frame / JSON body, for artifact stamping (§17).
 
@@ -37,13 +35,9 @@
 import * as functions from 'firebase-functions/v1';
 import * as admin from 'firebase-admin';
 import {
-  MAX_HISTORY_MESSAGES,
   MAX_IMAGE_BASE64_CHARS,
   MAX_IMAGES_PER_REQUEST,
   MAX_OUTPUT_TOKENS,
-  MAX_PROMPT_CHARS,
-  MAX_SYSTEM_CHARS,
-  MAX_TEXT_CHARS,
   OPENAI_API_KEY,
   OPENAI_CHAT_URL,
   REGION,
@@ -92,62 +86,21 @@ type OpenAIMessage =
   | { role: 'system' | 'assistant'; content: string }
   | { role: 'user'; content: string | Array<Record<string, unknown>> };
 
-/**
- * P3-4 middle-out truncation: keeps a head slice plus the tail that fits,
- * joined by a marker. A plain `slice(0, cap)` drops the tail — which for
- * system prompts carries SCHEMA TYPE RULES and for chat carries the user's
- * actual question — so cut prompts produced malformed JSON / confused
- * replies with only a server-side warning. Callers report `truncated` to
- * the client (meta frame / JSON field) for a user-visible notice.
- */
-function truncateMiddle(text: string, cap: number): { text: string; truncated: boolean; dropped: number } {
-  if (text.length <= cap) return { text, truncated: false, dropped: 0 };
-  const marker = '\n\n[\u2026trimmed for length\u2026]\n\n';
-  const headKeep = Math.min(1000, Math.floor(cap / 4));
-  const tailKeep = cap - headKeep - marker.length;
-  if (tailKeep <= 0) return { text: text.slice(0, cap), truncated: true, dropped: text.length - cap };
-  return {
-    text: text.slice(0, headKeep) + marker + text.slice(text.length - tailKeep),
-    truncated: true,
-    dropped: text.length - cap,
-  };
-}
+let hasHandledAiProxyRequest = false;
 
-function buildOpenAIMessages(body: ProxyRequest): { messages: OpenAIMessage[]; inputTruncated: boolean } {
+function buildOpenAIMessages(body: ProxyRequest): OpenAIMessage[] {
   const messages: OpenAIMessage[] = [];
-
-  // P3-4: middle-out (head + tail preserved) and REPORTED — it used to
-  // silently slice(0, cap), dropping schema/evidence rules near the end of
-  // long instructions and yielding malformed JSON with no error anywhere.
   const rawSystem = body.systemInstruction ?? '';
-  const systemCut = truncateMiddle(rawSystem, MAX_SYSTEM_CHARS);
-  const system = systemCut.text;
-  if (systemCut.truncated) {
-    functions.logger.warn(
-      `systemInstruction truncated ${rawSystem.length} -> ${MAX_SYSTEM_CHARS} chars (middle-out, dropped ${systemCut.dropped}). Shrink the prompt or raise MAX_SYSTEM_CHARS.`,
-    );
-  }
-  if (system) messages.push({ role: 'system', content: system });
+  if (rawSystem) messages.push({ role: 'system', content: rawSystem });
 
-  const history = Array.isArray(body.messages) ? body.messages.slice(-MAX_HISTORY_MESSAGES) : [];
-  let historyTruncated = false;
+  const history = Array.isArray(body.messages) ? body.messages : [];
   for (const m of history) {
     if (!m || typeof m.content !== 'string' || m.content.length === 0) continue;
-    const cut = truncateMiddle(m.content, MAX_TEXT_CHARS);
-    if (cut.truncated) historyTruncated = true;
-    if (m.role === 'user') messages.push({ role: 'user', content: cut.text });
-    else messages.push({ role: 'assistant', content: cut.text });
+    if (m.role === 'user') messages.push({ role: 'user', content: m.content });
+    else messages.push({ role: 'assistant', content: m.content });
   }
 
-  // One-shot analysis prompts may exceed the per-turn user-text cap, so they
-  // get their own (larger) ceiling.
-  const rawPrompt = body.userText ?? body.prompt ?? '';
-  const promptCap = body.userText ? MAX_TEXT_CHARS : MAX_PROMPT_CHARS;
-  const promptCut = truncateMiddle(rawPrompt, promptCap);
-  const userText = promptCut.text;
-  if (promptCut.truncated) {
-    functions.logger.warn(`prompt truncated ${rawPrompt.length} -> ${promptCap} chars (middle-out, dropped ${promptCut.dropped}).`);
-  }
+  const userText = body.userText ?? body.prompt ?? '';
   const images = Array.isArray(body.images) ? body.images.slice(0, MAX_IMAGES_PER_REQUEST) : [];
 
   if (userText || images.length > 0) {
@@ -164,7 +117,7 @@ function buildOpenAIMessages(body: ProxyRequest): { messages: OpenAIMessage[]; i
     }
   }
 
-  return { messages, inputTruncated: systemCut.truncated || historyTruncated || promptCut.truncated };
+  return messages;
 }
 
 async function authenticate(req: functions.Request): Promise<{ uid: string; isAnonymous: boolean } | null> {
@@ -194,7 +147,12 @@ export const aiProxy = functions
       return;
     }
 
+    const requestStartedAt = Date.now();
+    const coldStart = !hasHandledAiProxyRequest;
+    hasHandledAiProxyRequest = true;
+    const authStartedAt = Date.now();
     const auth = await authenticate(req);
+    const authMs = Date.now() - authStartedAt;
     if (!auth) {
       fail(res, 401, 'unauthenticated', { message: 'A valid Firebase ID token is required.' });
       return;
@@ -247,6 +205,8 @@ export const aiProxy = functions
 
     // Server-side free-tier enforcement (idempotent on retries).
     // Metering includes 'system' usage.
+    let usageCheckMs = 0;
+    const usageCheckStartedAt = Date.now();
     try {
       const usage = await checkAndConsume(
         auth.uid,
@@ -255,6 +215,7 @@ export const aiProxy = functions
         body.idempotencyKey,
         timezoneOffset,
       );
+      usageCheckMs = Date.now() - usageCheckStartedAt;
       if (!usage.allowed) {
         if (usage.reason === 'profile_missing') {
           fail(res, 409, 'profile_not_initialized', { message: 'Your account profile is not ready. Please retry shortly.' });
@@ -269,6 +230,7 @@ export const aiProxy = functions
         return;
       }
     } catch (e) {
+      usageCheckMs = Date.now() - usageCheckStartedAt;
       // Fail closed (503) on usage check errors unless user is premium.
       const premium = await isPremiumUser(auth.uid).catch(() => false);
       if (premium) {
@@ -280,7 +242,7 @@ export const aiProxy = functions
       }
     }
 
-    const { messages, inputTruncated } = buildOpenAIMessages(body);
+    const messages = buildOpenAIMessages(body);
     if (messages.length === 0) {
       fail(res, 400, 'invalid_argument', { message: 'Empty message payload.' });
       return;
@@ -313,6 +275,8 @@ export const aiProxy = functions
     }
 
     let upstream: globalThis.Response;
+    const upstreamStartedAt = Date.now();
+    let upstreamHeadersMs = 0;
     try {
       upstream = await fetch(OPENAI_CHAT_URL, {
         method: 'POST',
@@ -322,6 +286,7 @@ export const aiProxy = functions
         },
         body: JSON.stringify(payload),
       });
+      upstreamHeadersMs = Date.now() - upstreamStartedAt;
     } catch (e) {
       functions.logger.error('OpenAI network error', e);
       await giveCreditBack();
@@ -359,17 +324,13 @@ export const aiProxy = functions
           json.usage?.prompt_tokens ?? 0,
           json.usage?.completion_tokens ?? 0,
         );
-        let truncationKind: string | null = null;
-        if (inputTruncated && outputTruncated) truncationKind = 'both';
-        else if (inputTruncated) truncationKind = 'input';
-        else if (outputTruncated) truncationKind = 'output';
         // J-4: echo the builder's prompt version + serving model so writers
         // can stamp the artifact (§17).
         res.status(200).json({
           text,
           promptVersion: body.promptVersion ?? null,
           model: servedModel,
-          ...(truncationKind ? { truncated: true, truncation: truncationKind } : {}),
+          ...(outputTruncated ? { truncated: true, truncation: 'output' } : {}),
         });
       } catch (e) {
         functions.logger.error('Failed to parse OpenAI response', e);
@@ -393,10 +354,12 @@ export const aiProxy = functions
     // Declared outside the try so the catch block can tell whether anything
     // was actually delivered before the stream broke.
     let sawContent = false;
+    let firstContentLogged = false;
+    let firstContentMs: number | null = null;
     // Holder object: TypeScript can't see assignments made inside the SSE
     // callback, so a plain `let` would be narrowed to `null` at the read site.
     const usageBox: { value: TokenUsage | null } = { value: null };
-    // P3-4: `finish_reason: length` on any chunk means the reply was cut short.
+    // The model can still end at its provider-defined completion-token ceiling.
     const outputCut: { value: boolean } = { value: false };
 
     try {
@@ -420,6 +383,23 @@ export const aiProxy = functions
           const delta = event.choices?.[0]?.delta?.content ?? '';
           if (delta) {
             sawContent = true;
+            if (!firstContentLogged) {
+              firstContentLogged = true;
+              firstContentMs = Date.now() - requestStartedAt;
+              functions.logger.info('AI stream first content timing', {
+                model: servedModel,
+                usageType,
+                coldStart,
+                authMs,
+                usageCheckMs,
+                upstreamHeadersMs,
+                firstContentMs,
+                systemInstructionChars: (body.systemInstruction ?? '').length,
+                userTextChars: (body.userText ?? body.prompt ?? '').length,
+                imageBase64Chars: images.reduce((total, image) => total + image.length, 0),
+                imageCount: images.length,
+              });
+            }
             send({ d: delta });
           }
         } catch {
@@ -447,7 +427,14 @@ export const aiProxy = functions
 
       // Flush any trailing buffered line.
       if (!upstreamDone && buffer.length > 0) {
-        processLine(buffer);
+        upstreamDone = processLine(buffer).done;
+      }
+      // A clean TCP EOF is not proof that the model completed its answer.
+      // Do not send our own [DONE] for an upstream stream that omitted it;
+      // the client must treat this as a failed turn instead of finalizing a
+      // partial answer as if it were complete.
+      if (!upstreamDone) {
+        throw new Error('Upstream AI stream ended before [DONE].');
       }
 
       if (!sawContent) {
@@ -457,14 +444,23 @@ export const aiProxy = functions
       } else if (usageBox.value) {
         await recordTokens(auth.uid, timezoneOffset, usageBox.value.prompt_tokens ?? 0, usageBox.value.completion_tokens ?? 0);
       }
-      // J-4: version echo on EVERY response (plus P3-4 truncation keys when cut).
+      functions.logger.info('AI stream completion timing', {
+        model: servedModel,
+        usageType,
+        coldStart,
+        authMs,
+        usageCheckMs,
+        upstreamHeadersMs,
+        firstContentMs,
+        totalMs: Date.now() - requestStartedAt,
+        promptTokens: usageBox.value?.prompt_tokens ?? null,
+        completionTokens: usageBox.value?.completion_tokens ?? null,
+      });
+      // J-4: version echo on every response.
       const meta: Record<string, unknown> = { promptVersion: body.promptVersion ?? null, model: servedModel };
-      if (inputTruncated || outputCut.value) {
-        let truncationKind = 'output';
-        if (inputTruncated && outputCut.value) truncationKind = 'both';
-        else if (inputTruncated) truncationKind = 'input';
+      if (outputCut.value) {
         meta['truncated'] = true;
-        meta['truncation'] = truncationKind;
+        meta['truncation'] = 'output';
       }
       send(meta);
       res.write('data: [DONE]\n\n');

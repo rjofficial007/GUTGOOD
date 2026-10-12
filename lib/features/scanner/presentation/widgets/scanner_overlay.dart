@@ -4,6 +4,7 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 
 enum ScanningState { searching, detected, ready, scanning, error }
 
@@ -93,17 +94,50 @@ class _ScannerFrameBorders extends StatefulWidget {
   State<_ScannerFrameBorders> createState() => _ScannerFrameBordersState();
 }
 
-class _ScannerFrameBordersState extends State<_ScannerFrameBorders> with SingleTickerProviderStateMixin {
+class _ScannerFrameBordersState extends State<_ScannerFrameBorders> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _pulseController;
+  bool _reduceMotion = false;
+  bool _motionPreferenceInitialized = false;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
+    WidgetsBinding.instance.addObserver(this);
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotionPreference();
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() => _syncMotionPreference(rebuild: true);
+
+  void _syncMotionPreference({bool rebuild = false}) {
+    final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+    if (_motionPreferenceInitialized && reduceMotion == _reduceMotion) {
+      return;
+    }
+
+    _motionPreferenceInitialized = true;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _pulseController
+        ..stop()
+        ..value = 0.0;
+    } else {
+      _pulseController.repeat(reverse: true);
+    }
+    if (rebuild && mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pulseController.dispose();
     super.dispose();
   }
@@ -129,8 +163,8 @@ class _ScannerFrameBordersState extends State<_ScannerFrameBorders> with SingleT
     return AnimatedBuilder(
       animation: _pulseController,
       builder: (context, child) {
-        final scale = widget.state == ScanningState.ready ? 1.0 + (_pulseController.value * 0.012) : 1.0;
-        final opacity = widget.state == ScanningState.searching ? 0.4 + (_pulseController.value * 0.2) : 1.0;
+        final scale = !_reduceMotion && widget.state == ScanningState.ready ? 1.0 + (_pulseController.value * 0.012) : 1.0;
+        final opacity = !_reduceMotion && widget.state == ScanningState.searching ? 0.4 + (_pulseController.value * 0.2) : 1.0;
 
         return Transform.scale(
           scale: scale,
@@ -146,7 +180,8 @@ class _ScannerFrameBordersState extends State<_ScannerFrameBorders> with SingleT
                   _CornerMarker(quarterTurns: 2, color: borderColor), // Bottom Right
                   _CornerMarker(quarterTurns: 3, color: borderColor), // Bottom Left
 
-                  if (widget.state == ScanningState.scanning) _ScanningLine(width: widget.width, height: widget.height),
+                  if (widget.state == ScanningState.scanning)
+                    _ScanningLine(height: widget.height, reduceMotion: _reduceMotion),
                 ],
               ),
             ),
@@ -206,9 +241,9 @@ class _CornerPainter extends CustomPainter {
 }
 
 class _ScanningLine extends StatefulWidget {
-  const _ScanningLine({required this.width, required this.height});
-  final double width;
+  const _ScanningLine({required this.height, required this.reduceMotion});
   final double height;
+  final bool reduceMotion;
 
   @override
   State<_ScanningLine> createState() => _ScanningLineState();
@@ -220,7 +255,28 @@ class _ScanningLineState extends State<_ScanningLine> with SingleTickerProviderS
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000))..repeat();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+    if (widget.reduceMotion) {
+      _controller.value = 0.5;
+    } else {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScanningLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reduceMotion == widget.reduceMotion) {
+      return;
+    }
+
+    if (widget.reduceMotion) {
+      _controller
+        ..stop()
+        ..value = 0.5;
+    } else {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -233,7 +289,7 @@ class _ScanningLineState extends State<_ScanningLine> with SingleTickerProviderS
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, child) => Positioned(
-      top: widget.height * _controller.value,
+      top: widget.height * (widget.reduceMotion ? 0.5 : _controller.value),
       left: 10,
       right: 10,
       child: Container(
@@ -274,10 +330,10 @@ class _GuidanceOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildSimpleText(errorText ?? _getPrimaryInstruction(), isBold: true),
+              _buildSimpleText(context, errorText ?? _getPrimaryInstruction(), isBold: true),
               if (_getSecondaryInstruction() != null || errorText != null) ...[
                 const SizedBox(height: 6),
-                _buildSimpleText(errorText ?? _getSecondaryInstruction() ?? '', isBold: false, opacity: 0.85),
+                _buildSimpleText(context, errorText ?? _getSecondaryInstruction() ?? '', isBold: false, opacity: 0.85),
               ],
             ],
           ),
@@ -286,16 +342,16 @@ class _GuidanceOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildSimpleText(String text, {required bool isBold, double opacity = 1.0}) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 300),
+  Widget _buildSimpleText(BuildContext context, String text, {required bool isBold, double opacity = 1.0}) => AnimatedSwitcher(
+    duration: AccessibilityMotion.shouldReduceMotion(context) ? Duration.zero : const Duration(milliseconds: 300),
     child: Text(
       text,
       key: ValueKey(text),
       textAlign: TextAlign.center,
       style: AppTextStyles.body.copyWith(
         color: AppPalette.white.withAlpha((255 * opacity).round()),
-        fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
-        fontSize: isBold ? AppSizes.s15 : AppSizes.s14,
+        fontWeight: isBold ? AppTextWeight.semibold.fontWeight : AppTextWeight.regular.fontWeight,
+        fontSize: isBold ? AppTextRole.subheadline.fontSize : AppTextRole.compactLabel.fontSize,
         shadows: [Shadow(color: AppPalette.black.withAlpha(153), blurRadius: 8, offset: const Offset(0, 1))],
       ),
     ),

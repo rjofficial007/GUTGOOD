@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -13,6 +13,74 @@ import 'package:gutgood/core/widgets/widgets.dart';
 class BottomSheetHelper {
   const BottomSheetHelper._();
 
+  /// Keeps the modal route native to the device, independently of shared UI styling.
+  static bool usesCupertinoModalRoute(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.iOS;
+
+  /// Presents a sheet using the platform's modal transition while preserving
+  /// the caller's content. Android keeps the Material bottom-sheet route; iOS
+  /// uses a Cupertino popup route with safe-area, keyboard, and width limits.
+  static Future<T?> showAdaptiveModalSheet<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+    bool isScrollControlled = true,
+    bool useRootNavigator = false,
+    Color? backgroundColor,
+    bool isDismissible = true,
+    bool enableDrag = true,
+    bool useSafeArea = false,
+  }) {
+    if (!usesCupertinoModalRoute(context)) {
+      return showModalBottomSheet<T>(
+        context: context,
+        isScrollControlled: isScrollControlled,
+        useRootNavigator: useRootNavigator,
+        backgroundColor: backgroundColor,
+        isDismissible: isDismissible,
+        enableDrag: enableDrag,
+        useSafeArea: useSafeArea,
+        builder: builder,
+      );
+    }
+
+    return cupertino.showCupertinoModalPopup<T>(
+      context: context,
+      useRootNavigator: useRootNavigator,
+      barrierDismissible: isDismissible,
+      builder: (sheetContext) {
+        final mediaQuery = MediaQuery.of(sheetContext);
+        final availableHeight =
+            (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
+                .clamp(0.0, mediaQuery.size.height)
+                .toDouble();
+        final heightFactor = isScrollControlled ? 0.9 : 0.65;
+
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
+            child: SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 600,
+                  maxHeight: availableHeight * heightFactor,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: builder(sheetContext),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   static Future<T?> showGutBottomSheet<T>({
     required BuildContext context,
     required String title,
@@ -21,7 +89,7 @@ class BottomSheetHelper {
     Widget? footer,
     bool isScrollControlled = true,
     Color? backgroundColor,
-  }) => showModalBottomSheet<T>(
+  }) => showAdaptiveModalSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     backgroundColor: backgroundColor ?? AppPalette.transparent,
@@ -45,14 +113,14 @@ class BottomSheetHelper {
       children: [
         SizedBox(
           height: 200,
-          child: CupertinoTheme(
-            data: CupertinoThemeData(
-              textTheme: CupertinoTextThemeData(
-                dateTimePickerTextStyle: context.bodyBold.copyWith(fontSize: 22.sp, color: context.appColorScheme.textPrimary),
+          child: cupertino.CupertinoTheme(
+            data: cupertino.CupertinoThemeData(
+              textTheme: cupertino.CupertinoTextThemeData(
+                dateTimePickerTextStyle: context.bodyBold.copyWith(fontSize: AppTextRole.title2.fontSize, color: context.appColorScheme.textPrimary),
               ),
             ),
-            child: CupertinoDatePicker(
-              mode: CupertinoDatePickerMode.time,
+            child: cupertino.CupertinoDatePicker(
+              mode: cupertino.CupertinoDatePickerMode.time,
               initialDateTime: DateTime(2026, 1, 1, initialTime.hour, initialTime.minute),
               onDateTimeChanged: (DateTime newDateTime) {
                 selectedTime = TimeOfDay(hour: newDateTime.hour, minute: newDateTime.minute);

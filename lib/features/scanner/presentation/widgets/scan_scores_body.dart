@@ -34,7 +34,7 @@ class _ScoresBody extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Text(
                       entry.key.toUpperCase(),
-                      style: context.title.copyWith(fontSize: 15.sp, fontWeight: FontWeight.w800, color: grade == entry.key ? Colors.white : entry.value),
+                      style: context.title.copyWith(fontSize: AppTextRole.subheadline.fontSize, fontWeight: AppTextWeight.bold.fontWeight, color: grade == entry.key ? Colors.white : entry.value),
                     ),
                   ),
                 ),
@@ -73,7 +73,7 @@ class _ScoresBody extends StatelessWidget {
         // Component table (which nutrients pushed the score)
         if (components.isNotEmpty) ...[
           Gap.h12,
-          Text('Components', style: context.labelBold.copyWith(fontSize: 12.sp)),
+          Text('Components', style: context.labelBold.copyWith(fontSize: AppTextRole.caption.fontSize)),
           Gap.h8,
           for (var i = 0; i < components.length; i++) ...[if (i > 0) Divider(height: AppSizes.p16, color: scheme.borderSubtle), _componentRow(context, components[i], scheme)],
           Gap.h8,
@@ -105,7 +105,7 @@ class _ScoresBody extends StatelessWidget {
         Expanded(
           child: Text(c.label, style: context.bodySm.copyWith(color: scheme.textPrimary)),
         ),
-        Text(c.value, style: context.labelBold.copyWith(color: amountColor, fontSize: 12.sp)),
+        Text(c.value, style: context.labelBold.copyWith(color: amountColor, fontSize: AppTextRole.caption.fontSize)),
       ],
     );
   }
@@ -119,7 +119,7 @@ class _ScoresBody extends StatelessWidget {
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
       Gap.w4,
-      Text(label, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontSize: 11.5.sp)),
+      Text(label, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontSize: AppTextRole.caption.fontSize)),
     ],
   );
 }
@@ -133,7 +133,7 @@ Widget _gradeChip(BuildContext context, {required String label, required Color c
       if (icon != null) ...[Icon(icon, size: 13.sp, color: textOnColor), Gap.w4],
       Text(
         label,
-        style: context.captionBold.copyWith(color: textOnColor, fontSize: 12.sp),
+        style: context.captionBold.copyWith(color: textOnColor, fontSize: AppTextRole.caption.fontSize),
       ),
     ],
   ),

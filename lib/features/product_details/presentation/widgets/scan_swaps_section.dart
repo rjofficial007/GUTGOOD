@@ -28,11 +28,25 @@ class ScanSwapsSection extends StatelessWidget {
                 children: [
                   Text(
                     AppStrings.betterSwapsLabel,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.textPrimary,
+                        ),
                   ),
                   Text(
                     'Options based on the available food data.',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -41,97 +55,37 @@ class ScanSwapsSection extends StatelessWidget {
         ),
         Gap.h16,
         SizedBox(
-          height: 186.h,
+          height:
+              230.h *
+              (MediaQuery.textScalerOf(context).scale(16) / 16)
+                  .clamp(1.0, double.infinity)
+                  .toDouble(),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: alternatives.length,
             separatorBuilder: (_, _) => Gap.w10,
-            itemBuilder: (context, i) => _SwapCard(alternative: alternatives[i]),
+            itemBuilder: (context, i) {
+              final alternative = alternatives[i];
+              final swap = ProductSwap.fromMap(alternative.toMap());
+              return InkWell(
+                onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
+                borderRadius: BorderRadius.circular(AppSizes.r20),
+                child: SwapCard(
+                  title: alternative.name,
+                  subtitle: alternative.reason ?? alternative.whyBetterOption ?? '',
+                  imageKeyword: alternative.imageKeyword?.isNotEmpty == true ? alternative.imageKeyword! : alternative.name,
+                  imageUrl: swap.imageUrl,
+                  tag: (alternative.tag ?? alternative.impactLevel).capitalizeFirst(),
+                  cardHeight: 230,
+                  width: 200,
+                  imageHeight: 120,
+                ),
+              );
+            },
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SwapCard extends StatelessWidget {
-  const _SwapCard({required this.alternative});
-  final SwapAlternative alternative;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.bentoTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final imageKeyword = alternative.imageKeyword?.isNotEmpty == true ? alternative.imageKeyword! : alternative.name;
-    final swap = ProductSwap.fromMap(alternative.toMap());
-    final cardShade = t.positive.withValues(alpha: isDark ? 0.16 : 0.08);
-
-    return InkWell(
-      onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        width: 164.w,
-        padding: EdgeInsets.all(10.w),
-        decoration: BoxDecoration(color: cardShade, borderRadius: BorderRadius.circular(14.r)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10.r),
-              child: DynamicFoodImage(
-                keyword: imageKeyword,
-                imageUrl: swap.imageUrl,
-                height: 84.h,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                placeholder: Container(
-                  height: 84.h,
-                  color: t.positive.withValues(alpha: 0.12),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 1.5, color: t.positive)),
-                ),
-                errorWidget: Container(
-                  height: 84.h,
-                  color: t.positive.withValues(alpha: 0.12),
-                  child: Center(
-                    child: Icon(AppIcons.salad, color: t.positive, size: 24.sp),
-                  ),
-                ),
-              ),
-            ),
-            Gap.h8,
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-              decoration: BoxDecoration(
-                color: t.positive.withValues(alpha: isDark ? 0.25 : 0.14),
-                borderRadius: BorderRadius.circular(6.r),
-              ),
-              child: Text(
-                (alternative.tag ?? alternative.impactLevel).toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: t.positive),
-              ),
-            ),
-            Gap.h4,
-            Text(
-              alternative.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.5.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
-            ),
-            Gap.h2,
-            Expanded(
-              child: Text(
-                alternative.reason ?? alternative.whyBetterOption ?? '',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w400, height: 1.2, color: t.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

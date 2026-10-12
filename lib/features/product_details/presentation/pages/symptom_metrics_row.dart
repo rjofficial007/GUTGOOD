@@ -14,10 +14,10 @@ class _SymptomMetricsRow extends StatelessWidget {
       metrics.add(_MetricCard(icon: AppIcons.activity, color: _severityColor(severity), value: '$severity/10', label: 'Severity'));
     }
     if (symptom.mood != null && symptom.mood!.isNotEmpty) {
-      metrics.add(_MetricCard(icon: AppIcons.smile, color: const Color(0xFF0284C7), value: symptom.mood!.toUpperCase(), label: 'Mood'));
+      metrics.add(_MetricCard(icon: AppIcons.smile, color: const Color(0xFF0284C7), value: symptom.mood!, label: 'Mood'));
     }
     if (symptom.sleep != null && symptom.sleep!.isNotEmpty) {
-      metrics.add(_MetricCard(icon: AppIcons.moon, color: const Color(0xFF7C3AED), value: symptom.sleep!.toUpperCase(), label: 'Sleep'));
+      metrics.add(_MetricCard(icon: AppIcons.moon, color: const Color(0xFF7C3AED), value: symptom.sleep!, label: 'Sleep'));
     }
     if (metrics.isEmpty) return const SizedBox.shrink();
 

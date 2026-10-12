@@ -7,6 +7,7 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
@@ -433,7 +434,7 @@ class _AnimatedTimePickerList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRect(
     child: AnimatedSize(
-      duration: const Duration(milliseconds: 300),
+      duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 300)),
       curve: Curves.easeInOut,
       child: isVisible
           ? Padding(
@@ -498,13 +499,14 @@ class _ModernTimeTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      label.toUpperCase(),
-                      style: context.caption.copyWith(color: context.appColorScheme.textMuted, fontWeight: FontWeight.w900, letterSpacing: 1.0, fontSize: AppSizes.s9),
+                      label,
+                      softWrap: true,
+                      style: context.caption.copyWith(color: context.appColorScheme.textMuted, fontWeight: AppTextWeight.semibold.fontWeight),
                     ),
                     Gap.h4,
                     Text(
                       time.format(context),
-                      style: context.headingMd.copyWith(color: context.appColorScheme.textPrimary, fontWeight: FontWeight.w900, fontSize: AppSizes.s22),
+                      style: context.headingMd.copyWith(color: context.appColorScheme.textPrimary, fontWeight: AppTextWeight.semibold.fontWeight),
                     ),
                   ],
                 ),

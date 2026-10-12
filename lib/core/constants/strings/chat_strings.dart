@@ -43,6 +43,7 @@ class ChatStrings {
   static const String askAnything = 'Ask anything...';
   static const String attachPhotos = 'Attach photos';
   static const String removeAttachment = 'Remove attachment';
+  static const String openImagePreview = 'Open image preview';
   static const String stopGenerating = 'Stop generating';
   static const String maxAttachmentsMessage = 'You can attach up to 4 photos.';
   static const String copyMessage = 'Copy message';
@@ -56,7 +57,7 @@ class ChatStrings {
   static const String mealPhotoPrompt = 'What do you think of this meal?';
   static const String menuPhotoPrompt = 'What should I order here?';
   static const String galleryPhotoPrompt = 'What am I getting from this?';
-  static const String heyImGutGood = 'Hey, I\'m GUTGOOD.';
+  static const String heyImGutGood = 'Hey, I\'m GutGood.';
   static const String gutgoodEmptyDescription = 'I\'m your gut health assistant. You can ask me anything about your food, log your meals, or scan products to see how they hit your body.';
   static const String helpful = 'Helpful';
   static const String notHelpful = 'Not helpful';
@@ -68,7 +69,7 @@ class ChatStrings {
   static const String gotItThanks = 'Got it, thanks!';
   static const String whyBetter = 'Why are these better?';
   static const String viewFullReport = 'View Full Report';
-  static const String gutImpact = 'GUT IMPACT';
+  static const String gutImpact = 'Gut impact';
   static const String labelHelpful = 'helpful';
   static const String labelNotHelpful = 'not_helpful';
   static const String labelTellMeMore = 'tell_more_more';
@@ -76,16 +77,16 @@ class ChatStrings {
   static const String messageCopied = 'Message copied to clipboard';
   static const String uploadFromGallery = 'Upload from gallery';
   static const String attachPhotosLabel = 'Attach photos';
-  static const String keyBenefits = 'KEY BENEFITS';
+  static const String keyBenefits = 'Key benefits';
   static const String gutProtection = 'Gut Protection';
   static const String gutProtectionDesc = 'Swaps are chosen to minimize inflammation and bloating.';
   static const String cleanIngredients = 'Clean Ingredients';
   static const String cleanIngredientsDesc = 'We prioritize options without the questionable ingredients found in your scan.';
   static const String bioAvailability = 'Bio-Availability';
   static const String bioAvailabilityDesc = 'These alternatives use whole-food sources that your body processes with less energy expenditure.';
-  static const String contains = 'CONTAINS';
-  static const String likelyImpact = 'LIKELY IMPACT';
-  static const String swapThisInstead = 'SWAP THIS INSTEAD';
+  static const String contains = 'Contains';
+  static const String likelyImpact = 'Likely impact';
+  static const String swapThisInstead = 'Swap this instead';
   static const String hereAreSomeBetterSwaps = 'Here are some better swaps for you:';
 
   static const String emptyStateTitle = 'Your food.\nYour body.\nYour patterns.';

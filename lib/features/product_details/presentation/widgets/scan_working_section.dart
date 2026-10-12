@@ -7,6 +7,8 @@ class ScanWorkingSection extends StatelessWidget {
   final ScanResult scanData;
 
   static bool hasData(ScanResult scanData) {
+    final positives = ModelUtils.parseMap(scanData.rawData?['insight'])['positives'];
+    if (positives is List && positives.whereType<Map>().any((item) => item['title']?.toString().trim().isNotEmpty == true)) return true;
     if (scanData.isOrganic == true) return true;
     final n = scanData.nutrients;
     if (n != null) {
@@ -33,6 +35,18 @@ class ScanWorkingSection extends StatelessWidget {
 
     void addPositive(_ScanFactor item) {
       if (addedTitles.add(item.title.toLowerCase())) positiveItems.add(item);
+    }
+
+    final positives = ModelUtils.parseMap(scanData.rawData?['insight'])['positives'];
+    if (positives is List) {
+      for (final item in positives.whereType<Map>()) {
+        final title = item['title']?.toString().trim() ?? '';
+        if (title.isEmpty) continue;
+        addPositive(_ScanFactor(
+          icon: AppIcons.leaf, iconColor: t.positive, title: title,
+          subtitle: item['detail']?.toString() ?? '',
+        ));
+      }
     }
 
     // 1. Organic status from structured scan data
@@ -118,11 +132,25 @@ class ScanWorkingSection extends StatelessWidget {
                 children: [
                   Text(
                     'What\'s Working',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.textPrimary,
+                        ),
                   ),
                   Text(
-                    scanData.nutritionBasisLabel,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
+                    scanData.nutritionBasisLabel.capitalizeFirst(),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ),

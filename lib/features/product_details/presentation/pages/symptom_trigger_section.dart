@@ -40,11 +40,25 @@ class _SymptomTriggerSection extends StatelessWidget {
                 children: [
                   Text(
                     'Meal Context',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.textPrimary,
+                        ),
                   ),
                   Text(
                     'Nearby meal logs can help you review timing patterns.',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ),
@@ -80,16 +94,30 @@ class _SymptomTriggerSection extends StatelessWidget {
               children: [
                 Text(
                   item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w700, color: t.textPrimary, height: 1.2),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnoteComfortable,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        height: 1.2,
+                      )
+                      .copyWith(
+                        color: t.textPrimary,
+                      ),
                 ),
                 Gap.h2,
                 Text(
                   item.subtitle,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w400, color: t.textSecondary, height: 1.3),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.regular,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: t.textSecondary,
+                      ),
+                  softWrap: true,
                 ),
               ],
             ),

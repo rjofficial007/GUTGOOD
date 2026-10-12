@@ -17,11 +17,11 @@ class _SymptomDetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BentoCardHeader(title: 'LOG DETAILS', icon: AppIcons.info),
+          const BentoCardHeader(title: 'Log details', icon: AppIcons.info),
           Gap.h12,
           _detailRow(context, 'Recorded On', date, AppIcons.calendar),
           Gap.h8,
-          _detailRow(context, 'Source', symptom.source?.toUpperCase() ?? AppStrings.chatSource, AppIcons.database),
+          _detailRow(context, 'Source', symptom.source ?? AppStrings.chatSource, AppIcons.database),
           if (symptom.severity != null) ...[Gap.h8, _detailRow(context, 'Severity Level', '${symptom.severity} / 10', AppIcons.activity)],
           if (symptom.foodName != null && symptom.foodName!.isNotEmpty) ...[Gap.h8, _detailRow(context, 'Associated Food', symptom.foodName!, AppIcons.utensils)],
         ],
@@ -40,13 +40,27 @@ class _SymptomDetailsCard extends StatelessWidget {
           Gap.w8,
           Text(
             label,
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w500, color: t.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.footnote,
+                  display: false,
+                  weight: AppTextWeight.medium,
+                )
+                .copyWith(
+                  color: t.textSecondary,
+                ),
           ),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                  ),
             ),
           ),
         ],

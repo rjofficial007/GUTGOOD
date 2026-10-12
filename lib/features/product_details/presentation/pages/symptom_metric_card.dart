@@ -15,8 +15,7 @@ class _MetricCard extends StatelessWidget {
     final t = context.bentoTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isNumber = RegExp(r'^\d+').hasMatch(value);
-    final isLong = value.length > 10;
-    final fontSize = isNumber ? 15.sp : (isLong ? 9.5.sp : 11.sp);
+    final valueRole = isNumber ? AppTextRole.subheadline : AppTextRole.caption;
 
     final bgStart = color.withValues(alpha: isDark ? 0.22 : 0.12);
     final bgEnd = color.withValues(alpha: isDark ? 0.12 : 0.04);
@@ -49,19 +48,33 @@ class _MetricCard extends StatelessWidget {
           Center(
             child: Text(
               value,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: fontSize, fontWeight: FontWeight.w900, height: 1.15, color: color),
+              style: AppTextStyles.resolve(
+                    valueRole,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.25,
+                  )
+                  .copyWith(
+                    color: color,
+                  ),
               textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
             ),
           ),
           Gap.h2,
           Text(
-            label.toUpperCase(),
-            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: t.textSecondary),
+            label,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.25,
+                )
+                .copyWith(
+                  color: t.textSecondary,
+                ),
             textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
           ),
         ],
       ),

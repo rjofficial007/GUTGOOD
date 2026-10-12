@@ -16,7 +16,7 @@ class _SymptomNotesSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BentoCardHeader(title: 'REACTION MEMO', icon: AppIcons.fileText),
+          const BentoCardHeader(title: 'Reaction memo', icon: AppIcons.fileText),
           Gap.h12,
           Container(
             width: double.infinity,
@@ -24,14 +24,16 @@ class _SymptomNotesSection extends StatelessWidget {
             decoration: BoxDecoration(color: t.border.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10.r)),
             child: Text(
               notes,
-              style: TextStyle(
-                fontFamily: InsightBentoTheme.fontFamily,
-                fontSize: BentoMetrics.bodySize.sp,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-                color: t.textPrimary,
-                fontStyle: FontStyle.italic,
-              ),
+              style: AppTextStyles.resolve(
+                    AppTextRole.subheadline,
+                    display: false,
+                    weight: AppTextWeight.medium,
+                    height: 1.5,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                    fontStyle: FontStyle.italic,
+                  ),
             ),
           ),
         ],

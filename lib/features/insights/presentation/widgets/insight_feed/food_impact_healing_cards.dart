@@ -48,6 +48,7 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -140,17 +141,29 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
                               children: [
                                 Text(
                                   triggerList.first.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                                  softWrap: true,
+                                  style: AppTextStyles.resolve(
+                                        AppTextRole.caption,
+                                        display: false,
+                                        weight: AppTextWeight.bold,
+                                      )
+                                      .copyWith(
+                                        color: context.insightColor(const Color(0xFF0F172A)),
+                                      ),
                                 ),
                                 if (triggerList.first.effect?.trim().isNotEmpty == true) ...[
                                   Gap.h3,
                                   Text(
                                     triggerList.first.effect!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: context.insightColor(const Color(0xFF475569)), height: 1.2),
+                                    softWrap: true,
+                                    style: AppTextStyles.resolve(
+                                          AppTextRole.caption,
+                                          display: false,
+                                          height: 1.2,
+                                        )
+                                        .copyWith(
+                                          color: context.insightColor(const Color(0xFF475569)),
+                                        ),
                                   ),
                                   Gap.h6,
                                 ] else
@@ -166,14 +179,15 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
                                       Flexible(
                                         child: Text(
                                           'Symptom observation',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontFamily: InsightTheme.fontFamily,
-                                            fontSize: 9.sp,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB42318),
-                                          ),
+                                          softWrap: true,
+                                          style: AppTextStyles.resolve(
+                                                AppTextRole.caption,
+                                                display: false,
+                                                weight: AppTextWeight.semibold,
+                                              )
+                                              .copyWith(
+                                                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB42318),
+                                              ),
                                         ),
                                       ),
                                     ],
@@ -186,59 +200,70 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
                       ),
                     ),
                     Gap.h10,
-                    Material(
-                      color: isDark ? const Color(0xFF991B1B) : const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(14.w),
-                      child: InkWell(
-                        onTap: () {
-                          FoodSwap? matchingSwap;
-                          final targetName = triggerList.first.name.toLowerCase().trim();
-                          for (final s in insight?.foodSwaps ?? <FoodSwap>[]) {
-                            if (s.source.name.toLowerCase().trim() == targetName) {
-                              matchingSwap = s;
-                              break;
-                            }
+                    Builder(
+                      builder: (buttonContext) {
+                        final targetName = triggerList.first.name.toLowerCase().trim();
+                        FoodSwap? matchingSwap;
+                        for (final swap in insight?.foodSwaps ?? <FoodSwap>[]) {
+                          if (swap.source.name.toLowerCase().trim() == targetName) {
+                            matchingSwap = swap;
+                            break;
                           }
-                          final swapObj = matchingSwap ?? FoodSwap(
-                            id: 'swap_${triggerList.first.name.toLowerCase()}',
-                            source: SwapSource(foodId: 'food_trigger', name: triggerList.first.name),
-                            alternatives: const [],
+                        }
+                        final swapObj = matchingSwap ?? FoodSwap(
+                          id: 'swap_${triggerList.first.name.toLowerCase()}',
+                          source: SwapSource(foodId: 'food_trigger', name: triggerList.first.name),
+                          alternatives: const [],
+                        );
+                        final count = matchingSwap?.alternatives.length ?? 0;
+                        final label = count > 0 ? 'Find Better Swaps ($count Options)' : 'Find Better Swaps';
+
+                        void openBetterSwaps() {
+                          Navigator.of(buttonContext).push(
+                            MaterialPageRoute(builder: (_) => BetterSwapsScreen(swap: swapObj)),
                           );
-                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => BetterSwapsScreen(swap: swapObj)));
-                        },
-                        borderRadius: BorderRadius.circular(14.w),
-                        child: Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 11.w),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(LucideIcons.repeat, size: 14.w, color: Colors.white),
-                              Gap.w8,
-                              Builder(
-                                builder: (_) {
-                                  FoodSwap? match;
-                                  final name = triggerList.first.name.toLowerCase().trim();
-                                  for (final s in insight?.foodSwaps ?? <FoodSwap>[]) {
-                                    if (s.source.name.toLowerCase().trim() == name) {
-                                      match = s;
-                                      break;
-                                    }
-                                  }
-                                  final count = match?.alternatives.length ?? 0;
-                                  final label = count > 0 ? 'Find Better Swaps ($count Options)' : 'Find Better Swaps';
-                                  return Text(
-                                    label,
-                                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w800, color: Colors.white),
-                                  );
-                                },
+                        }
+
+                        return Semantics(
+                          button: true,
+                          label: label,
+                          onTap: openBetterSwaps,
+                          excludeSemantics: true,
+                          child: Material(
+                            color: isDark ? const Color(0xFF991B1B) : const Color(0xFFDC2626),
+                            borderRadius: BorderRadius.circular(14.w),
+                            child: InkWell(
+                              onTap: openBetterSwaps,
+                              borderRadius: BorderRadius.circular(14.w),
+                              child: Container(
+                                width: double.infinity,
+                                constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
+                                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 11.w),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(LucideIcons.repeat, size: 14.w, color: Colors.white),
+                                    Gap.w8,
+                                    Text(
+                                      label,
+                                      style: AppTextStyles.resolve(
+                                            AppTextRole.caption,
+                                            display: false,
+                                            weight: AppTextWeight.bold,
+                                          )
+                                          .copyWith(
+                                            color: Colors.white,
+                                          ),
+                                    ),
+                                    Gap.w6,
+                                    Icon(Icons.arrow_forward_rounded, size: 14.w, color: Colors.white),
+                                  ],
+                                ),
                               ),
-                              Gap.w6,
-                              Icon(Icons.arrow_forward_rounded, size: 14.w, color: Colors.white),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -317,16 +342,27 @@ class _HealingFoodItemTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF0F172A)),
+                      ),
                 ),
                 Gap.h2,
                 Text(
                   sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: context.insightColor(const Color(0xFF475569))),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF475569)),
+                      ),
                 ),
                 Gap.h4,
                 Container(
@@ -339,9 +375,15 @@ class _HealingFoodItemTile extends StatelessWidget {
                       Gap.w4,
                       Text(
                         badge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w700, color: theme.success),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                            )
+                            .copyWith(
+                              color: theme.success,
+                            ),
                       ),
                     ],
                   ),

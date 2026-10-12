@@ -56,6 +56,7 @@ class AppIcons {
   static const square = LucideIcons.square;
   static const rotateCcw = LucideIcons.rotateCcw;
   static const plus = LucideIcons.plus;
+  static const minus = LucideIcons.minus;
   static const thumbsUp = LucideIcons.thumbsUp;
   static const thumbsDown = LucideIcons.thumbsDown;
   static const refreshCcw = LucideIcons.refreshCcw;

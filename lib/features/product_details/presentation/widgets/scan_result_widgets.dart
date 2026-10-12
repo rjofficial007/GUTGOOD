@@ -7,13 +7,17 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
-import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/utils/yuka_score.dart';
 import 'package:gutgood/core/widgets/bento_card.dart';
+import 'package:gutgood/core/widgets/swap_card.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/product_detail_header_tag.dart';
 import 'package:intl/intl.dart';
@@ -33,3 +37,52 @@ part 'scan_details_card.dart';
 part 'scan_footer_card.dart';
 part 'cycle_insight_section.dart';
 part 'save_button.dart';
+
+class _ScanSeeAllAction extends StatelessWidget {
+  const _ScanSeeAllAction({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+    final theme = context.bentoTheme;
+    final visual = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          AppStrings.seeAll,
+          style: AppTextStyles.resolve(
+                AppTextRole.subheadline,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: theme.textSecondary,
+              ),
+        ),
+        Icon(
+          AppIcons.chevronRight,
+          size: 16.sp,
+          color: theme.textQuaternary,
+        ),
+      ],
+    );
+
+    return Semantics(
+      button: true,
+      label: AppStrings.seeAll,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: isCupertino
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                child: Center(child: visual),
+              )
+            : visual,
+      ),
+    );
+  }
+}

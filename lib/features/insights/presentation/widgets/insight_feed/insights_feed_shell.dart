@@ -40,12 +40,48 @@ class _InsightsFeedState extends State<InsightsFeed> {
     final isPatternsTab = _selectedFilter == 'Patterns';
     final isFoodImpactTab = _selectedFilter == 'Food Impact';
     final hasFoodImpactEvidence = _hasFoodImpactEvidence(widget.data);
+    final isWeeklyRecapTab = _selectedFilter == 'Weekly Recap';
+    final hasWeeklyRecap = isWeeklyRecapAvailable(widget.data.weeklyRecap);
+    final isForYouEmpty = _selectedFilter == 'For You' &&
+        !currentData.hasGutScore &&
+        widget.data.topInsight == null &&
+        widget.patterns.isEmpty &&
+        !hasFoodImpactEvidence;
+    final showEmptyState =
+        (isPatternsTab && widget.patterns.isEmpty) ||
+        (isFoodImpactTab && !hasFoodImpactEvidence) ||
+        (isWeeklyRecapTab && !hasWeeklyRecap) ||
+        isForYouEmpty;
+
+    Widget? emptyState;
+    if (isPatternsTab && widget.patterns.isEmpty) {
+      emptyState = const _EmptyPatternsState();
+    } else if (isFoodImpactTab && !hasFoodImpactEvidence) {
+      emptyState = const _InsightsEmptyState(
+        headline: 'Your food.\nYour gut.\nYour impact.',
+        description: 'Keep scanning foods and logging meals and symptoms to understand how they affect your gut.',
+        banner: _InsightsLearningBannerCard(title: 'Food impacts get clearer over time', description: 'Keep logging to unlock more personalized food impact insights.'),
+      );
+    } else if (isWeeklyRecapTab && !hasWeeklyRecap) {
+      emptyState = const _InsightsEmptyState(
+        headline: 'Your week.\nYour score.\nYour recap.',
+        description: 'Keep logging meals and symptoms this week. Your Sunday–Saturday recap will appear here on Saturday.',
+        banner: _InsightsLearningBannerCard(title: 'Your weekly recap gets clearer over time', description: 'Keep logging meals and symptoms to unlock a more meaningful weekly summary.'),
+      );
+    } else if (isForYouEmpty) {
+      emptyState = const _InsightsEmptyState(
+        headline: 'Your gut story starts here.',
+        description: 'Scan a meal and log how you feel to get insights tailored to you.',
+        banner: _InsightsLearningBannerCard(title: 'Your insights are taking shape', description: 'A few food and symptom logs help us find patterns that matter to you.'),
+      );
+    }
 
     return SliverMainAxisGroup(
       slivers: [
         SliverPersistentHeader(
           pinned: true,
           delegate: _StickyTabBarDelegate(
+            isCupertino: AppVisualStyle.useCupertinoLook,
             child: Container(
               color: context.appColorScheme.cardBackground,
               padding: EdgeInsets.only(top: 0.w, bottom: 8.w, left: 16.w, right: 16.w),
@@ -54,6 +90,15 @@ class _InsightsFeedState extends State<InsightsFeed> {
             ),
           ),
         ),
+        if (showEmptyState)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 10.w, 16.w, 28.w),
+              child: emptyState!,
+            ),
+          )
+        else
         SliverPadding(
           padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 28.w),
           sliver: SliverList(
@@ -66,21 +111,13 @@ class _InsightsFeedState extends State<InsightsFeed> {
                 // Detected Pattern Cards
                 if (widget.patterns.isNotEmpty) ...[
                   for (final pattern in widget.patterns) ...[PatternCard(pattern: pattern), Gap.h10],
-                ] else ...[
-                  const _EmptyPatternsState(),
                 ],
               ] else if (isFoodImpactTab) ...[
                 // -------------------------------------------------------------------
                 // TAB: FOOD IMPACT
                 // -------------------------------------------------------------------
                 Gap.h10,
-                if (!hasFoodImpactEvidence) ...[
-                  const _InsightsEmptyState(
-                    headline: 'Your food.\nYour gut.\nYour impact.',
-                    description: 'Keep scanning foods and logging meals and symptoms to understand how they affect your gut.',
-                    banner: _InsightsLearningBannerCard(title: 'Food impacts get clearer over time', description: 'Keep logging to unlock more personalized food impact insights.'),
-                  ),
-                ] else ...[
+                if (hasFoodImpactEvidence) ...[
                   // 1. Food Impact Balance Hero Card
                   _FoodImpactBalanceHeroCard(balance: widget.data.foodImpactBalance, foodImpacts: widget.data.foodImpacts),
                   Gap.h10,
@@ -99,7 +136,7 @@ class _InsightsFeedState extends State<InsightsFeed> {
                     onSeeAll: () => context.push(AppRoutes.foodIntelligence, extra: widget.data),
                   ),
                 ],
-              ] else if (_selectedFilter == 'Weekly Recap') ...[
+              ] else if (isWeeklyRecapTab) ...[
                 // -------------------------------------------------------------------
                 // TAB: WEEKLY RECAP
                 // -------------------------------------------------------------------
@@ -187,7 +224,14 @@ class _InsightsFeedState extends State<InsightsFeed> {
                         Expanded(
                           child: Text(
                             'Patterns reflect associations in your logs, not confirmed allergies or medical diagnoses. Missing symptom follow-ups are unknown, not symptom-free.',
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, color: context.insightColor(const Color(0xFF64748B)), height: 1.35),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  height: 1.35,
+                                )
+                                .copyWith(
+                                  color: context.insightColor(const Color(0xFF64748B)),
+                                ),
                           ),
                         ),
                       ],
@@ -215,19 +259,22 @@ class _InsightsFeedState extends State<InsightsFeed> {
 }
 
 class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
-  _StickyTabBarDelegate({required this.child});
+  _StickyTabBarDelegate({required this.child, required this.isCupertino});
   final Widget child;
+  final bool isCupertino;
+
+  double get _extent => isCupertino ? 44 + 14.w : 44.w;
 
   @override
-  double get minExtent => 44.w; // Compact height for pill tab bar
+  double get minExtent => _extent;
   @override
-  double get maxExtent => 44.w;
+  double get maxExtent => _extent;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => child;
 
   @override
-  bool shouldRebuild(_StickyTabBarDelegate oldDelegate) => true;
+  bool shouldRebuild(_StickyTabBarDelegate oldDelegate) => oldDelegate.isCupertino != isCupertino || oldDelegate.child != child;
 }
 
 // =============================================================================
@@ -239,52 +286,11 @@ class _InsightsHeaderWidget extends StatelessWidget {
   final ValueChanged<String> onFilterSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = context.insightTheme;
-    final filters = ['For You', 'Patterns', 'Food Impact', 'Weekly Recap'];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      clipBehavior: Clip.none,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < filters.length; i++) ...[
-            if (i > 0) Gap.w8,
-            GestureDetector(
-              onTap: () => onFilterSelected(filters[i]),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
-                decoration: BoxDecoration(
-                  color: filters[i] == selectedFilter ? (isDark ? Colors.white : const Color(0xFF171717)) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(100.w),
-                  border: Border.all(color: filters[i] == selectedFilter ? (isDark ? Colors.white : const Color(0xFF171717)) : theme.border, width: 1.w),
-                  boxShadow: filters[i] == selectedFilter
-                      ? [BoxShadow(color: (isDark ? Colors.black : const Color(0xFF17171B)).withValues(alpha: 0.15), blurRadius: 4.w, offset: Offset(0, 2.w))]
-                      : null,
-                ),
-                child: Text(
-                  filters[i],
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 12.sp,
-                    fontWeight: filters[i] == selectedFilter ? FontWeight.w800 : FontWeight.w600,
-                    color: filters[i] == selectedFilter ? (isDark ? const Color(0xFF0F172A) : Colors.white) : theme.textSecondary,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppPillTabBar(
+    tabs: const ['For You', 'Patterns', 'Food Impact', 'Weekly Recap'],
+    selectedTab: selectedFilter,
+    onChanged: onFilterSelected,
+  );
 }
 
 // =============================================================================

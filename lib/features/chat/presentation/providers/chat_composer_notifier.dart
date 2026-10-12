@@ -15,6 +15,7 @@ import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/image_hash.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
+import 'package:gutgood/core/utils/narrative_text.dart';
 import 'package:gutgood/features/chat/application/usecases/persist_ai_response_usecase.dart';
 import 'package:gutgood/features/chat/data/services/chat_outbox_service.dart';
 import 'package:gutgood/features/chat/data/services/image_upload_outbox.dart';
@@ -24,6 +25,7 @@ import 'package:gutgood/features/chat/domain/services/chat_safety_guardrails.dar
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
 import 'package:gutgood/features/chat/domain/usecases/send_message_stream_usecase.dart';
 import 'package:gutgood/features/chat/presentation/providers/chat_history_notifier.dart';
+import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
@@ -119,8 +121,6 @@ class ChatComposerNotifier with ChangeNotifier {
   String? _activeAiLocalId;
   String? _loadingSwapsMessageId;
   StreamSubscription<String>? _aiSubscription;
-  Timer? _flushTimer;
-  DateTime? _lastPersistTime;
   String _chunkBuffer = '';
   String _fullAiText = '';
   bool _generationCancelled = false;
@@ -178,7 +178,6 @@ class ChatComposerNotifier with ChangeNotifier {
 
   @override
   void dispose() {
-    _flushTimer?.cancel();
     _aiSubscription?.cancel();
     _appStateService.sessionReset.removeListener(_onSessionReset);
     _connectionChecker.isInternetAvailable.removeListener(_onConnectivityChanged);
@@ -186,7 +185,6 @@ class ChatComposerNotifier with ChangeNotifier {
   }
 
   void _onSessionReset() {
-    _flushTimer?.cancel();
     _aiSubscription?.cancel();
     _attachments.clear();
     _hasLastRequest = false;

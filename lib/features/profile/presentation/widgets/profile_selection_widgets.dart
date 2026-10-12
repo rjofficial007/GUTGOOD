@@ -16,7 +16,7 @@ class ProfileSelectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(title, style: AppTextStyles.title.copyWith(fontWeight: FontWeight.w800, fontSize: 18)),
+      Text(title, style: AppTextStyles.title.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, fontSize: AppTextRole.body18.fontSize)),
       Gap.h8,
       Text(subtitle, style: AppTextStyles.bodySm.copyWith(color: context.appColorScheme.textSecondary)),
     ],

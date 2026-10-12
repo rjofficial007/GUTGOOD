@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
-import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/bento/pattern_style.dart';
@@ -118,6 +119,36 @@ class GutScoreCard extends StatelessWidget {
     final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.80) : const Color(0xFF475569);
     final ctaTextColor = isDark ? Colors.white : const Color(0xFF0F172A);
 
+    String buildCtaLabel() {
+      final scoredIndices =
+          scoredDayIndices ??
+          [
+            for (var i = 0; i < shownSeries.length; i++)
+              if (shownSeries[i] > 0) i,
+          ];
+      final scoredCount = scoredIndices.length;
+      if (scoredCount == 1) {
+        return 'Starting baseline';
+      }
+      if (scoredCount >= 2) {
+        final diff =
+            (shownSeries[scoredIndices.last] -
+                    shownSeries[scoredIndices[scoredCount - 2]])
+                .round();
+        if (diff > 0) {
+          return '↑ +$diff vs previous scored day';
+        }
+        if (diff < 0) {
+          return '↓ ${diff.abs()} vs previous scored day';
+        }
+        return 'No change since previous scored day';
+      }
+      if (d != null && d != 0 && shownSeries.length <= 1) {
+        return '${positive ? '↑ +' : '↓ '}$d pts';
+      }
+      return 'Log food to track your trend';
+    }
+
     return Semantics(
       button: onTap != null,
       child: Material(
@@ -146,8 +177,17 @@ class GutScoreCard extends StatelessWidget {
                               children: [
                                 // 1. Title (e.g. "YOUR GUT SCORE", "GUTGOOD SCORE", "WEEKLY AVERAGE")
                                 Text(
-                                  effectiveTitle.toUpperCase(),
-                                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: titleColor, letterSpacing: -0.2, height: 1.15),
+                                  effectiveTitle,
+                                  softWrap: true,
+                                  style: AppTextStyles.resolve(
+                                        AppTextRole.compactLabel,
+                                        display: false,
+                                        weight: AppTextWeight.semibold,
+                                        height: 1.25,
+                                      )
+                                      .copyWith(
+                                        color: titleColor,
+                                      ),
                                 ),
                                 Gap.h2,
 
@@ -158,11 +198,26 @@ class GutScoreCard extends StatelessWidget {
                                   children: [
                                     Text(
                                       '$clampedScore',
-                                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 22.sp, fontWeight: FontWeight.w400, color: scoreValueColor, letterSpacing: -0.3),
+                                      style: AppTextStyles.resolve(
+                                            AppTextRole.title2,
+                                            display: true,
+                                            weight: AppTextWeight.regular,
+                                            letterSpacing: 0,
+                                          )
+                                          .copyWith(
+                                            color: scoreValueColor,
+                                          ),
                                     ),
                                     Text(
                                       '/100',
-                                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w400, color: scoreValueColor),
+                                      style: AppTextStyles.resolve(
+                                            AppTextRole.compactLabel,
+                                            display: false,
+                                            weight: AppTextWeight.regular,
+                                          )
+                                          .copyWith(
+                                            color: scoreValueColor,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -172,17 +227,24 @@ class GutScoreCard extends StatelessWidget {
                                   // 3. Body Description
                                   Text(
                                     subtitle!,
-                                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w400, color: subtitleColor, height: 1.3),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: true,
+                                    style: AppTextStyles.resolve(
+                                          AppTextRole.caption,
+                                          display: false,
+                                          weight: AppTextWeight.regular,
+                                          height: 1.4,
+                                        )
+                                        .copyWith(
+                                          color: subtitleColor,
+                                        ),
                                   ),
                                 ],
                                 if (showChevron) ...[
                                   Gap.h12,
 
-                                  // 4. Bottom CTA Row (Circular Dark Button + Uppercase Bold Label)
+                                  // 4. Bottom CTA row (circular action icon + readable label)
                                   Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
                                       Container(
                                         width: 24.w,
@@ -193,32 +255,20 @@ class GutScoreCard extends StatelessWidget {
                                         ),
                                       ),
                                       Gap.w8,
-                                      Text(() {
-                                        final scoredIndices =
-                                            scoredDayIndices ??
-                                            [
-                                              for (var i = 0; i < shownSeries.length; i++)
-                                                if (shownSeries[i] > 0) i,
-                                            ];
-                                        final scoredCount = scoredIndices.length;
-                                        if (scoredCount == 1) {
-                                          return 'Starting baseline';
-                                        }
-                                        if (scoredCount >= 2) {
-                                          final diff = (shownSeries[scoredIndices.last] - shownSeries[scoredIndices[scoredCount - 2]]).round();
-                                          if (diff > 0) {
-                                            return '↑ +$diff vs previous scored day';
-                                          }
-                                          if (diff < 0) {
-                                            return '↓ ${diff.abs()} vs previous scored day';
-                                          }
-                                          return 'No change since previous scored day';
-                                        }
-                                        if (d != null && d != 0 && shownSeries.length <= 1) {
-                                          return '${positive ? '↑ +' : '↓ '}$d pts';
-                                        }
-                                        return 'Log food to track your trend';
-                                      }(), style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w800, letterSpacing: 0.2, color: ctaTextColor)),
+                                      Expanded(
+                                        child: Text(
+                                          buildCtaLabel(),
+                                          softWrap: true,
+                                          style: AppTextStyles.resolve(
+                                                AppTextRole.caption,
+                                                display: false,
+                                                weight: AppTextWeight.semibold,
+                                              )
+                                              .copyWith(
+                                                color: ctaTextColor,
+                                              ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -326,12 +376,14 @@ class CompactSeriesBars extends StatelessWidget {
                     displayLabels[i].isNotEmpty ? displayLabels[i][0].toUpperCase() : '',
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: InsightBentoTheme.fontFamily,
-                      fontSize: 9.sp,
-                      fontWeight: i == activeIdx ? FontWeight.w900 : FontWeight.w700,
-                      color: i == activeIdx ? activeLabelColor : inactiveLabelColor,
-                    ),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: i == activeIdx ? AppTextWeight.bold : AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: i == activeIdx ? activeLabelColor : inactiveLabelColor,
+                        ),
                   ),
                 ),
             ],
@@ -431,6 +483,7 @@ class _CompactGutScoreCard extends GutScoreCard {
     final band = GutScoreBand.fromScore(clampedScore);
     final color = band.color;
     final d = delta;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
 
     return Semantics(
       button: onTap != null,
@@ -440,6 +493,7 @@ class _CompactGutScoreCard extends GutScoreCard {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12.w),
           child: Container(
+            constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.w),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
@@ -457,26 +511,54 @@ class _CompactGutScoreCard extends GutScoreCard {
                 Gap.w8,
                 Text(
                   '$clampedScore',
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 16.sp, fontWeight: FontWeight.w800, color: PatternSurface.ink(context)),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.callout,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: PatternSurface.ink(context),
+                      ),
                 ),
                 Text(
                   '/100',
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w600, color: PatternSurface.faint(context)),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: PatternSurface.faint(context),
+                      ),
                 ),
                 Gap.w8,
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.w),
                   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6.w)),
                   child: Text(
-                    band.label.toUpperCase(),
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 9.sp, fontWeight: FontWeight.w800, color: Colors.white),
+                    band.label,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: Colors.white,
+                        ),
                   ),
                 ),
                 if (d != null) ...[
                   Gap.w6,
                   Text(
                     '${d > 0 ? '↑' : '↓'}${d.abs()}',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: d > 0 ? const Color(0xFF10B981) : const Color(0xFFF87171)),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: d > 0 ? const Color(0xFF10B981) : const Color(0xFFF87171),
+                        ),
                   ),
                 ],
               ],
@@ -536,11 +618,26 @@ class _GaugeGutScoreCard extends GutScoreCard {
                         children: [
                           Text(
                             '$clampedScore',
-                            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 24.sp, fontWeight: FontWeight.w800, color: PatternSurface.ink(context)),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.metric24,
+                                  display: true,
+                                  weight: AppTextWeight.bold,
+                                )
+                                .copyWith(
+                                  color: PatternSurface.ink(context),
+                                ),
                           ),
                           Text(
-                            'SCORE',
-                            style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: PatternSurface.faint(context)),
+                            'Score',
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                  letterSpacing: 0,
+                                )
+                                .copyWith(
+                                  color: PatternSurface.faint(context),
+                                ),
                           ),
                         ],
                       ),
@@ -550,7 +647,14 @@ class _GaugeGutScoreCard extends GutScoreCard {
                 Gap.h8,
                 Text(
                   band.label,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w700, color: color),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: color,
+                      ),
                 ),
               ],
             ),

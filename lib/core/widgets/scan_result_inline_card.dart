@@ -5,6 +5,7 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 
@@ -58,12 +59,12 @@ class ScanResultInlineCard extends StatelessWidget {
     final displayImgUrl = scanData.displayImageUrl;
 
     return Padding(
-      padding: isEmbedded ? const EdgeInsets.only(bottom: 16) : EdgeInsets.all(AppSizes.p20),
+      padding: isEmbedded ? const EdgeInsets.only(bottom: 4) : EdgeInsets.all(AppSizes.p20),
       child: Row(
         children: [
           Container(
-            width: 50.0.w,
-            height: 50.0.h,
+            width: 56.0.w,
+            height: 56.0.h,
             decoration: BoxDecoration(
               color: colorScheme.elevatedSurface,
               borderRadius: BorderRadius.circular(AppSizes.r12),
@@ -76,8 +77,8 @@ class ScanResultInlineCard extends StatelessWidget {
                   ? Center(child: Icon(Icons.image_outlined, color: colorScheme.textMuted, size: 20))
                   : CachedNetworkImage(
                       imageUrl: displayImgUrl,
-                      width: 50.0.w,
-                      height: 50.0.h,
+                      width: 56.0.w,
+                      height: 56.0.h,
                       fit: BoxFit.cover,
                       placeholder: (_, _) => Center(child: Icon(Icons.image_outlined, color: colorScheme.textMuted, size: 20)),
                       errorWidget: (_, _, _) => Center(child: Icon(Icons.image_outlined, color: colorScheme.textMuted, size: 20)),
@@ -90,43 +91,36 @@ class ScanResultInlineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(scanData.productName.toUpperCase(), style: context.eyebrow.copyWith(color: colorScheme.textPrimary, fontSize: 10)),
-                Text(scanData.brand, style: context.labelBold.copyWith(color: colorScheme.textMuted)),
-                Gap.h4,
-                Row(
+                Text(scanData.productName.capitalizeFirst(), softWrap: true, style: context.bodyBold.copyWith(color: colorScheme.textPrimary, height: 1.2)),
+                if (scanData.brand.trim().isNotEmpty) ...[Gap.h2, Text(scanData.brand.capitalizeFirst(), style: context.caption.copyWith(color: colorScheme.textMuted))],
+                Gap.h8,
+                Wrap(
+                  spacing: AppSizes.p6,
+                  runSpacing: AppSizes.p4,
                   children: [
                     RichText(
                       text: TextSpan(
-                        style: context.captionBold.copyWith(color: colorScheme.textMuted),
-                        children: [
-                          TextSpan(text: '${AppStrings.gutGoodScore.toUpperCase()} '),
-                          TextSpan(
-                            text: scanData.score.toString(),
-                            style: context.labelBold.copyWith(color: colorScheme.textPrimary),
-                          ),
-                        ],
+                        style: context.caption.copyWith(color: colorScheme.textMuted),
+                        children: [TextSpan(text: scanData.score.toString(), style: context.labelBold)],
                       ),
                     ),
-                    if (scanData.nutriscore != null) ...[
+                    if (scanData.nutriscore != null)
                       Container(
-                        margin: EdgeInsets.symmetric(horizontal: 8.w),
-                        width: 1,
-                        height: 8.h,
-                        color: colorScheme.border,
-                      ),
-                      RichText(
-                        text: TextSpan(
-                          style: context.captionBold.copyWith(color: colorScheme.textMuted),
-                          children: [
-                            TextSpan(text: '${AppStrings.nutriScore.toUpperCase()} '),
-                            TextSpan(
-                              text: scanData.nutriscore,
-                              style: context.labelBold.copyWith(color: colorScheme.textPrimary),
-                            ),
-                          ],
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(color: colorScheme.elevatedSurface, borderRadius: BorderRadius.circular(AppSizes.r8)),
+                        child: RichText(
+                          text: TextSpan(
+                            style: context.caption.copyWith(color: colorScheme.textMuted),
+                            children: [
+                              const TextSpan(text: '${AppStrings.nutriScore}  '),
+                              TextSpan(
+                                text: scanData.nutriscore,
+                                style: context.labelBold.copyWith(color: colorScheme.textPrimary),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
                   ],
                 ),
               ],

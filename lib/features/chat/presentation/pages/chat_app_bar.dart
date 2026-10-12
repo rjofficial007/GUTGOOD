@@ -11,20 +11,37 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     builder: (context, data, _) {
       final streak = data.$1;
       final hasUnreadAlerts = data.$2;
+      final isCupertino = AppVisualStyle.useCupertinoLook;
 
       return GutAppBar(
         title: AppStrings.gutgood,
         streak: streak,
         actions: [
-          GestureDetector(
+          Semantics(
+            button: true,
+            label: AppStrings.viewPremiumBenefits,
             onTap: () => showPaywallScreen(context, onProceedWithLimited: () {}),
-            child: const Tooltip(message: AppStrings.viewPremiumBenefits, child: PremiumBadge()),
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showPaywallScreen(context, onProceedWithLimited: () {}),
+              child: Tooltip(
+                message: AppStrings.viewPremiumBenefits,
+                child: isCupertino
+                    ? const SizedBox(
+                        height: 44,
+                        child: Center(child: PremiumBadge()),
+                      )
+                    : const PremiumBadge(),
+              ),
+            ),
           ),
           Stack(
             alignment: Alignment.center,
             children: [
               IconButton(
                 icon: Icon(AppIcons.bell, color: context.appColorScheme.textPrimary, size: AppSizes.icon20),
+                tooltip: AppStrings.notifications,
                 onPressed: () => context.push(AppRoutes.notificationArchive),
               ),
               if (hasUnreadAlerts)

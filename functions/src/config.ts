@@ -44,13 +44,6 @@ export function resolveModel(requested: string | undefined | null): string {
 // Safety rails (mirror client-side validation; client can never raise these).
 export const MAX_IMAGES_PER_REQUEST = 4;
 export const MAX_IMAGE_BASE64_CHARS = 1_600_000; // ≈1.2 MB decoded
-export const MAX_HISTORY_MESSAGES = 30;
-export const MAX_TEXT_CHARS = 8_000;   // per-turn user text
-export const MAX_PROMPT_CHARS = 32_000; // one-shot analysis prompts
-// The chat system instruction measures 15.9k chars for a light profile and
-// 16.4k for a power user, so 16k truncated real requests mid-instruction.
-// Keep this above the worst case and log whenever it is hit (see ai_proxy).
-export const MAX_SYSTEM_CHARS = 24_000;
 
 // Free-tier limits, enforced server-side (PRD §10: 3-5 chats/day, 3 scans/day;
 // guests get 1-2 free actions before being asked to create an account - PRD §4).

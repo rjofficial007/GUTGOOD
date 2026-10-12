@@ -3,6 +3,7 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 
 /// A standardized section wrapper that includes an optional title header
@@ -36,7 +37,7 @@ class GutSection extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: topPadding ?? AppSizes.p24),
     child: AnimatedOpacity(
-      duration: const Duration(milliseconds: 300),
+      duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 300)),
       opacity: opacity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,7 +53,7 @@ class GutSection extends StatelessWidget {
     padding: EdgeInsets.only(left: 4.0.w, bottom: 0),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(title!.toUpperCase(), style: context.eyebrow)],
+      children: [Expanded(child: Text(title!, style: context.eyebrow, softWrap: true))],
     ),
   );
 }

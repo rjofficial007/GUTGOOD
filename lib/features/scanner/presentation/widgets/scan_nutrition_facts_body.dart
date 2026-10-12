@@ -99,7 +99,7 @@ class _NutritionFactsBodyState extends State<_NutritionFactsBody> {
           Gap.w6,
           Text(label, style: context.bodySm.copyWith(color: scheme.textPrimary)),
           Gap.w4,
-          Text(level == 'unknown' ? '—' : level.toLowerCase(), style: context.labelBold.copyWith(color: color, fontSize: 12.sp)),
+          Text(level == 'unknown' ? '—' : level.toLowerCase(), style: context.labelBold.copyWith(color: color, fontSize: AppTextRole.caption.fontSize)),
         ],
       ),
     );
@@ -118,10 +118,10 @@ class _NutritionFactsBodyState extends State<_NutritionFactsBody> {
             child: Text(
               label,
               style: emphasis
-                  ? context.bodyBold.copyWith(fontWeight: FontWeight.w700)
+                  ? context.bodyBold.copyWith(fontWeight: AppTextWeight.bold.fontWeight)
                   : indent
                   ? context.bodySm.copyWith(color: scheme.textSecondary)
-                  : context.bodyBold.copyWith(color: scheme.textPrimary, fontWeight: FontWeight.w600),
+                  : context.bodyBold.copyWith(color: scheme.textPrimary, fontWeight: AppTextWeight.semibold.fontWeight),
             ),
           ),
           Text(value, style: emphasis ? context.bodyBold : context.bodySm.copyWith(color: scheme.textSecondary)),

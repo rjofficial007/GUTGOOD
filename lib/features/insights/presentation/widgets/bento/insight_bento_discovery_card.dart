@@ -15,7 +15,8 @@ class DeepDiscoveryCard extends StatelessWidget {
     final radius = 20.w;
 
     return Semantics(
-      button: onTap != null,
+      button: true,
+      label: '${AppStrings.bentoReadAnalysis}: ${insight.title}',
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -55,7 +56,15 @@ class DeepDiscoveryCard extends StatelessWidget {
                         // Subtitle / Eyebrow Text
                         Text(
                           AppStrings.bentoSmartInsight,
-                          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85), letterSpacing: 0.2),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                                letterSpacing: 0,
+                              )
+                              .copyWith(
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
                         ),
 
                         Gap.h6,
@@ -63,9 +72,17 @@ class DeepDiscoveryCard extends StatelessWidget {
                         // Main Bold White Headline
                         Text(
                           insight.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 17.sp, fontWeight: FontWeight.w800, height: 1.20, letterSpacing: -0.4, color: Colors.white),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.body,
+                                display: false,
+                                weight: AppTextWeight.bold,
+                                height: 1.20,
+                                letterSpacing: 0,
+                              )
+                              .copyWith(
+                                color: Colors.white,
+                              ),
                         ),
 
                         Gap.h14,
@@ -79,7 +96,14 @@ class DeepDiscoveryCard extends StatelessWidget {
                             children: [
                               Text(
                                 AppStrings.bentoReadAnalysis,
-                                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w800, color: Colors.white),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      weight: AppTextWeight.bold,
+                                    )
+                                    .copyWith(
+                                      color: Colors.white,
+                                    ),
                               ),
                             ],
                           ),

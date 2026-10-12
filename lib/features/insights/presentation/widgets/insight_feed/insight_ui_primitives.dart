@@ -44,20 +44,47 @@ abstract final class InsightUiKit {
   /// Insights card shadow: `0 1px 2px rgba(23,23,27,.04)`.
   static List<BoxShadow> shadow(BuildContext context) => [BoxShadow(color: const Color(0xFF17171B).withValues(alpha: 0.04), blurRadius: 2.w, offset: Offset(0, 1.w))];
 
-  static TextStyle text(BuildContext context, {double? size, FontWeight? weight, Color? color, double? height, double? letterSpacing}) => TextStyle(
-    fontFamily: InsightTheme.fontFamily,
-    fontSize: size?.sp,
-    fontWeight: weight ?? FontWeight.w400,
-    color: color ?? context.insightTheme.textPrimary,
-    height: height ?? 1.35,
-    letterSpacing: letterSpacing,
-  );
+  static TextStyle text(
+    BuildContext context, {
+    double? size,
+    AppTextRole? role,
+    AppTextWeight? weight,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    final TextStyle style;
+    if (role != null) {
+      style = AppTextStyles.resolve(
+        role,
+        display: false,
+        weight: weight,
+        height: height,
+      );
+    } else if (size == null) {
+      style = AppTextStyles.textFamily.copyWith(
+        fontWeight: (weight ?? AppTextWeight.regular).fontWeight,
+      );
+    } else {
+      style = AppTextStyles.fromSize(
+        size.readableSp,
+        display: false,
+        weight: weight ?? AppTextWeight.regular,
+        height: height,
+      );
+    }
+    return style.copyWith(
+      color: color ?? context.insightTheme.textPrimary,
+      height: height,
+      letterSpacing: letterSpacing,
+    );
+  }
 }
 
 /// Tone for the Insights badges, images, and pattern pills.
 enum InsightTone { success, error, warning, neutral, purple }
 
-/// `.badge` — soft wash, leading dot, 9px uppercase-ish label.
+/// `.badge` — soft wash, optional leading dot, and caption-style label.
 class InsightBadge extends StatelessWidget {
   const InsightBadge(this.label, {super.key, this.tone = InsightTone.neutral, this.withDot = true, this.size = 9.0});
 
@@ -92,7 +119,16 @@ class InsightBadge extends StatelessWidget {
           ],
           Text(
             label,
-            style: InsightUiKit.text(context, size: size, weight: FontWeight.w700, color: fg, height: 1),
+            style: InsightUiKit.text(
+              context,
+              size: size,
+              role: size <= AppTextRole.caption.fontSize
+                  ? AppTextRole.caption
+                  : null,
+              weight: AppTextWeight.semibold,
+              color: fg,
+              height: 1,
+            ),
           ),
         ],
       ),
@@ -164,7 +200,10 @@ class InsightFoodImage extends StatelessWidget {
             color: bg,
             child: Center(
               child: (emoji != null && emoji!.isNotEmpty)
-                  ? Text(emoji!, style: TextStyle(fontSize: (size * 0.45).sp, height: 1))
+                  ? Text(emoji!, style: AppTextStyles.fromSize(
+                        (size * 0.45).readableSp,
+                        height: 1,
+                      ))
                   : Icon(Icons.image_outlined, size: size.w * 0.5, color: t.textTertiary),
             ),
           ),

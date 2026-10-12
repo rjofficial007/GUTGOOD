@@ -29,6 +29,7 @@ class AppSizes {
   // Border Radius
   static double get r4 => 4.0.w;
   static double get r8 => 8.0.w;
+  static double get r10 => 10.0.w;
   static double get r12 => 12.0.w;
   static double get r14 => 14.0.w;
   static double get r16 => 16.0.w;
@@ -53,23 +54,23 @@ class AppSizes {
   static double get icon48 => 48.0.w;
   static double get icon60 => 60.0.w;
 
-  // Text Sizes (sp)
-  static double get s8 => 8.0.sp;
-  static double get s9 => 9.0.sp;
-  static double get s10 => 10.0.sp;
-  static double get s11 => 11.0.sp;
-  static double get s12 => 12.0.sp;
-  static double get s13 => 13.0.sp;
-  static double get s14 => 14.0.sp;
-  static double get s15 => 15.0.sp;
-  static double get s16 => 16.0.sp;
-  static double get s18 => 18.0.sp;
-  static double get s20 => 20.0.sp;
-  static double get s22 => 22.0.sp;
-  static double get s24 => 24.0.sp;
-  static double get s40 => 40.0.sp;
+  // Fixed logical-point text sizes; Flutter's ambient TextScaler applies Dynamic Type.
+  static double get s8 => 8.0.readableSp;
+  static double get s9 => 9.0.readableSp;
+  static double get s10 => 10.0.readableSp;
+  static double get s11 => 11.0.readableSp;
+  static double get s12 => 12.0.readableSp;
+  static double get s13 => 13.0.readableSp;
+  static double get s14 => 14.0.readableSp;
+  static double get s15 => 15.0.readableSp;
+  static double get s16 => 16.0.readableSp;
+  static double get s18 => 18.0.readableSp;
+  static double get s20 => 20.0.readableSp;
+  static double get s22 => 22.0.readableSp;
+  static double get s24 => 24.0.readableSp;
+  static double get s40 => 40.0.readableSp;
 
-  static double get s120 => 120.0.sp;
+  static double get s120 => 120.0.readableSp;
 
   // Misc Heights/Widths
   static double get w100 => 100.0.w;

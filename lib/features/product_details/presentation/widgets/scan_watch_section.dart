@@ -7,6 +7,8 @@ class ScanWatchSection extends StatelessWidget {
   final ScanResult scanData;
 
   static bool hasData(ScanResult scanData) {
+    final concerns = ModelUtils.parseMap(scanData.rawData?['insight'])['concerns'];
+    if (concerns is List && concerns.whereType<Map>().any((item) => item['title']?.toString().trim().isNotEmpty == true)) return true;
     final n = scanData.nutrients;
     if (n != null) {
       if ((n.sugars ?? 0) > 10 || (n.salt ?? 0) > 0.5 || (n.saturatedFat ?? 0) > 2 || (n.calories ?? 0) > 250) {
@@ -103,6 +105,18 @@ class ScanWatchSection extends StatelessWidget {
       }
     }
 
+    final concerns = ModelUtils.parseMap(scanData.rawData?['insight'])['concerns'];
+    if (concerns is List) {
+      for (final item in concerns.whereType<Map>()) {
+        final title = item['title']?.toString().trim() ?? '';
+        if (title.isEmpty || negativeItems.any((existing) => existing.title.toLowerCase() == title.toLowerCase())) continue;
+        negativeItems.add(_ScanFactor(
+          icon: AppIcons.alertCircle, iconColor: t.orange, title: title,
+          subtitle: item['detail']?.toString() ?? '',
+        ));
+      }
+    }
+
     if (negativeItems.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -122,11 +136,25 @@ class ScanWatchSection extends StatelessWidget {
                 children: [
                   Text(
                     'What to Watch',
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.titleSize.sp, fontWeight: FontWeight.w700, color: t.textPrimary),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.subheadline,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: t.textPrimary,
+                        ),
                   ),
                   Text(
-                    scanData.nutritionBasisLabel,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: BentoMetrics.footSize.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
+                    scanData.nutritionBasisLabel.capitalizeFirst(),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ),

@@ -30,7 +30,10 @@ class InsightTrendChart extends StatelessWidget {
         width: double.infinity,
         child: valid.isEmpty
             ? Center(
-                child: Text('No score history yet', style: TextStyle(color: t.textSecondary)),
+                child: Text('No score history yet', style: AppTextStyles.inheritedStyle
+                    .copyWith(
+                      color: t.textSecondary,
+                    )),
               )
             : CustomPaint(
                 painter: _TrendPainter(color: color ?? t.success, gridColor: t.border, values: plotted, endDot: endDot),

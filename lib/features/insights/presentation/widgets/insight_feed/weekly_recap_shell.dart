@@ -117,8 +117,16 @@ class _WeeklyRecapOverview extends StatelessWidget {
                         Gap.w6,
                         Expanded(
                           child: Text(
-                            date.toUpperCase(),
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w700, letterSpacing: .5, color: const Color(0xFF7A8193)),
+                            date,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.semibold,
+                                  letterSpacing: 0,
+                                )
+                                .copyWith(
+                                  color: const Color(0xFF7A8193),
+                                ),
                           ),
                         ),
                       ],
@@ -126,11 +134,26 @@ class _WeeklyRecapOverview extends StatelessWidget {
                     Gap.h8,
                     Text(
                       'Your Weekly Recap',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 20.sp, fontWeight: FontWeight.w800, letterSpacing: -.5, color: context.insightColor(const Color(0xFF101828))),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.title3,
+                            display: true,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: context.insightColor(const Color(0xFF101828)),
+                          ),
                     ),
                     Text(
                       'Here’s what we learned from your meals and how you felt.',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, height: 1.35, color: context.insightColor(const Color(0xFF667085))),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            height: 1.35,
+                          )
+                          .copyWith(
+                            color: context.insightColor(const Color(0xFF667085)),
+                          ),
                     ),
                   ],
                 ),
@@ -160,12 +183,26 @@ class _WeeklyRecapOverview extends StatelessWidget {
                         Gap.h5,
                         Text(
                           stats[i].$5,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 18.sp, fontWeight: FontWeight.w800, color: const Color(0xFF101828)),
+                          style: AppTextStyles.resolve(
+                                AppTextRole.body18,
+                                display: false,
+                                weight: AppTextWeight.bold,
+                              )
+                              .copyWith(
+                                color: const Color(0xFF101828),
+                              ),
                         ),
                         Text(
                           stats[i].$6,
-                          maxLines: 2,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, height: 1.2, color: const Color(0xFF667085)),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                height: 1.2,
+                              )
+                              .copyWith(
+                                color: const Color(0xFF667085),
+                              ),
                         ),
                       ],
                     ),
@@ -223,14 +260,27 @@ class _WeeklyRecapObservation extends StatelessWidget {
               children: [
                 Text(
                   negative.isEmpty ? 'A Positive Pattern' : 'Key Observation',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w800, color: color),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.compactLabel,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: color,
+                      ),
                 ),
                 Gap.h4,
                 Text(
                   text,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, height: 1.35, color: context.insightColor(const Color(0xFF475467))),
+                  softWrap: true,
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        height: 1.35,
+                      )
+                      .copyWith(
+                        color: context.insightColor(const Color(0xFF475467)),
+                      ),
                 ),
               ],
             ),
@@ -323,8 +373,15 @@ class _RecapListCard extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                maxLines: 2,
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w800, color: color),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    )
+                    .copyWith(
+                      color: color,
+                    ),
               ),
             ),
           ],
@@ -341,9 +398,15 @@ class _RecapListCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     item,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, height: 1.3, color: context.insightColor(const Color(0xFF475467))),
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          height: 1.3,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF475467)),
+                        ),
                   ),
                 ),
               ],
@@ -393,7 +456,7 @@ class _ForYouGutScoreCard extends StatelessWidget {
     return GutScoreCard(
       score: displayScore,
       delta: delta,
-      title: isBaseline ? 'BASELINE SCORE' : 'GUTGOOD SCORE',
+      title: isBaseline ? 'Baseline score' : 'GutGood Score',
       subtitle: isBaseline
           ? '$baselineSummary · This is your starting point. Log more days to see a reliable trend.'
           : (data.weeklyRecap?.periodTo != null ? 'Based on your current meal and symptom logs.' : (data.weeklyRecap?.scoreSub ?? 'Based on your recent meal and symptom logs.')),

@@ -1,9 +1,11 @@
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/history_section.dart';
@@ -60,27 +62,42 @@ class _AllScansScreenState extends State<AllScansScreen> {
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<HistoryNotifier>();
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+
+    final scrollView = CustomScrollView(
+      controller: _scrollController,
+      physics: isCupertino
+          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
+          : null,
+      slivers: [
+        const GutSliverAppBar(title: AppStrings.aiScanHistory, showBrandingIcon: false),
+        if (isCupertino)
+          cupertino.CupertinoSliverRefreshControl(onRefresh: notifier.refreshAll),
+        if (notifier.scansLoading)
+          const _Loading()
+        else if (notifier.allScans.isEmpty)
+          const _Empty()
+        else
+          _List(groupedHistory: _groupHistoryByDate(notifier.allScans)),
+        if (notifier.scansLoadingMore)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: context.appColorScheme.cardBackground,
-      body: RefreshIndicator(
-        onRefresh: notifier.refreshAll,
-        color: context.appColorScheme.textPrimary,
-        child: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            const GutSliverAppBar(title: AppStrings.aiScanHistory, showBrandingIcon: false),
-            if (notifier.scansLoading) const _Loading() else if (notifier.allScans.isEmpty) const _Empty() else _List(groupedHistory: _groupHistoryByDate(notifier.allScans)),
-            if (notifier.scansLoadingMore)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ),
-          ],
-        ),
-      ),
+      body: isCupertino
+          ? scrollView
+          : RefreshIndicator(
+              onRefresh: notifier.refreshAll,
+              color: context.appColorScheme.textPrimary,
+              child: scrollView,
+            ),
     );
   }
 }

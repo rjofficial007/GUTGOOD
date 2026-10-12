@@ -40,9 +40,16 @@ class _InvolvedFoodTile extends StatelessWidget {
           Gap.h4,
           Text(
             foodName,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w800, color: theme.textPrimary, height: 1.15),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.25,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           Gap.h3,
           Container(
@@ -53,13 +60,24 @@ class _InvolvedFoodTile extends StatelessWidget {
               border: Border.all(color: theme.warning.withValues(alpha: 0.2), width: 0.7.w),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.utensils, size: 7.5.w, color: theme.warning),
-                Gap.w2,
-                Text(
-                  'Mentioned',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w700, color: theme.warning, height: 1.1),
+                Icon(LucideIcons.utensils, size: 12.w, color: theme.warning),
+                Gap.w4,
+                Expanded(
+                  child: Text(
+                    'Mentioned',
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          height: 1.2,
+                        )
+                        .copyWith(
+                          color: theme.warning,
+                        ),
+                  ),
                 ),
               ],
             ),

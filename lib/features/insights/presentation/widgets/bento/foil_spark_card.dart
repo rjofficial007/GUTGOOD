@@ -39,13 +39,12 @@ class FoilSparkCard extends StatelessWidget {
                   for (final l in labels)
                     Text(
                       l,
-                      style: TextStyle(
-                        fontFamily: InsightBentoTheme.fontFamily,
-                        fontSize: 9.5.sp,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.38, // .04em
-                        color: t.textTertiary,
-                      ),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                            letterSpacing: 0,
+                          ),
                     ),
                 ],
               ),

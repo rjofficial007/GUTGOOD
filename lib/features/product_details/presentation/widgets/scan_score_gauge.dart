@@ -3,7 +3,7 @@ part of 'scan_result_widgets.dart';
 /// Score gauge presentation component.
 
 class ScoreGauge extends StatelessWidget {
-  const ScoreGauge({super.key, required this.score, required this.color, this.label = 'GUT SCORE', this.fontSize});
+  const ScoreGauge({super.key, required this.score, required this.color, this.label = 'Gut score', this.fontSize});
   final int score;
   final Color color;
   final String label;
@@ -16,7 +16,7 @@ class ScoreGauge extends StatelessWidget {
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: score.toDouble()),
-      duration: const Duration(milliseconds: 1500),
+      duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 1500)),
       curve: Curves.easeOutCubic,
       builder: (context, value, _) => LayoutBuilder(
         builder: (context, constraints) {
@@ -37,11 +37,26 @@ class ScoreGauge extends StatelessWidget {
                   children: [
                     Text(
                       '${value.round()}',
-                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: fontSize ?? (size * 0.28).clamp(24, 42).sp, fontWeight: FontWeight.w700, height: 0.9, color: textColor),
+                      style: AppTextStyles.fromSize(
+                            fontSize ?? (size * 0.28).clamp(AppTextRole.metric24.fontSize, AppTextRole.display42.fontSize).readableSp,
+                            display: true,
+                            weight: AppTextWeight.semibold,
+                            height: 0.9,
+                          )
+                          .copyWith(
+                            color: textColor,
+                          ),
                     ),
                     Text(
                       label,
-                      style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.sp, fontWeight: FontWeight.w700, color: textColor.withAlpha(127)),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: textColor.withAlpha(127),
+                          ),
                     ),
                   ],
                 ),

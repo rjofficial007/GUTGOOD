@@ -30,19 +30,11 @@ class _TopFoodsScreenState extends State<TopFoodsScreen> {
               subtitle: 'Foods that appear to work well for you based on your logs.',
               onInfo: () => _showInfo(context),
             ),
-            SizedBox(
-              height: 38.w,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                physics: const BouncingScrollPhysics(),
-                itemCount: _filters.length,
-                separatorBuilder: (_, _) => SizedBox(width: 8.w),
-                itemBuilder: (context, index) {
-                  final filter = _filters[index];
-                  return _TopFoodsFilterChip(label: filter, selected: filter == _selectedFilter, onTap: () => setState(() => _selectedFilter = filter));
-                },
-              ),
+            AppPillTabBar(
+              tabs: _filters,
+              selectedTab: _selectedFilter,
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              onChanged: (filter) => setState(() => _selectedFilter = filter),
             ),
             Gap.h12,
             Expanded(
@@ -150,15 +142,11 @@ class _TopFoodsScreenState extends State<TopFoodsScreen> {
   }
 
   void _showInfo(BuildContext context) {
-    showDialog<void>(
+    DialogHelper.showInfoDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('About your top foods'),
-        content: const Text(
+      title: 'About your top foods',
+      message:
           'These foods come from positive meal-response observations and supportive foods in your insights. “Most Logged” counts recorded responses, and “Recent” follows the newest response in your insight history. A food stays “Still learning” until there are at least two positive observations. These are associations in your logs, not medical conclusions.',
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Got it'))],
-      ),
     );
   }
 }
@@ -184,9 +172,14 @@ class _TopFoodsPageHeader extends StatelessWidget {
                 child: Text(
                   title,
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 18.sp, fontWeight: FontWeight.w800, color: theme.textPrimary, letterSpacing: -0.3),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.body18,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: theme.textPrimary,
+                      ),
                 ),
               ),
               _CircleHeaderButton(icon: Icons.info_outline_rounded, label: 'About food insights', onPressed: onInfo),
@@ -198,7 +191,14 @@ class _TopFoodsPageHeader extends StatelessWidget {
           child: Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, height: 1.3, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  height: 1.3,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
         ),
       ],
@@ -238,49 +238,24 @@ class _CircleHeaderButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    child: Material(
-      color: context.insightTheme.card,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 40.w,
-          height: 40.w,
-          child: Icon(icon, size: 21.w, color: context.insightTheme.textPrimary),
-        ),
-      ),
-    ),
-  );
-}
-
-class _TopFoodsFilterChip extends StatelessWidget {
-  const _TopFoodsFilterChip({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
-    return Material(
-      color: selected ? theme.textPrimary : theme.cardSubtle,
-      borderRadius: BorderRadius.circular(100.w),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(100.w),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 9.h),
-          child: Text(
-            label,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w700, color: selected ? theme.card : theme.textSecondary),
+    final targetSize = AppVisualStyle.useCupertinoLook ? 44.0 : 40.w;
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Material(
+        color: theme.card,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: targetSize,
+            height: targetSize,
+            child: Icon(icon, size: 21.w, color: theme.textPrimary),
           ),
         ),
       ),
@@ -353,17 +328,26 @@ class _TopFoodInsightCard extends StatelessWidget {
                           children: [
                             Text(
                               item.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w800, color: theme.textPrimary),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.subheadline,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: theme.textPrimary,
+                                  ),
                             ),
                             if (subtitle?.isNotEmpty == true) ...[
                               Gap.h2,
                               Text(
                                 subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                    )
+                                    .copyWith(
+                                      color: theme.textSecondary,
+                                    ),
                               ),
                             ],
                           ],
@@ -396,16 +380,26 @@ class _TopFoodInsightCard extends StatelessWidget {
                           children: [
                             Text(
                               evidence,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: theme.textPrimary,
+                                  ),
                             ),
                             Gap.h8,
                             Text(
                               detail,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, height: 1.25, color: theme.textSecondary),
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    height: 1.25,
+                                  )
+                                  .copyWith(
+                                    color: theme.textSecondary,
+                                  ),
                             ),
                           ],
                         ),
@@ -453,33 +447,72 @@ class _TopFoodDetailScreen extends StatelessWidget {
           Gap.h16,
         Row(
             children: [
-              Expanded(child: Text(item.name, style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 22.sp, fontWeight: FontWeight.w800, color: theme.textPrimary))),
+              Expanded(child: Text(item.name, style: AppTextStyles.resolve(
+                    AppTextRole.title2,
+                    display: true,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ))),
               _TopFoodStatusBadge(positive: statusLabel == null ? item.isConfirmedPositive : statusLabel!.toLowerCase() != 'watch', label: statusLabel),
             ],
           ),
           Gap.h8,
           Text(
             item.observations == 1 ? '1 recorded meal-response observation' : '${item.observations} recorded meal-response observations',
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, color: theme.textSecondary),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           if (item.observations > 0) ...[
             Gap.h4,
             Text(
               '${item.positiveObservations} positive · ${item.negativeObservations} negative',
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, color: theme.textSecondary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
           if (item.effects.isNotEmpty) ...[
             Gap.h24,
-            Text('Noted effects', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w800, color: theme.textPrimary)),
+            Text('Noted effects', style: AppTextStyles.resolve(
+                  AppTextRole.subheadline,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                )),
             Gap.h10,
               for (final effect in item.effects) ...[_TopFoodEffectLine(effect: effect, positive: positive), Gap.h8],
           ],
           Gap.h24,
-          Text('Your observations', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w800, color: theme.textPrimary)),
+          Text('Your observations', style: AppTextStyles.resolve(
+                AppTextRole.subheadline,
+                display: false,
+                weight: AppTextWeight.semibold,
+              )
+              .copyWith(
+                color: theme.textPrimary,
+              )),
           Gap.h10,
           if (item.impacts.isEmpty)
-            Text('No individual meal-response observations are available for this food yet.', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, color: theme.textSecondary))
+            Text('No individual meal-response observations are available for this food yet.', style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ))
           else
             for (final impact in item.impacts) ...[
               Container(
@@ -490,10 +523,23 @@ class _TopFoodDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       [impact.dateLabel, impact.timeframeLabel].where((part) => part.trim().isNotEmpty).join(' · '),
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                     Gap.h6,
-                    Text(impact.effect.trim().isEmpty ? 'Response recorded' : impact.effect.trim(), style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w700, color: theme.textPrimary)),
+                    Text(impact.effect.trim().isEmpty ? 'Response recorded' : impact.effect.trim(), style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: theme.textPrimary,
+                        )),
                     Gap.h4,
                     Text(
                       const {'positive', 'healing', 'good', 'supportive'}.contains(impact.impactType.toLowerCase())
@@ -501,7 +547,13 @@ class _TopFoodDetailScreen extends StatelessWidget {
                           : const {'negative', 'trigger', 'watch', 'bad'}.contains(impact.impactType.toLowerCase())
                           ? 'Negative observation'
                           : 'Observation',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                   ],
                 ),
@@ -509,7 +561,13 @@ class _TopFoodDetailScreen extends StatelessWidget {
               Gap.h8,
             ],
           Gap.h16,
-          Text('These are associations in your logs, not proof that this food caused a response.', style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: theme.textSecondary)),
+          Text('These are associations in your logs, not proof that this food caused a response.', style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                display: false,
+              )
+              .copyWith(
+                color: theme.textSecondary,
+              )),
         ],
       ),
     );
@@ -526,28 +584,34 @@ class _TopFoodStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = positive ? const Color(0xFF008451) : const Color(0xFFB42318);
     final background = positive ? const Color(0xFFE2F8ED) : const Color(0xFFFEF3F2);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 5.h),
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(100.w)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 17.w,
-              height: 17.w,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: Icon(positive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 12.w, color: Colors.white),
-            ),
-            Gap.w5,
-            Text(
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 5.h),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(100.w)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 17.w,
+            height: 17.w,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(positive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 12.w, color: Colors.white),
+          ),
+          Gap.w5,
+          Flexible(
+            child: Text(
               label ?? (positive ? 'Positive' : 'Still learning'),
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w800, color: color),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: color,
+                  ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -583,9 +647,14 @@ class _TopFoodEffectLine extends StatelessWidget {
         Expanded(
           child: Text(
             effect,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, color: context.insightTheme.textSecondary),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: context.insightTheme.textSecondary,
+                ),
           ),
         ),
       ],
@@ -610,13 +679,27 @@ class _EmptyTopFoodsState extends StatelessWidget {
             Text(
               'Your top foods will appear here',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 15.sp, fontWeight: FontWeight.w700, color: theme.textPrimary),
+              style: AppTextStyles.resolve(
+                    AppTextRole.subheadline,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
             Gap.h6,
             Text(
               'Keep logging meals and how you feel afterward to build your personal food history.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 12.sp, color: theme.textSecondary, height: 1.35),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    height: 1.35,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
         ),

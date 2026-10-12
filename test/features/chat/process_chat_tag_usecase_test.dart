@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/ai/validation/ai_response_validator.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
 
@@ -89,27 +90,39 @@ void main() {
     });
 
     test('pizza scan rejects ingredient swaps and sanitizes persisted photo facts', () {
-      final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({
-        'image_mode': 'FOOD',
-        'scan': {
-          'productName': 'Veggie Pizza',
-          'brand': 'GutGood',
-          'nutritionBasis': 'per_serving',
-          'nutrients': {'calories': 250},
-          'nutrientLevels': {'salt': 'moderate'},
-          'ingredients': [
-            {'name': 'Whole Wheat Crust', 'confidence': 1.0},
-            {'name': 'Bell Peppers', 'confidence': 1.0},
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Veggie Pizza',
+            'brand': 'GutGood',
+            'nutritionBasis': 'per_serving',
+            'nutrients': {'calories': 250},
+            'nutrientLevels': {'salt': 'moderate'},
+            'ingredients': [
+              {'name': 'Whole Wheat Crust', 'confidence': 1.0},
+              {'name': 'Bell Peppers', 'confidence': 1.0},
+            ],
+          },
+          'meal': {
+            'mealType': 'lunch',
+            'foodTags': ['high_fiber'],
+          },
+          'swaps': [
+            for (final name in ['Grilled Chicken', 'Chickpeas', 'Quinoa Crust', 'Avocado', 'Vegetable pizza with chicken']) {
+                'name': name,
+                'replaces': 'Veggie Pizza',
+                'reason': 'A different preparation.',
+                'nutrition': {'calories': 165},
+                'structuredBenefits': [
+                  {'title': 'High Protein', 'description': 'Muscle recovery.', 'icon': 'dumbbell'},
+                ],
+              },
           ],
-        },
-        'meal': {'mealType': 'lunch', 'foodTags': ['high_fiber']},
-        'swaps': [
-          for (final name in ['Grilled Chicken', 'Chickpeas', 'Quinoa Crust', 'Avocado', 'Vegetable pizza with chicken'])
-            {'name': name, 'replaces': 'Veggie Pizza', 'reason': 'A different preparation.',
-             'nutrition': {'calories': 165},
-             'structuredBenefits': [{'title': 'High Protein', 'description': 'Muscle recovery.', 'icon': 'dumbbell'}]},
-        ],
-      })}[/GUTGOOD_DATA]', source: 'chat', isFinal: true);
+        })}[/GUTGOOD_DATA]',
+        source: 'chat',
+        isFinal: true,
+      );
       expect(result.swaps.map((swap) => swap.title), ['Vegetable pizza with chicken']);
       expect(result.scan!.swaps, result.swaps);
       expect(result.scan!.brand, isEmpty);
@@ -125,23 +138,127 @@ void main() {
     });
 
     test('trusted photo mode preserves pictured estimates and catalog swap macros', () {
-      final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({
-        'image_mode': 'PACKAGED_PRODUCT',
-        'scan': {'productName': 'Pizza', 'brand': 'Made up',
-          'nutritionBasis': 'pictured_portion', 'nutrients': {'calories': 400}},
-      })}[/GUTGOOD_DATA]', source: 'FOOD', isFinal: true);
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'PACKAGED_PRODUCT',
+          'scan': {
+            'productName': 'Pizza',
+            'brand': 'Made up',
+            'nutritionBasis': 'pictured_portion',
+            'nutrients': {'calories': 400},
+          },
+        })}[/GUTGOOD_DATA]',
+        source: 'FOOD',
+        isFinal: true,
+      );
       expect(result.scan!.brand, isEmpty);
       expect(result.scan!.nutrients!.calories, 400);
       expect(result.imageMode, ImageMode.food);
-      final candidate = ProductSwap.fromMap({
-        'name': 'Vegetable pizza', 'reason': 'A different preparation.',
-        'barcode': '123', 'nutrition': {'calories': 200, 'protein': '8 g',
-        'carbohydrates': '25 g', 'fiber': '4 g', 'sodium': '100 mg', 'basis': 'per 100 g'},
+      final candidate = ProductSwap.fromMap(const {
+        'name': 'Vegetable pizza',
+        'reason': 'A different preparation.',
+        'barcode': '123',
+        'nutrition': {'calories': 200, 'protein': '8 g', 'carbohydrates': '25 g', 'fiber': '4 g', 'sodium': '100 mg', 'basis': 'per 100 g'},
       });
-      final selected = ProductSwap.fromMap({'name': 'Vegetable pizza',
-        'reason': 'A different preparation.', 'nutrition': {'calories': 999}});
+      final selected = ProductSwap.fromMap(const {
+        'name': 'Vegetable pizza',
+        'reason': 'A different preparation.',
+        'nutrition': {'calories': 999},
+      });
       final normalized = normalizeSwapCards([selected], [candidate], sourceFoodName: 'Pizza');
       expect(normalized.single.toAlternative().nutrition, candidate.toAlternative().nutrition);
+    });
+
+    test('photo preserves typical-serving estimates and recovers named components', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Meatball Rice Bowl',
+            'ingredients': [],
+            'nutritionEstimated': false,
+            'nutritionBasis': 'per_serving',
+            'servingSize': '1 bowl',
+            'nutrients': {'calories': 650, 'proteins': 30},
+            'confidenceByField': {'identification': 0.8, 'components': 0.8, 'portion': 0.5, 'nutrition': 0.2},
+          },
+          'meal': {
+            'items': [
+              {'name': 'meatballs', 'confidence': 0.8},
+              {'name': 'rice', 'confidence': 0.8},
+            ],
+          },
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+      );
+      expect(result.scan!.nutritionEstimated, isTrue);
+      expect(result.scan!.nutrients!.calories, 650);
+      expect(result.scan!.nutritionBasis, 'per_serving');
+      expect(result.scan!.servingSize, 'Estimated typical serving: 1 bowl');
+      expect(result.scan!.confidenceByField['nutrition'], 0.2);
+      expect(result.scan!.ingredients.map((item) => item.name), ['meatballs', 'rice']);
+      expect(ProcessChatTagUseCase.photoDetailIssues(result), contains(startsWith('Missing insight')));
+      final additions = normalizeSwapCards(
+        [
+          ProductSwap.fromMap(const {'name': 'Avocado', 'replaces': 'none', 'reason': 'Creamy texture.'}),
+          ProductSwap.fromMap(const {'name': 'Quinoa', 'replaces': 'rice', 'reason': 'A nutty flavor.'}),
+          ProductSwap.fromMap(const {'name': 'Meatball quinoa bowl', 'replaces': 'Meatball Rice Bowl', 'reason': 'A bowl with a different grain base.'}),
+        ],
+        [],
+        sourceFoodName: 'Meatball Rice Bowl',
+      );
+      expect(additions.map((item) => item.title), ['Meatball quinoa bowl']);
+    });
+
+    test('food photo validation rejects unsupported bases and keeps field confidence', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Margherita Pizza',
+            'category': 'product',
+            'barcode': '123',
+            'servingsPerPack': 8,
+            'nutritionBasis': 'per_100g',
+            'servingSize': '100 g',
+            'nutrients': {'calories': 250, 'fat': -3},
+            'confidenceByField': {'identification': 0.92, 'components': 0.7, 'portion': null, 'nutrition': 1.5},
+          },
+        })}[/GUTGOOD_DATA]',
+        source: 'FOOD',
+        isFinal: true,
+      );
+
+      final scan = result.scan!;
+      expect(scan.category, 'meal');
+      expect(scan.barcode, isNull);
+      expect((scan.rawData!['scan'] as Map<String, dynamic>)['servingsPerPack'], isNull);
+      expect(scan.nutrients, isNull);
+      expect(scan.nutritionBasis, isNull);
+      expect(scan.confidenceByField, {'identification': 0.92, 'components': 0.7, 'portion': null, 'nutrition': null});
+      expect(scan.toPersistenceMap()['confidenceByField'], scan.confidenceByField);
+    });
+
+    test('photo detail validation detects numerical nutrition claims that disagree with structured values', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Margherita Pizza',
+            'nutritionBasis': 'pictured_portion',
+            'nutrients': {'calories': 250},
+            'confidenceByField': {'identification': 0.9, 'components': 0.8, 'portion': 0.6, 'nutrition': 0.5},
+          },
+        })}[/GUTGOOD_DATA]',
+        source: 'FOOD',
+        isFinal: true,
+      );
+      final narrative = result.copyWith(text: 'This pictured portion is approximately 320 calories.');
+
+      expect(ProcessChatTagUseCase.photoDetailIssues(narrative), contains(startsWith('A numeric nutrition claim')));
+      final validation = AiResponseValidator.validate(narrative, preserveScanRecords: true);
+      expect(validation.persistRecords, isFalse);
+      expect(validation.reasons, contains('food-photo narrative nutrition does not match structured scan values'));
     });
 
     test('should extract intent when [INTENT] tag is present', () {
@@ -340,12 +457,16 @@ void main() {
     });
 
     test('ice cream photo keeps swaps but removes unverified nutrition', () {
-      final swaps = ['Coconut milk ice cream', 'Soy frozen yogurt bowl', 'Oat milk ice cream', 'Banana nice cream'].map((name) => {
-        'name': name,
-        'replaces': 'vanilla ice cream',
-        'reason': 'A different frozen dessert base; check its label.',
-        'nutrition': {'calories': 150, 'protein': 2, 'basis': 'per serving'},
-      }).toList();
+      final swaps = ['Coconut milk ice cream', 'Soy frozen yogurt bowl', 'Oat milk ice cream', 'Banana nice cream']
+          .map(
+            (name) => {
+              'name': name,
+              'replaces': 'vanilla ice cream',
+              'reason': 'A different frozen dessert base; check its label.',
+              'nutrition': {'calories': 150, 'protein': 2, 'basis': 'per serving'},
+            },
+          )
+          .toList();
       AiAnalysisResult parse(List<Map<String, Object>> alternatives) => useCase.call(
         '**Would I swap anything?**\nTry a different frozen dessert.\n**The GutGood take:**\nEnjoy your dessert.\n'
         '[GUTGOOD_DATA]${jsonEncode({
@@ -366,17 +487,23 @@ void main() {
       expect(partial.swaps, hasLength(1));
       expect(partial.scan!.swaps, hasLength(1));
       expect(partial.text, contains('Would I swap anything?'));
-
     });
 
     test('dessert spread keeps component swaps in chat and scan persistence', () {
-      final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({
-        'scan': {'productName': 'Dessert Spread', 'category': 'meal'},
-        'swaps': [
-          for (final name in ['Fruit Parfait', 'Yogurt with Berries', 'Chia Seed Pudding', 'Dark Chocolate Bark with Nuts'])
-            {'name': name, 'replaces': 'Chocolate Cake', 'reason': 'A different dessert option.', 'nutrition': {'calories': 150}},
-        ],
-      })}[/GUTGOOD_DATA]', isFinal: true);
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'scan': {'productName': 'Dessert Spread', 'category': 'meal'},
+          'swaps': [
+            for (final name in ['Fruit Parfait', 'Yogurt with Berries', 'Chia Seed Pudding', 'Dark Chocolate Bark with Nuts']) {
+                'name': name,
+                'replaces': 'Chocolate Cake',
+                'reason': 'A different dessert option.',
+                'nutrition': {'calories': 150},
+              },
+          ],
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+      );
       expect(result.swaps, hasLength(4));
       expect(result.scan!.swaps, hasLength(4));
       expect(result.swaps.first.toAlternative().replaces, 'Chocolate Cake');

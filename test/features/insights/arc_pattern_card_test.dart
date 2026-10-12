@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -41,6 +43,22 @@ void main() {
       expect(find.text('Repeated observation'), findsOneWidget);
       expect(find.text('85% match'), findsNothing);
       expect(find.text('Confidence level'), findsNothing);
+    });
+
+    testWidgets('exposes a descriptive pattern button to accessibility services', (tester) async {
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
+
+      await tester.pumpWidget(createTestWidget(ArcPatternCard(pattern: testPattern)));
+
+      final buttonFinder = find.bySemanticsLabel(
+        'Sodium. 5 matched log entries. Repeated observation.',
+      );
+      expect(buttonFinder, findsOneWidget);
+
+      final button = tester.getSemantics(buttonFinder);
+      expect(button.flagsCollection.isButton, isTrue);
+      expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     });
 
     testWidgets('triggers onTap callback when card is tapped', (tester) async {

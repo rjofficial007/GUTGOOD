@@ -94,7 +94,7 @@ class _PhaseHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(AppStrings.selectCyclePhase, style: context.title.copyWith(fontWeight: FontWeight.w800, fontSize: 18)),
+      Text(AppStrings.selectCyclePhase, style: context.title.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, fontSize: AppTextRole.body18.fontSize)),
       Gap.h8,
       Text(AppStrings.cycleSyncDesc, style: context.bodySm.copyWith(color: context.appColorScheme.textSecondary)),
     ],

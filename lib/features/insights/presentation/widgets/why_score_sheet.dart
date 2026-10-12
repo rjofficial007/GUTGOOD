@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
-import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
@@ -49,7 +51,7 @@ class WhyScoreSheet extends StatelessWidget {
   }
 
   static void show(BuildContext context, AIInsight insight) {
-    showModalBottomSheet(
+    BottomSheetHelper.showAdaptiveModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -130,7 +132,14 @@ class WhyScoreSheet extends StatelessWidget {
                 child: Center(
                   child: Text(
                     hasScore ? '$score' : '0',
-                    style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 18.sp, fontWeight: FontWeight.w800, color: badgeTextColor),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.body18,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                        )
+                        .copyWith(
+                          color: badgeTextColor,
+                        ),
                   ),
                 ),
               ),
@@ -141,16 +150,31 @@ class WhyScoreSheet extends StatelessWidget {
                   children: [
                     Text(
                       hasScore ? 'Why $score?' : 'Score unavailable',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 18.sp, fontWeight: FontWeight.w800, color: primaryTextColor),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.body18,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                          )
+                          .copyWith(
+                            color: primaryTextColor,
+                          ),
                     ),
                     Text(
                       hasScore ? (scoredDays == 0 ? 'Your current GutGood Score' : '$scoredDays of 7 days scored') : 'Log food scans this week to unlock a gut score',
-                      style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.5.sp, color: secondaryTextColor, fontWeight: FontWeight.w500),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.medium,
+                          )
+                          .copyWith(
+                            color: secondaryTextColor,
+                          ),
                     ),
                   ],
                 ),
               ),
               IconButton(
+                tooltip: AppStrings.close,
                 icon: Icon(LucideIcons.x, size: 20, color: secondaryTextColor),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -166,14 +190,16 @@ class WhyScoreSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'HOW IT\'S CALCULATED',
-                    style: TextStyle(
-                      fontFamily: InsightTheme.fontFamily,
-                      fontSize: 10.sp,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
-                      color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
-                    ),
+                    'How it\'s calculated',
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.bold,
+                          letterSpacing: 0,
+                        )
+                        .copyWith(
+                          color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
+                        ),
                   ),
                   Gap.h8,
                   const _FactorTile(
@@ -205,14 +231,16 @@ class WhyScoreSheet extends StatelessWidget {
 
                   if (hasKnownData) ...[
                     Text(
-                      'WHAT WE KNOW',
-                      style: TextStyle(
-                        fontFamily: InsightTheme.fontFamily,
-                        fontSize: 10.sp,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                        color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
-                      ),
+                      'What we know',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.bold,
+                            letterSpacing: 0,
+                          )
+                          .copyWith(
+                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                          ),
                     ),
                     Gap.h8,
                   ],
@@ -278,7 +306,14 @@ class WhyScoreSheet extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Daily scores only appear on days you scanned food. Days with no scans stay at 0 — we never invent a baseline. This does not diagnose a medical condition.',
-                            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: secondaryTextColor, height: 1.4),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  height: 1.4,
+                                )
+                                .copyWith(
+                                  color: secondaryTextColor,
+                                ),
                           ),
                         ),
                       ],
@@ -337,18 +372,39 @@ class _FactorTile extends StatelessWidget {
               children: [
                 Text(
                   factor.title,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 13.sp, fontWeight: FontWeight.w700, color: primaryTextColor),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      )
+                      .copyWith(
+                        color: primaryTextColor,
+                      ),
                 ),
                 Text(
                   factor.description,
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, color: secondaryTextColor, height: 1.35),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        height: 1.35,
+                      )
+                      .copyWith(
+                        color: secondaryTextColor,
+                      ),
                 ),
               ],
             ),
           ),
           Text(
             factor.points,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: color),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                )
+                .copyWith(
+                  color: color,
+                ),
           ),
         ],
       ),

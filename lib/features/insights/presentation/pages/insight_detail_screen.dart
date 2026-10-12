@@ -46,7 +46,7 @@ class InsightDetailScreen extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         slivers: [
           GutSliverAppBar(
-            title: DateFormatter.formatDate(insight.updatedAt).toUpperCase(),
+            title: DateFormatter.formatDate(insight.updatedAt),
             centerTitle: true,
             backgroundColor: context.insightTheme.scaffold,
           ),

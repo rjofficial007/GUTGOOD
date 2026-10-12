@@ -57,6 +57,7 @@ class SchemaDefinitions {
     "isOrganic": null,
     "nutritionEstimated": false,
     "nutritionBasis": "per_serving|per_100g|per_100ml|pictured_portion|null",
+    "confidenceByField": {"identification": 0.0, "components": 0.0, "portion": null, "nutrition": null},
     "nutrientLevels": {
       "sugars": "low|moderate|high|unknown",
       "salt": "low|moderate|high|unknown",
@@ -175,7 +176,7 @@ $ingredientSchema
     "requiresPersistence": true
   }
 }
-[/GUTGOOD_DATA]''';
+[/GUTGOOD_DATA]'''.replaceAll(RegExp(r'^[ \t]+', multiLine: true), '');
 
   static String get typeRules =>
       '''
@@ -186,11 +187,11 @@ SCHEMA TYPE RULES (apply to [GUTGOOD_DATA] JSON block)
 - verdict: "food" when the analyzed content is food/drink/supplement, "non_food" when it is definitively something else (cosmetics, medicine packaging, random objects), "uncertain" when you cannot tell. non_food/uncertain turns are shown in chat but never saved to history — answer honestly.
 - category: "food", "meal", "menu", "label", "packaging", or "non-food".
 - novaGroup: integer 1-4, or JSON null.
-- scan.score: integer 0-100 fallback only. GutGood recalculates the displayed score from available product or meal data. In COMPLETE_ANALYSIS and MEAL_RATING, the required prose rating must match scan.score; the app may replace it with the final engine score before display.
+- scan.score: for food-photo analyses, a model-estimated integer from 0-100 based on available evidence; never use a fixed default or placeholder. The app preserves this score consistently in chat and scan results. Barcode/product scans may use the deterministic engine with validated product data. In COMPLETE_ANALYSIS and MEAL_RATING, show the prose rating as scan.score divided by 10 to one decimal place (for example, scan.score 82 is 8.2/10).
 - nutriscore: "A","B","C","D","E", or JSON null.
 - meal.time and symptoms[].time: omit unless the user explicitly stated when the event happened; when included, use ISO 8601. Never estimate event time from message or scan time.
 - symptoms: ALWAYS an array of OBJECTS (not strings). Each object MUST have at minimum a "symptom" field.
-- swaps: four supported or []; exact replaces=scan.productName; same dish family (pizza→pizza; burger/fast food→complete main). No sides or ingredients as meal swaps.
+- swaps: for FOOD + COMPLETE_ANALYSIS, return exactly four distinct optional alternatives for every identifiable food photo; do not return [] just because the meal is fine or nutrition data is unavailable. Keep the same dish family (pizza→pizza; burger/fast food→complete main), set replaces=scan.productName, and use null for unknown nutrition and product facts. For other intents, return exactly four when requested and supported, or [] when not applicable. Never return a partial list. For mixed platters, an alternative may replace a clearly identified component. No sides or ingredients as meal swaps.
 - Multi-item scans: replaces may name an identified food (cake/mousse). Never assume ingredients. Mocktail→mocktail/spritzer. Unknown recipes cannot support sugar-reduction claims.
 - swaps[].reason/whyBetterOption: a concise card reason plus a source-specific comparison and tradeoff. Avoid vague benefits and unsupported health, calorie, weight-loss, symptom or disease claims.
 - swaps[].benefitTags/structuredBenefits: Return 1-3 distinct structuredBenefits when supported, each with title, description, and icon (leaf, dumbbell, arrow_down, or flame). These cards describe useful features of this specific alternative: preparation, texture, flavor, or an ingredient characteristic. They do not require a nutrient comparison. Use a short title and a specific one-sentence description; do not repeat numeric macros, serving sizes, or the whyBetterOption sentence. Populate benefitTags with the same titles. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If no features are supported, use [] for both arrays.
@@ -202,7 +203,7 @@ SCHEMA TYPE RULES (apply to [GUTGOOD_DATA] JSON block)
 - symptoms[].severity: omit unless the user explicitly supplied a 1-10 severity. Never assign a default rating.
 - symptoms[].mood, symptoms[].sleep and symptoms[].notes: include only details the user explicitly reported; otherwise omit them.
 - Any value you cannot determine uses JSON null (or [] for arrays).
-- To prevent response truncation, limit ingredients to top 10 items.
+- Include all ingredients available from the source data; do not omit ingredients to shorten the response.
 - scan.additiveItems: array of short labels, ONE per additive found (prefer E-codes/INS numbers like "E621" when known, else plain names like "Palm Oil"). Use [] when none are detected. This powers per-additive detail screens, so never merge items into one string.
 - metadata.confidence: REQUIRED float 0.0-1.0 representing how confident you are in the scan/meal/symptom data you extracted (not the conversational text). Use LOW confidence (below 0.6) when the image is blurry/ambiguous, the product could not be identified, or you are guessing at nutrition/ingredients without real evidence. The app will not silently count low-confidence scan candidates as eaten, so err on the side of an honest, lower number rather than inflating it.
 - scan.servingSize: the label's serving (e.g. "40 g"). scan.servingsPerPack: number of servings in the pack when shown. scan.portionEaten: how much the user actually appears to be eating, when the photo makes it clear (e.g. "1 of 4 cookies"). Use JSON null when unknown — NEVER invent a portion.
@@ -214,8 +215,11 @@ SCHEMA TYPE RULES (apply to [GUTGOOD_DATA] JSON block)
 - insight.warnings: allergy, medical or safety cautions only. Empty array when none apply.
 - insight.scoreFactors and insight.scoreExplanation are computed by GutGood's scoring engine after your response. Do NOT emit them. Only include a numeric GutGood score in the required rating line for COMPLETE_ANALYSIS or MEAL_RATING, and make it match scan.score.
 - scan.nutritionBasis: identify the basis actually used by scan.nutrients: per_serving, per_100g, per_100ml, or pictured_portion. Prefer supplied servingNutrients for per_serving; otherwise preserve the source nutrientDataPer basis. Use pictured_portion for a visual meal estimate. Use null if unknown; never relabel per-100-g facts as per-serving values.
-- scan.nutrients: numeric values using scan.nutritionBasis. For home-cooked meals, values refer to the estimated pictured portion. Calories are kcal and other values use grams. NOTE: "salt" MUST be in grams (g) e.g. 0.6 or 1.5 (NEVER milligrams mg like 600).
+- If every scan.nutrients value is null because the food cannot be identified, scan.nutritionBasis MUST also be null and every scan.nutrientLevels value MUST be "unknown". Never report low/moderate/high nutrient levels without numeric estimates or source data.
+- scan.nutrients: for an identifiable food photo, provide best-effort numeric estimates even when confidence is low; do not omit them solely due uncertainty. Use the pictured portion when clear, otherwise use a typical serving and set servingSize to "Estimated typical serving: ..." with nutritionBasis="per_serving". Calories are kcal and other values use grams. NOTE: "salt" MUST be in grams (g) e.g. 0.6 or 1.5 (NEVER milligrams mg like 600).
+- meal.summary: REQUIRED for food-photo analyses; briefly describe the identified dish and visible components. Do not omit the field.
 - scan.isOrganic: boolean or JSON null. Set to true when the product or meal carries an organic certification label (USDA Organic, EU Bio, AB) or is explicitly organic.
 - scan.nutritionEstimated: REQUIRED boolean. Set this to `true` whenever the "nutrients"/"nutrientLevels"/"novaGroup" fields are a visually-grounded APPROXIMATION rather than a label-sourced/barcode-sourced fact (this is the normal case for any home-cooked or unpackaged meal identified from a photo — see the estimation exception above). Set it to `false` only when those values came from an actual product label, barcode lookup, or menu nutrition data. The app uses this flag to visually label estimated macros as "Estimated" instead of presenting them with the same authority as a scanned fact.
+- scan.confidenceByField: for food photos, report model-estimated confidence from 0 to 1 separately for identification, visible components, portion, and nutrition. Use null when a field cannot be estimated. These values are subjective model confidence, not calibrated probabilities; never set every field high by default. Ingredient-level confidence remains on each ingredient. For non-photo modes, omit this field.
 ''';
 }

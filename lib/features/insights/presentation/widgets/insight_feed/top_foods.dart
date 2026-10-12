@@ -55,6 +55,7 @@ class _TopFoodsSection extends StatelessWidget {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
 
     if (foodItems.isEmpty) {
       return Container(
@@ -70,14 +71,34 @@ class _TopFoodsSection extends StatelessWidget {
           subtitle: 'Log a few meals and we’ll start finding what works for you.',
           icon: LucideIcons.leaf,
           iconColor: const Color(0xFF15803D),
-          trailing: GestureDetector(
+          trailing: Semantics(
+            button: true,
+            label: 'Log Meal',
             onTap: () => openScannerAndProcessResult(context, 'meal'),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
-              decoration: BoxDecoration(color: const Color(0xFF15803D), borderRadius: BorderRadius.circular(12.w)),
-              child: Text(
-                'Log Meal',
-                style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.sp, fontWeight: FontWeight.w700, color: Colors.white),
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openScannerAndProcessResult(context, 'meal'),
+              child: SizedBox(
+                height: isCupertino ? 44 : null,
+                child: Center(
+                  heightFactor: isCupertino ? null : 1,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
+                    decoration: BoxDecoration(color: const Color(0xFF15803D), borderRadius: BorderRadius.circular(12.w)),
+                    child: Text(
+                      'Log Meal',
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.semibold,
+                          )
+                          .copyWith(
+                            color: Colors.white,
+                          ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -108,7 +129,7 @@ class _TopFoodsSection extends StatelessWidget {
           ),
           Gap.h12,
           SizedBox(
-            height: 150.w * math.max(1.0, MediaQuery.textScalerOf(context).scale(10) / 10),
+            height: 150.w * math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: foodItems.length,
@@ -182,22 +203,30 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                       children: [
                         Text(
                           item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, fontWeight: FontWeight.w800, color: context.insightColor(const Color(0xFF0F172A))),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              )
+                              .copyWith(
+                                color: context.insightColor(const Color(0xFF0F172A)),
+                              ),
                         ),
                         Gap.h2,
                         Text(
                           description,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.sp, color: context.insightColor(const Color(0xFF64748B))),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                              )
+                              .copyWith(
+                                color: context.insightColor(const Color(0xFF64748B)),
+                              ),
                         ),
                         const Spacer(),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
+                        Container(
                             padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 2.w),
                             decoration: BoxDecoration(color: lightGreen, borderRadius: BorderRadius.circular(8.w)),
                             child: Row(
@@ -212,11 +241,17 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                                 Gap.w3,
                                 Text(
                                   'Positive',
-                                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w800, color: green),
+                                  style: AppTextStyles.resolve(
+                                        AppTextRole.caption,
+                                        display: false,
+                                        weight: AppTextWeight.semibold,
+                                      )
+                                      .copyWith(
+                                        color: green,
+                                      ),
                                 ),
                               ],
                             ),
-                          ),
                         ),
                       ],
                     ),

@@ -55,23 +55,32 @@ class ScanScoreHeader extends StatelessWidget {
             children: [
               if (scanData.brand.isNotEmpty) ...[
                 Text(
-                  scanData.brand.toUpperCase(),
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: (BentoMetrics.eyebrowSize * 0.95).sp, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: t.textSecondary),
+                  scanData.brand.capitalizeFirst(),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: t.textSecondary,
+                      ),
                 ),
                 Gap.h6,
               ],
               Text(
-                scanData.productName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: InsightBentoTheme.fontFamily,
-                  fontSize: (BentoMetrics.titleWideSize * 1.05).sp,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: BentoMetrics.titleWideTracking,
-                  height: 1.2,
-                  color: t.textPrimary,
-                ),
+                scanData.productName.capitalizeFirst(),
+                softWrap: true,
+                style: AppTextStyles.resolve(
+                      AppTextRole.title2Compact,
+                      display: true,
+                      weight: AppTextWeight.semibold,
+                      height: 1.2,
+                      letterSpacing: 0,
+                    )
+                    .copyWith(
+                      color: t.textPrimary,
+                    ),
               ),
               Gap.h10,
               Wrap(

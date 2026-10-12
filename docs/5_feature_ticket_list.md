@@ -167,11 +167,11 @@ A ticket is considered implementation-complete only after behavior, persistence,
 * **Priority:** `P0` (Critical)
 
 ### `TICKET-402`: Bento Grid Insights Dashboard
-* **Task Description:** Build responsive Bento feed layout using `InterTight` typography and modular cards.
+* **Task Description:** Build a responsive Bento feed using native iOS system typography and modular cards.
 * **Acceptance Criteria:**
   1. Displays Bento cards for Gut Score, Body Patterns, Food Swaps, and Active Experiments.
-  2. Smooth layout transitions and HIG dark mode card background fills.
-* **Dependencies:** `InterTight` font, `BentoFeed`
+  2. Dynamic Type wrapping and HIG dark mode card background fills.
+* **Dependencies:** `BentoFeed`, shared `AppTextStyles`
 * **Priority:** `P1` (High)
 
 ### `TICKET-403`: 14-Day Symptom Correlation Engine

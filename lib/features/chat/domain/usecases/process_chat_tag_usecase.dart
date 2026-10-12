@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/ai/validation/ai_response_validator.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -11,11 +12,7 @@ const int kSwapCardCount = 4;
 
 /// Keep meaningful, distinct recommendations and hydrate matching catalog facts.
 /// Catalog candidates are not recommendations until the response selects them.
-List<ProductSwap> normalizeSwapCards(
-  List<ProductSwap> swaps,
-  List<ProductSwap> fallback, {
-  String? sourceFoodName,
-}) {
+List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> fallback, {String? sourceFoodName}) {
   final kept = <ProductSwap>[];
   final names = <String>{};
   final barcodes = <String>{};
@@ -23,7 +20,7 @@ List<ProductSwap> normalizeSwapCards(
     final name = swap.title.trim().toLowerCase();
     if (name.isEmpty || name == 'string' || swap.subtitle.trim().isEmpty) continue;
     final replaces = swap.toAlternative().replaces?.trim().toLowerCase();
-    if (name == replaces) continue;
+    if (name == replaces || replaces == 'none' || replaces == 'null') continue;
     final source = (sourceFoodName ?? replaces ?? '').toLowerCase();
     // ponytail: explicit dish families only; use catalog categories if this
     // grows into a general food taxonomy. Mixed platters retain component swaps.
@@ -31,13 +28,13 @@ List<ProductSwap> normalizeSwapCards(
     if (!isPlatter) {
       final families = <String, RegExp>{
         'pizza': RegExp(r'\bpizza\b'),
+        'bowl': RegExp(r'\b(bowl|salad)\b'),
         'burger': RegExp(r'\b(burger|sandwich|filled wrap|bowl)\b'),
         'taco': RegExp(r'\btacos?\b'),
         'noodles': RegExp(r'\b(noodles?|pasta)\b'),
         'mocktail': RegExp(r'\b(mocktail|spritzer)\b'),
       };
-      final family = families.entries.where((entry) =>
-          RegExp('\\b${entry.key}\\b').hasMatch(source)).firstOrNull;
+      final family = families.entries.where((entry) => RegExp('\\b${entry.key}\\b').hasMatch(source)).firstOrNull;
       if (family != null && !family.value.hasMatch(name)) continue;
       if (source.contains('pizza') && name.endsWith('crust')) continue;
     }
@@ -48,33 +45,33 @@ List<ProductSwap> normalizeSwapCards(
       r'\b(higher|lower|fewer|high protein|high fiber|more nutrients|muscle recovery|heart health|sustained energy|low glycemic|easier (?:to digest|digestion)|reliev\w*|prevent\w*|treat\w*)\b',
       caseSensitive: false,
     );
-    if (product == null && unsupportedClaim.hasMatch(
-        '${swap.subtitle} ${details.whyBetterOption ?? ''}')) {
+    if (product == null && unsupportedClaim.hasMatch('${swap.subtitle} ${details.whyBetterOption ?? ''}')) {
       continue;
     }
-    final supportedBenefits = details.benefits.where((benefit) =>
-        product != null || !unsupportedClaim.hasMatch(
-            '${benefit.title} ${benefit.description}')).toList();
-    final supportedTags = details.benefitTags.where((tag) =>
-        product != null || !unsupportedClaim.hasMatch(tag)).toList();
-    final needsSanitization = product != null || details.nutrition.hasData ||
-        swap.imageUrl != null || swap.barcode != null || swap.nutriscore != null ||
+    final supportedBenefits = details.benefits.where((benefit) => product != null || !unsupportedClaim.hasMatch('${benefit.title} ${benefit.description}')).toList();
+    final supportedTags = details.benefitTags.where((tag) => product != null || !unsupportedClaim.hasMatch(tag)).toList();
+    final needsSanitization =
+        product != null ||
+        details.nutrition.hasData ||
+        swap.imageUrl != null ||
+        swap.barcode != null ||
+        swap.nutriscore != null ||
         supportedBenefits.length != details.benefits.length ||
         supportedTags.length != details.benefitTags.length ||
         unsupportedClaim.hasMatch(swap.tag);
     if (needsSanitization) {
       swap = ProductSwap.fromMap({
-      ...details.toMap(),
-      'foodId': product?.barcode ?? product?.title ?? swap.title,
-      'name': product?.title ?? swap.title,
-      'reason': swap.subtitle,
-      'barcode': product?.barcode,
-      'nutriscore': product?.nutriscore,
-      'imageUrl': product?.imageUrl,
-      'nutrition': (product?.toAlternative().nutrition ?? const SwapNutrition()).toMap(),
-      'structuredBenefits': supportedBenefits.map((benefit) => benefit.toMap()).toList(),
-      'benefitTags': supportedTags,
-      if (product == null && unsupportedClaim.hasMatch(swap.tag)) 'tag': 'Alternative',
+        ...details.toMap(),
+        'foodId': product?.barcode ?? product?.title ?? swap.title,
+        'name': product?.title ?? swap.title,
+        'reason': swap.subtitle,
+        'barcode': product?.barcode,
+        'nutriscore': product?.nutriscore,
+        'imageUrl': product?.imageUrl,
+        'nutrition': (product?.toAlternative().nutrition ?? const SwapNutrition()).toMap(),
+        'structuredBenefits': supportedBenefits.map((benefit) => benefit.toMap()).toList(),
+        'benefitTags': supportedTags,
+        if (product == null && unsupportedClaim.hasMatch(swap.tag)) 'tag': 'Alternative',
       });
     }
     final resolvedName = swap.title.trim().toLowerCase();
@@ -90,6 +87,31 @@ List<ProductSwap> normalizeSwapCards(
 
 class ProcessChatTagUseCase {
   ProcessChatTagUseCase();
+
+  static double? _validFieldConfidence(Object? raw) {
+    final value = ModelUtils.parseNum(raw)?.toDouble();
+    return value != null && value.isFinite && value >= 0 && value <= 1 ? value : null;
+  }
+
+  static List<String> photoDetailIssues(AiAnalysisResult result) {
+    if (result.verdict == Verdict.nonFood || result.verdict == Verdict.uncertain) return const [];
+    final scan = result.scan;
+    if (scan == null) return const ['Missing scan object.'];
+    return [
+      if (scan.ingredients.isEmpty) 'Missing visible food components in scan.ingredients.',
+      if (scan.nutrients == null || scan.nutrients!.toMap().values.every((value) => value == null))
+        'Missing nutrition estimate: estimate the pictured portion when identifiable, or specify a typical-serving assumption.',
+      if (!{'identification', 'components', 'portion', 'nutrition'}.every(scan.confidenceByField.containsKey))
+        'Missing field-level confidence for food identification, visible components, portion, and nutrition.',
+      if (AiResponseValidator.hasNarrativeNutritionMismatch(scan, result.text))
+        'A numeric nutrition claim in the narrative does not match the structured nutrient value; correct both to the same estimate and basis.',
+      if (scan.rawData?['insight'] is! Map || (scan.rawData!['insight'] as Map).isEmpty) 'Missing insight object with specific positives, meaningful concerns, and nutrition observations.',
+      if (result.swaps.isNotEmpty && result.swaps.length < kSwapCardCount)
+        'Only ${result.swaps.length} valid swap(s) were returned; provide exactly four distinct suitable swaps when supported, or [] if four are not supportable.',
+      if ((result.metadata['discardedSwapCount'] as num? ?? 0) > 0)
+        'Invalid swaps: provide complete alternatives to the scanned dish, not additions or toppings. Use preparation comparisons when verified nutrient comparisons are unavailable.',
+    ];
+  }
 
   AiAnalysisResult call(
     String text, {
@@ -171,24 +193,38 @@ class ProcessChatTagUseCase {
         }
         final isFoodPhoto = imageMode?.toUpperCase() == ImageMode.food;
         if (isFoodPhoto) {
-          // A food photo cannot establish label-only facts or packaging data.
-          for (final key in ['allergens', 'additives', 'servingsPerPack', 'servingSize', 'portionEaten', 'nutriscore', 'novaGroup']) {
+          // A plated-food photo cannot establish label-only facts or package data.
+          scanMap['category'] = 'meal';
+          for (final key in ['allergens', 'additives', 'servingsPerPack', 'portionEaten', 'nutriscore', 'novaGroup', 'barcode']) {
             scanMap[key] = null;
           }
           scanMap['additiveItems'] = <String>[];
           scanMap['brand'] = '';
           if (!(userText?.toLowerCase().contains('organic') ?? false)) scanMap['isOrganic'] = null;
+          final mealItems = decoded['meal'] is Map ? (decoded['meal'] as Map)['items'] : null;
+          if ((scanMap['ingredients'] is! List || (scanMap['ingredients'] as List).isEmpty) && mealItems is List) {
+            scanMap['ingredients'] = mealItems
+                .whereType<Map>()
+                .where((item) => item['name']?.toString().trim().isNotEmpty == true && item['name']?.toString().toLowerCase() != scanMap['productName']?.toString().toLowerCase())
+                .map((item) => {'name': item['name'], 'impact': 'Identified in photo; recipe not verified.', 'colorName': 'gray', 'confidence': item['confidence']})
+                .toList();
+          }
           final photoIngredients = scanMap['ingredients'];
           if (photoIngredients is List) {
-            scanMap['ingredients'] = photoIngredients.whereType<Map>().where((ingredient) {
-              final name = ingredient['name']?.toString().toLowerCase() ?? '';
-              final hiddenClaim = RegExp('whole wheat|whole grain|organic|gluten.free').hasMatch(name);
-              return !hiddenClaim || (userText?.toLowerCase().contains(name) ?? false);
-            }).map((ingredient) {
-              final item = Map<String, dynamic>.from(ingredient);
-              if (item['confidence'] == 1) item['confidence'] = null;
-              return item;
-            }).toList();
+            scanMap['ingredients'] = photoIngredients
+                .whereType<Map>()
+                .where((ingredient) {
+                  final name = ingredient['name']?.toString().toLowerCase() ?? '';
+                  final hiddenClaim = RegExp('whole wheat|whole grain|organic|gluten.free').hasMatch(name);
+                  return !hiddenClaim || (userText?.toLowerCase().contains(name) ?? false);
+                })
+                .map((ingredient) {
+                  final item = Map<String, dynamic>.from(ingredient);
+                  if (item['confidence'] == 1) item['confidence'] = null;
+                  item['quantity'] = null;
+                  return item;
+                })
+                .toList();
           }
           if (decoded['meal'] is Map) {
             final meal = Map<String, dynamic>.from(decoded['meal']);
@@ -199,13 +235,40 @@ class ProcessChatTagUseCase {
             meal['foodTags'] = <String>[];
             decoded['meal'] = meal;
           }
-          // Do not turn an invented per-slice estimate into a pictured portion.
-          if (scanMap['nutritionBasis'] != 'pictured_portion') {
-            scanMap['nutrients'] = null;
-            scanMap['nutrientLevels'] = null;
+          // Validate nutrition before persistence. Preserve only finite,
+          // nonnegative values with an explicit pictured-portion or typical-
+          // serving basis; never silently relabel values to fit the UI.
+          final nutrients = ModelUtils.parseMap(scanMap['nutrients']);
+          const nutrientFields = {'calories', 'fat', 'saturatedFat', 'carbs', 'sugars', 'fiber', 'proteins', 'salt'};
+          final cleanNutrients = <String, dynamic>{};
+          for (final field in nutrientFields) {
+            final value = ModelUtils.parseNum(nutrients[field]);
+            if (value != null && value.isFinite && value >= 0) cleanNutrients[field] = value;
           }
-          scanMap['nutritionBasis'] = 'pictured_portion';
+          final fieldConfidence = ModelUtils.parseMap(scanMap['confidenceByField']);
+          final basis = scanMap['nutritionBasis']?.toString();
+          final serving = scanMap['servingSize']?.toString().trim();
+          // Confidence describes uncertainty; it must not erase valid model
+          // estimates from the user's scan result. Keep estimates when their
+          // values and serving basis are valid, and preserve confidence below.
+          if (basis == 'pictured_portion' && cleanNutrients.isNotEmpty) {
+            scanMap['servingSize'] = null;
+            scanMap['nutrients'] = cleanNutrients;
+          } else if (basis == 'per_serving' && serving?.isNotEmpty == true && cleanNutrients.isNotEmpty) {
+            scanMap['servingSize'] = serving!.startsWith('Estimated typical serving:') ? serving : 'Estimated typical serving: $serving';
+            scanMap['nutrients'] = cleanNutrients;
+          } else {
+            scanMap['nutrients'] = null;
+            scanMap['servingSize'] = null;
+            scanMap['nutritionBasis'] = null;
+          }
           scanMap['nutritionEstimated'] = true;
+          scanMap['nutrientLevels'] = null;
+          const confidenceFields = {'identification', 'components', 'portion', 'nutrition'};
+          scanMap['confidenceByField'] = {
+            for (final field in confidenceFields)
+              if (fieldConfidence.containsKey(field)) field: _validFieldConfidence(fieldConfidence[field]),
+          };
           final cycle = scanMap['cycleInsight'];
           if (cycle is Map) {
             final cycleMap = Map<String, dynamic>.from(cycle);
@@ -407,7 +470,11 @@ class ProcessChatTagUseCase {
     // --- STEP 3: UI STRIPPING ---
     displayOutput = stripAiStructuredDataForDisplay(text);
 
+    final returnedSwapCount = swapsList.length;
     swapsList = normalizeSwapCards(swapsList, fallbackSwaps, sourceFoodName: scanData?.productName);
+    if (returnedSwapCount > swapsList.length) {
+      metadata['discardedSwapCount'] = returnedSwapCount - swapsList.length;
+    }
 
     if (scanData?.rawData != null) {
       final raw = Map<String, dynamic>.from(scanData!.rawData!);

@@ -5,6 +5,7 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -222,7 +223,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
         physics: const BouncingScrollPhysics(),
         slivers: [
           GutSliverAppBar(
-            title: 'SWAP DETAILS',
+            title: 'Swap details',
             centerTitle: true,
             showBrandingIcon: false,
             backgroundColor: scaffoldBg,
@@ -269,25 +270,29 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                   // 2. Title & Subtitle
                   Text(
                     alternative.name,
-                    style: TextStyle(
-                      fontFamily: InsightTheme.fontFamily,
-                      fontSize: 23.sp,
-                      fontWeight: FontWeight.w900,
-                      color: theme.textPrimary,
-                      height: 1.15,
-                    ),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.metric23,
+                          display: true,
+                          weight: AppTextWeight.bold,
+                          height: 1.15,
+                        )
+                        .copyWith(
+                          color: theme.textPrimary,
+                        ),
                   ),
                   Gap.h4,
                   Text(
                     sourceFoodName.trim().isEmpty
                         ? 'Suggested alternative'
                         : 'Suggested alternative to $sourceFoodName',
-                    style: TextStyle(
-                      fontFamily: InsightTheme.fontFamily,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w500,
-                      color: theme.textSecondary,
-                    ),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.medium,
+                        )
+                        .copyWith(
+                          color: theme.textSecondary,
+                        ),
                   ),
                   if (productTags.isNotEmpty ||
                       alternative.barcode?.trim().isNotEmpty == true) ...[
@@ -370,23 +375,27 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                             children: [
                               Text(
                                 'Why this may be a better option',
-                                style: TextStyle(
-                                  fontFamily: InsightTheme.fontFamily,
-                                  fontSize: 13.sp,
-                                  fontWeight: FontWeight.w800,
-                                  color: theme.textPrimary,
-                                ),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.footnote,
+                                      display: false,
+                                      weight: AppTextWeight.bold,
+                                    )
+                                    .copyWith(
+                                      color: theme.textPrimary,
+                                    ),
                               ),
                               Gap.h4,
                               Text(
                                 whyBetter,
-                                style: TextStyle(
-                                  fontFamily: InsightTheme.fontFamily,
-                                  fontSize: 12.sp,
-                                  fontWeight: FontWeight.w400,
-                                  color: theme.textSecondary,
-                                  height: 1.35,
-                                ),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      weight: AppTextWeight.regular,
+                                      height: 1.35,
+                                    )
+                                    .copyWith(
+                                      color: theme.textSecondary,
+                                    ),
                               ),
                             ],
                           ),
@@ -410,23 +419,27 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                         children: [
                           Text(
                             'Nutrition Highlights',
-                            style: TextStyle(
-                              fontFamily: InsightTheme.fontFamily,
-                              fontSize: 13.sp,
-                              fontWeight: FontWeight.w800,
-                              color: theme.textPrimary,
-                            ),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.footnote,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                )
+                                .copyWith(
+                                  color: theme.textPrimary,
+                                ),
                           ),
                           Gap.h10,
                           Text(
                             nutritionBasis.isEmpty
                                 ? 'Serving size and nutrition basis not supplied.'
                                 : nutritionBasis,
-                            style: TextStyle(
-                              fontFamily: InsightTheme.fontFamily,
-                              fontSize: 10.sp,
-                              color: theme.textSecondary,
-                            ),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                )
+                                .copyWith(
+                                  color: theme.textSecondary,
+                                ),
                           ),
                           Gap.h8,
                           LayoutBuilder(
@@ -519,11 +532,11 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 : _mealStatusCheckFailed
                                 ? 'Tap to retry check'
                                 : 'Log This Meal',
-                            style: TextStyle(
-                              fontFamily: InsightTheme.fontFamily,
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.footnoteComfortable,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                ),
                           ),
                         ],
                       ),
@@ -535,12 +548,14 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                       _isMealLogged
                           ? 'Saved to History. Log how you feel later to inform Food Impact.'
                           : 'Only log if you actually eat it.',
-                      style: TextStyle(
-                        fontFamily: InsightTheme.fontFamily,
-                        fontSize: 10.sp,
-                        color: theme.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            display: false,
+                            weight: AppTextWeight.medium,
+                          )
+                          .copyWith(
+                            color: theme.textSecondary,
+                          ),
                     ),
                   ),
                 ],
@@ -649,30 +664,32 @@ class _SwapBenefitCard extends StatelessWidget {
           Text(
             benefit.title,
             textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: InsightTheme.fontFamily,
-              fontSize: 10.5.sp,
-              fontWeight: FontWeight.w800,
-              color: theme.textPrimary,
-              height: 1.12,
-            ),
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.bold,
+                  height: 1.12,
+                )
+                .copyWith(
+                  color: theme.textPrimary,
+                ),
           ),
           if (benefit.description.trim().isNotEmpty) ...[
             Gap.h3,
             Text(
               benefit.description,
               textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: InsightTheme.fontFamily,
-                fontSize: 10.sp,
-                fontWeight: FontWeight.w400,
-                color: theme.textSecondary,
-                height: 1.2,
-              ),
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.regular,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ],
         ],
@@ -696,12 +713,14 @@ class _SwapDetailTag extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(
-        fontFamily: InsightTheme.fontFamily,
-        fontSize: 9.5.sp,
-        fontWeight: FontWeight.w700,
-        color: context.insightTheme.textSecondary,
-      ),
+      style: AppTextStyles.resolve(
+            AppTextRole.caption,
+            display: false,
+            weight: AppTextWeight.semibold,
+          )
+          .copyWith(
+            color: context.insightTheme.textSecondary,
+          ),
     ),
   );
 }
@@ -716,22 +735,26 @@ Widget _nutritionItem(
   children: [
     Text(
       value,
-      style: TextStyle(
-        fontFamily: InsightTheme.fontFamily,
-        fontSize: 15.sp,
-        fontWeight: FontWeight.w900,
-        color: valueColor ?? context.insightTheme.textPrimary,
-      ),
+      style: AppTextStyles.resolve(
+            AppTextRole.subheadline,
+            display: false,
+            weight: AppTextWeight.bold,
+          )
+          .copyWith(
+            color: valueColor ?? context.insightTheme.textPrimary,
+          ),
     ),
     Gap.h2,
     Text(
       label,
-      style: TextStyle(
-        fontFamily: InsightTheme.fontFamily,
-        fontSize: 10.sp,
-        fontWeight: FontWeight.w500,
-        color: context.insightTheme.textSecondary,
-      ),
+      style: AppTextStyles.resolve(
+            AppTextRole.caption,
+            display: false,
+            weight: AppTextWeight.medium,
+          )
+          .copyWith(
+            color: context.insightTheme.textSecondary,
+          ),
     ),
   ],
 );

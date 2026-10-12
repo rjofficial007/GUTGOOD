@@ -71,7 +71,7 @@ class AuthStrings {
   static const String accountDeletionRequested = 'Account deletion requested. Our team will contact you.';
   static const String guestUser = 'Guest';
   static const String enterNameContinuePrompt = 'Please enter your name to continue.';
-  static const String labelYourName = 'YOUR NAME';
+  static const String labelYourName = 'Your name';
   static const String secondUnit = 's';
   static const String guestLifetimeLimitTitle = 'Guest Limit Reached';
   static const String guestLifetimeLimitMessage = 'You\'ve used your 2 free guest actions. Sign in to unlock more daily scans and save your history!';

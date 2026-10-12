@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
@@ -89,8 +90,11 @@ class TopFoodTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Top Row: Badge + Count Tag
-                      Row(
+                      // Badge and count can move onto separate lines at larger text sizes.
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6.w,
+                        runSpacing: 4.w,
                         children: [
                           Container(
                             padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.5.w),
@@ -101,25 +105,39 @@ class TopFoodTile extends StatelessWidget {
                                   ? Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.30), width: 0.8.w)
                                   : null,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 3.w,
                               children: [
                                 Icon(badgeIcon, size: 9.5.w, color: badgeFg),
-                                Gap.w3,
                                 Text(
                                   item.badge,
-                                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: badgeFg),
+                                  softWrap: true,
+                                  style: AppTextStyles.resolve(
+                                        AppTextRole.caption,
+                                        display: false,
+                                        weight: AppTextWeight.semibold,
+                                      )
+                                      .copyWith(
+                                        color: badgeFg,
+                                      ),
                                 ),
                               ],
                             ),
                           ),
-                          if (countStr.isNotEmpty) ...[
-                            Gap.w6,
+                          if (countStr.isNotEmpty)
                             Text(
                               countStr,
-                              style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 9.5.sp, fontWeight: FontWeight.w600, color: context.insightColor(const Color(0xFF64748B))),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.semibold,
+                                  )
+                                  .copyWith(
+                                    color: context.insightColor(const Color(0xFF64748B)),
+                                  ),
                             ),
-                          ],
                         ],
                       ),
                       Gap.h5,
@@ -127,18 +145,19 @@ class TopFoodTile extends StatelessWidget {
                       // Food Name
                       Text(
                         item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: InsightTheme.fontFamily,
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w800,
-                          color: !item.isPositive && isDark
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.compactLabel,
+                              display: false,
+                              weight: AppTextWeight.bold,
+                              height: 1.15,
+                              letterSpacing: 0,
+                            )
+                            .copyWith(
+                              color: !item.isPositive && isDark
                               ? const Color(0xFFF87171)
                               : (item.isPositive && isDark ? const Color(0xFF4ADE80) : context.insightColor(const Color(0xFF0F172A))),
-                          height: 1.15,
-                          letterSpacing: -0.2,
-                        ),
+                            ),
                       ),
 
                       // Description / Effect (if provided)
@@ -146,9 +165,15 @@ class TopFoodTile extends StatelessWidget {
                         Gap.h3,
                         Text(
                           item.description!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 10.5.sp, color: context.insightColor(const Color(0xFF475569)), height: 1.3),
+                          softWrap: true,
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                height: 1.3,
+                              )
+                              .copyWith(
+                                color: context.insightColor(const Color(0xFF475569)),
+                              ),
                         ),
                       ],
                     ],

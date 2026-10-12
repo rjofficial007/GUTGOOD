@@ -12,6 +12,8 @@ import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
@@ -234,6 +236,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     appBar: GutAppBar(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       leading: IconButton(
+        tooltip: AppStrings.back,
         icon: Icon(
           AppIcons.chevronLeft,
           color: context.appColorScheme.textPrimary,
@@ -251,7 +254,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
           vertical: AppSizes.p20,
         ),
         child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
+          duration: AccessibilityMotion.shouldReduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
           child: _linkSent ? _buildSentState() : _buildInputState(),
         ),
       ),
@@ -271,8 +276,8 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
               ? AppStrings.completeSignIn
               : AppStrings.welcomeBack,
           style: context.headingMd.copyWith(
-            fontWeight: FontWeight.w900,
-            fontSize: AppSizes.s24,
+            fontWeight: AppTextWeight.semibold.fontWeight,
+            fontSize: AppTextRole.metric24.fontSize,
           ),
         ),
         Gap.h8,
@@ -337,7 +342,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       Text(
         AppStrings.checkYourEmail,
         textAlign: TextAlign.center,
-        style: context.headingMd.copyWith(fontWeight: FontWeight.w900),
+        style: context.headingMd.copyWith(fontWeight: AppTextWeight.semibold.fontWeight),
       ),
       Gap.h12,
       Text(
@@ -366,7 +371,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
   Widget _buildLabel(String text) => Padding(
     padding: EdgeInsets.only(bottom: AppSizes.p8),
-    child: Text(text, style: context.bodyBold.copyWith(fontSize: AppSizes.s13)),
+    child: Text(text, style: context.bodyBold.copyWith(fontSize: AppTextRole.footnote.fontSize)),
   );
 }
 
@@ -432,12 +437,14 @@ class _SocialLoginButtons extends StatelessWidget {
       children: [
         _SocialIcon(
           assetPath: AppAssets.appleLogo,
+          label: AppStrings.signInWithApple,
           imageColor: isDark ? AppPalette.white : null,
           onTap: authNotifier.signInWithApple,
         ),
         Gap.w16,
         _SocialIcon(
           assetPath: AppAssets.googleLogo,
+          label: AppStrings.signInWithGoogle,
           onTap: authNotifier.signInWithGoogle,
         ),
       ],
@@ -448,29 +455,47 @@ class _SocialLoginButtons extends StatelessWidget {
 class _SocialIcon extends StatelessWidget {
   const _SocialIcon({
     required this.assetPath,
+    required this.label,
     required this.onTap,
     this.imageColor,
   });
+
   final String assetPath;
+  final String label;
   final VoidCallback onTap;
   final Color? imageColor;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(AppSizes.r12),
-    child: Container(
-      padding: EdgeInsets.all(AppSizes.p12),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.appColorScheme.border),
+  Widget build(BuildContext context) {
+    final isCupertino = AppVisualStyle.useCupertinoLook;
+
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(AppSizes.r12),
+        child: Container(
+          constraints: BoxConstraints(
+            minWidth: isCupertino ? 44 : 0,
+            minHeight: isCupertino ? 44 : 0,
+          ),
+          alignment: Alignment.center,
+          padding: EdgeInsets.all(AppSizes.p12),
+          decoration: BoxDecoration(
+            border: Border.all(color: context.appColorScheme.border),
+            borderRadius: BorderRadius.circular(AppSizes.r12),
+          ),
+          child: Image.asset(
+            assetPath,
+            width: AppSizes.icon24,
+            height: AppSizes.icon24,
+            color: imageColor,
+          ),
+        ),
       ),
-      child: Image.asset(
-        assetPath,
-        width: AppSizes.icon24,
-        height: AppSizes.icon24,
-        color: imageColor,
-      ),
-    ),
-  );
+    );
+  }
 }

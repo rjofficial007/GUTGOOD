@@ -5,6 +5,8 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
@@ -58,7 +60,15 @@ class ScanListDetailScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 AppStrings.allergenCaution,
-                                style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, color: t.textSecondary, fontSize: 12.sp, height: 1.4, fontWeight: FontWeight.w400),
+                                style: AppTextStyles.resolve(
+                                      AppTextRole.caption,
+                                      display: false,
+                                      weight: AppTextWeight.regular,
+                                      height: 1.4,
+                                    )
+                                    .copyWith(
+                                      color: t.textSecondary,
+                                    ),
                               ),
                             ),
                           ],
@@ -133,13 +143,29 @@ class _IngredientRow extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w700, color: t.textPrimary, letterSpacing: -0.2),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.compactLabel,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                        letterSpacing: 0,
+                      )
+                      .copyWith(
+                        color: t.textPrimary,
+                      ),
                 ),
                 if (impact.isNotEmpty) ...[
                   Gap.h2,
                   Text(
                     impact,
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w400, color: t.textSecondary, height: 1.3),
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.regular,
+                          height: 1.3,
+                        )
+                        .copyWith(
+                          color: t.textSecondary,
+                        ),
                   ),
                 ],
               ],
@@ -178,7 +204,15 @@ class _AllergenRow extends StatelessWidget {
           Expanded(
             child: Text(
               name,
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 14.sp, fontWeight: FontWeight.w700, color: t.textPrimary, letterSpacing: -0.2),
+              style: AppTextStyles.resolve(
+                    AppTextRole.compactLabel,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    letterSpacing: 0,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                  ),
             ),
           ),
           Container(
@@ -188,8 +222,15 @@ class _AllergenRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(6.r),
             ),
             child: Text(
-              'ALLERGEN',
-              style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: accentColor),
+              'Allergen',
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  )
+                  .copyWith(
+                    color: accentColor,
+                  ),
             ),
           ),
         ],
@@ -205,6 +246,7 @@ class _ConcernRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accentColor = additiveConcernColor(context, concern.level);
     final cardShade = accentColor.withValues(alpha: isDark ? 0.18 : 0.09);
@@ -219,6 +261,7 @@ class _ConcernRow extends StatelessWidget {
           onTap: () => context.push(AppRoutes.additiveDetail, extra: concern),
           borderRadius: BorderRadius.circular(14.r),
           child: Container(
+            constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
             padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
             decoration: BoxDecoration(color: cardShade, borderRadius: BorderRadius.circular(14.r)),
             child: Row(
@@ -235,16 +278,30 @@ class _ConcernRow extends StatelessWidget {
                     children: [
                       Text(
                         concern.displayTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 13.5.sp, fontWeight: FontWeight.w700, color: t.textPrimary, letterSpacing: -0.2),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.footnoteComfortable,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                              height: 1.3,
+                            )
+                            .copyWith(
+                              color: t.textPrimary,
+                            ),
                       ),
                       Gap.h2,
                       Text(
                         subtitle,
-                        style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 11.5.sp, fontWeight: FontWeight.w400, color: t.textSecondary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.regular,
+                              height: 1.35,
+                            )
+                            .copyWith(
+                              color: t.textSecondary,
+                            ),
                       ),
                     ],
                   ),
@@ -257,8 +314,15 @@ class _ConcernRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6.r),
                   ),
                   child: Text(
-                    concern.level.label.toUpperCase(),
-                    style: TextStyle(fontFamily: InsightBentoTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: accentColor),
+                    concern.level.label,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                        )
+                        .copyWith(
+                          color: accentColor,
+                        ),
                   ),
                 ),
                 Gap.w8,

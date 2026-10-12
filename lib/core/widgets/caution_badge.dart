@@ -17,7 +17,6 @@ class CautionBadge extends StatelessWidget {
       AppStrings.caution,
       style: context.captionBold.copyWith(
         color: context.appColorScheme.error,
-        letterSpacing: 0.5,
       ),
     ),
   );

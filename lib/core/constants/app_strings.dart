@@ -41,6 +41,8 @@ class AppStrings {
   static const String change = CommonStrings.change;
   static const String edit = CommonStrings.edit;
   static const String save = CommonStrings.save;
+  static const String saveFood = CommonStrings.saveFood;
+  static const String removeSavedFood = CommonStrings.removeSavedFood;
   static const String delete = CommonStrings.delete;
   static const String errorOccurred = CommonStrings.errorOccurred;
   static const String errorGeneral = CommonStrings.errorGeneral;
@@ -327,6 +329,7 @@ class AppStrings {
   static const String allTimeScans = CommonStrings.allTimeScans;
   static const String avgScore = CommonStrings.avgScore;
   static const String notification = CommonStrings.notification;
+  static const String notifications = CommonStrings.notifications;
   static const String noAlertsYet = CommonStrings.noAlertsYet;
   static const String alertsEmptyDescription = CommonStrings.alertsEmptyDescription;
 
@@ -452,6 +455,7 @@ class AppStrings {
   static const String askAnything = ChatStrings.askAnything;
   static const String attachPhotos = ChatStrings.attachPhotos;
   static const String removeAttachment = ChatStrings.removeAttachment;
+  static const String openImagePreview = ChatStrings.openImagePreview;
   static const String stopGenerating = ChatStrings.stopGenerating;
   static const String maxAttachmentsMessage = ChatStrings.maxAttachmentsMessage;
   static const String copyMessage = ChatStrings.copyMessage;

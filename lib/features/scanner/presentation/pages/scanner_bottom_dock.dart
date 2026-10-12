@@ -26,7 +26,12 @@ class _ScannerBottomDock extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       SizedBox(
-        height: 44,
+        height: math
+            .max(
+              44.0,
+              MediaQuery.textScalerOf(context).scale(12) * 1.4 + 12,
+            )
+            .toDouble(),
         child: PageView.builder(
           controller: modePageController,
           itemCount: modes.length,
@@ -40,9 +45,13 @@ class _ScannerBottomDock extends StatelessWidget {
               child: Opacity(
                 opacity: isActive ? 1.0 : 0.4,
                 child: Text(
-                  modeItem.label.toUpperCase(),
+                  modeItem.label,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.caption.copyWith(fontSize: 11.0.sp, color: AppPalette.white, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                  softWrap: true,
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppPalette.white,
+                    fontWeight: AppTextWeight.semibold.fontWeight,
+                  ),
                 ),
               ),
             );
@@ -55,10 +64,11 @@ class _ScannerBottomDock extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _SimpleIconButton(icon: AppIcons.image, onTap: onGalleryTap),
+            _SimpleIconButton(icon: AppIcons.image, label: AppStrings.pickFromGallery, onTap: onGalleryTap),
             _ShutterButton(onTap: isProcessing ? null : onShutterTap, isActive: true, isProcessing: isProcessing),
             _SimpleIconButton(
               icon: AppIcons.refreshCw,
+              label: AppStrings.switchCamera,
               onTap: () {
                 final state = context.findAncestorStateOfType<_SuperScannerScreenState>();
                 state?._scannerController.switchCamera();

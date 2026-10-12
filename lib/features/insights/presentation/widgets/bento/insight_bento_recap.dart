@@ -31,7 +31,7 @@ class InsightBentoRecap extends StatelessWidget {
               series: chartSeries,
               scoredDayIndices: scoreRecord?.scoredDayIndices ?? recap.scoredDayIndices,
               labels: labels,
-              title: 'GUTGOOD SCORE',
+              title: 'GutGood Score',
               subtitle: 'Your current gut score.',
               footLeft: '${AppStrings.bentoPositiveDays}: ${recap.scoreSub ?? ""}',
               footRight: '${AppStrings.bestDayLabel}: ${recap.bestDay ?? "—"}',

@@ -43,22 +43,40 @@ class _InvolvedFoodCard extends StatelessWidget {
           Gap.h4,
           Text(
             food.name,
-            style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 11.sp, fontWeight: FontWeight.w700, color: context.insightColor(const Color(0xFF0F172A))),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                )
+                .copyWith(
+                  color: context.insightColor(const Color(0xFF0F172A)),
+                ),
           ),
           Gap.h3,
           Container(
             padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 2.w),
             decoration: BoxDecoration(color: context.insightColor(const Color(0xFFDCFCE7)), borderRadius: BorderRadius.circular(10.w)),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.leaf, size: 8.5.w, color: context.insightColor(const Color(0xFF15803D))),
-                Gap.w2,
-                Text(
-                  'Supportive observation',
-                  style: TextStyle(fontFamily: InsightTheme.fontFamily, fontSize: 8.5.sp, fontWeight: FontWeight.w700, color: context.insightColor(const Color(0xFF15803D))),
+                Icon(LucideIcons.leaf, size: 12.w, color: context.insightColor(const Color(0xFF15803D))),
+                Gap.w4,
+                Expanded(
+                  child: Text(
+                    'Supportive observation',
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          height: 1.25,
+                        )
+                        .copyWith(
+                          color: context.insightColor(const Color(0xFF15803D)),
+                        ),
+                  ),
                 ),
               ],
             ),

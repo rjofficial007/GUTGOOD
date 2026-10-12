@@ -1,5 +1,6 @@
 import 'package:gutgood/core/ai/protocol/ai_analysis_result.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/models/scans/scan_result.dart';
 
 /// Outcome of [AiResponseValidator.validate].
 class ValidatedAiResponse {
@@ -33,6 +34,60 @@ class ValidatedAiResponse {
 class AiResponseValidator {
   AiResponseValidator._();
 
+  /// Flags explicit narrative macro figures that conflict with structured
+  /// nutrition. These scans stay visible in chat but cannot be saved as facts.
+  static bool hasNarrativeNutritionMismatch(ScanResult scan, String narrative) {
+    final nutrients = scan.nutrients;
+    if (nutrients == null) return false;
+    final claims = <(String, double)>[];
+    for (final match in RegExp(r'\b(\d+(?:\.\d+)?)\s*(?:kcal|calories?)\b', caseSensitive: false).allMatches(narrative)) {
+      final value = double.tryParse(match.group(1) ?? '');
+      if (value != null) claims.add(('calories', value));
+    }
+    final gramClaims = RegExp(
+      r'\b(\d+(?:\.\d+)?)\s*g(?:rams?)?\s*(?:of\s+)?(saturated\s+fat|protein|fiber|fibre|fat|carbs?|carbohydrates?|sugars?|salt)\b',
+      caseSensitive: false,
+    );
+    final reverseGramClaims = RegExp(
+      r'\b(saturated\s+fat|protein|fiber|fibre|fat|carbs?|carbohydrates?|sugars?|salt)\s*(?:is|of|:)?\s*(\d+(?:\.\d+)?)\s*g(?:rams?)?\b',
+      caseSensitive: false,
+    );
+    String normalize(String nutrient) => switch (nutrient.toLowerCase().replaceAll(' ', '')) {
+      'protein' => 'protein',
+      'fiber' || 'fibre' => 'fiber',
+      'fat' => 'fat',
+      'saturatedfat' => 'saturated fat',
+      'carb' || 'carbs' || 'carbohydrate' || 'carbohydrates' => 'carbohydrates',
+      'sugar' || 'sugars' => 'sugars',
+      'salt' => 'salt',
+      _ => '',
+    };
+    for (final match in gramClaims.allMatches(narrative)) {
+      final value = double.tryParse(match.group(1) ?? '');
+      final nutrient = normalize(match.group(2) ?? '');
+      if (value != null && nutrient.isNotEmpty) claims.add((nutrient, value));
+    }
+    for (final match in reverseGramClaims.allMatches(narrative)) {
+      final value = double.tryParse(match.group(2) ?? '');
+      final nutrient = normalize(match.group(1) ?? '');
+      if (value != null && nutrient.isNotEmpty) claims.add((nutrient, value));
+    }
+    final expected = <String, num?>{
+      'calories': nutrients.calories,
+      'protein': nutrients.proteins,
+      'fiber': nutrients.fiber,
+      'fat': nutrients.fat,
+      'saturated fat': nutrients.saturatedFat,
+      'carbohydrates': nutrients.carbs,
+      'sugars': nutrients.sugars,
+      'salt': nutrients.salt,
+    };
+    return claims.any((claim) {
+      final value = expected[claim.$1];
+      return value != null && (claim.$2 - value).abs() > 1;
+    });
+  }
+
   static ValidatedAiResponse validate(AiAnalysisResult result, {bool preserveScanRecords = false}) {
     final reasons = <String>[];
     var persistRecords = true;
@@ -46,6 +101,12 @@ class AiResponseValidator {
       } else {
         block(reason);
       }
+    }
+
+    final scan = result.scan;
+    final isFoodPhoto = result.imageMode?.toUpperCase() == ImageMode.food || scan?.source?.toUpperCase() == ImageMode.food;
+    if (scan != null && isFoodPhoto && hasNarrativeNutritionMismatch(scan, result.text)) {
+      block('food-photo narrative nutrition does not match structured scan values');
     }
 
     // 1. Envelope version: newer than we understand → chat-only unless the

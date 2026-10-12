@@ -6,7 +6,10 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
@@ -272,7 +275,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
         physics: const BouncingScrollPhysics(),
         slivers: [
           GutSliverAppBar(
-            title: 'BETTER FOOD SWAPS',
+            title: 'Better food swaps',
             centerTitle: true,
             showBrandingIcon: false,
             backgroundColor: scaffoldBg,
@@ -345,7 +348,11 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
     required bool hasPersonalEvidence,
     required bool isPositiveObservation,
   }) => Container(
-    height: 180.w,
+    height:
+        180.w *
+        (MediaQuery.textScalerOf(context).scale(16) / 16)
+            .clamp(1.0, double.infinity)
+            .toDouble(),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(20.w),
       boxShadow: [
@@ -385,78 +392,82 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 8.w,
-                      vertical: 3.w,
-                    ),
-                    decoration: BoxDecoration(
-                      color: hasPersonalEvidence
-                          ? (isPositiveObservation
-                                ? const Color(0xFF15803D)
-                                : const Color(0xFFDC2626))
-                          : const Color(0xFF475569),
-                      borderRadius: BorderRadius.circular(100.w),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isPositiveObservation
-                              ? LucideIcons.leaf
-                              : LucideIcons.triangleAlert,
-                          size: 9.w,
-                          color: Colors.white,
-                        ),
-                        Gap.w4,
-                        Text(
-                          isPositiveObservation
-                              ? 'SUPPORTIVE OBSERVATION'
-                              : (hasPersonalEvidence
-                                    ? 'OBSERVED IN YOUR LOGS'
-                                    : 'GENERAL ALTERNATIVE'),
-                          style: TextStyle(
-                            fontFamily: InsightTheme.fontFamily,
-                            fontSize: 9.sp,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
+              Align(
+                alignment: Alignment.topLeft,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8.w,
+                    vertical: 4.w,
                   ),
-                ],
+                  decoration: BoxDecoration(
+                    color: hasPersonalEvidence
+                        ? (isPositiveObservation
+                              ? const Color(0xFF15803D)
+                              : const Color(0xFFDC2626))
+                        : const Color(0xFF475569),
+                    borderRadius: BorderRadius.circular(100.w),
+                  ),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4.w,
+                    children: [
+                      Icon(
+                        isPositiveObservation
+                            ? LucideIcons.leaf
+                            : LucideIcons.triangleAlert,
+                        size: 14.w,
+                        color: Colors.white,
+                      ),
+                      Text(
+                        isPositiveObservation
+                            ? 'Supportive observation'
+                            : (hasPersonalEvidence
+                                  ? 'Observed in your logs'
+                                  : 'General alternative'),
+                        softWrap: true,
+                        style: AppTextStyles.resolve(
+                              AppTextRole.caption,
+                              display: false,
+                              weight: AppTextWeight.semibold,
+                              height: 1.2,
+                            )
+                            .copyWith(
+                              color: Colors.white,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     foodName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: InsightTheme.fontFamily,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1.15,
-                      letterSpacing: -0.4,
-                    ),
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.body18,
+                          display: false,
+                          weight: AppTextWeight.semibold,
+                          height: 1.15,
+                          letterSpacing: 0,
+                        )
+                        .copyWith(
+                          color: Colors.white,
+                        ),
                   ),
                   Gap.h2,
                   Text(
                     subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: InsightTheme.fontFamily,
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
+                    softWrap: true,
+                    style: AppTextStyles.resolve(
+                          AppTextRole.caption,
+                          display: false,
+                          weight: AppTextWeight.medium,
+                        )
+                        .copyWith(
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
                   ),
                   Gap.h8,
                   Wrap(
@@ -519,23 +530,27 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
                   hasPersonalEvidence
                       ? 'What your logs show'
                       : 'About this alternative',
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textPrimary,
-                  ),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.footnote,
+                        display: false,
+                        weight: AppTextWeight.bold,
+                      )
+                      .copyWith(
+                        color: theme.textPrimary,
+                      ),
                 ),
                 Gap.h3,
                 Text(
                   explanation,
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w500,
-                    color: theme.textSecondary,
-                    height: 1.3,
-                  ),
+                  style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                        height: 1.3,
+                      )
+                      .copyWith(
+                        color: theme.textSecondary,
+                      ),
                 ),
               ],
             ),
@@ -548,6 +563,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   /// 3. Category Filter Pills (Matching exact Insights tab bar style)
   Widget _buildCategoryFilters(BuildContext context, List<String> categories) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     final theme = context.insightTheme;
 
     return SingleChildScrollView(
@@ -558,50 +574,68 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
         children: [
           for (var i = 0; i < categories.length; i++) ...[
             if (i > 0) Gap.w8,
-            GestureDetector(
+            Semantics(
+              label: categories[i],
+              button: true,
+              selected: categories[i] == _selectedCategory,
               onTap: () => setState(() => _selectedCategory = categories[i]),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
-                decoration: BoxDecoration(
-                  color: categories[i] == _selectedCategory
-                      ? (isDark ? Colors.white : const Color(0xFF171717))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(100.w),
-                  border: Border.all(
-                    color: categories[i] == _selectedCategory
-                        ? (isDark ? Colors.white : const Color(0xFF171717))
-                        : theme.border,
-                    width: 1.w,
-                  ),
-                  boxShadow: categories[i] == _selectedCategory
-                      ? [
-                          BoxShadow(
-                            color:
-                                (isDark
-                                        ? Colors.black
-                                        : const Color(0xFF17171B))
-                                    .withValues(alpha: 0.15),
-                            blurRadius: 4.w,
-                            offset: Offset(0, 2.w),
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () => setState(() => _selectedCategory = categories[i]),
+                behavior: HitTestBehavior.opaque,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: isCupertino ? 44 : 0),
+                  child: SizedBox(
+                    height: isCupertino ? 44 : null,
+                    child: Center(
+                      heightFactor: isCupertino ? null : 1,
+                      child: AnimatedContainer(
+                        duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
+                        curve: Curves.easeOut,
+                        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
+                        decoration: BoxDecoration(
+                          color: categories[i] == _selectedCategory
+                              ? (isDark ? Colors.white : const Color(0xFF171717))
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(100.w),
+                          border: Border.all(
+                            color: categories[i] == _selectedCategory
+                                ? (isDark ? Colors.white : const Color(0xFF171717))
+                                : theme.border,
+                            width: 1.w,
                           ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  categories[i],
-                  style: TextStyle(
-                    fontFamily: InsightTheme.fontFamily,
-                    fontSize: 12.sp,
-                    fontWeight: categories[i] == _selectedCategory
-                        ? FontWeight.w800
-                        : FontWeight.w600,
-                    color: categories[i] == _selectedCategory
-                        ? (isDark ? const Color(0xFF0F172A) : Colors.white)
-                        : theme.textSecondary,
-                    letterSpacing: -0.2,
+                          boxShadow: categories[i] == _selectedCategory
+                              ? [
+                                  BoxShadow(
+                                    color:
+                                        (isDark
+                                                ? Colors.black
+                                                : const Color(0xFF17171B))
+                                            .withValues(alpha: 0.15),
+                                    blurRadius: 4.w,
+                                    offset: Offset(0, 2.w),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Text(
+                          categories[i],
+                          style: AppTextStyles.resolve(
+                                AppTextRole.caption,
+                                display: false,
+                                weight: categories[i] == _selectedCategory
+                                ? AppTextWeight.bold
+                                : AppTextWeight.semibold,
+                                letterSpacing: 0,
+                              )
+                              .copyWith(
+                                color: categories[i] == _selectedCategory
+                                ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+                                : theme.textSecondary,
+                              ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -626,7 +660,11 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
       crossAxisCount: 2,
       crossAxisSpacing: 10.w,
       mainAxisSpacing: 10.w,
-      childAspectRatio: 0.8, // Compact ratio eliminating extra whitespace
+      childAspectRatio:
+          0.8 /
+          (MediaQuery.textScalerOf(context).scale(16) / 16)
+              .clamp(1.0, double.infinity)
+              .toDouble(),
     ),
     itemCount: alternatives.length,
     itemBuilder: (context, index) {
@@ -658,11 +696,13 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
           Gap.h10,
           Text(
             'Finding food-matched options…',
-            style: TextStyle(
-              fontFamily: InsightTheme.fontFamily,
-              fontSize: 12.sp,
-              color: theme.textSecondary,
-            ),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
         ],
       ),
@@ -686,11 +726,13 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
                 ? 'Couldn’t load food-matched options right now.'
                 : 'No suitable alternatives were returned for this food.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: InsightTheme.fontFamily,
-              fontSize: 12.sp,
-              color: theme.textSecondary,
-            ),
+            style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  display: false,
+                )
+                .copyWith(
+                  color: theme.textSecondary,
+                ),
           ),
           if (onRetry != null) ...[
             Gap.h10,
@@ -738,12 +780,14 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
           Expanded(
             child: Text(
               'Try one swap at a time to accurately observe how your digestion responds.',
-              style: TextStyle(
-                fontFamily: InsightTheme.fontFamily,
-                fontSize: 10.sp,
-                color: theme.textSecondary,
-                height: 1.3,
-              ),
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    height: 1.3,
+                  )
+                  .copyWith(
+                    color: theme.textSecondary,
+                  ),
             ),
           ),
         ],
@@ -768,12 +812,14 @@ class _HeroTagPill extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(
-        fontFamily: InsightTheme.fontFamily,
-        fontSize: 9.5.sp,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
+      style: AppTextStyles.resolve(
+            AppTextRole.caption,
+            display: false,
+            weight: AppTextWeight.semibold,
+          )
+          .copyWith(
+            color: Colors.white,
+          ),
     ),
   );
 }
@@ -874,147 +920,152 @@ class _SwapCardItem extends StatelessWidget {
     final imageUrl = alt.imageUrl;
     final benefits = _deriveBenefits(alt);
 
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
+    void openDetails() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
           builder: (_) => SwapDetailScreen(
             alternative: alt,
             sourceFoodName: sourceFoodName,
           ),
         ),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.card,
-          borderRadius: BorderRadius.circular(16.w),
-          border: Border.all(color: theme.border, width: 1.w),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-              blurRadius: 4.w,
-              offset: Offset(0, 2.w),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Food Image
-            InsightUiKit.foodImage(
-              alt.name,
-              imageUrl: imageUrl,
-              height: 90.w,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              placeholder: Container(color: theme.cardSubtle),
-              errorWidget: Container(
-                color: isDark
-                    ? const Color(0xFF22C55E).withValues(alpha: 0.2)
-                    : const Color(0xFFDCFCE7),
-                child: Icon(
-                  LucideIcons.utensils,
-                  size: 22.w,
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Try ${alt.name} swap',
+      onTap: openDetails,
+      onTapHint: 'Opens swap details',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: openDetails,
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.card,
+            borderRadius: BorderRadius.circular(16.w),
+            border: Border.all(color: theme.border, width: 1.w),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
+                blurRadius: 4.w,
+                offset: Offset(0, 2.w),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Food Image
+              InsightUiKit.foodImage(
+                alt.name,
+                imageUrl: imageUrl,
+                height: 90.w,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                placeholder: Container(color: theme.cardSubtle),
+                errorWidget: Container(
                   color: isDark
-                      ? const Color(0xFF4ADE80)
-                      : const Color(0xFF15803D),
+                      ? const Color(0xFF22C55E).withValues(alpha: 0.2)
+                      : const Color(0xFFDCFCE7),
+                  child: Icon(
+                    LucideIcons.utensils,
+                    size: 22.w,
+                    color: isDark
+                        ? const Color(0xFF4ADE80)
+                        : const Color(0xFF15803D),
+                  ),
                 ),
               ),
-            ),
 
-            // Content Area
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.all(8.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Title
-                        Text(
-                          alt.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: InsightTheme.fontFamily,
-                            fontSize: 11.5.sp,
-                            fontWeight: FontWeight.w800,
-                            color: theme.textPrimary,
-                            height: 1.15,
-                          ),
-                        ),
-                        Gap.h2,
-                        // Description
-                        Text(
-                          alt.reason?.trim().isNotEmpty == true
-                              ? alt.reason!
-                              : 'No comparison details are available for this alternative yet.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: InsightTheme.fontFamily,
-                            fontSize: 9.sp,
-                            color: theme.textSecondary,
-                            height: 1.2,
-                          ),
-                        ),
-                        Gap.h4,
-                        // Benefit pills row
-                        Wrap(
-                          spacing: 4.w,
-                          runSpacing: 3.w,
-                          children: [
-                            for (final b in benefits)
-                              _BenefitPill(label: b.label, icon: b.icon),
-                          ],
-                        ),
-                      ],
-                    ),
-
-                    // Compact Pill Button (Matching Mockup Image 2)
-                    SizedBox(
-                      width: double.infinity,
-                      child: Material(
-                        color: isDark
-                            ? const Color(0xFF059669)
-                            : const Color(0xFF064E3B),
-                        borderRadius: BorderRadius.circular(100.w),
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => SwapDetailScreen(
-                                alternative: alt,
-                                sourceFoodName: sourceFoodName,
-                              ),
-                            ),
-                          ),
-                          borderRadius: BorderRadius.circular(100.w),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 7.w),
-                            child: Center(
-                              child: Text(
-                                '+ Try This Swap',
-                                style: TextStyle(
-                                  fontFamily: InsightTheme.fontFamily,
-                                  fontSize: 10.sp,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: 0.1,
+              // Content Area
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.all(8.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Title
+                          Text(
+                            alt.name,
+                            softWrap: true,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  weight: AppTextWeight.bold,
+                                  height: 1.15,
+                                )
+                                .copyWith(
+                                  color: theme.textPrimary,
                                 ),
-                              ),
+                          ),
+                          Gap.h2,
+                          // Description
+                          Text(
+                            alt.reason?.trim().isNotEmpty == true
+                                ? alt.reason!
+                                : 'No comparison details are available for this alternative yet.',
+                            softWrap: true,
+                            style: AppTextStyles.resolve(
+                                  AppTextRole.caption,
+                                  display: false,
+                                  height: 1.2,
+                                )
+                                .copyWith(
+                                  color: theme.textSecondary,
+                                ),
+                          ),
+                          Gap.h4,
+                          // Benefit pills row
+                          Wrap(
+                            spacing: 4.w,
+                            runSpacing: 3.w,
+                            children: [
+                              for (final b in benefits)
+                                _BenefitPill(label: b.label, icon: b.icon),
+                            ],
+                          ),
+                        ],
+                      ),
+
+                      // One card-level action; this pill is its visual CTA, not a nested button.
+                      SizedBox(
+                        width: double.infinity,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(vertical: 7.w),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF064E3B),
+                            borderRadius: BorderRadius.circular(100.w),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '+ Try This Swap',
+                              style: AppTextStyles.resolve(
+                                    AppTextRole.caption,
+                                    display: false,
+                                    weight: AppTextWeight.bold,
+                                    letterSpacing: 0,
+                                  )
+                                  .copyWith(
+                                    color: Colors.white,
+                                  ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1038,21 +1089,27 @@ class _BenefitPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(6.w),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             icon,
-            size: 8.w,
+            size: 12.w,
             color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
           ),
           Gap.w4,
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: InsightTheme.fontFamily,
-              fontSize: 8.sp,
-              fontWeight: FontWeight.w700,
-              color: theme.textPrimary,
+          Flexible(
+            child: Text(
+              label,
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.2,
+                  )
+                  .copyWith(
+                    color: theme.textPrimary,
+                  ),
             ),
           ),
         ],

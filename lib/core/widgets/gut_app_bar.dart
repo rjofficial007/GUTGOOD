@@ -49,7 +49,14 @@ class GutAppBar extends StatelessWidget implements PreferredSizeWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showBrandingIcon) ...[Image.asset(AppAssets.appIconBg, height: 24.0.w, width: 24.0.w, color: context.appColorScheme.textPrimary), Gap.w10],
-        Text(title!.toUpperCase(), style: context.title.copyWith(letterSpacing: 0.1)),
+        Flexible(
+          child: Text(
+            title!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.headingSm.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
       ],
     );
   }
@@ -92,20 +99,30 @@ class GutSliverAppBar extends StatelessWidget {
   final Color? foregroundColor;
 
   @override
-  Widget build(BuildContext context) => SliverAppBar(
-    title: titleWidget ?? _buildTitle(context),
-    actions: actions,
-    leading: leading,
-    centerTitle: centerTitle,
-    floating: floating,
-    pinned: pinned,
-    snap: snap,
-    elevation: 0,
-    forceElevated: forceElevated,
-    backgroundColor: backgroundColor ?? context.appColorScheme.cardBackground,
-    foregroundColor: foregroundColor,
-    automaticallyImplyLeading: automaticallyImplyLeading,
-  );
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    return SliverAppBar(
+      title: titleWidget ?? _buildTitle(context),
+      actions: actions,
+      leading: leading,
+      centerTitle: centerTitle,
+      floating: floating,
+      pinned: pinned,
+      snap: snap,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      forceElevated: forceElevated,
+      backgroundColor: (backgroundColor ?? colors.cardBackground).withValues(
+        alpha: 0.94,
+      ),
+      foregroundColor: foregroundColor ?? colors.textPrimary,
+      surfaceTintColor: Colors.transparent,
+      shape: Border(
+        bottom: BorderSide(color: colors.borderSubtle, width: 0.5),
+      ),
+      automaticallyImplyLeading: automaticallyImplyLeading,
+    );
+  }
 
   Widget _buildTitle(BuildContext context) {
     if (title == null) return const SizedBox.shrink();
@@ -116,7 +133,7 @@ class GutSliverAppBar extends StatelessWidget {
         // Flexible so a long title ellipsises instead of overflowing the bar on
         // narrow devices; the streak badge keeps its own width.
         Flexible(
-          child: Text(title!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.title.copyWith(letterSpacing: 0.1)),
+          child: Text(title!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.headingSm.copyWith(fontWeight: FontWeight.w700)),
         ),
         if (streak != null) ...[Gap.w12, _StreakBadge(streak: streak!)],
       ],
@@ -141,7 +158,7 @@ class _StreakBadge extends StatelessWidget {
       children: [
         Icon(AppIcons.flame, color: AppPalette.orange, size: 14.0.w),
         Gap.w6,
-        Text(streak.toString(), style: context.labelBold.copyWith(color: AppPalette.orange)),
+        Text(streak.toString(), style: context.captionBold.copyWith(color: AppPalette.orange)),
       ],
     ),
   );

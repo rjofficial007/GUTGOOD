@@ -72,7 +72,7 @@ class InsightBentoSynergy extends StatelessWidget {
                     accentColor: _teal,
                     backgroundColor: _tealTone,
                     icon: AppIcons.zap,
-                    tag: 'NEXT STEP',
+                    tag: 'Next step',
                     title: 'Continue tracking',
                     body: 'Log meals you actually ate and how you feel afterward. Missing follow-ups are unknown, not symptom-free.',
                   ),

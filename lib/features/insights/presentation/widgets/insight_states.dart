@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/theme/app_visual_style.dart';
 
 /// A compact state card that can be used in a page, list or SliverToBoxAdapter.
 class InsightEmptyStateCard extends StatelessWidget {
@@ -21,6 +23,7 @@ class InsightEmptyStateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isCupertino = AppVisualStyle.useCupertinoLook;
     return Semantics(
       container: true,
       child: Container(
@@ -43,10 +46,17 @@ class InsightEmptyStateCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
             const SizedBox(height: 8),
             Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant, height: 1.5)),
-            if (onAction != null && actionLabel != null) ...[const SizedBox(height: 16), FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!))],
+            if (onAction != null && actionLabel != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                style: isCupertino ? FilledButton.styleFrom(minimumSize: const Size(0, 44)) : null,
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),
@@ -208,7 +218,7 @@ class InsightTrendBadge extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: AppTextWeight.semibold.fontWeight),
             ),
           ),
         ],

@@ -92,7 +92,7 @@ class GenerateInsightAiInterpretationUseCase {
       throw const FormatException('The AI explanation was not valid JSON.');
     }
 
-    final summary = _boundedText(decoded['summary'], maxLength: 700);
+    final summary = decoded['summary'] is String ? (decoded['summary'] as String).trim() : '';
     if (summary.isEmpty) {
       throw const FormatException('The pattern summary was missing required content.');
     }
@@ -109,13 +109,6 @@ class GenerateInsightAiInterpretationUseCase {
       throw StateError('The Insight changed before the explanation could be saved.');
     }
     return interpretation;
-  }
-
-  static String _boundedText(Object? value, {required int maxLength}) {
-    if (value is! String) return '';
-    final text = value.trim();
-    if (text.isEmpty) return '';
-    return text.length <= maxLength ? text : text.substring(0, maxLength).trimRight();
   }
 
   static const String _systemInstruction = '''You are an evidence-grounded wellness explainer, not a clinician. The input contains observations detected by GutGood's deterministic rules from user logs; they are reported associations, not medically verified facts.

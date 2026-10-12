@@ -3,14 +3,14 @@ class CommonStrings {
 
   static const String appName = 'GutGood';
   static const String visionTagline = 'GutGood doesn\'t nag users — it learns them.';
-  static const String gutgood = 'GUTGOOD';
+  static const String gutgood = 'GutGood';
   static const String dataSecure = 'Your data is secure';
   static const String freeTrial = 'Start 3-day free trial';
   static const String syncDevices = 'Sync across devices';
   static const String saveHistory = 'Save your history';
   static const String letsGo = "Let's Go!";
   static const String skip = 'Skip';
-  static const String premium = 'PREMIUM';
+  static const String premium = 'Premium';
   static const String seeMoreSwaps = 'See more swaps';
   static const String today = 'Today';
   static const String yesterday = 'Yesterday';
@@ -22,6 +22,8 @@ class CommonStrings {
   static const String change = 'Change';
   static const String edit = 'Edit';
   static const String save = 'Save';
+  static const String saveFood = 'Save food';
+  static const String removeSavedFood = 'Remove saved food';
   static const String delete = 'Delete';
   static const String errorOccurred = 'An unexpected error occurred. Please try again.';
   static const String errorGeneral = 'Something went wrong. Please try again.';
@@ -43,7 +45,7 @@ class CommonStrings {
   // Paywall
   static const String planUnavailable = 'Plan currently unavailable. Please try again later.';
   static const String welcomeToPremium = 'Welcome to GutGood Premium! ✨';
-  static const String freeTrialSuffix = ' FREE TRIAL';
+  static const String freeTrialSuffix = ' free trial';
   static const String perMonth = ' per month';
   static const String perYear = 'per year';
   static const String perWeek = 'per week';
@@ -64,56 +66,56 @@ class CommonStrings {
   static const String paywallTerms = 'Terms';
   static const String paywallPrivacy = 'Privacy';
   static const String cancelAnytime = 'Cancel anytime.';
-  static const String bestValue = 'BEST VALUE';
+  static const String bestValue = 'Best value';
   static const String yearly = 'Yearly';
   static const String monthly = 'Monthly';
   static String savePercent(int percent) => 'Save $percent%';
   static const String gutgoodTitle = 'GutGood';
-  static const String paywallEyebrow = 'FOOD INSIGHTS FOR A BRIGHTER YOU';
+  static const String paywallEyebrow = 'Food insights for a brighter you';
   static const String trustSecurePayment = 'Secure\npayment';
   static const String trustCancelAnytime = 'Cancel\nanytime';
-  static const String trustHealthierYou = 'Backed by a\nhealthier you';
+  static const String trustHealthierYou = 'Personalized\ninsights';
   static String lessThanPerMonth(String amount) => 'Less than $amount/month.';
   static const String purchaseFailed = 'Purchase failed. Please try again.';
   static const String restoringPurchases = 'Restoring purchases…';
-  static String itemsCount(int count) => '$count ITEMS';
+  static String itemsCount(int count) => '$count items';
   static String itemsVerified(int count) => '$count items verified';
   static const String insight = 'Insight';
-  static String daysCount(int count) => '$count DAYS';
+  static String daysCount(int count) => '$count days';
   static const String potentialRiskFactors = 'Potential risk factors detected';
   static String perServing(String info) => 'Per serving ($info)';
   static String valueWithUnit(dynamic value, String unit) => '$value $unit';
-  static const String primeChoice = 'PRIME CHOICE';
-  static const String validSwap = 'VALID SWAP';
-  static const String topPick = 'TOP PICK';
-  static const String labelLog = 'LOG';
-  static const String detectedEvents = 'DETECTED EVENTS';
-  static const String description = 'DESCRIPTION';
-  static const String statisticalEvidence = 'STATISTICAL EVIDENCE';
+  static const String primeChoice = 'Prime choice';
+  static const String validSwap = 'Valid swap';
+  static const String topPick = 'Top pick';
+  static const String labelLog = 'Log';
+  static const String detectedEvents = 'Detected events';
+  static const String description = 'Description';
+  static const String statisticalEvidence = 'Statistical evidence';
   static const String linkedToPattern = 'Linked to this pattern';
   static const String potentialContributingFactor = 'Potential contributing factor';
-  static const String actionPlan = 'ACTION PLAN';
-  static const String recommendation = 'RECOMMENDATION';
+  static const String actionPlan = 'Action plan';
+  static const String recommendation = 'Recommendation';
   static const String keyFinding = 'Key Finding';
-  static const String smartAlert = 'SMART ALERT';
-  static const String whatWeNoticed = 'WHAT WE NOTICED';
-  static const String detailedObservation = 'DETAILED OBSERVATION';
-  static const String foodsInvolved = 'FOODS INVOLVED';
+  static const String smartAlert = 'Smart alert';
+  static const String whatWeNoticed = 'What we noticed';
+  static const String detailedObservation = 'Detailed observation';
+  static const String foodsInvolved = 'Foods involved';
   static const String linkedToInsight = 'Linked to this insight';
-  static const String whatYouCanDo = 'WHAT YOU CAN DO';
-  static const String askGutGood = 'ASK GUTGOOD';
+  static const String whatYouCanDo = 'What you can do';
+  static const String askGutGood = 'Ask GutGood';
   static const String cycleInsight = 'Cycle insight';
   static const String scientificDistribution = 'Scientific distribution';
   static const String technicalVerification = 'Technical verification';
-  static const String severityLabel = 'SEVERITY';
-  static const String symptomAnalysis = 'SYMPTOM ANALYSIS';
-  static String loggedVia(String source) => 'LOGGED VIA $source';
-  static const String reactionMemo = 'REACTION MEMO';
-  static const String userObservation = 'USER OBSERVATION';
+  static const String severityLabel = 'Severity';
+  static const String symptomAnalysis = 'Symptom analysis';
+  static String loggedVia(String source) => 'Logged via $source';
+  static const String reactionMemo = 'Reaction memo';
+  static const String userObservation = 'User observation';
   static const String expertAnalysis = 'What this means for you';
   static const String potentialTrigger = 'Potential trigger';
-  static const String manual = 'MANUAL';
-  static const String chatSource = 'CHAT';
+  static const String manual = 'Manual';
+  static const String chatSource = 'Chat';
   static const String improving = 'Improving';
   static const String declining = 'Declining';
   static const String analysisComplete = 'Analysis Complete';
@@ -188,21 +190,21 @@ class CommonStrings {
   static const String healthierAlternativesFound = 'Healthier alternatives found!';
   static const String fatLabel = 'Fat';
   static const String satFatLabel = 'Sat. Fat';
-  static const String safe = 'SAFE';
-  static const String mix = 'MIX';
+  static const String safe = 'Safe';
+  static const String mix = 'Mix';
   static const String highMetabolicImpact = 'High Metabolic Impact';
-  static const String labelAvoid = 'AVOID';
-  static const String labelLimit = 'LIMIT';
-  static const String labelClean = 'CLEAN';
+  static const String labelAvoid = 'Avoid';
+  static const String labelLimit = 'Limit';
+  static const String labelClean = 'Clean';
   static const String system = 'System';
   static const String light = 'Light';
   static const String dark = 'Dark';
   static const String continueAction = 'Continue';
-  static const String swapItFeelBetter = 'SWAP IT, FEEL BETTER.';
+  static const String swapItFeelBetter = 'Swap it, feel better.';
   static const String easySwapsDesc = 'Discover gut-friendly alternatives to your favorite foods.';
   static const String weeklySnapshot = 'Weekly Snapshot';
   static const String spillingGutTea = 'Spilling the gut tea...';
-  static const String mealLog = 'MEAL LOG';
+  static const String mealLog = 'Meal log';
   static const String labelAudit = 'Label Audit';
   static const String menuGuide = 'Menu Guide';
   static const String barcodeScan = 'Barcode Scan';
@@ -217,7 +219,7 @@ class CommonStrings {
   static const String negatives = 'Negatives';
   static const String positives = 'Positives';
   static const String ingredientsLabel = 'Ingredients';
-  static const String viewFullReportLabel = 'VIEW FULL REPORT';
+  static const String viewFullReportLabel = 'View full report';
   static const String getPersonalizedInsights = 'Get Personalized Insight';
 
   // Labels
@@ -230,7 +232,7 @@ class CommonStrings {
   static const String labelReady = 'Ready.';
 
   // Utils
-  static const String gutgoodHealthIntelligence = 'GUTGOOD HEALTH INTELLIGENCE';
+  static const String gutgoodHealthIntelligence = 'GutGood health intelligence';
   static const String medicalDisclaimer = 'Medical Disclaimer';
   static const String medicalDisclaimerContent =
       'GutGood is a health intelligence assistant. All insights, patterns, and recommendations provided by the app are for informational and educational purposes only. GutGood does not provide medical diagnoses, treatment, or cures. Always consult with a qualified healthcare professional before making changes to your diet or health regimen. Never disregard professional medical advice or delay seeking it because of something you have read in this app.';
@@ -242,7 +244,7 @@ class CommonStrings {
   static const String nutrientDense = 'Nutrient Dense';
 
   // Common UI Labels
-  static const String labelHealth = 'HEALTH';
+  static const String labelHealth = 'Health';
 
   static const String chatTab = 'Chat';
   static const String insightsTab = 'Insights';
@@ -254,13 +256,14 @@ class CommonStrings {
 
   static const String pageNotFound = 'Oops! Page not found.';
   static const String routeNotFoundPrefix = 'We couldn\'t find the route: ';
-  static const String backToSafety = 'BACK TO SAFETY';
+  static const String backToSafety = 'Back to safety';
   static const String keepItUp = 'Keep it up!';
   static const String averageFoodScore = 'Average Food Score';
   static const String allTimeScans = 'Across all scanned products';
-  static const String avgScore = 'AVG SCORE';
+  static const String avgScore = 'Avg score';
 
   static const String notification = 'Notification';
+  static const String notifications = 'Notifications';
   static const String noAlertsYet = 'No Alerts Yet';
   static const String alertsEmptyDescription = 'When we detect patterns or risks, they will appear here.';
 }
