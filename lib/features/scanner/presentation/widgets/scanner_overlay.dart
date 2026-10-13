@@ -348,10 +348,12 @@ class _GuidanceOverlay extends StatelessWidget {
       text,
       key: ValueKey(text),
       textAlign: TextAlign.center,
-      style: AppTextStyles.body.copyWith(
+      style: AppTextStyles.resolve(
+        isBold ? AppTextRole.title3Compact : AppTextRole.body,
+        display: false,
+        weight: isBold ? AppTextWeight.semibold : AppTextWeight.regular,
+      ).copyWith(
         color: AppPalette.white.withAlpha((255 * opacity).round()),
-        fontWeight: isBold ? AppTextWeight.semibold.fontWeight : AppTextWeight.regular.fontWeight,
-        fontSize: isBold ? AppTextRole.subheadline.fontSize : AppTextRole.compactLabel.fontSize,
         shadows: [Shadow(color: AppPalette.black.withAlpha(153), blurRadius: 8, offset: const Offset(0, 1))],
       ),
     ),

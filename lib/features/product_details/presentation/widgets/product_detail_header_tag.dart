@@ -10,19 +10,24 @@ class ProductDetailHeaderTag extends StatelessWidget {
     required this.color,
     this.icon,
     this.uppercaseLabel = false,
+    this.prominent = false,
   });
 
   final String label;
   final Color color;
   final IconData? icon;
   final bool uppercaseLabel;
+  final bool prominent;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+    padding: EdgeInsets.symmetric(
+      horizontal: (prominent ? 12 : 8).w,
+      vertical: (prominent ? 7 : 4).h,
+    ),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(6.r),
+      borderRadius: BorderRadius.circular((prominent ? 9 : 6).r),
       border: Border.all(color: color.withValues(alpha: 0.2)),
     ),
     child: Wrap(
@@ -34,14 +39,12 @@ class ProductDetailHeaderTag extends StatelessWidget {
           uppercaseLabel ? label.toUpperCase() : label,
           softWrap: true,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                prominent ? AppTextRole.footnote : AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.semibold,
                 height: 1.2,
               )
-              .copyWith(
-                color: color,
-              ),
+              .copyWith(color: color),
         ),
       ],
     ),

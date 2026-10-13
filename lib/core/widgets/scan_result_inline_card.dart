@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/extensions.dart';
+import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 
@@ -20,6 +22,8 @@ class ScanResultInlineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
 
+    if (isEmbedded) return _buildCompactChatCard(context);
+
     final impactColor = scanData.impactType == ImpactType.positive
         ? colorScheme.success
         : scanData.impactType == ImpactType.neutral
@@ -27,20 +31,18 @@ class ScanResultInlineCard extends StatelessWidget {
         : colorScheme.error;
 
     return Container(
-      margin: isEmbedded ? EdgeInsets.zero : EdgeInsets.only(bottom: AppSizes.p24, right: AppSizes.p16),
-      decoration: isEmbedded
-          ? null
-          : BoxDecoration(
-              color: colorScheme.cardBackground,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(4),
-                topRight: Radius.circular(AppSizes.r32),
-                bottomLeft: Radius.circular(AppSizes.r32),
-                bottomRight: Radius.circular(AppSizes.r32),
-              ),
-              border: Border.all(color: colorScheme.borderSubtle),
-              boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 20, offset: const Offset(0, 8))],
-            ),
+      margin: EdgeInsets.only(bottom: AppSizes.p24, right: AppSizes.p16),
+      decoration: BoxDecoration(
+        color: colorScheme.cardBackground,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(4),
+          topRight: Radius.circular(AppSizes.r32),
+          bottomLeft: Radius.circular(AppSizes.r32),
+          bottomRight: Radius.circular(AppSizes.r32),
+        ),
+        border: Border.all(color: colorScheme.borderSubtle),
+        boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 20, offset: const Offset(0, 8))],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -48,18 +50,115 @@ class ScanResultInlineCard extends StatelessWidget {
           // _buildAnalysisSection(context, ingredients),
           // _buildLikelyImpact(context),
           // if (cycleEnabled) _buildCycleInsight(context),
-          FooterActionButton(label: AppStrings.viewFullReport, onTap: onViewFullReport, isEmbedded: isEmbedded),
+          FooterActionButton(label: AppStrings.viewFullReport, onTap: onViewFullReport),
         ],
       ),
     );
   }
+
+  Widget _buildCompactChatCard(BuildContext context) {
+    final colorScheme = context.appColorScheme;
+    final imageUrl = scanData.displayImageUrl;
+    final scoreBand = GutScoreBand.fromScore(scanData.score);
+    final borderRadius = BorderRadius.circular(AppSizes.r20);
+
+    return Semantics(
+      button: true,
+      label: 'View full report for ${scanData.productName}',
+      enabled: onViewFullReport != null,
+      onTap: onViewFullReport,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.cardBackground,
+          borderRadius: borderRadius,
+          border: Border.all(color: colorScheme.border),
+          boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 8, offset: const Offset(0, 2))],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: borderRadius,
+          child: InkWell(
+            onTap: onViewFullReport,
+            borderRadius: borderRadius,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 64,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSizes.r14),
+                      child: imageUrl == null
+                          ? _buildImagePlaceholder(colorScheme)
+                          : CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              fit: BoxFit.cover,
+                              placeholder: (_, _) => _buildImagePlaceholder(colorScheme),
+                              errorWidget: (_, _, _) => _buildImagePlaceholder(colorScheme),
+                            ),
+                    ),
+                  ),
+                  Gap.w10,
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(scanData.productName.capitalizeFirst(), maxLines: 2, overflow: TextOverflow.ellipsis, style: context.bodyBold.copyWith(height: 1.2)),
+                        Gap.h4,
+                        Text.rich(
+                          TextSpan(
+                            style: context.caption.copyWith(color: scoreBand.color),
+                            children: [
+                              TextSpan(
+                                text: '${scanData.score} ',
+                                style: context.captionBold.copyWith(
+                                  color: scoreBand.color,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              TextSpan(
+                                text: scoreBand.label,
+                                style: context.caption.copyWith(
+                                  color: scoreBand.color,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Gap.w8,
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(color: colorScheme.textPrimary, borderRadius: BorderRadius.circular(AppSizes.r14)),
+                    alignment: Alignment.center,
+                    child: Icon(AppIcons.arrowRight, size: 18, color: colorScheme.cardBackground),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImagePlaceholder(AppColorScheme colorScheme) => ColoredBox(
+    color: colorScheme.elevatedSurface,
+    child: Center(child: Icon(AppIcons.image, color: colorScheme.textMuted, size: 20)),
+  );
 
   Widget _buildHeader(BuildContext context, Color impactColor) {
     final colorScheme = context.appColorScheme;
     final displayImgUrl = scanData.displayImageUrl;
 
     return Padding(
-      padding: isEmbedded ? const EdgeInsets.only(bottom: 4) : EdgeInsets.all(AppSizes.p20),
+      padding: EdgeInsets.all(AppSizes.p20),
       child: Row(
         children: [
           Container(
@@ -68,8 +167,7 @@ class ScanResultInlineCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: colorScheme.elevatedSurface,
               borderRadius: BorderRadius.circular(AppSizes.r12),
-              border: isEmbedded ? Border.all(color: colorScheme.border.withAlpha(77)) : null,
-              boxShadow: isEmbedded ? null : [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 10, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppSizes.r12),
@@ -91,8 +189,8 @@ class ScanResultInlineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(scanData.productName.capitalizeFirst(), softWrap: true, style: context.bodyBold.copyWith(color: colorScheme.textPrimary, height: 1.2)),
-                if (scanData.brand.trim().isNotEmpty) ...[Gap.h2, Text(scanData.brand.capitalizeFirst(), style: context.caption.copyWith(color: colorScheme.textMuted))],
+                Text(scanData.productName.capitalizeFirst(), softWrap: true, style: context.labelBold.copyWith(color: colorScheme.textPrimary, height: 1.2)),
+                if (scanData.brand.trim().isNotEmpty) ...[Gap.h2, Text(scanData.brand.capitalizeFirst(), style: context.captionTiny.copyWith(color: colorScheme.textMuted))],
                 Gap.h8,
                 Wrap(
                   spacing: AppSizes.p6,
@@ -100,8 +198,8 @@ class ScanResultInlineCard extends StatelessWidget {
                   children: [
                     RichText(
                       text: TextSpan(
-                        style: context.caption.copyWith(color: colorScheme.textMuted),
-                        children: [TextSpan(text: scanData.score.toString(), style: context.labelBold)],
+                        style: context.captionTiny.copyWith(color: colorScheme.textMuted),
+                        children: [TextSpan(text: scanData.score.toString(), style: context.captionBold)],
                       ),
                     ),
                     if (scanData.nutriscore != null)
@@ -110,12 +208,12 @@ class ScanResultInlineCard extends StatelessWidget {
                         decoration: BoxDecoration(color: colorScheme.elevatedSurface, borderRadius: BorderRadius.circular(AppSizes.r8)),
                         child: RichText(
                           text: TextSpan(
-                            style: context.caption.copyWith(color: colorScheme.textMuted),
+                            style: context.captionTiny.copyWith(color: colorScheme.textMuted),
                             children: [
                               const TextSpan(text: '${AppStrings.nutriScore}  '),
                               TextSpan(
                                 text: scanData.nutriscore,
-                                style: context.labelBold.copyWith(color: colorScheme.textPrimary),
+                                style: context.captionBold.copyWith(color: colorScheme.textPrimary),
                               ),
                             ],
                           ),

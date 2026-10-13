@@ -42,14 +42,39 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
     final product = matches.isEmpty ? null : matches.first;
     final details = swap.toAlternative();
     final unsupportedClaim = RegExp(
-      r'\b(higher|lower|fewer|high protein|high fiber|more nutrients|muscle recovery|heart health|sustained energy|low glycemic|easier (?:to digest|digestion)|reliev\w*|prevent\w*|treat\w*)\b',
+      r'\b(?:higher|lower|fewer|less|more|reduced?|increased?|decreased?|high|low)\s+'
+      r'(?:(?:in|of|added|total|saturated|dietary)\s+)*'
+      r'(?:calories?|kcal|protein|fib(?:er|re)|carbs?|carbohydrates?|fat|saturated fat|sugar|sodium|salt|glycemic index)\b'
+      r'|\b(?:calories?|kcal|protein|fib(?:er|re)|carbs?|carbohydrates?|fat|saturated fat|sugar|sodium|salt|glycemic index)\s+'
+      r'(?:(?:is|are)\s+)?(?:higher|lower|fewer|less|more|reduced?|increased?|decreased?|high|low)\b'
+      r'|\b(?:omega[- ]?3|vitamins?|minerals?|antioxidants?|probiotics?|muscle recovery|heart health|sustained energy|easier (?:to digest|digestion)|reliev\w*|prevent\w*|treat\w*)\b',
       caseSensitive: false,
     );
     if (product == null && unsupportedClaim.hasMatch('${swap.subtitle} ${details.whyBetterOption ?? ''}')) {
       continue;
     }
-    final supportedBenefits = details.benefits.where((benefit) => product != null || !unsupportedClaim.hasMatch('${benefit.title} ${benefit.description}')).toList();
-    final supportedTags = details.benefitTags.where((tag) => product != null || !unsupportedClaim.hasMatch(tag)).toList();
+    final supportedBenefits = details.benefits
+        .where(
+          (benefit) =>
+              benefit.title.trim().isNotEmpty &&
+              (product != null ||
+                  !unsupportedClaim.hasMatch(
+                    '${benefit.title} ${benefit.description}',
+                  )),
+        )
+        .toList();
+    final supportedTags = details.benefitTags
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty && (product != null || !unsupportedClaim.hasMatch(tag)))
+        .toList();
+    final canonicalTags = supportedBenefits.isEmpty
+        ? supportedTags
+        : supportedBenefits.map((benefit) => benefit.title.trim()).toList();
+    final tagsMatch =
+        details.benefitTags.length == canonicalTags.length &&
+        details.benefitTags.asMap().entries.every(
+          (entry) => entry.value.trim() == canonicalTags[entry.key],
+        );
     final needsSanitization =
         product != null ||
         details.nutrition.hasData ||
@@ -57,7 +82,7 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
         swap.barcode != null ||
         swap.nutriscore != null ||
         supportedBenefits.length != details.benefits.length ||
-        supportedTags.length != details.benefitTags.length ||
+        !tagsMatch ||
         unsupportedClaim.hasMatch(swap.tag);
     if (needsSanitization) {
       swap = ProductSwap.fromMap({
@@ -70,7 +95,7 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
         'imageUrl': product?.imageUrl,
         'nutrition': (product?.toAlternative().nutrition ?? const SwapNutrition()).toMap(),
         'structuredBenefits': supportedBenefits.map((benefit) => benefit.toMap()).toList(),
-        'benefitTags': supportedTags,
+        'benefitTags': canonicalTags,
         if (product == null && unsupportedClaim.hasMatch(swap.tag)) 'tag': 'Alternative',
       });
     }
@@ -106,10 +131,8 @@ class ProcessChatTagUseCase {
       if (AiResponseValidator.hasNarrativeNutritionMismatch(scan, result.text))
         'A numeric nutrition claim in the narrative does not match the structured nutrient value; correct both to the same estimate and basis.',
       if (scan.rawData?['insight'] is! Map || (scan.rawData!['insight'] as Map).isEmpty) 'Missing insight object with specific positives, meaningful concerns, and nutrition observations.',
-      if (result.swaps.isNotEmpty && result.swaps.length < kSwapCardCount)
-        'Only ${result.swaps.length} valid swap(s) were returned; provide exactly four distinct suitable swaps when supported, or [] if four are not supportable.',
       if ((result.metadata['discardedSwapCount'] as num? ?? 0) > 0)
-        'Invalid swaps: provide complete alternatives to the scanned dish, not additions or toppings. Use preparation comparisons when verified nutrient comparisons are unavailable.',
+        'Some swaps were discarded: provide complete alternatives to the scanned dish, not additions or toppings, and omit unsupported nutrient comparisons.',
     ];
   }
 
@@ -234,6 +257,9 @@ class ProcessChatTagUseCase {
             }
             meal['foodTags'] = <String>[];
             decoded['meal'] = meal;
+            // ScanResult reads the meal block while resolving a fallback dish
+            // name; the unified payload otherwise keeps it as a sibling of scan.
+            scanMap['meal'] = meal;
           }
           // Validate nutrition before persistence. Preserve only finite,
           // nonnegative values with an explicit pictured-portion or typical-
@@ -263,7 +289,14 @@ class ProcessChatTagUseCase {
             scanMap['nutritionBasis'] = null;
           }
           scanMap['nutritionEstimated'] = true;
-          scanMap['nutrientLevels'] = null;
+          const supportedLevels = {'low', 'moderate', 'high', 'unknown'};
+          final rawLevels = ModelUtils.parseMap(scanMap['nutrientLevels']);
+          final cleanLevels = <String, String>{};
+          for (final key in ['sugars', 'salt', 'fat', 'saturated-fat']) {
+            final level = rawLevels[key]?.toString().toLowerCase();
+            if (level != null && supportedLevels.contains(level)) cleanLevels[key] = level;
+          }
+          scanMap['nutrientLevels'] = cleanLevels.isEmpty ? null : cleanLevels;
           const confidenceFields = {'identification', 'components', 'portion', 'nutrition'};
           scanMap['confidenceByField'] = {
             for (final field in confidenceFields)

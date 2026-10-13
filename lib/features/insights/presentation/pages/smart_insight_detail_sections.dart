@@ -176,7 +176,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                         Text(
                           'Keep logging to see whether this repeats. A comparison is not available yet.',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 height: 1.3,
                               )
@@ -279,7 +279,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
               label,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -439,7 +439,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                         child: Text(
                           '${_smartInsightFactorGlyph(factor.icon)} ${factor.label}',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 weight: AppTextWeight.semibold,
                                 height: 1.1,
@@ -573,7 +573,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                     Text(
                       isEarlyObservation ? 'A simple way to learn more' : 'A practical action from this insight',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                           )
                           .copyWith(
@@ -592,7 +592,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                 child: Text(
                   'Start here',
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.bold,
                         letterSpacing: 0,
@@ -718,7 +718,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
               Icon(icon, size: 13.w, color: color),
               Gap.w5,
               Expanded(child: Text(title, softWrap: true, style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -739,7 +739,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
               )),
           Gap.h3,
           Text(subtitle, softWrap: true, style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
               )
               .copyWith(
@@ -793,7 +793,7 @@ extension SmartInsightDetailSections on SmartInsightDetailScreen {
                           ),
                     ),
                     Text('$totalSamples data points considered', style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                         )
                         .copyWith(

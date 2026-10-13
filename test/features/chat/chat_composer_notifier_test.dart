@@ -356,6 +356,30 @@ void main() {
       verifyNever(() => storageService.compressImage(any()));
     });
 
+    test('publishes captured image even when analytics fails', () async {
+      final bytes = Uint8List(10);
+      var notificationCount = 0;
+      void countNotifications() => notificationCount++;
+      notifier.addListener(countNotifications);
+      addTearDown(() => notifier.removeListener(countNotifications));
+
+      when(() => storageService.compressForAi(any())).thenAnswer((_) async => bytes);
+      when(
+        () => analyticsService.logEvent(
+          name: any(named: 'name'),
+          parameters: any(named: 'parameters'),
+        ),
+      ).thenAnswer((_) async => throw StateError('analytics unavailable'));
+
+      final added = await notifier.handleImageAttachment(bytes, type: 'food');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(added, isTrue);
+      expect(notifier.pendingAttachments.single.bytes, bytes);
+      expect(notifier.pendingHiddenContext, 'food');
+      expect(notificationCount, greaterThan(0));
+    });
+
     test('removeAttachment removes specific id', () async {
       final bytes = Uint8List(10);
       when(() => storageService.compressForAi(any())).thenAnswer((_) async => bytes);

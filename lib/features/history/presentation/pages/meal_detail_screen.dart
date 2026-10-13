@@ -134,7 +134,7 @@ class MealDetailScreen extends StatelessWidget {
                               padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
                               decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(20.w)),
                               child: Text(_titleCase(tag.replaceAll('_', ' ')), style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.semibold,
                                   )

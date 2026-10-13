@@ -56,7 +56,7 @@ class BentoCardHeader extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
-          child: Text(title, softWrap: true, style: context.labelBold.copyWith(color: color)),
+          child: Text(title, softWrap: true, style: context.captionBold.copyWith(color: color)),
         ),
         if (icon != null) Icon(icon, color: iconColor ?? scheme.textMuted, size: 14),
       ],

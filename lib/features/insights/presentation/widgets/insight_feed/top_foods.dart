@@ -89,7 +89,7 @@ class _TopFoodsSection extends StatelessWidget {
                     child: Text(
                       'Log Meal',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
                           )
@@ -218,7 +218,7 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                           description,
                           softWrap: true,
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                               )
                               .copyWith(
@@ -242,7 +242,7 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                                 Text(
                                   'Positive',
                                   style: AppTextStyles.resolve(
-                                        AppTextRole.caption,
+                                        AppTextRole.caption2,
                                         display: false,
                                         weight: AppTextWeight.semibold,
                                       )

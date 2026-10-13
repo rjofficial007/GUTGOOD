@@ -377,7 +377,7 @@ class CompactSeriesBars extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: i == activeIdx ? AppTextWeight.bold : AppTextWeight.semibold,
                         )
@@ -538,7 +538,7 @@ class _CompactGutScoreCard extends GutScoreCard {
                   child: Text(
                     band.label,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.bold,
                         )
@@ -630,7 +630,7 @@ class _GaugeGutScoreCard extends GutScoreCard {
                           Text(
                             'Score',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                   letterSpacing: 0,

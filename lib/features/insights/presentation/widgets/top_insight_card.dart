@@ -52,7 +52,7 @@ class TopInsightCard extends StatelessWidget {
                         statusText,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.bold,
                               letterSpacing: 0,

@@ -51,7 +51,7 @@ class FoodTile extends StatelessWidget {
                   stat,
                   softWrap: true,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.semibold,
                         height: 1.25,

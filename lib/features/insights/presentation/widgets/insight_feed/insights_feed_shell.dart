@@ -225,7 +225,7 @@ class _InsightsFeedState extends State<InsightsFeed> {
                           child: Text(
                             'Patterns reflect associations in your logs, not confirmed allergies or medical diagnoses. Missing symptom follow-ups are unknown, not symptom-free.',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   height: 1.35,
                                 )

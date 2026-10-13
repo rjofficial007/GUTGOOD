@@ -61,7 +61,7 @@ class InsightEvidenceMetricRow extends StatelessWidget {
             Text(
               subtitle,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     height: 1.1,
                   )

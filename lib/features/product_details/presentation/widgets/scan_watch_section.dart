@@ -148,7 +148,7 @@ class ScanWatchSection extends StatelessWidget {
                   Text(
                     scanData.nutritionBasisLabel.capitalizeFirst(),
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

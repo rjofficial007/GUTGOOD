@@ -1,6 +1,8 @@
 import 'package:gutgood/core/ai/prompts/mode_prompts.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/full_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/general_rules_prompt.dart';
+import 'package:gutgood/core/ai/prompts/mode_prompts/general_chat_prompt.dart';
+import 'package:gutgood/core/ai/prompts/mode_prompts/general_food_question_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/health_assessment_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/image_classification_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/ingredients_label_prompt.dart';
@@ -100,16 +102,19 @@ $pinnedEntities
         normalizedIntent.contains('LABEL') ||
         normalizedIntent.contains('MENU') ||
         normalizedIntent.contains('INGREDIENT');
+    final isGeneralChat = normalizedIntent == UserIntent.generalChat;
+    final isGeneralImage = normalizedIntent == UserIntent.generalImageAnalysis;
+    final suppressStructuredOutput = isLabelOrMenu || isGeneralChat || isGeneralImage;
 
     // The schema body is emitted ONCE (see the static block below). It used to
     // be interpolated a second time inside `formatInstruction`, which cost
     // ~790 tokens on every single turn and made the model see the same
     // contract twice.
-    final includeSchema = includeStructuredSchemas && !isLabelOrMenu;
+    final includeSchema = includeStructuredSchemas && !suppressStructuredOutput;
 
-    final formatInstruction = isLabelOrMenu
+    final formatInstruction = suppressStructuredOutput
         ? '''
-STRICT FORMAT (TOKEN OPTIMIZATION FOR LABELS & MENUS):
+STRICT FORMAT (NON-SCAN RESPONSE):
 Provide ONLY your clean conversational Markdown response.
 CRITICAL: Do NOT output a [GUTGOOD_DATA] block or any JSON tags at all.
 '''
@@ -141,7 +146,7 @@ $_safetyRules
 
 $_analysisDiscipline
 
-${includeSchema ? '${SchemaDefinitions.unifiedDataSchema}\n${SchemaDefinitions.typeRules}\n$_journalDataRules' : ''}${includePatternEngine && normalizedMode != ImageMode.food ? '\n$_patternEngineRules' : ''}
+${includeSchema ? '${SchemaDefinitions.unifiedDataSchema}\n${SchemaDefinitions.typeRules}\n$_journalDataRules' : ''}${includePatternEngine && normalizedMode != ImageMode.food && !isGeneralChat && !isGeneralImage ? '\n$_patternEngineRules' : ''}
 
 $formatInstruction
 
@@ -175,12 +180,21 @@ $summaryText$pinsText
   }
 
   static String _getPromptForIntent(String? intent) {
-    if (intent == null) return FullAnalysisPrompt.instruction;
+    if (intent == null) return GeneralFoodQuestionPrompt.instruction;
 
     final normalized = intent.toUpperCase().trim();
 
-    // Route strictly to the proper intent-aware prompt
-    if (normalized.contains('MEAL_RATING') || normalized.contains('RATE_MEAL')) {
+    // Route every intent explicitly so ordinary questions cannot fall through
+    // to the photo-scan prompt and inherit a rating/schema contract.
+    if (normalized.contains(UserIntent.generalChat)) {
+      return GeneralChatPrompt.instruction;
+    } else if (normalized.contains(UserIntent.generalFoodQuestion) ||
+        normalized.contains(UserIntent.nutritionAnalysis) ||
+        normalized.contains(UserIntent.productIdentification)) {
+      return GeneralFoodQuestionPrompt.instruction;
+    } else if (normalized.contains(UserIntent.generalImageAnalysis)) {
+      return UnknownVisionPrompt.instruction;
+    } else if (normalized.contains('MEAL_RATING') || normalized.contains('RATE_MEAL')) {
       return MealRatingPrompt.instruction;
     } else if (normalized.contains('HEALTH_ASSESSMENT') || normalized.contains('IS_HEALTHY')) {
       return HealthAssessmentPrompt.instruction;
@@ -202,7 +216,7 @@ $summaryText$pinsText
       return FullAnalysisPrompt.instruction;
     }
 
-    return FullAnalysisPrompt.instruction;
+    return GeneralFoodQuestionPrompt.instruction;
   }
 
   // ---------------------------------------------------------------------------

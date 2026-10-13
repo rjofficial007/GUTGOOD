@@ -377,6 +377,47 @@ void main() {
       expect(result.swaps.map((s) => s.title).toList(), ['A', 'B', 'C', 'D']);
     });
 
+    test('swap benefit tags match structured benefit titles after normalization', () {
+      const text = '''
+[GUTGOOD_DATA]{
+  "swaps": [{
+    "name": "Veggie sushi roll",
+    "replaces": "Sushi roll",
+    "reason": "A different filling and texture.",
+    "tag": "Alternative",
+    "benefitTags": ["Colorful option"],
+    "structuredBenefits": [
+      {"title": "Vegetable filling", "description": "Uses visible vegetables as the filling.", "icon": "leaf"},
+      {"title": "Soft texture", "description": "Offers a softer bite.", "icon": "leaf"}
+    ]
+  }]
+}[/GUTGOOD_DATA]
+''';
+
+      final result = useCase.call(text, isFinal: true);
+      final alternative = result.swaps.single.toAlternative();
+
+      expect(alternative.benefitTags, ['Vegetable filling', 'Soft texture']);
+      expect(alternative.benefits.map((benefit) => benefit.title).toList(), alternative.benefitTags);
+    });
+
+    test('generic swaps with unsupported nutrient comparisons are discarded', () {
+      const text = '''
+[GUTGOOD_DATA]{
+  "swaps": [{
+    "name": "Brown rice sushi roll",
+    "replaces": "Sushi roll",
+    "reason": "Has fewer carbohydrates.",
+    "tag": "Lower carbs"
+  }]
+}[/GUTGOOD_DATA]
+''';
+
+      final result = useCase.call(text, isFinal: true);
+
+      expect(result.swaps, isEmpty);
+    });
+
     test('catalog data enriches selected swaps without adding unselected products', () {
       const text =
           'Here you go [GUTGOOD_DATA]{"swaps": [{"title": "A", "subtitle": "s", "imageKeyword": "a", "tag": "T", "barcode": "111"}, {"title": "B", "subtitle": "s", "imageKeyword": "b", "tag": "T"}, {"title": "C", "subtitle": "s", "imageKeyword": "c", "tag": "T"}, {"title": "D", "subtitle": "s", "imageKeyword": "d", "tag": "T"}]}[/GUTGOOD_DATA]';

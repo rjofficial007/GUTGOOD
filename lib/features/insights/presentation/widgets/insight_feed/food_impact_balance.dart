@@ -95,7 +95,7 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
                                 'total\nobservations',
                                 textAlign: TextAlign.center,
                                 style: AppTextStyles.resolve(
-                                      AppTextRole.caption,
+                                      AppTextRole.caption2,
                                       display: false,
                                       height: 1.15,
                                     )
@@ -175,7 +175,7 @@ class _ImpactBalanceLegend extends StatelessWidget {
               label,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                   )
                   .copyWith(
@@ -205,7 +205,7 @@ class _ImpactBalanceLegend extends StatelessWidget {
           '$observations observation${observations == 1 ? '' : 's'}',
           softWrap: true,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
               )
               .copyWith(

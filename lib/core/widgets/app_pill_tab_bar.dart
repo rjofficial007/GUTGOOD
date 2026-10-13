@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/responsive.dart';
@@ -21,10 +22,15 @@ class AppPillTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selectedColor = isDark ? Colors.white : const Color(0xFF111111);
-    final selectedTextColor = isDark ? Colors.black : Colors.white;
-    final inactiveTextColor = isDark ? const Color(0xFFE0E0E5) : const Color(0xFF667085);
-    final inactiveBorderColor = isDark ? const Color(0xFF55555D) : const Color(0xFFD6D9E0);
+    final colors = context.appColorScheme;
+    final selectedColor = colors.textPrimary;
+    final selectedTextColor = colors.cardBackground;
+    final inactiveTextColor = isDark
+        ? const Color(0xFFD0D2DA)
+        : const Color(0xFF555866);
+    final inactiveBorderColor = isDark
+        ? const Color(0xFF3A3C44)
+        : const Color(0xFFD7D9E1);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -35,7 +41,7 @@ class AppPillTabBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var index = 0; index < tabs.length; index++) ...[
-            if (index > 0) SizedBox(width: 4.w),
+            if (index > 0) SizedBox(width: 6.w),
             _PillTab(
               label: tabs[index],
               selected: tabs[index] == selectedTab,

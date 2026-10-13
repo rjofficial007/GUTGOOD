@@ -24,11 +24,67 @@ void main() {
       expect(instruction, contains('servingsPerPack=null'));
       expect(instruction, contains('nutritionBasis="pictured_portion"'));
       expect(instruction, contains('Estimated typical serving:'));
-      expect(instruction, contains('Do not infer a full recipe'));
-      expect(instruction, contains('Do not make medical, antioxidant'));
+      expect(instruction, contains('Do not infer hidden fillings or flavors from color or shape'));
+      expect(instruction, contains('Never infer antioxidants, vitamins, digestion, energy'));
       expect(instruction, contains('confidenceByField'));
-      expect(instruction, contains('Use 50 for X and scan.score as a placeholder'));
+      expect(instruction, contains('never use a fixed default or placeholder'));
+      expect(instruction, contains('Cross-check every food component named in prose against scan.ingredients or meal.items'));
+      expect(instruction, contains('Do not claim a food supports gym, workout, sports, or athletic performance'));
     });
+
+    test(
+      'chat and scanner include portion and nutrition consistency rules in the existing contract',
+      () {
+        final instructions = [
+          Prompts.chatSystemInstruction(
+            userGoals: const [],
+            userSensitivities: const [],
+            intent: 'COMPLETE_ANALYSIS',
+            mode: 'FOOD',
+          ),
+          Prompts.visionAnalysisSystemInstruction(
+            mode: 'FOOD',
+            userGoals: const [],
+            userSensitivities: const [],
+          ),
+        ];
+
+        for (final instruction in instructions) {
+          expect(
+            instruction,
+            contains(
+              'Record supported piece counts in meal.items[].observation',
+            ),
+          );
+          expect(
+            instruction,
+            contains(
+              'without counting toppings or ingredients as additional pieces',
+            ),
+          );
+          expect(instruction, contains('When all three macros are available'));
+          expect(instruction, contains('proteins * 4 + carbs * 4 + fat * 9'));
+          expect(
+            instruction,
+            contains('do not overwrite supplied label values'),
+          );
+          expect(instruction, contains('salt_g = sodium_mg * 0.0025'));
+          expect(
+            instruction,
+            contains('Do not convert a value already reported as salt'),
+          );
+          expect(instruction, contains('exactly ONE [GUTGOOD_DATA] block'));
+          for (final field in [
+            '"chat":',
+            '"portionDetails":',
+            '"diaryPrefill":',
+            '"macroDistribution":',
+          ]) {
+            expect(instruction, isNot(contains(field)));
+          }
+        }
+      },
+    );
 
     test('injects the [GUTGOOD_DATA] JSON schema body exactly once for normal (non label/menu) turns', () {
       final instruction = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
@@ -124,7 +180,7 @@ void main() {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode, userGoals: [], userSensitivities: [], cyclePhase: 'Luteal');
       expect(prompt, contains('SCHEMA TYPE RULES'));
       expect(prompt, contains('"structuredBenefits"'));
-      expect(prompt, contains('swaps: for FOOD + COMPLETE_ANALYSIS, return exactly four distinct optional alternatives'));
+      expect(prompt, contains('swaps: for FOOD + COMPLETE_ANALYSIS, return up to four distinct optional alternatives'));
       expect(prompt, contains('same dish family (pizza→pizza; burger/fast food→complete main)'));
       expect(prompt, contains('"impacts": [{"title"'));
     }
@@ -141,10 +197,10 @@ void main() {
     final rating = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'MEAL_RATING', mode: 'FOOD');
     final fullAnalysis = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
-    expect(rating, contains('2. Rating: **GutGood Rating: X/100**'));
-    expect(fullAnalysis, contains('2. Rating: **GutGood Rating: X/100**'));
-    expect(rating, contains('This value MUST match scan.score'));
-    expect(rating, contains('scan.score: integer 0-100 fallback only'));
+    expect(rating, contains('2. Rating: **GutGood Rating: X/10**'));
+    expect(fullAnalysis, contains('2. Rating: **GutGood Rating: X/10**'));
+    expect(rating, contains('rating that matches the structured scan score'));
+    expect(fullAnalysis, contains('show the prose rating as scan.score divided by 10'));
   });
 
   test('food analysis requests complete structured data in one response', () {
@@ -157,7 +213,7 @@ void main() {
 
     expect(prompt, contains('ONE-PASS COMPLETENESS'));
     expect(prompt, contains('complete structured data block in this response'));
-    expect(prompt, contains('exactly four distinct, optional complete-dish swaps'));
+    expect(prompt, contains('up to four distinct optional complete-dish swaps'));
   });
 
   group('Classifier vocabulary consistency', () {

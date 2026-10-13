@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:gutgood/core/ai/protocol/ai_analysis_result.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/ai/validation/ai_response_validator.dart';
@@ -137,10 +139,15 @@ class DomainEventPersister {
       if (name.isNotEmpty && !items.contains(name)) items.add(name);
     }
     if (items.isEmpty) items.add('Scanned food');
+    final mealDetails = scan.rawData?['meal'];
 
     return MealLog(
       items: items,
       notes: scan.impact,
+      // Keep the structured item observations (including visible piece counts)
+      // on the confirmed journal entry. `items` remains the stable name list
+      // used by existing history and insight code.
+      analysisResult: mealDetails is Map ? jsonEncode(mealDetails) : null,
       mealType: 'scan',
       photoUrl: photoUrl ?? scan.imageUrl ?? scan.userImageUrl,
       source: _scanSource(scan, source) ?? 'scan',

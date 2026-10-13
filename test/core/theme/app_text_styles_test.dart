@@ -6,18 +6,18 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 
 void main() {
   test('semantic styles follow the iOS point-size hierarchy', () {
-    expect(AppTextStyles.largeTitle.fontSize, 34);
-    expect(AppTextStyles.title1.fontSize, 28);
-    expect(AppTextStyles.title2.fontSize, 22);
-    expect(AppTextStyles.title3.fontSize, 20);
-    expect(AppTextStyles.headline.fontSize, 17);
-    expect(AppTextStyles.bodyText.fontSize, 17);
-    expect(AppTextStyles.callout.fontSize, 16);
-    expect(AppTextStyles.subheadline.fontSize, 15);
-    expect(AppTextStyles.footnote.fontSize, 13);
-    expect(AppTextStyles.caption1.fontSize, 12);
-    expect(AppTextStyles.caption2.fontSize, 11);
-    expect(AppTextStyles.resolve(AppTextRole.captionComfortable).fontSize, 12);
+    expect(AppTextStyles.largeTitle.fontSize, 28);
+    expect(AppTextStyles.title1.fontSize, 24);
+    expect(AppTextStyles.title2.fontSize, 20);
+    expect(AppTextStyles.title3.fontSize, 18);
+    expect(AppTextStyles.headline.fontSize, 15);
+    expect(AppTextStyles.bodyText.fontSize, 15);
+    expect(AppTextStyles.callout.fontSize, 14);
+    expect(AppTextStyles.subheadline.fontSize, 13);
+    expect(AppTextStyles.footnote.fontSize, 12);
+    expect(AppTextStyles.caption1.fontSize, 11);
+    expect(AppTextStyles.caption2.fontSize, 10);
+    expect(AppTextStyles.resolve(AppTextRole.captionComfortable).fontSize, 11);
     expect(AppTextStyles.resolve(AppTextRole.captionComfortable).height, 1.35);
   });
 
@@ -41,15 +41,15 @@ void main() {
     final emphasizedBody = AppTextStyles.resolve(AppTextRole.bodyEmphasis);
     final regularBody = AppTextStyles.resolve(AppTextRole.body18);
 
-    expect(title.fontSize, 22);
+    expect(title.fontSize, 20);
     expect(title.fontFamily, AppTextStyles.systemDisplayFont);
     expect(title.fontWeight, FontWeight.w600);
     expect(title.height, 1.25);
     expect(AppTextStyles.resolve(AppTextRole.body).height, 1.45);
-    expect(score.fontSize, 72);
+    expect(score.fontSize, 60);
     expect(score.fontFamily, AppTextStyles.systemDisplayFont);
     expect(score.fontWeight, FontWeight.w700);
-    expect(emphasizedBody.fontSize, 18);
+    expect(emphasizedBody.fontSize, 16);
     expect(emphasizedBody.fontWeight, FontWeight.w600);
     expect(regularBody.fontWeight, FontWeight.w400);
     expect(
@@ -68,13 +68,13 @@ void main() {
       tertiary: tertiary,
     );
 
-    expect(theme.displayLarge?.fontSize, 34);
+    expect(theme.displayLarge?.fontSize, 28);
     expect(theme.displayLarge?.color, primary);
-    expect(theme.bodyLarge?.fontSize, 17);
+    expect(theme.bodyLarge?.fontSize, 15);
     expect(theme.bodyLarge?.color, primary);
-    expect(theme.bodySmall?.fontSize, 15);
+    expect(theme.bodySmall?.fontSize, 13);
     expect(theme.bodySmall?.color, secondary);
-    expect(theme.labelSmall?.fontSize, 12);
+    expect(theme.labelSmall?.fontSize, 11);
     expect(theme.labelSmall?.color, tertiary);
   });
 

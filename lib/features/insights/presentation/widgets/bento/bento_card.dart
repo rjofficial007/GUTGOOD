@@ -133,7 +133,7 @@ class BentoCard extends StatelessWidget {
             softWrap: true,
             textAlign: TextAlign.end,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   weight: AppTextWeight.semibold,
                   height: 1.2,
@@ -163,7 +163,7 @@ class BentoCard extends StatelessWidget {
   Widget _body(InsightBentoTheme t) => Text(
     body!,
     style: AppTextStyles.resolve(
-          AppTextRole.subheadline,
+          AppTextRole.caption,
           display: false,
           weight: AppTextWeight.regular,
           height: 1.4,
@@ -188,7 +188,7 @@ class BentoCard extends StatelessWidget {
               footLeft!,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
+                    AppTextRole.caption,
                     display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.2,
@@ -206,7 +206,7 @@ class BentoCard extends StatelessWidget {
               footRight!,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
+                    AppTextRole.caption,
                     display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.2,

@@ -294,12 +294,22 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
   Future<void> _capturePhoto() async {
     final notifier = context.read<ScannerNotifier>();
-    if (notifier.isProcessing || _isCapturingPhoto || !mounted) return;
+    final captureId = DateTime.now().microsecondsSinceEpoch;
+    AppLogger.scanner(
+      '[MealSnapTrace][$captureId] Capture tapped: mode=${_currentMode.name}, '
+      'processing=${notifier.isProcessing}, capturing=$_isCapturingPhoto, mounted=$mounted',
+    );
+    if (notifier.isProcessing || _isCapturingPhoto || !mounted) {
+      AppLogger.scanner('[MealSnapTrace][$captureId] Capture ignored by busy or lifecycle guard.');
+      return;
+    }
 
     setState(() => _isCapturingPhoto = true);
 
     try {
-      if (!await _waitForCameraReady()) {
+      final cameraReady = await _waitForCameraReady();
+      if (!cameraReady) {
+        AppLogger.scanner('[MealSnapTrace][$captureId] Camera did not become ready.');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.failedToAnalyzeProduct), behavior: SnackBarBehavior.floating));
         }
@@ -308,9 +318,11 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
       final bytes = await _captureFrameBytes();
       if (bytes == null) {
+        AppLogger.scanner('[MealSnapTrace][$captureId] Capture returned no image bytes.');
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.couldNotAnalyzeVision), behavior: SnackBarBehavior.floating));
         return;
       }
+      AppLogger.scanner('[MealSnapTrace][$captureId] Captured ${bytes.lengthInBytes} bytes.');
 
       await notifier.handlePhotoCapture(
         bytes: bytes,
@@ -322,14 +334,24 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
         },
         onBarcodeFound: (code, img) => _handleBarcode(code, capturedImage: img),
         onImageCaptured: (img, mode) {
-          if (!mounted) return;
+          AppLogger.scanner(
+            '[MealSnapTrace][$captureId] Image ready to return: mode=$mode, '
+            'bytes=${img.lengthInBytes}, mounted=$mounted',
+          );
+          if (!mounted) {
+            AppLogger.scanner('[MealSnapTrace][$captureId] Image not returned because scanner was disposed.');
+            return;
+          }
           if (context.canPop()) {
+            AppLogger.scanner('[MealSnapTrace][$captureId] Popping scanner with image result.');
             context.pop({'type': mode, 'bytes': img});
           } else {
+            AppLogger.scanner('[MealSnapTrace][$captureId] No route to pop; processing image in scanner.');
             unawaited(notifier.processImage(img, mode: mode));
           }
         },
         onError: (message) {
+          AppLogger.scanner('[MealSnapTrace][$captureId] Capture pipeline reported an error: $message');
           if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
         },
         onHaptic: () => unawaited(HapticFeedback.lightImpact()),

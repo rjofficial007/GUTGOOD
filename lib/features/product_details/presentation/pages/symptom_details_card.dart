@@ -41,7 +41,7 @@ class _SymptomDetailsCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.resolve(
-                  AppTextRole.footnote,
+                  AppTextRole.caption,
                   display: false,
                   weight: AppTextWeight.medium,
                 )
@@ -54,7 +54,7 @@ class _SymptomDetailsCard extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
+                    AppTextRole.caption,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )

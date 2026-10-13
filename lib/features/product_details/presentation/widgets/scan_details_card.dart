@@ -32,7 +32,7 @@ class ScanDetailsCard extends StatelessWidget {
                   ),
                   Text(
                     'Details about this scan.',
-                    style: AppTextStyles.resolve(AppTextRole.footnote, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
                   ),
                 ],
               ),
@@ -41,7 +41,8 @@ class ScanDetailsCard extends StatelessWidget {
         ),
         Gap.h16,
         _detailRow(context, AppStrings.analyzedOn, date, AppIcons.calendar),
-        _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
+        if (!_isEstimatedTypicalServing(scanData.servingSize))
+          _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
         _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
         _detailRow(context, AppStrings.nutritionFactsLabel, scanData.nutritionEstimated ? 'Estimated' : 'Reported', AppIcons.fileText),
       ],

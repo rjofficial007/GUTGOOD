@@ -12,6 +12,16 @@ class ScanScoreHeader extends StatelessWidget {
     final imageUrl = scanData.displayImageUrl;
     final band = GutScoreBand.fromScore(scanData.score);
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    final source = scanData.source?.toUpperCase();
+    final category = scanData.category?.toLowerCase();
+    final hasServingSize = scanData.servingSize?.trim().isNotEmpty == true;
+    final isFoodScan =
+        source == 'FOOD' || source == 'PHOTO' || category == 'meal';
+    final brandLabel = isFoodScan
+        ? AppStrings.appName.toUpperCase()
+        : scanData.brand.trim().isNotEmpty
+            ? scanData.brand.capitalizeFirst()
+            : null;
     final size = 104.w;
 
     return Row(
@@ -53,11 +63,11 @@ class ScanScoreHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (scanData.brand.isNotEmpty) ...[
+              if (brandLabel != null) ...[
                 Text(
-                  scanData.brand.capitalizeFirst(),
+                  brandLabel,
                   style: AppTextStyles.resolve(
-                        AppTextRole.footnote,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.semibold,
                         height: 1.3,
@@ -72,7 +82,7 @@ class ScanScoreHeader extends StatelessWidget {
                 scanData.productName.capitalizeFirst(),
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.title2Compact,
+                      AppTextRole.title3,
                       display: true,
                       weight: AppTextWeight.semibold,
                       height: 1.2,
@@ -87,10 +97,16 @@ class ScanScoreHeader extends StatelessWidget {
                 spacing: 6.w,
                 runSpacing: 6.h,
                 children: [
+                  if (isFoodScan && !hasServingSize)
+                    ProductDetailHeaderTag(
+                      label: AppStrings.foodScan,
+                      color: t.textSecondary,
+                      icon: AppIcons.scan,
+                    ),
                   if (scanData.nutriscore != null) ProductDetailHeaderTag(label: _nutriLabel(scanData.nutriscore!), color: _nutriColor(scanData.nutriscore!)),
                   if (scanData.novaGroup != null) ProductDetailHeaderTag(label: _novaLabel(scanData.novaGroup!), color: _novaColor(context, scanData.novaGroup!)),
                   if (scanData.isOrganic == true) ProductDetailHeaderTag(label: 'Organic', color: t.positive, icon: AppIcons.leaf),
-                  if (scanData.servingSize != null && scanData.servingSize!.isNotEmpty) ProductDetailHeaderTag(label: _formatServingSize(scanData.servingSize!), color: t.textSecondary),
+                  if (hasServingSize) ProductDetailHeaderTag(label: _formatServingSize(scanData.servingSize!), color: t.textSecondary),
                   if (scanData.category != null && scanData.category!.isNotEmpty && scanData.category != 'food' && scanData.category != 'meal')
                     ProductDetailHeaderTag(label: _formatCategory(scanData.category!), color: t.textSecondary),
                 ],
@@ -135,7 +151,13 @@ class ScanScoreHeader extends StatelessWidget {
   }
 
   String _formatServingSize(String serving) {
-    final s = serving.trim();
+    final s = serving
+        .trim()
+        .replaceFirst(
+          RegExp(r'^estimated typical serving:\s*', caseSensitive: false),
+          '',
+        )
+        .trim();
     if (s.toLowerCase().contains('serving') && s.contains('(') && s.contains(')')) {
       final match = RegExp(r'\(([^)]+)\)').firstMatch(s);
       if (match != null) {

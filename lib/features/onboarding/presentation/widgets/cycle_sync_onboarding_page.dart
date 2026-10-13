@@ -27,8 +27,7 @@ class CycleSyncOnboardingPage extends StatelessWidget {
   final ValueChanged<String> onPhaseSelected;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => SingleChildScrollView(
+  Widget build(BuildContext context) => SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSizes.p24,
         AppSizes.p16,
@@ -63,30 +62,24 @@ class CycleSyncOnboardingPage extends StatelessWidget {
             Gap.h24,
             Text(AppStrings.selectCyclePhase, style: context.bodyBold),
             Gap.h12,
-            GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: cyclePhases.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: constraints.maxWidth >= 560 ? 3 : 2,
-                    crossAxisSpacing: AppSizes.p10,
-                    mainAxisSpacing: AppSizes.p10,
-                    childAspectRatio: 1.38,
+            Column(
+              children: [
+                for (final phase in cyclePhases) ...[
+                  OnboardingOptionCard(
+                    option: SelectionOption(
+                      label: phase,
+                      icon: AppIcons.flower,
+                    ),
+                    selected: selectedCyclePhase == phase,
+                    onTap: () => onPhaseSelected(phase),
                   ),
-                  itemBuilder: (context, index) {
-                    final phase = cyclePhases[index];
-                    return OnboardingOptionCard(
-                      option: SelectionOption(
-                        label: phase,
-                        icon: AppIcons.flower,
-                      ),
-                      selected: selectedCyclePhase == phase,
-                      onTap: () => onPhaseSelected(phase),
-                    );
-                  },
-                )
-                .animateRespectingAccessibility(context)
-                .fadeIn(delay: 100.ms, duration: 350.ms),
+                  Gap.h10,
+                ],
+              ],
+            ).animateRespectingAccessibility(context).fadeIn(
+              delay: 100.ms,
+              duration: 350.ms,
+            ),
           ],
           Gap.h20,
           Container(
@@ -102,7 +95,7 @@ class CycleSyncOnboardingPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.info_outline_rounded,
+                      AppIcons.info,
                       size: AppSizes.icon16,
                       color: context.appColorScheme.textMuted,
                     ),
@@ -122,7 +115,6 @@ class CycleSyncOnboardingPage extends StatelessWidget {
               .fadeIn(delay: 250.ms, duration: 350.ms),
         ],
       ),
-    ),
   );
 }
 

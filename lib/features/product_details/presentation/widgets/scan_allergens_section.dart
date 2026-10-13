@@ -58,7 +58,7 @@ class ScanAllergensSection extends StatelessWidget {
                   Text(
                     hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

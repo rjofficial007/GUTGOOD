@@ -94,44 +94,31 @@ class _StreakCelebrationOverlayState extends State<StreakCelebrationOverlay> wit
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final glowColor = isDark ? AppPalette.orange : AppPalette.white;
-    final glowAlpha = isDark ? 0.14 : 0.8;
-    final backgroundColors = isDark
-        ? const [Color(0xFF0A0908), Color(0xFF15110D), Color(0xFF21170F)]
-        : const [Color(0xFFFFFCF9), Color(0xFFFFF6EB), Color(0xFFFFEAD0)];
+    final backgroundColor = isDark ? AppPalette.black : AppPalette.white;
+    final surfaceColor = isDark ? AppPalette.darkSecondary : AppPalette.gray50;
+    final foregroundColor = isDark ? AppPalette.white : AppPalette.black;
     final systemUiStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor: backgroundColors.last,
+      systemNavigationBarColor: backgroundColor,
       systemNavigationBarDividerColor: Colors.transparent,
       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     );
-    final bestStreak = widget.bestStreak > widget.streak
-        ? widget.bestStreak
-        : widget.streak;
+    final bestStreak = widget.bestStreak > widget.streak ? widget.bestStreak : widget.streak;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemUiStyle,
       child: Material(
         color: Colors.transparent,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: backgroundColors,
-              stops: const [0, 0.58, 1],
-            ),
-          ),
+        child: ColoredBox(
+          color: backgroundColor,
           child: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final contentHeight = (constraints.maxHeight - AppSizes.p24)
-                    .clamp(0.0, 660.0)
-                    .toDouble();
+                final contentHeight = (constraints.maxHeight - AppSizes.p24).clamp(0.0, 660.0).toDouble();
                 final compact = contentHeight < 480;
-                final flameSize = compact ? 82.0 : 106.0;
+                const flameSize = 106.0;
 
                 return Center(
                   child: ConstrainedBox(
@@ -140,131 +127,100 @@ class _StreakCelebrationOverlayState extends State<StreakCelebrationOverlay> wit
                       height: contentHeight,
                       width: double.infinity,
                       child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: compact ? AppSizes.p20 : AppSizes.p32,
-                          vertical: compact ? AppSizes.p12 : AppSizes.p24,
-                        ),
+                        padding: EdgeInsets.symmetric(horizontal: compact ? AppSizes.p20 : AppSizes.p32, vertical: compact ? AppSizes.p12 : AppSizes.p24),
                         child: Column(
                           children: [
                             Expanded(
                               child: SingleChildScrollView(
                                 child: Padding(
-                                  padding: EdgeInsets.only(
-                                    top: compact ? AppSizes.p8 : AppSizes.p24,
-                                  ),
+                                  padding: EdgeInsets.only(top: compact ? AppSizes.p8 : AppSizes.p16),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      // Keep the existing Lottie asset and playback behavior.
-                                      Container(
-                                        width: flameSize * 1.3,
-                                        height: flameSize * 1.3,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: RadialGradient(
-                                            colors: [
-                                              glowColor.withValues(alpha: glowAlpha),
-                                              glowColor.withValues(alpha: 0),
-                                            ],
-                                          ),
-                                        ),
+                                      SizedBox(
+                                        width: flameSize,
+                                        height: flameSize,
                                         child: Lottie.asset(
                                           AppAssets.streakAnimation,
-                                          height: flameSize,
-                                          width: flameSize,
                                           controller: _lottieController,
                                           onLoaded: (composition) {
                                             _lottieController.duration = composition.duration;
                                             if (_reduceMotion) {
                                               _lottieController.value = 0.58;
                                             } else {
-                                              _lottieController.forward(
-                                                from: 50 / composition.endFrame,
-                                              );
+                                              _lottieController.forward(from: 50 / composition.endFrame);
                                             }
                                           },
                                         ),
                                       ),
+                                      Gap.h20,
                                       Text(
-                                        '${widget.streak}',
-                                        style: AppTextStyles.displayLg.copyWith(
-                                          color: colorScheme.textPrimary,
-                                          fontSize: compact ? AppSizes.s40 * 1.25 : AppSizes.s40 * 1.5,
-                                          height: 1,
-                                        ),
-                                      )
-                                          .animateRespectingAccessibility(context)
-                                          .scale(
-                                            delay: 250.ms,
-                                            duration: 500.ms,
-                                            curve: Curves.elasticOut,
-                                          ),
-                                      Gap.h4,
-                                      Text(
-                                        widget.streak == 1 ? 'Day Streak' : 'Days Streak',
-                                        style: context.bodyBold.copyWith(
-                                          color: colorScheme.textPrimary,
-                                          fontSize: AppSizes.s16,
-                                        ),
+                                        'YOUR MOMENTUM',
+                                        style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 1.6),
                                       ),
                                       Gap.h8,
+                                      Text(
+                                        '${widget.streak}',
+                                        style: AppTextStyles.displayLg.copyWith(color: colorScheme.textPrimary, fontSize: compact ? 64 : 80, height: 1),
+                                      ).animateRespectingAccessibility(context).scale(delay: 250.ms, duration: 500.ms, curve: Curves.elasticOut),
+                                      Gap.h4,
+                                      Text(
+                                        widget.streak == 1 ? 'DAY IN A ROW' : 'DAYS IN A ROW',
+                                        style: context.bodyBold.copyWith(color: colorScheme.textPrimary, fontSize: AppSizes.s15, letterSpacing: 1.1),
+                                      ),
+                                      Gap.h12,
                                       Padding(
                                         padding: EdgeInsets.symmetric(horizontal: AppSizes.p8),
                                         child: Text(
                                           AppStrings.streakQuote,
                                           textAlign: TextAlign.center,
-                                          style: context.body.copyWith(
-                                            color: colorScheme.textSecondary,
-                                          ),
+                                          style: context.body.copyWith(color: colorScheme.textSecondary),
                                         ),
                                       ),
                                       Gap.h24,
                                       _StreakWeekProgress(streak: widget.streak),
                                       Gap.h12,
-                                      Text(
-                                        'Longest streak: $bestStreak ${bestStreak == 1 ? 'day' : 'days'}',
-                                        style: context.caption.copyWith(
-                                          color: colorScheme.textMuted,
-                                          fontSize: AppSizes.s12,
+                                      Container(
+                                        padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p14),
+                                        decoration: BoxDecoration(
+                                          color: surfaceColor,
+                                          borderRadius: BorderRadius.circular(AppSizes.r16),
+                                          border: Border.all(color: colorScheme.borderSubtle),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                'LONGEST STREAK',
+                                                style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                                              ),
+                                            ),
+                                            Text('$bestStreak ${bestStreak == 1 ? 'day' : 'days'}', style: context.bodyBold.copyWith(color: colorScheme.textPrimary)),
+                                          ],
                                         ),
                                       ),
                                     ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFF58216), Color(0xFFF4A000)],
-                              ),
-                              borderRadius: BorderRadius.circular(AppSizes.r10),
-                            ),
-                            child: GutButton(
+                            GutButton(
                               label: AppStrings.continueAction,
                               onTap: widget.onDismiss,
-                              color: Colors.transparent,
-                              textColor: AppPalette.white,
-                              borderRadius: AppSizes.r10,
-                              isSmall: true,
-                            ),
-                          )
-                              .animateRespectingAccessibility(context)
-                              .fadeIn(delay: 600.ms)
-                              .scale(
-                                begin: const Offset(0.96, 0.96),
-                                end: const Offset(1, 1),
-                              ),
-                        ],
+                              color: foregroundColor,
+                              textColor: backgroundColor,
+                              borderRadius: AppSizes.r16,
+                            ).animateRespectingAccessibility(context).fadeIn(delay: 600.ms).scale(begin: const Offset(0.96, 0.96), end: const Offset(1, 1)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -285,36 +241,51 @@ class _StreakWeekProgress extends StatelessWidget {
 
     return Semantics(
       label: 'This week’s streak progress',
+      value: '$activeDays-day current streak through today',
       child: Column(
         children: [
-          Row(
-            children: [
-              for (final day in weekdays)
-                Expanded(
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark ? AppPalette.darkSecondary : AppPalette.white,
+              borderRadius: BorderRadius.circular(AppSizes.r20),
+              border: Border.all(color: colorScheme.borderSubtle),
+            ),
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
                   child: Text(
-                    day,
-                    textAlign: TextAlign.center,
-                    style: context.caption.copyWith(
-                      color: colorScheme.textMuted,
-                      fontSize: AppSizes.s12,
-                    ),
+                    'THIS WEEK',
+                    style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 1.0),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (var dayIndex = 0; dayIndex < weekdays.length; dayIndex++)
-                Expanded(
-                  child: Center(
-                    child: _StreakDayDot(
-                      active: activeDays > 0 && dayIndex >= firstActiveDay && dayIndex <= todayIndex,
-                      isToday: dayIndex == todayIndex,
-                    ),
-                  ),
+                Gap.h16,
+                Row(
+                  children: [
+                    for (final day in weekdays)
+                      Expanded(
+                        child: Text(
+                          day,
+                          textAlign: TextAlign.center,
+                          style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var dayIndex = 0; dayIndex < weekdays.length; dayIndex++)
+                      Expanded(
+                        child: Center(
+                          child: _StreakDayDot(active: activeDays > 0 && dayIndex >= firstActiveDay && dayIndex <= todayIndex, isToday: dayIndex == todayIndex),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -331,22 +302,21 @@ class _StreakDayDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = context.appColorScheme;
     final fill = active
-        ? AppPalette.orange
+        ? colorScheme.textPrimary
         : isToday
-            ? context.appColorScheme.softWarning
-            : isDark
-                ? AppPalette.gray700
-                : AppPalette.gray200;
+        ? (isDark ? AppPalette.gray700 : AppPalette.gray200)
+        : isDark
+        ? AppPalette.gray700
+        : AppPalette.gray100;
 
     return Container(
       width: 28,
       height: 28,
       decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: active
-          ? const Icon(LucideIcons.check, color: AppPalette.white, size: 14)
-          : const SizedBox.shrink(),
+      child: active ? Icon(LucideIcons.check, color: isDark ? AppPalette.black : AppPalette.white, size: 14) : const SizedBox.shrink(),
     );
   }
 }

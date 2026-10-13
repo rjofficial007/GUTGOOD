@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -43,6 +45,34 @@ void main() {
   });
 
   group('DomainEventPersister', () {
+    test('scan meal projection keeps structured item observations', () {
+      final scan = _scan().copyWith(
+        rawData: {
+          'meal': {
+            'items': [
+              {
+                'name': 'Sushi roll',
+                'confidence': 0.8,
+                'observation': 'About six visible pieces',
+              },
+            ],
+            'summary': 'A sushi roll platter.',
+          },
+        },
+      );
+
+      final meal = persister.mealFromScan(
+        scan,
+        chatMessageId: 'scan-message',
+        source: 'food',
+        scanId: 'scan-id',
+      );
+      final savedAnalysis = jsonDecode(meal.analysisResult!) as Map<String, dynamic>;
+
+      expect((savedAnalysis['items'] as List).single['observation'], 'About six visible pieces');
+      expect(meal.items, contains('Persist Yogurt'));
+    });
+
     test('confirmed scan timing is user-provided and future times are rejected', () async {
       final occurredAt = DateTime.now().subtract(const Duration(hours: 2));
       final meal = await persister.persistConfirmedScanMeal(_scan().copyWith(consumed: true), chatMessageId: 'confirmed', occurredAt: occurredAt);

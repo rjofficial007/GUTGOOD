@@ -57,7 +57,7 @@ class ScanIngredientsSection extends StatelessWidget {
                   Text(
                     'Tap an ingredient to see details.',
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

@@ -29,7 +29,10 @@ class _ScannerBottomDock extends StatelessWidget {
         height: math
             .max(
               44.0,
-              MediaQuery.textScalerOf(context).scale(12) * 1.4 + 12,
+              MediaQuery.textScalerOf(context).scale(AppTextRole.body.fontSize) *
+                      AppTextRole.body.lineHeight *
+                      2 +
+                  8,
             )
             .toDouble(),
         child: PageView.builder(
@@ -48,10 +51,11 @@ class _ScannerBottomDock extends StatelessWidget {
                   modeItem.label,
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppPalette.white,
-                    fontWeight: AppTextWeight.semibold.fontWeight,
-                  ),
+                  style: AppTextStyles.resolve(
+                    AppTextRole.body,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                  ).copyWith(color: AppPalette.white),
                 ),
               ),
             );

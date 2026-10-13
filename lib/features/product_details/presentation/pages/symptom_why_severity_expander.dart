@@ -76,7 +76,7 @@ class _WhySeverityExpanderState extends State<_WhySeverityExpander> {
                 Text(
                   'Severity is logged on a 1-10 scale based on physical discomfort and associated body signals.',
                   style: AppTextStyles.resolve(
-                        AppTextRole.footnote,
+                        AppTextRole.caption,
                         display: false,
                         weight: AppTextWeight.regular,
                         height: 1.3,

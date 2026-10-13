@@ -39,7 +39,7 @@ class OfflineBanner extends StatelessWidget {
                   AppStrings.noInternetConnection,
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: AppTextStyles.labelBold.copyWith(
+                  style: AppTextStyles.captionBold.copyWith(
                     color: AppPalette.white,
                     decoration: TextDecoration.none,
                   ),

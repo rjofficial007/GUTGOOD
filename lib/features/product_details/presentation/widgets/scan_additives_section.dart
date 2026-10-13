@@ -56,7 +56,7 @@ class ScanAdditivesSection extends StatelessWidget {
                   Text(
                     'Tap an additive to learn more about what it is and how it may impact you.',
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

@@ -781,7 +781,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
             child: Text(
               'Try one swap at a time to accurately observe how your digestion responds.',
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     height: 1.3,
                   )
@@ -796,7 +796,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   }
 
   static const _swapRecommendationInstruction =
-      '''You suggest practical food alternatives for the exact source food or meal in the request. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match the source type and meal format: a full meal gets full-meal alternatives, a drink gets drinks, and a packaged product keeps the same product type. Use the user's logged goals and sensitivities when provided. Suggest up to four distinct, realistic alternatives; return fewer or an empty array if you cannot make suitable suggestions. Give a concise, specific comparison without unsupported nutrition facts or health claims. Never estimate calories, nutrients, brands, barcodes, or product ratings. Set imageUrl, barcode, nutriscore, and nutrition facts to null when unknown; use imageKeyword for a plain food description. Return valid JSON only as an array of objects with fields: name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, nutrition. nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Calories are a numeric kcal value, gram values include g, sodium includes mg, and servingSize/basis describe what the values apply to. Use null for every unknown value; never estimate. Return 1-3 distinct structuredBenefits when supported, each with title, description, and icon (leaf, dumbbell, arrow_down, or flame). These cards describe useful features of this specific alternative: preparation, texture, flavor, or an ingredient characteristic. They do not require a nutrient comparison. Use a short title and a specific one-sentence description; do not repeat numeric macros, serving sizes, or the whyBetterOption sentence. Populate benefitTags with the same titles. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If no features are supported, use [] for both arrays.''';
+      '''You suggest practical food alternatives for the exact source food or meal in the request. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match both the source dish family and meal format: pancakes→pancakes, pizza→pizza, dessert→dessert, a drink→a drink, and a packaged product→the same product type. Never replace a dish with a side, topping, ingredient, or unrelated meal. Use the user's logged goals and sensitivities when provided. Suggest up to four distinct, realistic alternatives; return fewer or an empty array if you cannot make suitable suggestions. Give a concise, specific comparison without unsupported nutrition facts or health claims. Never estimate calories, nutrients, brands, barcodes, or product ratings. Set imageUrl, barcode, nutriscore, and nutrition facts to null when unknown; use imageKeyword for a plain food description. Return valid JSON only as an array of objects with fields: name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, nutrition. nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Calories are a numeric kcal value, gram values include g, sodium includes mg, and servingSize/basis describe what the values apply to. Use null for every unknown value; never estimate. Return 1-3 distinct structuredBenefits when supported, each with title, description, and icon (leaf, dumbbell, arrow_down, or flame). These cards describe useful features of this specific alternative: preparation, texture, flavor, or an ingredient characteristic. They do not require a nutrient comparison. Use a short title and a specific one-sentence description; do not repeat numeric macros, serving sizes, or the whyBetterOption sentence. Populate benefitTags with the same titles. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If no features are supported, use [] for both arrays.''';
 }
 
 class _HeroTagPill extends StatelessWidget {
@@ -813,7 +813,7 @@ class _HeroTagPill extends StatelessWidget {
     child: Text(
       label,
       style: AppTextStyles.resolve(
-            AppTextRole.caption,
+            AppTextRole.caption2,
             display: false,
             weight: AppTextWeight.semibold,
           )
@@ -1012,7 +1012,7 @@ class _SwapCardItem extends StatelessWidget {
                                 : 'No comparison details are available for this alternative yet.',
                             softWrap: true,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   height: 1.2,
                                 )
@@ -1048,7 +1048,7 @@ class _SwapCardItem extends StatelessWidget {
                             child: Text(
                               '+ Try This Swap',
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.bold,
                                     letterSpacing: 0,
@@ -1102,7 +1102,7 @@ class _BenefitPill extends StatelessWidget {
               label,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.2,

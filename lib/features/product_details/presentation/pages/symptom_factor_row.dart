@@ -25,7 +25,7 @@ class _SymptomFactorRow extends StatelessWidget {
             child: Text(
               factor.label,
               style: AppTextStyles.resolve(
-                    AppTextRole.subheadline,
+                    AppTextRole.footnote,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -37,7 +37,7 @@ class _SymptomFactorRow extends StatelessWidget {
           Text(
             factor.phrase,
             style: AppTextStyles.resolve(
-                  AppTextRole.footnote,
+                  AppTextRole.caption,
                   display: false,
                   weight: AppTextWeight.medium,
                 )

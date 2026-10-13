@@ -67,7 +67,7 @@ class JournalTimelineEntry extends StatelessWidget {
           width: 60,
           child: Column(
             children: [
-              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary, fontSize: 8)),
+              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionTiny.copyWith(color: context.appColorScheme.textSecondary)),
               Gap.h14,
               Expanded(
                 child: Stack(
@@ -139,9 +139,7 @@ class JournalTimelineEntry extends StatelessWidget {
 
   Widget _buildCard(BuildContext context) {
     var title = '';
-    var subtitle = '';
     String? type;
-    String? source;
     String? imageUrl;
     Widget? trailing;
     Color? typeColor;
@@ -155,7 +153,6 @@ class JournalTimelineEntry extends StatelessWidget {
         final scanSource = scan.source?.toLowerCase() ?? '';
 
         title = scan.productName;
-        subtitle = scan.brand;
         imageUrl = scan.userImageUrl ?? scan.imageUrl;
 
         if (category == 'label' || scanSource == 'label') {
@@ -174,15 +171,12 @@ class JournalTimelineEntry extends StatelessWidget {
           trailing = _ScoreBadge(score: scan.score);
           fallbackIcon = scan.source == 'barcode' ? AppIcons.barcode : AppIcons.scan;
         }
-        source = null;
         break;
       case JournalEntryType.meal:
         final meal = entry.meal!;
         title = meal.items.isNotEmpty ? meal.items.first : (meal.mealType ?? AppStrings.meal);
         final isSwapMeal = meal.source?.toLowerCase() == 'swap';
-        subtitle = [if (meal.items.length > 1) meal.items.skip(1).join(', '), if (!isSwapMeal && meal.notes != null && meal.notes!.isNotEmpty) meal.notes!].join(' • ');
         type = isSwapMeal ? 'Meal logged' : AppStrings.meal;
-        source = isSwapMeal ? null : meal.source ?? AppStrings.labelLog;
         imageUrl = meal.photoUrl;
         typeColor = isSwapMeal ? AppPalette.green500 : AppPalette.orange;
         fallbackIcon = AppIcons.utensils;
@@ -191,14 +185,12 @@ class JournalTimelineEntry extends StatelessWidget {
         final symptom = entry.symptom!;
         title = 'Felt ${symptom.symptom.toLowerCase()}';
         type = AppStrings.bodySignal;
-        subtitle = [
-          if (symptom.notes != null && symptom.notes!.isNotEmpty) symptom.notes!,
-          if (symptom.notes == null || symptom.notes!.isEmpty) '${AppStrings.severity}: ${symptom.severity}/10',
-        ].join(' • ');
         typeColor = AppPalette.pink;
         trailing = null; // Removed chevron until detail screen is implemented
         break;
     }
+
+    final imageSize = AppSizes.p64;
 
     return Semantics(
       button: onTap != null,
@@ -206,10 +198,10 @@ class JournalTimelineEntry extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.all(AppSizes.p14),
+          padding: EdgeInsets.all(AppSizes.p4),
           decoration: BoxDecoration(
             color: context.appColorScheme.cardBackground,
-            borderRadius: BorderRadius.circular(AppSizes.r16),
+            borderRadius: BorderRadius.circular(AppSizes.r20),
             border: Border.all(color: context.appColorScheme.borderSubtle),
             boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(3), blurRadius: 10, offset: const Offset(0, 4))],
           ),
@@ -218,8 +210,8 @@ class JournalTimelineEntry extends StatelessWidget {
               // Image/Emoji placeholder
               if (entry.type == JournalEntryType.symptom)
                 Container(
-                  width: AppSizes.w52,
-                  height: AppSizes.w52,
+                  width: imageSize,
+                  height: imageSize,
                   decoration: BoxDecoration(color: context.appColorScheme.errorSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
                   child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: AppTextStyles.resolve(AppTextRole.metric24))),
                 )
@@ -228,8 +220,8 @@ class JournalTimelineEntry extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppSizes.r12),
                   child: CachedNetworkImage(
                     imageUrl: imageUrl,
-                    width: AppSizes.w52,
-                    height: AppSizes.w52,
+                    width: imageSize,
+                    height: imageSize,
                     fit: BoxFit.cover,
                     placeholder: (context, url) => Container(color: context.appColorScheme.borderSubtle),
                     errorWidget: (context, url, error) => Container(
@@ -240,32 +232,26 @@ class JournalTimelineEntry extends StatelessWidget {
                 )
               else
                 Container(
-                  width: AppSizes.w52,
-                  height: AppSizes.w52,
+                  width: imageSize,
+                  height: imageSize,
                   decoration: BoxDecoration(color: context.appColorScheme.borderSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
                   child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
                 ),
-              Gap.w12,
+              Gap.w8,
 
               // Text Content
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title.capitalizeFirst(), style: context.bodyBold.copyWith(fontSize: AppTextRole.subheadline.fontSize), softWrap: true),
-                    Wrap(
-                      spacing: AppSizes.p4,
-                      runSpacing: AppSizes.p2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          type,
-                          style: context.caption.copyWith(color: typeColor, fontWeight: AppTextWeight.bold.fontWeight),
-                        ),
-                        if (source != null) Text('• $source', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
-                      ],
+                    Text(title.capitalizeFirst(), style: context.bodyBold.copyWith(fontWeight: AppTextWeight.bold.fontWeight), softWrap: true),
+                    Text(
+                      type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.captionTiny.copyWith(color: typeColor, fontWeight: AppTextWeight.bold.fontWeight),
                     ),
-                    if (subtitle.isNotEmpty) Text(subtitle, style: context.caption.copyWith(color: context.appColorScheme.textMuted), softWrap: true),
                   ],
                 ),
               ),
@@ -311,13 +297,23 @@ class _ScoreBadge extends StatelessWidget {
     final band = GutScoreBand.fromScore(score);
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: AppSizes.p8, vertical: AppSizes.p4),
-      decoration: BoxDecoration(color: band.color.withAlpha(26), borderRadius: BorderRadius.circular(AppSizes.r8)),
+      width: AppSizes.p64,
+      height: AppSizes.p64,
+      padding: EdgeInsets.symmetric(horizontal: AppSizes.p4, vertical: AppSizes.p6),
+      decoration: BoxDecoration(
+        color: band.color.withAlpha(26),
+        borderRadius: BorderRadius.circular(AppSizes.r12),
+        border: Border.all(color: band.color.withAlpha(64)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(score.toString(), style: context.bodyBold.copyWith(color: band.color)),
-          Text(band.label, style: context.captionBold.copyWith(color: band.color)),
+          Text(
+            band.label,
+            style: context.captionTiny.copyWith(color: band.color, fontWeight: AppTextWeight.semibold.fontWeight),
+          ),
         ],
       ),
     );

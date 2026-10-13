@@ -114,7 +114,7 @@ class _SymptomHeader extends StatelessWidget {
                 AppStrings.symptomAnalysis,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.footnote,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.semibold,
                       height: 1.3,
@@ -128,7 +128,7 @@ class _SymptomHeader extends StatelessWidget {
                 symptom.symptom,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.title2Compact,
+                      AppTextRole.title3,
                       display: true,
                       weight: AppTextWeight.semibold,
                       height: 1.2,
@@ -221,7 +221,7 @@ class _SymptomSeveritySection extends StatelessWidget {
                             bandLabel,
                             softWrap: true,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                   height: 1.2,
@@ -248,7 +248,7 @@ class _SymptomSeveritySection extends StatelessWidget {
                     Text(
                       explanation,
                       style: AppTextStyles.resolve(
-                            AppTextRole.subheadline,
+                            AppTextRole.footnote,
                             display: false,
                             weight: AppTextWeight.medium,
                             height: 1.4,

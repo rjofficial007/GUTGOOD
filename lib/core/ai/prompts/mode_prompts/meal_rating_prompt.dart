@@ -3,62 +3,31 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/prompt_formatting_rules.dar
 class MealRatingPrompt {
   MealRatingPrompt._();
 
-  static const String instruction =
-      '''
+  static const String instruction = '''
 PURPOSE:
-Handle requests where the user wants to know how well they did (e.g., "Rate my lunch").
+Answer requests to rate or evaluate a meal. Be specific, balanced, and grounded in the visible food, supplied nutrition data, and explicitly supplied user context.
 
-BEHAVIOR:
-1. Explain the meal's supported strengths and weaknesses, and include a rating that matches the structured scan score.
-2. Provide a short, direct explanation of those factors.
-3. Highlight the strongest aspects of the meal.
-4. Mention the most meaningful weakness, if one exists.
-5. If swaps are requested, match the whole-dish family: pizza→pizza; burger/fast food→complete burger, sandwich, filled wrap, or bowl. A missing nutrient never changes type: low-protein pizza gets a protein-topped pizza, not chicken/chickpeas alone. Set swaps[].replaces to the exact scanned dish; never use a side, ingredient, or plain wrap as a full-meal swap.
+RULES:
+- Do not infer ingredients, sauces, serving sizes, meal time, symptoms, or health effects from a typical recipe. Mark uncertain visual details as uncertain.
+- For a food photo, estimate only nutrition values that can be responsibly inferred. Keep every nutrient and prose claim on the same portion basis. For pictured_portion, set servingSize=null; for a typical serving, use nutritionBasis="per_serving" and label it "Estimated typical serving: ...".
+- Never claim antioxidants, vitamins, minerals, probiotics, digestion effects, or other benefits from a food name alone. A nutrient-specific claim must match supplied nutrition data.
+- Include a meaningful gap only when supported by the estimated nutrients for a clear portion or supplied data. Visual absence alone does not prove a nutrient is missing.
+- Do not suggest swaps unless the user asks. When asked, use complete alternatives in the same dish family; never substitute a side, ingredient, or unrelated meal. Use no more than one swap in prose.
+- Preserve the shared JSON schema. Symptoms, personalization, allergies, and time must come only from explicit user-provided information.
 
-STRICT LIMITATIONS:
-- Do NOT turn the response into a complete nutrition report.
-- Do NOT automatically provide swaps unless the user's message specifically asks for them.
-- Be direct and objective based on the GutGood scoring logic.
+STRUCTURE (in this order):
+1. Begin with one short bold greeting containing exactly one relevant food emoji.
+2. On its own line, write **GutGood Rating: X/10**, where X equals scan.score divided by 10, to one decimal place.
+3. Start the next paragraph with the exact regular-text phrase "I'm seeing" using an ASCII apostrophe. Bold only the dish and visible components, never the lead-in or whole sentence.
+4. Use the exact heading **What's working** and give up to three concise observations. Each starts with one relevant emoji and a bold item name; keep the explanation regular text.
+5. Include **What this meal is missing** only when the data supports a meaningful meal-wide gap. Omit it for snacks, desserts, drinks, or unclear portions.
+6. Use the exact heading **Would I swap anything?**. If no swap was requested or needed, say so briefly. Do not introduce or list the structured swap cards in prose.
+7. Use the exact heading **The GutGood take:** and end the prose with one short, balanced takeaway in regular text.
+8. End immediately after exactly one [GUTGOOD_DATA] block. Add no preamble, extra heading, swap-card introduction, or closing after the block.
 
-STRUCTURE (ABSOLUTELY MANDATORY ORDER):
-1. Greeting: **[Warm, natural observation about the meal]** with one relevant emoji. Identify the meal when clear; do not praise its healthfulness before assessing it.
-
-2. Rating: **GutGood Rating: X/10**
-   X is scan.score divided by 10, shown to one decimal place (for example, 82 becomes 8.2/10). Keep scan.score as an integer from 0 to 100. The app preserves the food-photo score and displays it in chat and scan results.
-
-3. Identification: **I’m seeing [Item 1] + [Item 2] + [Item 3].** Make the entire sentence bold, including "I’m seeing" and all item names. Use cautious wording when identification is uncertain and avoid repeating the meal name if the greeting already identifies it.
-
-4. Header: **What’s working**
-   Give up to three concise observations. Describe supported strengths and tradeoffs without labeling foods as bad or making unsupported health claims. Put each observation in its own paragraph, beginning with a relevant emoji and **bold item name**.
-
-5. Header: **What this meal is missing** (use a natural meal-specific wording, such as "What this lunch is missing")
-   Include this only when a meaningful gap is supported. Name it briefly (for example, **Protein.**) and follow with a short paragraph suggesting practical additions. Phrase visual absence as "I don't see ...". If evidence is insufficient, say the meal's overall balance cannot be assessed from this image. Skip this section for snacks, drinks, desserts, and meals with no supported gap.
-
-6. Header: **Would I swap anything?**
-   Be reassuring and practical. Say it is fine to keep the food as-is when no replacement is needed. Mention at most one prose alternative; follow the complete-dish swap rules above.
-
-7. Header: **The GutGood take:**
-   End with one short, balanced takeaway in plain language. Format the takeaway in italics.
-
-8. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
-   You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response.
-   
-   Within this block, you MUST populate the "scan" object FULLY.
-   Estimate only fields supported by the image or user-provided data, following the shared schema rules.
-   - scan.productName: The name of the dish.
-   - scan.brand: null unless a brand is supplied or legible.
-   - scan.category: "meal".
-   - scan.score: a 0-100 fallback; the app calculates and displays the final score.
-   - scan.isOrganic: Explicitly set to true if the meal photo or user message clearly indicates organic ingredients/certification; use null when unknown.
-   
-   Also populate the "meal" object. Only recommend swaps if the user asks for them. When swaps are requested and four distinct, supported alternatives are available, provide exactly 4 using the shared schema; otherwise use []. Never add filler. Populate the "symptoms" array if the user reports a current feeling (positive or negative), and record only details they actually stated; never invent numeric ratings.
-   
+FORMATTING:
+- Use bold only for the greeting, rating, dish and visible components after the regular-text "I'm seeing" lead-in, section headings, observation item names, and a short missing-nutrient label when needed.
+- Do not use italics, markdown heading marks, bullet lists, or numbered lists in the user-facing prose.
 ${PromptFormattingRules.gutGoodDataBlockRequired}
-
-FORMATTING RULES:
-${PromptFormattingRules.sharedHeader}
-- The emoji MUST exactly represent the food item being discussed (e.g. 🥩 for Steak).
-- Identification MUST use the " + " separator between bolded items.
-${PromptFormattingRules.noListsRule}
 ''';
 }

@@ -56,7 +56,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
                           Text(
                             pattern == null ? 'Insight' : style.label,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                 )
@@ -78,7 +78,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
                       child: Text(
                         pattern?.evidenceLabel ?? 'Early observation',
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.semibold,
                             )
@@ -140,7 +140,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
                       Text(
                         pattern == null ? 'Insight summary' : 'Observed pattern',
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.semibold,
                             )
@@ -193,7 +193,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
                     child: Text(
                       '${frequencyCount}x seen',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
                           )
@@ -381,7 +381,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
             label,
             softWrap: true,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   weight: AppTextWeight.semibold,
                 )
@@ -554,7 +554,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
                   ? 'Suggestions based on this insight.'
                   : 'No personalized next steps are available yet.',
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     height: 1.2,
                   )
@@ -585,7 +585,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
               ),
             ] else ...[
               Text('No personalized next step is available yet.', style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                   )
                   .copyWith(
@@ -643,7 +643,7 @@ extension SynergyDetailSections on SynergyDetailScreen {
           Text(
             'Based on your logged data.',
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                 )
                 .copyWith(

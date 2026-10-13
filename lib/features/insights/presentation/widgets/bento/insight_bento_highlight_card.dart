@@ -185,7 +185,7 @@ class InsightHighlightCard extends StatelessWidget {
                 title,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      bigTitle ? AppTextRole.subheadline : AppTextRole.footnoteComfortable,
+                      bigTitle ? AppTextRole.subheadline : AppTextRole.compactFootnote,
                       display: false,
                       weight: bigTitle ? AppTextWeight.semibold : AppTextWeight.bold,
                       height: bigTitle ? 1.2 : 1.3,

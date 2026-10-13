@@ -62,8 +62,9 @@ class AppTheme {
       surfaceTintColor: AppPalette.white,
       elevation: 0,
       scrolledUnderElevation: 0,
+      shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.headingSm.copyWith(
+      titleTextStyle: AppTextStyles.title.copyWith(
         fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.black,
         fontWeight: FontWeight.w700,
@@ -168,8 +169,9 @@ class AppTheme {
       surfaceTintColor: AppPalette.darkPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
+      shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.headingSm.copyWith(
+      titleTextStyle: AppTextStyles.title.copyWith(
         fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.darkTextPrimary,
         fontWeight: FontWeight.w700,

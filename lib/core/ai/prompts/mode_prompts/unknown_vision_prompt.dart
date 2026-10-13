@@ -13,19 +13,17 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 
 2. Header: **Visual Context**
 
-3. Content: [Describe the core subject of the image and its gut health relevance].
+3. Content: [Describe only what is visible. If the image is non-food or the subject is uncertain, say that its food or gut-health relevance cannot be assessed; never force a connection].
 
 4. Header: **The GutGood take:**
 
 5. Content: [Short summary of how this image relates to the user's goals or sensitivities].
 
 6. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
-   If a specific food product or meal is identified, you MUST include exactly ONE [GUTGOOD_DATA] block at the very end of your response.
-   - Populate the "scan" object and set "category" to "food", "menu", "label", "packaging", or "non-food" based on the content.
-   - If the user reports a symptom or physical feeling (e.g., feeling energetic), populate the "symptoms" array. Record only details they actually stated; never invent numeric ratings.
+   Include exactly ONE [GUTGOOD_DATA] block only when the image contains identifiable food, a food product, or a meal. For a non-food image, do not create a scan or food-related data.
+   - Set verdict and category to match the visible content. For food, estimate only supported scan data. For non-food, use verdict="non_food" and requiresPersistence=false if the shared schema is required by the caller.
+   - Populate symptoms only when the user explicitly reports a symptom. Do not record positive mood or energy as a symptom; never invent numeric ratings.
    
-${PromptFormattingRules.gutGoodDataBlockRequired}
-
 FORMATTING RULES:
 ${PromptFormattingRules.sharedHeader}
 ${PromptFormattingRules.noListsRule}

@@ -727,6 +727,7 @@ class AppStrings {
   static const String onboardingSensitivitiesSubtitle = OnboardingStrings.onboardingSensitivitiesSubtitle;
   static const String onboardingLifestyleTitle = OnboardingStrings.onboardingLifestyleTitle;
   static const String onboardingLifestyleSubtitle = OnboardingStrings.onboardingLifestyleSubtitle;
+  static const String selectAnyThatApply = OnboardingStrings.selectAnyThatApply;
   static const String bodyRhythm = OnboardingStrings.bodyRhythm;
   static const String bodyRhythmSubtitle = OnboardingStrings.bodyRhythmSubtitle;
   static const String cycleSync = OnboardingStrings.cycleSync;

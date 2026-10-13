@@ -149,7 +149,7 @@ class CommonStrings {
   static const String understandBodyNeeds = "Let's understand what your body actually needs.";
   static const String understandBodyNeeds2 = 'Understand what you eat.\nUnderstand your body.';
 
-  static const String healthDisclaimer = 'GutGood provides health patterns, not medical diagnoses.';
+  static const String healthDisclaimer = 'GutGood provides health patterns,\nnot medical diagnoses.';
   static const String moodHappy = 'Happy';
   static const String moodCalm = 'Calm';
   static const String moodNeutral = 'Neutral';

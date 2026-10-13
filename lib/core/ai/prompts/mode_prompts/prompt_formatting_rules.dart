@@ -27,7 +27,7 @@ class PromptFormattingRules {
   /// Trailing instruction requiring the [GUTGOOD_DATA] tag pair with no
   /// leading header text, used by every mode that DOES emit structured data.
   static const String gutGoodDataBlockRequired =
-      'The block MUST start with the opening tag [GUTGOOD_DATA] and end with the closing tag [/GUTGOOD_DATA]. (STRICT REQUIREMENT: Do not include any header text like "JSON:" or "Tags:" before the block).';
+      'Output exactly one block starting with [GUTGOOD_DATA] and ending with [/GUTGOOD_DATA]. Do not add a header such as "JSON:" before it. The closing tag MUST be the final content of the response; add no text after it.';
 
   /// The three formatting rules present, byte-for-byte, at the bottom of
   /// every mode prompt: spacing, one-emoji-per-line, and no lists.

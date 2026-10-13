@@ -93,10 +93,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [const _WelcomeLogo(), Gap.h48, const _WelcomeContent()],
-                      ),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const _WelcomeLogo(), Gap.h48, const _WelcomeContent()]),
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: AppSizes.p24, vertical: AppSizes.p24),
@@ -130,13 +127,13 @@ class _WelcomeLogo extends StatelessWidget {
     return Column(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppSizes.r20),
-          child: Image.asset(AppAssets.appIcon, height: AppSizes.w100, width: AppSizes.w100, fit: BoxFit.cover),
+          borderRadius: BorderRadius.circular(AppSizes.r24),
+          child: Image.asset(AppAssets.appIcon, height: AppSizes.w100 + AppSizes.p8, width: AppSizes.w100 + AppSizes.p8, fit: BoxFit.cover),
         ).animateRespectingAccessibility(context).fadeIn(duration: 400.ms, curve: Curves.easeOutCubic).scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutCubic, duration: 500.ms),
         Gap.h16,
         Text(
           AppStrings.appName,
-          style: AppTextStyles.labelBold.copyWith(color: colorScheme.textPrimary),
+          style: AppTextStyles.headingSm.copyWith(color: colorScheme.textPrimary),
         ).animateRespectingAccessibility(context).fadeIn(delay: 150.ms, duration: 400.ms).slideY(begin: 0.2, end: 0, curve: Curves.easeOutCubic),
       ],
     );
@@ -158,13 +155,13 @@ class _WelcomeContent extends StatelessWidget {
             AppStrings.foodIsInformation,
             textAlign: TextAlign.center,
             softWrap: true,
-            style: AppTextStyles.displayMd.copyWith(color: colorScheme.textPrimary),
+            style: AppTextStyles.displayLg.copyWith(color: colorScheme.textPrimary),
           ).animateRespectingAccessibility(context).fadeIn(delay: 250.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
           Gap.h20,
           Text(
             AppStrings.understandBodyNeeds2,
             textAlign: TextAlign.center,
-            style: AppTextStyles.bodyLg.copyWith(color: colorScheme.textSecondary),
+            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary, fontSize: 18, height: 1.55),
           ).animateRespectingAccessibility(context).fadeIn(delay: 350.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
         ],
       ),
@@ -182,7 +179,7 @@ class _WelcomeDisclaimer extends StatelessWidget {
     return Text(
       AppStrings.healthDisclaimer,
       textAlign: TextAlign.center,
-      style: AppTextStyles.caption.copyWith(color: colorScheme.textMuted),
+      style: AppTextStyles.bodySm.copyWith(color: colorScheme.textMuted),
     ).animateRespectingAccessibility(context).fadeIn(delay: 450.ms, duration: 400.ms);
   }
 }
@@ -202,13 +199,13 @@ class _WelcomeActions extends StatelessWidget {
         final isCupertino = AppVisualStyle.useCupertinoLook;
         final signInContent = RichText(
           text: TextSpan(
-            style: AppTextStyles.body.copyWith(color: colorScheme.textSecondary),
+            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary, fontSize: 16),
             children: [
               const TextSpan(text: AppStrings.alreadyHaveAccount),
               const TextSpan(text: ' '),
               TextSpan(
                 text: AppStrings.signIn,
-                style: AppTextStyles.bodyBold.copyWith(color: colorScheme.textPrimary, decoration: TextDecoration.underline),
+                style: AppTextStyles.bodyText.copyWith(color: colorScheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
               ),
             ],
           ),
@@ -218,7 +215,13 @@ class _WelcomeActions extends StatelessWidget {
           children: [
             SizedBox(
               width: double.infinity,
-              child: GutButton(label: AppStrings.getStarted, suffixIcon: AppIcons.arrowRight, isLoading: isLoading, onTap: isLoading ? null : () => onGetStarted(context.read<GutAuthNotifier>())),
+              child: GutButton(
+                label: AppStrings.getStarted,
+                suffixIcon: AppIcons.arrowRight,
+                borderRadius: AppSizes.r16,
+                isLoading: isLoading,
+                onTap: isLoading ? null : () => onGetStarted(context.read<GutAuthNotifier>()),
+              ),
             ),
             Gap.h24,
             Semantics(

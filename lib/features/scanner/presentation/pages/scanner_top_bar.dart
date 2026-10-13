@@ -21,10 +21,11 @@ class _ScannerTopBar extends StatelessWidget {
             modeLabel,
             textAlign: TextAlign.center,
             softWrap: true,
-            style: AppTextStyles.bodySm.copyWith(
-              color: AppPalette.white,
-              fontWeight: AppTextWeight.semibold.fontWeight,
-            ),
+            style: AppTextStyles.resolve(
+              AppTextRole.body18,
+              display: false,
+              weight: AppTextWeight.semibold,
+            ).copyWith(color: AppPalette.white),
           ),
         ),
         ValueListenableBuilder(

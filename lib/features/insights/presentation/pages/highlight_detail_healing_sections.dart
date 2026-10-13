@@ -197,7 +197,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 child: Text(
                   statusLabel,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.bold,
                         letterSpacing: 0,
@@ -213,7 +213,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 child: Text(
                   hasScore ? 'No trend yet' : 'Ready to log',
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.bold,
                         letterSpacing: 0,
@@ -271,7 +271,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                       Text(
                         'Baseline status',
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.bold,
                               letterSpacing: 0,
@@ -296,7 +296,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                       Text(
                         statusNote,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               height: 1.3,
                             )
@@ -376,7 +376,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       statusLabel,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,
@@ -392,7 +392,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
               Text(
                 deltaText,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.bold,
                     )
@@ -454,7 +454,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       scoreDetail,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
                           )
@@ -475,7 +475,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                         Text(
                           '7-day score',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 weight: AppTextWeight.bold,
                                 letterSpacing: 0,
@@ -488,7 +488,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                         Text(
                           hasHistory ? 'Trend' : 'Starting point',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 weight: AppTextWeight.semibold,
                               )
@@ -601,7 +601,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       isBaseline ? 'What we\'re learning' : 'Evidence snapshot',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,
@@ -735,7 +735,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'Progress highlights',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,
@@ -825,7 +825,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'Your next best step',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,
@@ -866,7 +866,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   child: Text(
                     '${index + 1}',
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.bold,
                         )
@@ -976,7 +976,7 @@ class _BaselineMetric extends StatelessWidget {
               softWrap: true,
               textAlign: TextAlign.center,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.bold,
                     letterSpacing: 0,
@@ -1004,7 +1004,7 @@ class _BaselineMetric extends StatelessWidget {
               softWrap: true,
               textAlign: TextAlign.center,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                   )
                   .copyWith(
@@ -1038,7 +1038,7 @@ class _EvidencePill extends StatelessWidget {
         Text(
           label,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.semibold,
               )

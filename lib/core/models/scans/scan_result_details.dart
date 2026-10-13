@@ -120,6 +120,13 @@ class CycleInsight extends Equatable {
   final String description;
   final List<CycleTag>? tags;
 
+  bool get hasUsableContent {
+    final normalizedPhase = phase.trim().toLowerCase();
+    return (normalizedPhase.isNotEmpty && normalizedPhase != 'unknown') ||
+        description.trim().isNotEmpty ||
+        (tags?.any((tag) => tag.text.trim().isNotEmpty) ?? false);
+  }
+
   Map<String, dynamic> toMap() => {'phase': phase, 'description': description, 'tags': tags?.map((e) => e.toMap()).toList()};
 
   @override

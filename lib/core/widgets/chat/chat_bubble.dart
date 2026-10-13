@@ -178,7 +178,7 @@ class ChatBubble extends StatelessWidget {
                     if (text.isNotEmpty)
                       Text(
                         text,
-                        style: context.body.copyWith(fontSize: (context.body.fontSize ?? 17) - 1, color: context.appColorScheme.cardBackground, fontWeight: AppTextWeight.medium.fontWeight),
+                        style: context.body.copyWith(color: context.appColorScheme.cardBackground, fontWeight: AppTextWeight.medium.fontWeight),
                       ),
                     Gap.h4,
                     _buildUserStatusRow(context, formattedTime),
@@ -213,7 +213,7 @@ class ChatBubble extends StatelessWidget {
         ),
       Text(
         isSending ? AppStrings.labelSending : (sendFailed ? AppStrings.labelFailed : (isQueued ? AppStrings.labelQueued : '$formattedTime ✓✓')),
-        style: context.caption.copyWith(color: context.appColorScheme.cardBackground.withAlpha(138), fontWeight: AppTextWeight.medium.fontWeight),
+        style: context.captionTiny.copyWith(color: context.appColorScheme.cardBackground.withAlpha(138), fontWeight: AppTextWeight.medium.fontWeight),
       ),
     ],
   );
@@ -309,7 +309,7 @@ class ChatBubble extends StatelessWidget {
                                 children: [
                                   Icon(AppIcons.clock, size: 10, color: colorScheme.textMuted),
                                   Gap.w4,
-                                  Text(formattedTime, style: context.caption.copyWith(color: colorScheme.textMuted)),
+                                  Text(formattedTime, style: context.captionTiny.copyWith(color: colorScheme.textMuted)),
                                   const Spacer(),
                                   _IntelligenceStamp(),
                                 ],
@@ -373,17 +373,18 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildMarkdownContent(BuildContext context, String displayText) {
     final colorScheme = context.appColorScheme;
-    final chatBodyStyle = context.body.copyWith(fontSize: (context.body.fontSize ?? 17) - 1);
+    final chatBodyStyle = context.body;
     return MarkdownBody(
       data: NarrativeText.emphasizeScanLead(displayText),
       selectable: true,
       styleSheet: MarkdownStyleSheet(
         p: chatBodyStyle.copyWith(height: 1.6),
         strong: context.bodyBold.copyWith(fontSize: chatBodyStyle.fontSize, color: colorScheme.textPrimary),
+        em: chatBodyStyle.copyWith(fontStyle: FontStyle.italic, color: colorScheme.textPrimary),
         h1: context.headingSm,
         h2: context.title,
         listBullet: chatBodyStyle,
-        code: context.bodySm.copyWith(fontFamily: 'monospace', backgroundColor: colorScheme.elevatedSurface, color: colorScheme.textPrimary),
+        code: context.label.copyWith(fontFamily: 'monospace', backgroundColor: colorScheme.elevatedSurface, color: colorScheme.textPrimary),
         codeblockPadding: const EdgeInsets.all(12),
         codeblockDecoration: BoxDecoration(
           color: colorScheme.elevatedSurface,
@@ -514,12 +515,12 @@ class ChatBubble extends StatelessWidget {
             if (isQuota && onQuotaPressed != null)
               TextButton(
                 onPressed: onQuotaPressed,
-                child: Text(AppStrings.upgrade, style: AppTextStyles.buttonSmall.copyWith(color: colorScheme.textPrimary)),
+                child: Text(AppStrings.upgrade, style: AppTextStyles.captionBold.copyWith(color: colorScheme.textPrimary)),
               )
             else if (onRetry != null)
               TextButton(
                 onPressed: onRetry,
-                child: Text(AppStrings.retry, style: AppTextStyles.buttonSmall.copyWith(color: colorScheme.textPrimary)),
+                child: Text(AppStrings.retry, style: AppTextStyles.captionBold.copyWith(color: colorScheme.textPrimary)),
               ),
           ],
         ),
@@ -581,7 +582,7 @@ class ChatBubble extends StatelessWidget {
                     Gap.h6,
                     Text(
                       card.title.replaceFirst(' ', '\n'),
-                      style: context.labelBold.copyWith(color: titleColor),
+                      style: context.captionBold.copyWith(color: titleColor),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.visible,

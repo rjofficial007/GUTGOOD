@@ -38,7 +38,7 @@ class AlignedDayLabelsRow extends StatelessWidget {
                   labels[i],
                   textAlign: TextAlign.center,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: i == todayIndex ? AppTextWeight.bold : AppTextWeight.semibold,
                       )

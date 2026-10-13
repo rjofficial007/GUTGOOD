@@ -51,7 +51,7 @@ class _InsightsLearningBannerCard extends StatelessWidget {
                   Text(
                     description,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           height: 1.25,
                         )

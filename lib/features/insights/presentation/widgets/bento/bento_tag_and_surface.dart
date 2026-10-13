@@ -22,7 +22,7 @@ class BentoTag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Text(icon!, style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 height: 1,
               )), Gap.w4],
           // Flexible text wraps at larger Dynamic Type sizes instead of
@@ -32,7 +32,7 @@ class BentoTag extends StatelessWidget {
               label,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.2,

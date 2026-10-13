@@ -40,7 +40,7 @@ class ScanSwapsSection extends StatelessWidget {
                   Text(
                     'Options based on the available food data.',
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

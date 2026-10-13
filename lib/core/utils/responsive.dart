@@ -32,9 +32,8 @@ class Responsive {
   /// must not shrink a text style before the user's accessibility setting.
   static double readableSp(double size) => ensureReadableFontSize(size);
 
-  /// Keeps ad-hoc compact metadata at 12pt minimum without capping Dynamic Type.
-  /// Native semantic caption2 styles may still use Apple's 11pt role.
-  static double ensureReadableFontSize(double size) => size < 12 ? 12 : size;
+  /// Keeps ad-hoc compact metadata at 10pt minimum without capping Dynamic Type.
+  static double ensureReadableFontSize(double size) => size < 10 ? 10 : size;
 
   // Relative width
   static double w(double width) => width * scaleWidth;

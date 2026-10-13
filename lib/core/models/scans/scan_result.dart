@@ -417,7 +417,7 @@ class ScanResult extends Equatable {
     final direct = map['productName']?.toString() ?? map['name']?.toString() ?? map['title']?.toString();
     if (direct != null && direct.trim().isNotEmpty) {
       final lower = direct.trim().toLowerCase();
-      if (lower != 'unknown' && lower != 'food' && lower != 'meal' && lower != 'product' && lower != 'item' && lower != 'food item') {
+      if (lower != 'unknown' && lower != 'food' && lower != 'meal' && lower != 'meal scan' && lower != 'product' && lower != 'item' && lower != 'food item') {
         return direct.trim();
       }
     }

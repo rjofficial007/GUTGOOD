@@ -109,7 +109,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                             Text(
                               rawTypeLabel,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.semibold,
                                     height: 1.2,
@@ -160,7 +160,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                         metaText,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.regular,
                               height: 1.35,
@@ -193,7 +193,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                           Text(
                             '${severityLabel[0].toUpperCase()}${severityLabel.substring(1).toLowerCase()} severity',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                 )

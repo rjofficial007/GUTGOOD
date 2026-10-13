@@ -7,6 +7,7 @@ class OnboardingStrings {
   static const String onboardingSensitivitiesSubtitle = 'We’ll keep these in mind as you scan food and discover your patterns.';
   static const String onboardingLifestyleTitle = 'What describes you?';
   static const String onboardingLifestyleSubtitle = 'Choose anything that fits. You can always change it later.';
+  static const String selectAnyThatApply = 'Select any that apply';
   static const String bodyRhythm = 'Body Rhythm';
   static const String bodyRhythmSubtitle = "Sync your gut health with your body's rhythm.";
   static const String cycleSync = 'Cycle Sync (for women)';

@@ -17,6 +17,7 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/barcode_validator.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
+import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
 import 'package:gutgood/features/auth/presentation/utils/quota_guard.dart';
 import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier.dart';

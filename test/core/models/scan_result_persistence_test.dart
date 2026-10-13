@@ -56,6 +56,20 @@ void main() {
     expect(scan.cycleInsight!.phase, 'Unknown');
     expect(scan.cycleInsight!.description, isEmpty);
     expect(scan.cycleInsight!.tags, isEmpty);
+    expect(scan.cycleInsight!.hasUsableContent, isFalse);
+  });
+
+  test('cycle insight is renderable only when it has a known phase or real content', () {
+    expect(const CycleInsight(phase: 'Luteal', description: '', tags: []).hasUsableContent, isTrue);
+    expect(const CycleInsight(phase: 'Unknown', description: 'A useful note', tags: []).hasUsableContent, isTrue);
+    expect(
+      const CycleInsight(
+        phase: 'Unknown',
+        description: '',
+        tags: [CycleTag(text: 'Hydration', icon: 'leaf', color: 'green')],
+      ).hasUsableContent,
+      isTrue,
+    );
   });
   test('non-finite scan scores are rejected without throwing', () {
     for (final value in const [double.nan, double.infinity, double.negativeInfinity, 'NaN', 'Infinity', null]) {

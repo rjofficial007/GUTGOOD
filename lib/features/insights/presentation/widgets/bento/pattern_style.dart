@@ -264,7 +264,7 @@ class PatternHeroCard extends StatelessWidget {
             pill!,
             softWrap: true,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   weight: AppTextWeight.semibold,
                   height: 1.2,
@@ -459,7 +459,7 @@ class SeriesBars extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.semibold,
                           letterSpacing: 0,

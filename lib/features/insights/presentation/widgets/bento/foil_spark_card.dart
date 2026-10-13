@@ -40,7 +40,7 @@ class FoilSparkCard extends StatelessWidget {
                     Text(
                       l,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
                             letterSpacing: 0,

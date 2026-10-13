@@ -90,7 +90,7 @@ class SwapCard extends StatelessWidget {
                       ),
                       child: Text(
                         badge!.toUpperCase(),
-                        style: context.caption.copyWith(color: colorScheme.cardBackground),
+                        style: context.captionTiny.copyWith(color: colorScheme.cardBackground),
                       ),
                     ),
                   ),

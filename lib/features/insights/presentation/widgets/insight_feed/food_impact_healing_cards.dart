@@ -157,7 +157,7 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
                                     triggerList.first.effect!,
                                     softWrap: true,
                                     style: AppTextStyles.resolve(
-                                          AppTextRole.caption,
+                                          AppTextRole.caption2,
                                           display: false,
                                           height: 1.2,
                                         )
@@ -181,7 +181,7 @@ class _SideBySideHealingAndTriggerCards extends StatelessWidget {
                                           'Symptom observation',
                                           softWrap: true,
                                           style: AppTextStyles.resolve(
-                                                AppTextRole.caption,
+                                                AppTextRole.caption2,
                                                 display: false,
                                                 weight: AppTextWeight.semibold,
                                               )
@@ -357,7 +357,7 @@ class _HealingFoodItemTile extends StatelessWidget {
                   sub,
                   softWrap: true,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                       )
                       .copyWith(
@@ -377,7 +377,7 @@ class _HealingFoodItemTile extends StatelessWidget {
                         badge,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption,
+                              AppTextRole.caption2,
                               display: false,
                               weight: AppTextWeight.semibold,
                             )

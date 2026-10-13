@@ -224,7 +224,7 @@ class _AllergenRow extends StatelessWidget {
             child: Text(
               'Allergen',
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -316,7 +316,7 @@ class _ConcernRow extends StatelessWidget {
                   child: Text(
                     concern.level.label,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.semibold,
                         )

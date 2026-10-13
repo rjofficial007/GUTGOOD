@@ -39,7 +39,7 @@ class _TriggerStatCol extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, softWrap: true, style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.semibold,
                       height: 1.2,
@@ -59,7 +59,7 @@ class _TriggerStatCol extends StatelessWidget {
                     )),
                 Gap.h2,
                 Text(subtext, softWrap: true, style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       height: 1.3,
                     )

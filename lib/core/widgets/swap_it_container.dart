@@ -120,7 +120,7 @@ class _SwapItContainerState extends State<SwapItContainer> {
                             badge: swap.badge,
                             width: featureSingleSwap ? constraints.maxWidth : (isEmbedded ? 200 : 140),
                             imageHeight: featureSingleSwap ? 148 : (isEmbedded ? 120 : null),
-                            cardHeight: 230,
+                            cardHeight: featureSingleSwap ? 250 : 230,
                           ),
                         ),
                       );

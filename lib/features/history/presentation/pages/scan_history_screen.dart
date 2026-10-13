@@ -68,7 +68,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         parent: BouncingScrollPhysics(),
       ),
       slivers: [
-        const GutSliverAppBar(title: AppStrings.history),
+        const GutSliverAppBar(
+          title: AppStrings.history,
+        ),
         // Pinned Filter Bar (Stacked/Sticky at the top matching InsightsScreen)
         SliverPersistentHeader(
           pinned: true,

@@ -50,7 +50,7 @@ class InsightAiContextCard extends StatelessWidget {
                     Text(
                       'GutGood intelligence',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,
@@ -112,7 +112,7 @@ class InsightAiContextCard extends StatelessWidget {
               Text(
                 errorMessage!,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.semibold,
                       height: 1.35,
@@ -154,7 +154,7 @@ class InsightAiContextCard extends StatelessWidget {
               child: Text(
                 'Optional · nothing is generated until you tap',
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.medium,
                     )
@@ -178,7 +178,7 @@ class InsightAiContextCard extends StatelessWidget {
         child: Text(
           text,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.medium,
                 height: 1.35,

@@ -20,13 +20,13 @@ void main() {
       expect(appBar.pinned, isTrue);
       expect(appBar.snap, isTrue);
       expect(appBar.forceElevated, isTrue);
-      expect(appBar.centerTitle, isTrue);
-      expect(find.text('DETAIL'), findsWidgets);
+      expect(appBar.centerTitle, isFalse);
+      expect(find.text('Detail'), findsWidgets);
     });
   }
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
-    testWidgets('GutAppBar uses the shared centered-title alignment on $platform', (tester) async {
+    testWidgets('GutAppBar uses the shared leading-title alignment on $platform', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: platform),
@@ -43,7 +43,7 @@ void main() {
       );
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.centerTitle, isTrue);
+      expect(appBar.centerTitle, isFalse);
     });
   }
 }

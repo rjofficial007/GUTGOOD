@@ -25,7 +25,7 @@ class _SymptomNotesSection extends StatelessWidget {
             child: Text(
               notes,
               style: AppTextStyles.resolve(
-                    AppTextRole.subheadline,
+                    AppTextRole.footnote,
                     display: false,
                     weight: AppTextWeight.medium,
                     height: 1.5,

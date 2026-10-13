@@ -393,7 +393,7 @@ class _TopFoodInsightCard extends StatelessWidget {
                             Text(
                               detail,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     height: 1.25,
                                   )
@@ -439,7 +439,7 @@ class _TopFoodDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffold,
-      appBar: AppBar(title: Text(item.name), backgroundColor: theme.scaffold),
+      appBar: AppBar(title: Text(item.name.toUpperCase()), backgroundColor: theme.scaffold),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 32.h),
         children: [
@@ -602,7 +602,7 @@ class _TopFoodStatusBadge extends StatelessWidget {
               label ?? (positive ? 'Positive' : 'Still learning'),
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -649,7 +649,7 @@ class _TopFoodEffectLine extends StatelessWidget {
             effect,
             softWrap: true,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                 )
                 .copyWith(

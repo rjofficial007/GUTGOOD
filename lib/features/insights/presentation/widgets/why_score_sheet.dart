@@ -192,7 +192,7 @@ class WhyScoreSheet extends StatelessWidget {
                   Text(
                     'How it\'s calculated',
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.bold,
                           letterSpacing: 0,
@@ -233,7 +233,7 @@ class WhyScoreSheet extends StatelessWidget {
                     Text(
                       'What we know',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.bold,
                             letterSpacing: 0,

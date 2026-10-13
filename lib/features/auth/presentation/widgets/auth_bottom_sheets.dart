@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
@@ -13,7 +12,6 @@ import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -78,22 +76,16 @@ class _LoginSheet extends StatefulWidget {
 
 class _LoginSheetState extends State<_LoginSheet> {
   late final GutAuthNotifier _authNotifier;
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
 
   @override
   void initState() {
     super.initState();
     _authNotifier = context.read<GutAuthNotifier>()..addListener(_onAuthChanged);
-    _termsRecognizer = TapGestureRecognizer()..onTap = _onTermsTap;
-    _privacyRecognizer = TapGestureRecognizer()..onTap = _onPrivacyTap;
   }
 
   @override
   void dispose() {
     _authNotifier.removeListener(_onAuthChanged);
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
     super.dispose();
   }
 
@@ -180,7 +172,6 @@ class _LoginSheetState extends State<_LoginSheet> {
   Widget build(BuildContext context) {
     final authNotifier = context.watch<GutAuthNotifier>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isCupertino = AppVisualStyle.useCupertinoLook;
     final legalTextStyle = context.caption.copyWith(
       color: context.appColorScheme.textMuted,
       height: 1.4,
@@ -277,46 +268,19 @@ class _LoginSheetState extends State<_LoginSheet> {
 
         if (authNotifier.isLoading) ...[Gap.h24, CircularProgressIndicator(color: context.appColorScheme.textPrimary)],
         Gap.h32,
-        if (isCupertino)
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(AppStrings.bySigningInNotice, style: legalTextStyle),
-              legalLink(AppStrings.termsOfService, _onTermsTap),
-              Text(' ${AppStrings.andLabel} ', style: legalTextStyle),
-              legalLink(AppStrings.privacyPolicy, _onPrivacyTap),
-              Text('.', style: legalTextStyle),
-            ],
-          )
-        else
-          Text.rich(
-            TextSpan(
-              text: AppStrings.bySigningInNotice,
-              children: [
-                TextSpan(
-                  text: AppStrings.termsOfService,
-                  recognizer: _termsRecognizer,
-                  style: AppTextStyles.inheritedStyle
-                      .copyWith(
-                        color: AppPalette.blueLink,
-                      ),
-                ),
-                const TextSpan(text: ' ${AppStrings.andLabel} '),
-                TextSpan(
-                  text: AppStrings.privacyPolicy,
-                  recognizer: _privacyRecognizer,
-                  style: AppTextStyles.inheritedStyle
-                      .copyWith(
-                        color: AppPalette.blueLink,
-                      ),
-                ),
-                const TextSpan(text: '.'),
-              ],
+        Text(AppStrings.bySigningInNotice, textAlign: TextAlign.center, style: legalTextStyle),
+        Gap.h4,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            legalLink(AppStrings.termsOfService, _onTermsTap),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSizes.p4),
+              child: Text(AppStrings.andLabel, style: legalTextStyle),
             ),
-            textAlign: TextAlign.center,
-            style: legalTextStyle,
-          ),
+            legalLink(AppStrings.privacyPolicy, _onPrivacyTap),
+          ],
+        ),
         Gap.h24,
       ],
     );

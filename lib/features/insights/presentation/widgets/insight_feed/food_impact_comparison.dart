@@ -81,7 +81,7 @@ class _ImprovingCardWidget extends StatelessWidget {
             description,
             softWrap: true,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   height: 1.3,
                 )
@@ -192,7 +192,7 @@ class _WatchCardWidget extends StatelessWidget {
             description,
             softWrap: true,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   height: 1.3,
                 )
@@ -213,7 +213,7 @@ class _WatchCardWidget extends StatelessWidget {
               observationText,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.bold,
                     letterSpacing: 0,
@@ -282,7 +282,7 @@ class _SideCardHeader extends StatelessWidget {
           label,
           softWrap: true,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.bold,
                 height: 1.1,
@@ -316,7 +316,7 @@ class _BaselineFactTile extends StatelessWidget {
         Text(
           label,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.bold,
                 letterSpacing: 0,
@@ -330,7 +330,7 @@ class _BaselineFactTile extends StatelessWidget {
           value,
           softWrap: true,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
+                AppTextRole.caption2,
                 display: false,
                 weight: AppTextWeight.bold,
                 height: 1.1,
@@ -357,7 +357,7 @@ class _SideCardAction extends StatelessWidget {
       Text(
         label,
         style: AppTextStyles.resolve(
-              AppTextRole.caption,
+              AppTextRole.caption2,
               display: false,
               weight: AppTextWeight.bold,
             )

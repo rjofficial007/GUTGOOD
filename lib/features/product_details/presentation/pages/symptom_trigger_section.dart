@@ -52,7 +52,7 @@ class _SymptomTriggerSection extends StatelessWidget {
                   Text(
                     'Nearby meal logs can help you review timing patterns.',
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

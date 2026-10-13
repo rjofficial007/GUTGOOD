@@ -164,7 +164,7 @@ class _ListHeader extends StatelessWidget {
                 'TOTAL\nADDITIVES',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.bold,
                       height: 1.1,
@@ -298,7 +298,7 @@ class _ListRiskBadge extends StatelessWidget {
         label,
         softWrap: true,
         style: AppTextStyles.resolve(
-              AppTextRole.caption,
+              AppTextRole.caption2,
               display: false,
               weight: AppTextWeight.semibold,
             )

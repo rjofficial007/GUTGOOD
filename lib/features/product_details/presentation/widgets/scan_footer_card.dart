@@ -43,7 +43,7 @@ class ScanFooterCard extends StatelessWidget {
                   Text(
                     AppStrings.scanFooterBody,
                     style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
+                          AppTextRole.caption,
                           display: false,
                           weight: AppTextWeight.regular,
                         )

@@ -130,7 +130,8 @@ class MealLog extends Equatable {
   /// URL to the photo of the meal if captured.
   final String? photoUrl;
 
-  /// Narrative summary of nutrient impact if processed by AI.
+  /// Optional AI meal analysis. Photo scans retain their structured meal block
+  /// here so item observations survive scan projection.
   final String? analysisResult;
 
   /// Origin of the log entry ('chat', 'scanner', 'manual').

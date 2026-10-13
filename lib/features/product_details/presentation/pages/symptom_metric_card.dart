@@ -65,7 +65,7 @@ class _MetricCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   weight: AppTextWeight.semibold,
                   height: 1.25,

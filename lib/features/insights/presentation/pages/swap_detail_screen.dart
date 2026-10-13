@@ -434,7 +434,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 ? 'Serving size and nutrition basis not supplied.'
                                 : nutritionBasis,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                 )
                                 .copyWith(
@@ -549,7 +549,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                           ? 'Saved to History. Log how you feel later to inform Food Impact.'
                           : 'Only log if you actually eat it.',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.medium,
                           )
@@ -682,7 +682,7 @@ class _SwapBenefitCard extends StatelessWidget {
               textAlign: TextAlign.center,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.regular,
                     height: 1.2,
@@ -714,7 +714,7 @@ class _SwapDetailTag extends StatelessWidget {
     child: Text(
       label,
       style: AppTextStyles.resolve(
-            AppTextRole.caption,
+            AppTextRole.caption2,
             display: false,
             weight: AppTextWeight.semibold,
           )
@@ -748,7 +748,7 @@ Widget _nutritionItem(
     Text(
       label,
       style: AppTextStyles.resolve(
-            AppTextRole.caption,
+            AppTextRole.caption2,
             display: false,
             weight: AppTextWeight.medium,
           )

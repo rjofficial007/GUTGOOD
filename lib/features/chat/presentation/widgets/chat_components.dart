@@ -66,12 +66,7 @@ class _AnimatedChatItemState extends State<AnimatedChatItem> {
       opacity: visible ? 1.0 : 0.0,
       duration: duration,
       curve: Curves.easeOutCubic,
-      child: AnimatedSlide(
-        offset: visible ? Offset.zero : const Offset(0, 0.02),
-        duration: duration,
-        curve: Curves.easeOutCubic,
-        child: widget.child,
-      ),
+      child: AnimatedSlide(offset: visible ? Offset.zero : const Offset(0, 0.02), duration: duration, curve: Curves.easeOutCubic, child: widget.child),
     );
   }
 }
@@ -137,7 +132,7 @@ class DateHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: colorScheme.borderSubtle),
             ),
-            child: Text(label, style: context.caption.copyWith(fontSize: 12, color: colorScheme.textMuted)),
+            child: Text(label, style: context.caption.copyWith(color: colorScheme.textMuted)),
           ),
           Expanded(child: Divider(color: colorScheme.border.withAlpha(77))),
         ],
@@ -223,10 +218,7 @@ class AttachmentPreview extends StatelessWidget {
         height: 68,
         margin: const EdgeInsets.only(bottom: 6),
         child: isCupertino
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [imagePreview, const SizedBox(width: 2), removeAction],
-              )
+            ? Row(mainAxisSize: MainAxisSize.min, children: [imagePreview, const SizedBox(width: 2), removeAction])
             : Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -248,6 +240,7 @@ class ChatSuggestionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
     final isCupertino = AppVisualStyle.useCupertinoLook;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       button: true,
       label: label,
@@ -258,15 +251,23 @@ class ChatSuggestionChip extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
-          margin: EdgeInsets.only(right: AppSizes.p10),
-          padding: EdgeInsets.symmetric(horizontal: AppSizes.p18, vertical: AppSizes.p8),
-          decoration: BoxDecoration(
-            color: colorScheme.elevatedSurface,
-            borderRadius: BorderRadius.circular(AppSizes.r20),
-            border: Border.all(color: colorScheme.border.withAlpha(102)),
-          ),
+          margin: EdgeInsets.only(right: AppSizes.p8),
           alignment: Alignment.center,
-          child: Text(label, style: context.label.copyWith(color: colorScheme.textPrimary.withAlpha(204))),
+          child: Container(
+            constraints: BoxConstraints(minHeight: isCupertino ? 40 : 0),
+            padding: EdgeInsets.symmetric(horizontal: AppSizes.p14, vertical: AppSizes.p6),
+            decoration: BoxDecoration(
+              color: colorScheme.cardBackground,
+              borderRadius: BorderRadius.circular(AppSizes.r24),
+              border: Border.all(color: colorScheme.border, width: 1),
+              boxShadow: [BoxShadow(color: colorScheme.textPrimary.withAlpha(isDark ? 14 : 8), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: context.label.copyWith(color: colorScheme.textPrimary, fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
       ),
     );

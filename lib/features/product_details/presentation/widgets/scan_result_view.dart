@@ -15,7 +15,8 @@ class ScanResultView extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasWorking = ScanWorkingSection.hasData(scanData);
     final hasWatch = ScanWatchSection.hasData(scanData);
-    final hasCycle = scanData.cycleInsight != null && cycleSyncEnabled;
+    final cycleInsight = scanData.cycleInsight;
+    final hasCycle = cycleSyncEnabled && (cycleInsight?.hasUsableContent ?? false);
     final foodSwap = scanData.effectiveFoodSwap;
     final hasSwaps = foodSwap?.alternatives.isNotEmpty == true;
     final hasAdditives = scanData.additiveConcerns.isNotEmpty;
@@ -45,7 +46,7 @@ class ScanResultView extends StatelessWidget {
           if (hasWatch) ...[DashboardEntrance(delay: 250, child: ScanWatchSection(scanData: scanData)), Gap.h20],
 
           // 6. Cycle Insight (Hormonal Phase Advice if Enabled)
-          if (hasCycle) ...[DashboardEntrance(delay: 320, child: CycleInsightSection(insight: scanData.cycleInsight!)), Gap.h20],
+          if (hasCycle) ...[DashboardEntrance(delay: 320, child: CycleInsightSection(insight: cycleInsight!)), Gap.h20],
 
           // 8. Better Swaps (tappable cards + working "+ Add")
           if (hasSwaps) ...[DashboardEntrance(delay: 340, child: ScanSwapsSection(foodSwap: foodSwap!)), Gap.h20],

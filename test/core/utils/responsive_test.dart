@@ -30,10 +30,10 @@ void main() {
 
     expect(Responsive.scaleText, closeTo(667 / 852, 0.001));
     expect(Responsive.sp(11), closeTo(11 * 667 / 852, 0.01));
-    expect(Responsive.readableSp(8.5), 12);
+    expect(Responsive.readableSp(8.5), 10);
     expect(Responsive.readableSp(12), 12);
     expect(Responsive.readableSp(16), 16);
-    expect(Responsive.ensureReadableFontSize(10), 12);
+    expect(Responsive.ensureReadableFontSize(9), 10);
     expect(Responsive.ensureReadableFontSize(12), 12);
   });
 
@@ -51,14 +51,14 @@ void main() {
         child: Builder(
           builder: (context) {
             Responsive.init(context);
-            scaledBodySize = MediaQuery.textScalerOf(context).scale(17);
+            scaledBodySize = MediaQuery.textScalerOf(context).scale(15);
             return const SizedBox.shrink();
           },
         ),
       ),
     );
 
-    expect(Responsive.readableSp(17), 17);
-    expect(scaledBodySize, closeTo(27.2, 0.01));
+    expect(Responsive.readableSp(15), 15);
+    expect(scaledBodySize, closeTo(24.0, 0.01));
   });
 }

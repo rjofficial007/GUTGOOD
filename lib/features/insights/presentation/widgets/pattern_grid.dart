@@ -226,7 +226,7 @@ class PatternCard extends StatelessWidget {
                                     '${style.label} pattern',
                                     softWrap: true,
                                     style: AppTextStyles.resolve(
-                                          AppTextRole.caption,
+                                          AppTextRole.caption2,
                                           display: false,
                                           weight: AppTextWeight.semibold,
                                           height: 1.25,
@@ -272,7 +272,7 @@ class PatternCard extends StatelessWidget {
                                 description,
                                 softWrap: true,
                                 style: AppTextStyles.resolve(
-                                      AppTextRole.caption,
+                                      AppTextRole.caption2,
                                       display: false,
                                       weight: AppTextWeight.regular,
                                       height: 1.25,
@@ -286,7 +286,7 @@ class PatternCard extends StatelessWidget {
                             Text(
                               metaText,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.semibold,
                                   )
@@ -328,7 +328,7 @@ class PatternCard extends StatelessWidget {
                                             'Explore pattern',
                                             softWrap: true,
                                             style: AppTextStyles.resolve(
-                                                  AppTextRole.caption,
+                                                  AppTextRole.caption2,
                                                   display: false,
                                                   weight: AppTextWeight.semibold,
                                                   height: 1.2,

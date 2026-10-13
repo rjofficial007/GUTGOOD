@@ -10,6 +10,8 @@ class CycleInsightSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
     final palette = t.bento(BentoTone.pink);
+    final hasKnownPhase = insight.phase.trim().isNotEmpty && insight.phase.trim().toLowerCase() != 'unknown';
+    final hasDescription = insight.description.trim().isNotEmpty;
 
     return Container(
       padding: EdgeInsets.all(BentoMetrics.padding.w),
@@ -19,32 +21,34 @@ class CycleInsightSection extends StatelessWidget {
         children: [
           BentoCardHeader(title: AppStrings.cycleInsightLabel, icon: AppIcons.sparkles, textColor: palette.tagForeground, iconColor: palette.tagForeground),
           Gap.h12,
-          Text(
-            insight.phase,
-            softWrap: true,
-            style: AppTextStyles.resolve(
-                  AppTextRole.callout,
-                  display: false,
-                  weight: AppTextWeight.semibold,
-                  height: 1.3,
-                )
-                .copyWith(
-                  color: t.textPrimary,
-                ),
-          ),
-          Gap.h6,
-          Text(
-            insight.description,
-            style: AppTextStyles.resolve(
-                  AppTextRole.subheadline,
-                  display: false,
-                  weight: AppTextWeight.medium,
-                  height: 1.5,
-                )
-                .copyWith(
-                  color: t.textSecondary,
-                ),
-          ),
+          if (hasKnownPhase)
+            Text(
+              insight.phase,
+              softWrap: true,
+              style: AppTextStyles.resolve(
+                    AppTextRole.callout,
+                    display: false,
+                    weight: AppTextWeight.semibold,
+                    height: 1.3,
+                  )
+                  .copyWith(
+                    color: t.textPrimary,
+                  ),
+            ),
+          if (hasKnownPhase && hasDescription) Gap.h6,
+          if (hasDescription)
+            Text(
+              insight.description,
+              style: AppTextStyles.resolve(
+                    AppTextRole.footnote,
+                    display: false,
+                    weight: AppTextWeight.medium,
+                    height: 1.5,
+                  )
+                  .copyWith(
+                    color: t.textSecondary,
+                  ),
+            ),
           if (insight.tags != null && insight.tags!.isNotEmpty) ...[
             Gap.h12,
             Wrap(
@@ -64,7 +68,7 @@ class CycleInsightSection extends StatelessWidget {
                             tag.text,
                             softWrap: true,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                   height: 1.2,

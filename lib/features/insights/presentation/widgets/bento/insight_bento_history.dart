@@ -559,7 +559,7 @@ class _MonthHeader extends StatelessWidget {
           Text(
             AppStrings.bentoEntries(count),
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   height: 1.2,
                 )

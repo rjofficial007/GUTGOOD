@@ -38,6 +38,10 @@ part 'scan_footer_card.dart';
 part 'cycle_insight_section.dart';
 part 'save_button.dart';
 
+bool _isEstimatedTypicalServing(String? servingSize) =>
+    servingSize?.trim().toLowerCase().startsWith('estimated typical serving:') ??
+    false;
+
 class _ScanSeeAllAction extends StatelessWidget {
   const _ScanSeeAllAction({required this.onTap});
 
@@ -53,7 +57,7 @@ class _ScanSeeAllAction extends StatelessWidget {
         Text(
           AppStrings.seeAll,
           style: AppTextStyles.resolve(
-                AppTextRole.subheadline,
+                AppTextRole.caption,
                 display: false,
                 weight: AppTextWeight.semibold,
               )

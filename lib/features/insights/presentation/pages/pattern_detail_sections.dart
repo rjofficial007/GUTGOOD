@@ -216,7 +216,7 @@ extension PatternDetailSections on PatternDetailScreen {
               label,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )
@@ -391,7 +391,7 @@ extension PatternDetailSections on PatternDetailScreen {
                         child: Text(
                           '${_patternFactorGlyph(factor.icon)} ${factor.label}',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 weight: AppTextWeight.semibold,
                                 height: 1.1,
@@ -481,7 +481,7 @@ extension PatternDetailSections on PatternDetailScreen {
               Text(
                 'Recommended actions for this pattern:',
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       height: 1.2,
                     )
@@ -559,7 +559,7 @@ extension PatternDetailSections on PatternDetailScreen {
           Text(
             'Counts cover the analysis window. A meal without a symptom entry is not treated as symptom-free.',
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                 )
                 .copyWith(

@@ -130,7 +130,7 @@ class _FoodImpactRow extends StatelessWidget {
                 sub,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                     )
                     .copyWith(
@@ -157,7 +157,7 @@ class _FoodImpactRow extends StatelessWidget {
                       status,
                       softWrap: true,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption,
+                            AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
                           )
@@ -172,7 +172,7 @@ class _FoodImpactRow extends StatelessWidget {
               Text(
                 impactLabel,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.semibold,
                     )

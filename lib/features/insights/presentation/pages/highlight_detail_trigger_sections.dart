@@ -148,7 +148,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                                   ? 'Possible connection'
                                   : 'Observed in logs',
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.bold,
                                     letterSpacing: 0,
@@ -460,7 +460,7 @@ class _LatestObservationRow extends StatelessWidget {
                   Icon(statusIcon, size: 11.w, color: statusColor),
                   Gap.w4,
                   Flexible(child: Text(reaction, softWrap: true, style: AppTextStyles.resolve(
-                        AppTextRole.caption,
+                        AppTextRole.caption2,
                         display: false,
                         weight: AppTextWeight.semibold,
                       )
@@ -470,7 +470,7 @@ class _LatestObservationRow extends StatelessWidget {
                 ],
               ),
               Text(statusLabel, style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                     weight: AppTextWeight.semibold,
                   )

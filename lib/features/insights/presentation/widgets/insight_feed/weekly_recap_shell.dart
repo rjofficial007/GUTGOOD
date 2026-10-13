@@ -119,7 +119,7 @@ class _WeeklyRecapOverview extends StatelessWidget {
                           child: Text(
                             date,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
+                                  AppTextRole.caption2,
                                   display: false,
                                   weight: AppTextWeight.semibold,
                                   letterSpacing: 0,
@@ -196,7 +196,7 @@ class _WeeklyRecapOverview extends StatelessWidget {
                           stats[i].$6,
                           softWrap: true,
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption,
+                                AppTextRole.caption2,
                                 display: false,
                                 height: 1.2,
                               )
@@ -400,7 +400,7 @@ class _RecapListCard extends StatelessWidget {
                     item,
                     softWrap: true,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           height: 1.3,
                         )

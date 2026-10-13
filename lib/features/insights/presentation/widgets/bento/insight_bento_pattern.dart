@@ -298,7 +298,7 @@ class _MetricCard extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.caption2,
                   display: false,
                   letterSpacing: 0,
                 )

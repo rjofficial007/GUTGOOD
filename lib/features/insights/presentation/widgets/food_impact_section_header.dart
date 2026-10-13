@@ -44,7 +44,7 @@ class FoodImpactSectionHeader extends StatelessWidget {
             if (subtitle.isNotEmpty) ...[
               Gap.h2,
               Text(subtitle, softWrap: true, style: AppTextStyles.resolve(
-                    AppTextRole.caption,
+                    AppTextRole.caption2,
                     display: false,
                   )
                   .copyWith(
@@ -96,7 +96,7 @@ class FoodImpactSectionAction extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(label, style: AppTextStyles.resolve(
-                      AppTextRole.caption,
+                      AppTextRole.caption2,
                       display: false,
                       weight: AppTextWeight.semibold,
                     )

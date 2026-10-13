@@ -114,7 +114,7 @@ class TopFoodTile extends StatelessWidget {
                                   item.badge,
                                   softWrap: true,
                                   style: AppTextStyles.resolve(
-                                        AppTextRole.caption,
+                                        AppTextRole.caption2,
                                         display: false,
                                         weight: AppTextWeight.semibold,
                                       )
@@ -130,7 +130,7 @@ class TopFoodTile extends StatelessWidget {
                               countStr,
                               softWrap: true,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
+                                    AppTextRole.caption2,
                                     display: false,
                                     weight: AppTextWeight.semibold,
                                   )

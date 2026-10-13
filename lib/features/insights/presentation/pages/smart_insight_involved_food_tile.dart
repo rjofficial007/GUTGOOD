@@ -69,7 +69,7 @@ class _InvolvedFoodTile extends StatelessWidget {
                     'Mentioned',
                     softWrap: true,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
+                          AppTextRole.caption2,
                           display: false,
                           weight: AppTextWeight.semibold,
                           height: 1.2,

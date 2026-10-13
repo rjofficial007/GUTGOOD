@@ -122,7 +122,9 @@ class InsightBadge extends StatelessWidget {
             style: InsightUiKit.text(
               context,
               size: size,
-              role: size <= AppTextRole.caption.fontSize
+              role: size <= AppTextRole.caption2.fontSize
+                  ? AppTextRole.caption2
+                  : size <= AppTextRole.caption.fontSize
                   ? AppTextRole.caption
                   : null,
               weight: AppTextWeight.semibold,
