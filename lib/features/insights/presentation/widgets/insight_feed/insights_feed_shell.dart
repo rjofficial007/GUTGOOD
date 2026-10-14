@@ -14,12 +14,30 @@ bool _hasFoodImpactEvidence(AIInsight insight) {
 }
 
 class InsightsFeed extends StatefulWidget {
-  const InsightsFeed({super.key, required this.data, required this.patterns, this.series = const [], this.history = const []});
+  const InsightsFeed({
+    super.key,
+    required this.data,
+    required this.patterns,
+    this.series = const [],
+    this.history = const [],
+    this.isLoading = false,
+    this.recentMeals = 0,
+    this.recentSymptoms = 0,
+    this.showForYouProgress = false,
+    this.hasEnoughDataForInsight = true,
+    this.hasGeneratedInsight = true,
+  });
 
   final AIInsight data;
   final List<BodyPattern> patterns;
   final List<double> series;
   final List<AIInsight> history;
+  final bool isLoading;
+  final int recentMeals;
+  final int recentSymptoms;
+  final bool showForYouProgress;
+  final bool hasEnoughDataForInsight;
+  final bool hasGeneratedInsight;
 
   @override
   State<InsightsFeed> createState() => _InsightsFeedState();
@@ -43,10 +61,11 @@ class _InsightsFeedState extends State<InsightsFeed> {
     final isWeeklyRecapTab = _selectedFilter == 'Weekly Recap';
     final hasWeeklyRecap = isWeeklyRecapAvailable(widget.data.weeklyRecap);
     final isForYouEmpty = _selectedFilter == 'For You' &&
-        !currentData.hasGutScore &&
-        widget.data.topInsight == null &&
-        widget.patterns.isEmpty &&
-        !hasFoodImpactEvidence;
+        ((widget.showForYouProgress && !widget.hasGeneratedInsight && !widget.hasEnoughDataForInsight) ||
+            (!currentData.hasGutScore &&
+                widget.data.topInsight == null &&
+                widget.patterns.isEmpty &&
+                !hasFoodImpactEvidence));
     final showEmptyState =
         (isPatternsTab && widget.patterns.isEmpty) ||
         (isFoodImpactTab && !hasFoodImpactEvidence) ||
@@ -57,22 +76,43 @@ class _InsightsFeedState extends State<InsightsFeed> {
     if (isPatternsTab && widget.patterns.isEmpty) {
       emptyState = const _EmptyPatternsState();
     } else if (isFoodImpactTab && !hasFoodImpactEvidence) {
-      emptyState = const _InsightsEmptyState(
+      emptyState = const GuidedEmptyState(
         headline: 'Your food.\nYour gut.\nYour impact.',
         description: 'Keep scanning foods and logging meals and symptoms to understand how they affect your gut.',
-        banner: _InsightsLearningBannerCard(title: 'Food impacts get clearer over time', description: 'Keep logging to unlock more personalized food impact insights.'),
+        footerTitle: 'Food impacts get clearer over time',
+        footerDescription: 'Keep logging to unlock more personalized food impact insights.',
+        fillAvailableHeight: true,
       );
     } else if (isWeeklyRecapTab && !hasWeeklyRecap) {
-      emptyState = const _InsightsEmptyState(
+      emptyState = const GuidedEmptyState(
         headline: 'Your week.\nYour score.\nYour recap.',
         description: 'Keep logging meals and symptoms this week. Your Sunday–Saturday recap will appear here on Saturday.',
-        banner: _InsightsLearningBannerCard(title: 'Your weekly recap gets clearer over time', description: 'Keep logging meals and symptoms to unlock a more meaningful weekly summary.'),
+        footerTitle: 'Your weekly recap gets clearer over time',
+        footerDescription: 'Keep logging meals and symptoms to unlock a more meaningful weekly summary.',
+        fillAvailableHeight: true,
       );
     } else if (isForYouEmpty) {
-      emptyState = const _InsightsEmptyState(
-        headline: 'Your gut story starts here.',
-        description: 'Scan a meal and log how you feel to get insights tailored to you.',
-        banner: _InsightsLearningBannerCard(title: 'Your insights are taking shape', description: 'A few food and symptom logs help us find patterns that matter to you.'),
+      emptyState = GuidedEmptyState(
+        headline: 'Your food.\nYour symptoms.\nYour insights.',
+        description: 'Scan 3 food meals and log 1 symptom to build your baseline and unlock your insights.',
+        progressItems: widget.showForYouProgress
+            ? [
+                GuidedEmptyStateProgressItem(
+                  label: 'Meal logs (14 days)',
+                  count: widget.recentMeals,
+                  target: InsightsNotifier.initialMealLogTarget,
+                ),
+                GuidedEmptyStateProgressItem(
+                  label: 'Symptom check-ins (14 days)',
+                  count: widget.recentSymptoms,
+                  target: InsightsNotifier.initialSymptomLogTarget,
+                ),
+              ]
+            : const [],
+        progressIsLoading: widget.isLoading,
+        footerTitle: 'Understanding Your Body',
+        footerDescription: 'Your food logs are analyzed alongside symptoms to calculate your Gut Score and uncover tailored health patterns.',
+        fillAvailableHeight: !currentData.hasGutScore || !widget.hasGeneratedInsight,
       );
     }
 
@@ -90,7 +130,43 @@ class _InsightsFeedState extends State<InsightsFeed> {
             ),
           ),
         ),
-        if (showEmptyState)
+        if (isForYouEmpty && widget.hasGeneratedInsight && widget.showForYouProgress && currentData.hasGutScore)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16.w, 10.w, 16.w, 28.w),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _ForYouGutScoreCard(data: widget.data, series: widget.series, delta: delta),
+                  Gap.h12,
+                  emptyState!,
+                ],
+              ),
+            ),
+          )
+        else if (widget.isLoading && isForYouEmpty && widget.showForYouProgress)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 10.w, 16.w, 28.w),
+              child: emptyState!,
+            ),
+          )
+        else if (widget.isLoading)
+          SliverPadding(
+            padding: const EdgeInsets.all(20),
+            sliver: SliverToBoxAdapter(
+              child: InsightLoadingState(
+                variant: switch (_selectedFilter) {
+                  'Patterns' => InsightLoadingVariant.patterns,
+                  'Food Impact' => InsightLoadingVariant.foodImpact,
+                  'Weekly Recap' => InsightLoadingVariant.weeklyRecap,
+                  _ => InsightLoadingVariant.forYou,
+                },
+              ),
+            ),
+          )
+        else if (showEmptyState)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(

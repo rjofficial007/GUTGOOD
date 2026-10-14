@@ -572,6 +572,24 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
     }
   }
 
+  @override
+  Future<MealLog?> getMealLogById(String mealId) async {
+    final normalizedId = mealId.trim();
+    if (normalizedId.isEmpty) return null;
+
+    try {
+      final doc = _userDoc;
+      if (doc == null) return null;
+      final snapshot = await doc.collection('journal_logs').doc(normalizedId).get();
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null || data['type'] != 'meal') return null;
+      return MealLog.fromMap({...data, 'id': snapshot.id});
+    } catch (e) {
+      AppLogger.firestore('Error getting meal log by ID', error: e);
+      return null;
+    }
+  }
+
   /// Finds the nearest earlier meal in the same four-hour window used by the
   /// insight correlation engine. This is the persistence-boundary fallback for
   /// manually entered symptoms that do not carry an explicit meal reference.

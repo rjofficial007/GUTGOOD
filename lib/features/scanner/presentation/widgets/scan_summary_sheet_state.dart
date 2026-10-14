@@ -106,7 +106,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
               child: ListView(
                 controller: scrollController,
                 physics: const ClampingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(AppSizes.p20, 0, AppSizes.p20, MediaQuery.of(context).padding.bottom + AppSizes.p24),
+                padding: EdgeInsets.fromLTRB(AppSizes.p20, 0, AppSizes.p20, AppSizes.p24),
                 children: [
                   // 1. Header (Image + Name + Score)
                   _buildHeader(context),

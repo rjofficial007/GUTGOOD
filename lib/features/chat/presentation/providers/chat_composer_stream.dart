@@ -21,13 +21,7 @@ extension ChatComposerStream on ChatComposerNotifier {
     _persistTagsForActiveTurn = !isRegenerate;
 
     // 🚀 PRD §10: Unified AI-driven routing.
-    final isTextGreeting = images?.isNotEmpty != true &&
-        RegExp(r'^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[!.? ]*$')
-            .hasMatch(userText.trim().toLowerCase());
-    final intent = isTextGreeting
-        ? UserIntent.generalChat
-        : detectedIntent ??
-            (images?.isNotEmpty == true ? UserIntent.completeAnalysis : UserIntent.generalChat);
+    final intent = detectedIntent ?? source ?? 'full_analysis';
 
     AppLogger.ai('Final intent for prompt: "$intent" (detected: "$detectedIntent", source: "$source")');
 

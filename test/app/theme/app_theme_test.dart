@@ -11,11 +11,11 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
     for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
-      expect(theme.textTheme.displayLarge?.fontSize, 34);
-      expect(theme.textTheme.headlineMedium?.fontSize, 17);
-      expect(theme.textTheme.bodyLarge?.fontSize, 17);
-      expect(theme.textTheme.bodySmall?.fontSize, 15);
-      expect(theme.textTheme.labelSmall?.fontSize, 12);
+      expect(theme.textTheme.displayLarge?.fontSize, 28);
+      expect(theme.textTheme.headlineMedium?.fontSize, 15);
+      expect(theme.textTheme.bodyLarge?.fontSize, 15);
+      expect(theme.textTheme.bodySmall?.fontSize, 13);
+      expect(theme.textTheme.labelSmall?.fontSize, 11);
       expect(theme.textTheme.displayLarge?.fontFamily, AppTextStyles.systemDisplayFont);
       expect(theme.textTheme.bodyLarge?.fontFamily, AppTextStyles.systemTextFont);
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
@@ -29,9 +29,9 @@ void main() {
     final dark = AppTheme.darkTheme;
 
     for (final theme in [light, dark]) {
-      expect(theme.elevatedButtonTheme.style?.textStyle?.resolve({})?.fontSize, 17);
-      expect(theme.textButtonTheme.style?.textStyle?.resolve({})?.fontSize, 15);
-      expect(theme.inputDecorationTheme.hintStyle?.fontSize, 15);
+      expect(theme.elevatedButtonTheme.style?.textStyle?.resolve({})?.fontSize, 15);
+      expect(theme.textButtonTheme.style?.textStyle?.resolve({})?.fontSize, 13);
+      expect(theme.inputDecorationTheme.hintStyle?.fontSize, 13);
       expect(theme.inputDecorationTheme.hintStyle?.fontFamily, AppTextStyles.systemTextFont);
     }
   });

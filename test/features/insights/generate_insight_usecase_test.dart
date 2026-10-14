@@ -95,6 +95,7 @@ void main() {
     meals = [
       MealLog(items: const ['Oats'], scanId: 'scan-1', journalEntryId: 'scan-1_meal', createdAt: previousWeekAt),
       MealLog(items: const ['Rice'], createdAt: previousWeekAt.add(const Duration(hours: 1))),
+      MealLog(items: const ['Egg'], createdAt: previousWeekAt.add(const Duration(days: 1))),
       MealLog(items: const ['Dal'], createdAt: now.subtract(const Duration(hours: 2))),
       MealLog(items: const ['Scanned oats'], scanId: 'current-scan', journalEntryId: 'current-scan_meal', createdAt: now),
     ];
@@ -104,6 +105,7 @@ void main() {
     final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now);
     when(() => auth.getUserMetadata()).thenAnswer((_) async => profile);
     when(() => repository.getLatestPatterns()).thenAnswer((_) async => const []);
+    when(() => repository.getInsightHistory()).thenAnswer((_) async => const []);
     when(() => repository.getRecentMeals(any())).thenAnswer((_) async => meals);
     when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => symptoms);
     when(() => repository.getRecentScans(any())).thenAnswer((_) async => scans);
@@ -136,7 +138,7 @@ void main() {
     );
   }
 
-  test('refreshes despite a legacy same-day generation timestamp', () async {
+  test('refreshes with recent meals and a symptom accumulated across days', () async {
     final useCase = await createUseCase(lastRun: now.toUtc().toIso8601String());
 
     await useCase.execute();
@@ -146,9 +148,9 @@ void main() {
     expect(saved.origin, AIInsight.originRuleBased);
     expect(saved.type, 'Rule-based');
     expect(saved.status, AIInsight.statusReady);
-    // Only the two manually logged meals count; scan projections without an
-    // explicit consumption confirmation stay out of personal insight data.
-    expect(saved.evidence?.sampleSizes.meals, 2);
+    // Three manually logged meals count; unconfirmed scan projections stay out
+    // of personal insight data. These logs are spread across multiple days.
+    expect(saved.evidence?.sampleSizes.meals, 3);
     expect(saved.evidence?.sampleSizes.symptoms, symptoms.length);
     // All three scans are informational; none has a consumed confirmation.
     expect(saved.evidence?.sampleSizes.scans, 0);
@@ -179,6 +181,8 @@ void main() {
   test('resolves a confirmed meal rating even when the product was scanned before the window', () async {
     meals = [
       MealLog(items: const ['Oats'], scanId: 'old-source', consumptionConfirmed: true, createdAt: now, occurredAt: now),
+      MealLog(items: const ['Rice'], createdAt: now.subtract(const Duration(days: 2))),
+      MealLog(items: const ['Egg'], createdAt: now.subtract(const Duration(days: 1))),
     ];
     scans = [];
     when(() => repository.getScansByIds(['old-source'])).thenAnswer((_) async => [_scan('old-source', 80, now.subtract(const Duration(days: 31)))]);
@@ -260,7 +264,7 @@ void main() {
     verifyNever(() => notifications.showInsightGeneratedNotification());
   });
 
-  test('saves an insufficient-data status when there are no recent journal records', () async {
+  test('does not generate an insight before meal and symptom readiness thresholds', () async {
     meals = const [];
     symptoms = const [];
     scans = const [];
@@ -271,10 +275,51 @@ void main() {
 
     await useCase.execute();
 
+    verifyNever(() => repository.saveInsight(any()));
+    verifyNever(
+      () => patternEngine.runAnalysis(
+        mealData: any(named: 'mealData'),
+        symptomData: any(named: 'symptomData'),
+        scanData: any(named: 'scanData'),
+        persistResults: false,
+      ),
+    );
+  });
+
+  test('generates only a weekly recap without symptom check-ins', () async {
+    symptoms = const [];
+    when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => const []);
+    final useCase = await createUseCase();
+
+    await useCase.execute();
+
     final saved = verify(() => repository.saveInsight(captureAny())).captured.single as AIInsight;
     expect(saved.status, AIInsight.statusInsufficientData);
     expect(saved.detectedPatterns, isEmpty);
-    expect(saved.hasGutScore, isFalse);
+    expect(saved.weeklyRecap?.stats, contains('No symptom check-ins recorded'));
+    verifyNever(
+      () => patternEngine.runAnalysis(
+        mealData: any(named: 'mealData'),
+        symptomData: any(named: 'symptomData'),
+        scanData: any(named: 'scanData'),
+        persistResults: false,
+      ),
+    );
+  });
+
+  test('a recap refresh does not block personalized readiness later that day', () async {
+    final reportedSymptoms = symptoms;
+    symptoms = const [];
+    final useCase = await createUseCase();
+    await useCase.execute();
+    symptoms = reportedSymptoms;
+    await useCase.execute();
+    await useCase.execute();
+
+    final saved = verify(() => repository.saveInsight(captureAny())).captured.cast<AIInsight>();
+    expect(saved, hasLength(2));
+    expect(saved.first.status, AIInsight.statusInsufficientData);
+    expect(saved.last.status, AIInsight.statusReady);
   });
 
   test('an account change during generation cancels the insight save', () async {

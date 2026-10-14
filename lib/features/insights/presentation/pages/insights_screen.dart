@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/bento/insight_bento_feed.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insights_feed.dart';
-import 'package:gutgood/features/insights/presentation/widgets/insight_states.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -76,32 +73,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
             final scoreSeries = InsightsScreen.scoreWindowFor(notifier, latestInsight);
             final isLoading = (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && (notifier.isLoading || notifier.isGenerating);
-
-            if ((latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && notifier.errorMessage == null && !isLoading && !notifier.isSufficient) {
-              return Scaffold(
-                backgroundColor: context.appColorScheme.cardBackground,
-                appBar: GutAppBar(
-                  title: AppStrings.insightsTab,
-                  actions: [
-                    IconButton(
-                      icon: const Icon(LucideIcons.history),
-                      tooltip: 'Insight History',
-                      onPressed: () => context.push(AppRoutes.insightHistory),
-                    ),
-                  ],
-                ),
-                body: Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p16),
-                    child: InsightBentoLearning(
-                      meals: notifier.todayMeals,
-                      symptoms: notifier.todaySymptoms,
-                      scans: notifier.todayScans,
-                    ),
-                  ),
-                ),
-              );
-            }
+            final feedData = latestInsight ??
+                AIInsight(
+                  gutScore: 0,
+                  hasGutScore: false,
+                  updatedAt: DateTime.now(),
+                  status: AIInsight.statusInsufficientData,
+                  origin: AIInsight.originRuleBased,
+                  type: 'Rule-based',
+                  confidenceLevel: 'Building baseline',
+                );
 
             return CustomScrollView(
               slivers: [
@@ -115,34 +96,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                   ],
                 ),
-                if (isLoading)
-                  const SliverPadding(
-                    padding: EdgeInsets.all(20),
-                    sliver: SliverToBoxAdapter(child: InsightLoadingState()),
-                  )
-                else ...[
-                  if (notifier.errorMessage != null)
-                    SliverPadding(
-                      padding: const EdgeInsets.all(16),
-                      sliver: SliverToBoxAdapter(
-                        child: InsightErrorStateCard(onRetry: notifier.retry, hasCachedData: latestInsight != null),
-                      ),
-                    ),
-                  if (latestInsight != null && latestInsight.status != AIInsight.statusInsufficientData)
-                    InsightsFeed(data: latestInsight, patterns: prioritizedPatterns, series: scoreSeries, history: notifier.insightHistory)
-                  else if (notifier.errorMessage == null && notifier.isSufficient)
-                    SliverPadding(
-                      padding: const EdgeInsets.all(16),
-                      sliver: SliverToBoxAdapter(
-                        child: InsightEmptyStateCard(
-                          title: 'Your logs are ready',
-                          message: 'You have enough logs for your first personalized insight.',
-                          actionLabel: 'Generate insights',
-                          onAction: () => notifier.generateNewInsight(force: true),
-                        ),
-                      ),
-                    ),
-                ],
+                InsightsFeed(
+                  data: feedData,
+                  patterns: prioritizedPatterns,
+                  series: scoreSeries,
+                  history: notifier.insightHistory,
+                  isLoading: isLoading,
+                  recentMeals: notifier.recentMeals,
+                  recentSymptoms: notifier.recentSymptoms,
+                  showForYouProgress: true,
+                  hasEnoughDataForInsight: notifier.isSufficient,
+                  hasGeneratedInsight: notifier.latestInsight?.status == AIInsight.statusReady,
+                ),
               ],
             );
           },

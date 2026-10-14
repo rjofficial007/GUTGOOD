@@ -60,15 +60,48 @@ class SymptomDetailScreen extends StatelessWidget {
 }
 
 /// 🌟 Section 1: Symptom Identity Header (matching ScanScoreHeader).
-class _SymptomHeader extends StatelessWidget {
+class _SymptomHeader extends StatefulWidget {
   const _SymptomHeader({required this.symptom});
   final SymptomLog symptom;
 
   @override
+  State<_SymptomHeader> createState() => _SymptomHeaderState();
+}
+
+class _SymptomHeaderState extends State<_SymptomHeader> {
+  late final Future<String?> _imageUrlFuture = _resolveImageUrl();
+
+  Future<String?> _resolveImageUrl() async {
+    final directImageUrl = widget.symptom.imageUrl?.trim();
+    if (directImageUrl != null && directImageUrl.isNotEmpty) return directImageUrl;
+
+    final mealId = widget.symptom.lastMealFirestoreId?.trim();
+    if (mealId == null || mealId.isEmpty) return null;
+
+    final meal = await sl<HistoryFirestoreService>().getMealLogById(mealId);
+    final mealImageUrl = meal?.photoUrl?.trim();
+    if (mealImageUrl?.isNotEmpty == true) return mealImageUrl;
+
+    final scanId = meal?.scanId?.trim();
+    if (scanId != null && scanId.isNotEmpty) {
+      final scan = await sl<HistoryFirestoreService>().getScanById(scanId);
+      final uploadedScanImageUrl = scan?.userImageUrl?.trim();
+      if (uploadedScanImageUrl?.isNotEmpty == true) return uploadedScanImageUrl;
+    }
+
+    final chatMessageId = meal?.chatMessageId?.trim();
+    if (chatMessageId == null || chatMessageId.isEmpty) return null;
+    final chatMessage = await sl<ChatFirestoreService>().getMessageById(chatMessageId);
+    final uploadedImageUrl = chatMessage?.imageUrls.where((url) => url.trim().isNotEmpty).firstOrNull ?? chatMessage?.imageUrl;
+    final normalizedImageUrl = uploadedImageUrl?.trim();
+    return normalizedImageUrl == null || normalizedImageUrl.isEmpty ? null : normalizedImageUrl;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
+    final symptom = widget.symptom;
     final color = symptom.severity == null ? t.textSecondary : _severityColor(symptom.severity!);
-    final hasImage = symptom.imageUrl != null && symptom.imageUrl!.isNotEmpty;
     final size = 104.w;
 
     return Row(
@@ -84,25 +117,30 @@ class _SymptomHeader extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular((BentoMetrics.radius.w * 0.75) - 1.2),
-            child: hasImage
-                ? CachedNetworkImage(
-                    imageUrl: symptom.imageUrl!,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    placeholder: (_, _) => Container(
-                      color: color.withValues(alpha: 0.08),
-                      child: Center(
-                        child: SizedBox(
-                          width: 20.w,
-                          height: 20.w,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: color),
-                        ),
+            child: FutureBuilder<String?>(
+              future: _imageUrlFuture,
+              builder: (context, snapshot) {
+                final imageUrl = snapshot.data;
+                if (imageUrl == null || imageUrl.isEmpty) return _fallbackTile(color, size);
+                return CachedNetworkImage(
+                  imageUrl: imageUrl,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  placeholder: (_, _) => Container(
+                    color: color.withValues(alpha: 0.08),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20.w,
+                        height: 20.w,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: color),
                       ),
                     ),
-                    errorWidget: (_, _, _) => _fallbackTile(color, size),
-                  )
-                : _fallbackTile(color, size),
+                  ),
+                  errorWidget: (_, _, _) => _fallbackTile(color, size),
+                );
+              },
+            ),
           ),
         ),
         Gap.w14,
@@ -157,6 +195,12 @@ class _SymptomHeader extends StatelessWidget {
     );
   }
 
+  Color _severityColor(int severity) {
+    if (severity <= 3) return const Color(0xFF10B981);
+    if (severity <= 6) return AppPalette.orange;
+    return const Color(0xFFE11D48);
+  }
+
   Widget _fallbackTile(Color color, double size) => Container(
     width: size,
     height: size,
@@ -166,11 +210,6 @@ class _SymptomHeader extends StatelessWidget {
     ),
   );
 
-  Color _severityColor(int severity) {
-    if (severity <= 3) return const Color(0xFF10B981);
-    if (severity <= 6) return AppPalette.orange;
-    return const Color(0xFFE11D48);
-  }
 }
 
 /// 🌟 Section 2: Severity Gauge & Band Section (matching ScanScoreSection).

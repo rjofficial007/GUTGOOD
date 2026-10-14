@@ -41,6 +41,25 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
     final matches = fallback.where((candidate) => (swap.barcode?.isNotEmpty == true && candidate.barcode == swap.barcode) || candidate.title.trim().toLowerCase() == name);
     final product = matches.isEmpty ? null : matches.first;
     final details = swap.toAlternative();
+    final generatedNutrition = details.nutrition;
+    final hasCompleteTypicalEstimate =
+        product == null &&
+        generatedNutrition.calories != null &&
+        [
+          generatedNutrition.protein,
+          generatedNutrition.totalFat,
+          generatedNutrition.carbohydrates,
+          generatedNutrition.fiber,
+          generatedNutrition.sugars,
+          generatedNutrition.saturatedFat,
+          generatedNutrition.sodium,
+          generatedNutrition.servingSize,
+          generatedNutrition.basis,
+        ].every((value) => value?.trim().isNotEmpty == true) &&
+        RegExp(
+          r'\b(?:estimated|estimate|typical)\b',
+          caseSensitive: false,
+        ).hasMatch(generatedNutrition.basis!);
     final unsupportedClaim = RegExp(
       r'\b(?:higher|lower|fewer|less|more|reduced?|increased?|decreased?|high|low)\s+'
       r'(?:(?:in|of|added|total|saturated|dietary)\s+)*'
@@ -50,12 +69,22 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
       r'|\b(?:omega[- ]?3|vitamins?|minerals?|antioxidants?|probiotics?|muscle recovery|heart health|sustained energy|easier (?:to digest|digestion)|reliev\w*|prevent\w*|treat\w*)\b',
       caseSensitive: false,
     );
-    if (product == null && unsupportedClaim.hasMatch('${swap.subtitle} ${details.whyBetterOption ?? ''}')) {
-      continue;
-    }
+    final hasUnsupportedComparison =
+        product == null &&
+        unsupportedClaim.hasMatch(
+          '${swap.subtitle} ${details.whyBetterOption ?? ''}',
+        );
+    // Keep an otherwise suitable complete-dish swap when the model adds an
+    // unverified nutrition/health comparison. Remove the claim instead of
+    // discarding the whole card, so valid partial results still reach chat
+    // and scan-result screens without presenting unsupported benefits.
+    final safeReason = hasUnsupportedComparison
+        ? 'A complete ${swap.title.trim()} alternative to ${sourceFoodName?.trim().isNotEmpty == true ? sourceFoodName!.trim() : (details.replaces?.trim().isNotEmpty == true ? details.replaces!.trim() : 'the original meal')}.'
+        : swap.subtitle;
     final supportedBenefits = details.benefits
         .where(
           (benefit) =>
+              !hasUnsupportedComparison &&
               benefit.title.trim().isNotEmpty &&
               (product != null ||
                   !unsupportedClaim.hasMatch(
@@ -65,7 +94,7 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
         .toList();
     final supportedTags = details.benefitTags
         .map((tag) => tag.trim())
-        .where((tag) => tag.isNotEmpty && (product != null || !unsupportedClaim.hasMatch(tag)))
+        .where((tag) => !hasUnsupportedComparison && tag.isNotEmpty && (product != null || !unsupportedClaim.hasMatch(tag)))
         .toList();
     final canonicalTags = supportedBenefits.isEmpty
         ? supportedTags
@@ -77,6 +106,8 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
         );
     final needsSanitization =
         product != null ||
+        hasUnsupportedComparison ||
+        (product == null && swap.toAlternative().impactLevel != 'unknown') ||
         details.nutrition.hasData ||
         swap.imageUrl != null ||
         swap.barcode != null ||
@@ -89,14 +120,25 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
         ...details.toMap(),
         'foodId': product?.barcode ?? product?.title ?? swap.title,
         'name': product?.title ?? swap.title,
-        'reason': swap.subtitle,
+        'reason': safeReason,
+        'subtitle': safeReason,
+        'whyBetterOption': hasUnsupportedComparison
+            ? safeReason
+            : details.whyBetterOption,
+        if (product == null && swap.toAlternative().impactLevel != 'unknown')
+          'impactLevel': 'unknown',
+        if (hasUnsupportedComparison) 'tag': 'ALTERNATIVE',
         'barcode': product?.barcode,
         'nutriscore': product?.nutriscore,
         'imageUrl': product?.imageUrl,
-        'nutrition': (product?.toAlternative().nutrition ?? const SwapNutrition()).toMap(),
+        'nutrition': (product?.toAlternative().nutrition ??
+                (hasCompleteTypicalEstimate
+                    ? generatedNutrition
+                    : const SwapNutrition()))
+            .toMap(),
         'structuredBenefits': supportedBenefits.map((benefit) => benefit.toMap()).toList(),
         'benefitTags': canonicalTags,
-        if (product == null && unsupportedClaim.hasMatch(swap.tag)) 'tag': 'Alternative',
+        if (product == null && unsupportedClaim.hasMatch(swap.tag)) 'tag': 'ALTERNATIVE',
       });
     }
     final resolvedName = swap.title.trim().toLowerCase();
@@ -274,13 +316,22 @@ class ProcessChatTagUseCase {
           final fieldConfidence = ModelUtils.parseMap(scanMap['confidenceByField']);
           final basis = scanMap['nutritionBasis']?.toString();
           final serving = scanMap['servingSize']?.toString().trim();
+          // The restored legacy prompt schema predates nutritionBasis. Its
+          // type rules define scan.nutrients per serving, so preserve those
+          // estimates instead of dropping them when the basis key is absent.
+          final resolvedBasis = basis ??
+              (!scanMap.containsKey('nutritionBasis') && cleanNutrients.isNotEmpty
+                  ? (serving?.isNotEmpty == true ? 'per_serving' : 'pictured_portion')
+                  : null);
           // Confidence describes uncertainty; it must not erase valid model
           // estimates from the user's scan result. Keep estimates when their
           // values and serving basis are valid, and preserve confidence below.
-          if (basis == 'pictured_portion' && cleanNutrients.isNotEmpty) {
+          if (resolvedBasis == 'pictured_portion' && cleanNutrients.isNotEmpty) {
+            scanMap['nutritionBasis'] = resolvedBasis;
             scanMap['servingSize'] = null;
             scanMap['nutrients'] = cleanNutrients;
-          } else if (basis == 'per_serving' && serving?.isNotEmpty == true && cleanNutrients.isNotEmpty) {
+          } else if (resolvedBasis == 'per_serving' && serving?.isNotEmpty == true && cleanNutrients.isNotEmpty) {
+            scanMap['nutritionBasis'] = resolvedBasis;
             scanMap['servingSize'] = serving!.startsWith('Estimated typical serving:') ? serving : 'Estimated typical serving: $serving';
             scanMap['nutrients'] = cleanNutrients;
           } else {

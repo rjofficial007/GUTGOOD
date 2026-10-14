@@ -39,7 +39,7 @@ class _TopFoodsSection extends StatelessWidget {
       final n = countOccurrences(f.name);
       final countStr = n > 0 ? '${n}x logged' : '';
       final desc = f.effect.trim().isNotEmpty ? f.effect : null;
-      foodItems.add(TopFoodItemData(title: f.name, frequency: countStr, badge: 'Supportive', imageUrl: f.userImageUrl ?? f.imageUrl, description: desc, isPositive: true));
+      foodItems.add(TopFoodItemData(title: f.name, frequency: countStr, badge: 'Supportive', imageUrl: f.userImageUrl?.trim().isNotEmpty == true ? f.userImageUrl : f.imageUrl, description: desc, isPositive: true));
     }
 
     for (final f in insight.foodImpacts.where((i) {
@@ -51,7 +51,7 @@ class _TopFoodsSection extends StatelessWidget {
       final n = countOccurrences(f.food);
       final countStr = n > 0 ? '${n}x logged' : f.dateLabel;
       final desc = f.effect.trim().isNotEmpty ? f.effect : null;
-      foodItems.add(TopFoodItemData(title: f.food, frequency: countStr, badge: 'Positive', imageUrl: f.userImageUrl ?? f.imageUrl, description: desc, isPositive: true));
+      foodItems.add(TopFoodItemData(title: f.food, frequency: countStr, badge: 'Positive', imageUrl: f.userImageUrl?.trim().isNotEmpty == true ? f.userImageUrl : f.imageUrl, description: desc, isPositive: true));
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;

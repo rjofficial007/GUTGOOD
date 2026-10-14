@@ -9,6 +9,7 @@ import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
+import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/features/chat/presentation/providers/chat_composer_notifier.dart';
 import 'package:shimmer/shimmer.dart';
@@ -238,9 +239,9 @@ class ChatSuggestionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.appColorScheme;
-    final isCupertino = AppVisualStyle.useCupertinoLook;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inactiveTextColor = isDark ? const Color(0xFFD0D2DA) : const Color(0xFF555866);
+    final inactiveBorderColor = isDark ? const Color(0xFF3A3C44) : const Color(0xFFD7D9E1);
     return Semantics(
       button: true,
       label: label,
@@ -250,22 +251,23 @@ class ChatSuggestionChip extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: isCupertino ? 44 : 0),
-          margin: EdgeInsets.only(right: AppSizes.p8),
+          constraints: const BoxConstraints(minHeight: 44),
           alignment: Alignment.center,
           child: Container(
-            constraints: BoxConstraints(minHeight: isCupertino ? 40 : 0),
-            padding: EdgeInsets.symmetric(horizontal: AppSizes.p14, vertical: AppSizes.p6),
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
             decoration: BoxDecoration(
-              color: colorScheme.cardBackground,
-              borderRadius: BorderRadius.circular(AppSizes.r24),
-              border: Border.all(color: colorScheme.border, width: 1),
-              boxShadow: [BoxShadow(color: colorScheme.textPrimary.withAlpha(isDark ? 14 : 8), blurRadius: 8, offset: const Offset(0, 2))],
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(100.w),
+              border: Border.all(color: inactiveBorderColor, width: 1.w),
             ),
             alignment: Alignment.center,
             child: Text(
               label,
-              style: context.label.copyWith(color: colorScheme.textPrimary, fontWeight: FontWeight.w600),
+              style: AppTextStyles.resolve(
+                AppTextRole.compactLabel,
+                display: false,
+                weight: AppTextWeight.semibold,
+              ).copyWith(color: inactiveTextColor),
             ),
           ),
         ),

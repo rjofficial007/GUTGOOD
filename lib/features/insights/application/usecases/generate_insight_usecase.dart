@@ -1,3 +1,4 @@
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/gut_score_calculator_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -39,6 +40,20 @@ class GenerateInsightUseCase {
   final RuleBasedInsightBuilder _insightBuilder;
   final GutScoreFirestoreService? _gutScoreFirestoreService;
 
+  /// Confirmed food logs needed before the first personalized Insight can run.
+  static const int minimumMealsForInitialInsight = 3;
+
+  /// User-reported symptom check-ins needed before the first personalized Insight.
+  static const int minimumSymptomsForInitialInsight = 1;
+
+  /// Logs can accumulate across days; they do not all need to be entered today.
+  static const int initialInsightWindowDays = 14;
+
+  /// The cooldown is local to the signed-in user and device. Keeping it in
+  /// preferences avoids a Firestore read just to decide whether to refresh.
+  bool hasGeneratedToday(String uid, {DateTime? at, bool personalized = true}) =>
+      _prefs.getString(personalized ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid') == _localDayKey(at ?? DateTime.now());
+
   Future<void> execute({bool force = false}) async {
     final stopwatch = Stopwatch()..start();
     final nowLocal = DateTime.now();
@@ -48,25 +63,57 @@ class GenerateInsightUseCase {
       return;
     }
 
+    final uid = profile?.uid.trim();
+    final localDayKey = _localDayKey(nowLocal);
+
     const window = Duration(days: 30);
     final periodFrom = nowLocal.subtract(window);
 
     // Only fetch data needed for deterministic analytics. Chat history and AI
     // journal summaries are deliberately excluded from this pipeline.
-    final streams = await Future.wait([
+    final baseData = await Future.wait([
       _insightRepository.getRecentMeals(periodFrom),
-      _insightRepository.getRecentSymptoms(periodFrom),
       _insightRepository.getRecentScans(periodFrom),
-      _insightRepository.getLatestPatterns(),
     ]);
-
-    final fetchedMeals = streams[0] as List<MealLog>;
-    final fetchedSymptoms = streams[1] as List<SymptomLog>;
-    final fetchedScans = streams[2] as List<ScanResult>;
-    final previousPatterns = streams[3] as List<BodyPattern>;
+    final fetchedMeals = baseData[0] as List<MealLog>;
+    final fetchedScans = baseData[1] as List<ScanResult>;
     final candidateMeals = fetchedMeals.where((meal) => !meal.createdAt.isAfter(nowLocal) && !meal.eventTime.isAfter(nowLocal)).toList();
-    final symptoms = fetchedSymptoms.where((symptom) => !symptom.createdAt.isAfter(nowLocal) && !symptom.eventTime.isAfter(nowLocal)).toList();
     final recentScans = fetchedScans.where((scan) => !scan.createdAt.isAfter(nowLocal)).toList();
+
+    final fetchedSymptoms = await _insightRepository.getRecentSymptoms(periodFrom);
+    final symptoms = fetchedSymptoms.where((symptom) => !symptom.createdAt.isAfter(nowLocal) && !symptom.eventTime.isAfter(nowLocal)).toList();
+
+    // Readiness is based on recent accumulated logs, not today's activity.
+    // The refresh itself remains capped at once per local day above.
+    final readinessStart = nowLocal.subtract(const Duration(days: initialInsightWindowDays));
+    final readinessMeals = candidateMeals
+        .where((meal) => !meal.createdAt.isBefore(readinessStart) && !meal.eventTime.isBefore(readinessStart))
+        .toList();
+    final readinessScans = recentScans.where((scan) => !scan.createdAt.isBefore(readinessStart)).toList();
+    final confirmedReadinessMeals = confirmedFoodMeals(meals: readinessMeals, scans: readinessScans);
+    final readinessScanMeals = standaloneScanRecords(meals: readinessMeals, scans: readinessScans).length;
+    final readinessMealCount = confirmedReadinessMeals.length + readinessScanMeals;
+    final readinessSymptoms = symptoms
+        .where(
+          (symptom) =>
+              !symptom.createdAt.isBefore(readinessStart) &&
+              !symptom.eventTime.isBefore(readinessStart) &&
+              symptom.symptom.trim().isNotEmpty &&
+              symptom.symptom.toLowerCase() != 'unknown' &&
+              symptom.provenance != RecordProvenance.keywordFallback,
+        )
+        .length;
+    final personalizedReady = readinessMealCount >= minimumMealsForInitialInsight &&
+        readinessSymptoms >= minimumSymptomsForInitialInsight;
+    final generationPreferenceKey = uid == null || uid.isEmpty
+        ? null
+        : personalizedReady ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid';
+    if (generationPreferenceKey != null && _prefs.getString(generationPreferenceKey) == localDayKey) {
+      AppLogger.insights('Refresh skipped: this refresh path already ran today.');
+      return;
+    }
+    final previousPatterns = await _insightRepository.getLatestPatterns();
+
     // A user can scan a product before the 30-day insight window and confirm
     // the meal later. Resolve only missing scan sources linked from this
     // bounded meal snapshot so the score can still use the source rating.
@@ -82,11 +129,13 @@ class GenerateInsightUseCase {
     final scans = [...recentScans, ...linkedScans.where((scan) => !scan.createdAt.isAfter(nowLocal))];
     final meals = confirmedFoodMeals(meals: candidateMeals, scans: scans);
 
-    // PatternEngineService is deterministic and runs independently of the old
-    // daily AI threshold. Reuse the fetched journal snapshot to avoid repeating
-    // three Firestore history reads. saveInsight writes both the insight and
-    // pattern_data/latest in one batch, so skip the engine's separate write.
-    final patterns = await _patternEngineService.runAnalysis(mealData: meals, symptomData: symptoms, scanData: scans, persistResults: false);
+    // PatternEngineService uses structured symptoms only for meal-symptom
+    // patterns. Reuse the fetched journal snapshot to avoid repeating history
+    // reads. saveInsight writes the insight and pattern_data/latest in one batch,
+    // so skip the engine's separate write.
+    final patterns = personalizedReady
+        ? await _patternEngineService.runAnalysis(mealData: meals, symptomData: symptoms, scanData: scans, persistResults: false)
+        : <BodyPattern>[];
 
     final isSaturday = nowLocal.weekday == DateTime.saturday;
     final currentWeekStart = GutScoreCalculatorService.startOfLocalWeek(nowLocal);
@@ -109,7 +158,8 @@ class GenerateInsightUseCase {
       return !createdAt.isBefore(recapWeekStart) && createdAt.isBefore(recapWeekEndExclusive);
     }).toList();
 
-    final completedWeekRecord = _gutScoreCalculatorService.calculateWeeklyRecord(
+    final latestRecord = await _gutScoreFirestoreService?.getLatestGutScore();
+    final calculatedRecapRecord = _gutScoreCalculatorService.calculateWeeklyRecord(
       uid: profile?.uid ?? '',
       scans: scans,
       symptoms: symptoms,
@@ -117,7 +167,11 @@ class GenerateInsightUseCase {
       asOf: recapWeekEnd,
       recordedThrough: nowLocal,
     );
-    final weeklyRecap = _gutScoreCalculatorService.calculateWeeklyRecap(
+    final completedWeekRecord = latestRecord != null && latestRecord.uid == (profile?.uid ?? '') &&
+        latestRecord.periodFrom.isAtSameMomentAs(recapWeekStart)
+        ? latestRecord
+        : calculatedRecapRecord;
+    var weeklyRecap = _gutScoreCalculatorService.calculateWeeklyRecap(
       recentScans: weekScans,
       recentSymptoms: weekSymptoms,
       recentMeals: weekMeals,
@@ -126,6 +180,15 @@ class GenerateInsightUseCase {
       periodFrom: recapWeekStart,
       periodTo: DateTime(recapWeekStart.year, recapWeekStart.month, recapWeekStart.day + 7).subtract(const Duration(microseconds: 1)),
     );
+
+    if (!personalizedReady && (weeklyRecap.foodsLogged ?? 0) == 0 && weeklyRecap.scoredDayCount == 0) {
+      AppLogger.insights('Weekly recap deferred: no qualifying weekly food or score data.');
+      return;
+    }
+    if (!weekSymptoms.any((symptom) => symptom.provenance != RecordProvenance.keywordFallback &&
+        symptom.symptom.trim().isNotEmpty && symptom.symptom.trim().toLowerCase() != 'unknown')) {
+      weeklyRecap = weeklyRecap.copyWith(stats: [...weeklyRecap.stats, 'No symptom check-ins recorded']);
+    }
 
     // Keep the current score separate from the completed-week recap. A
     // deterministic journal refresh remains the score source of truth.
@@ -136,14 +199,13 @@ class GenerateInsightUseCase {
       meals: meals,
       asOf: nowLocal,
     );
-    final latestRecord = await _gutScoreFirestoreService?.getLatestGutScore();
     final hasCurrentScore = latestRecord != null &&
         latestRecord.uid == currentRecord.uid &&
         latestRecord.periodFrom.isAtSameMomentAs(currentRecord.periodFrom);
     final scoreRecord = hasCurrentScore ? latestRecord : currentRecord;
 
     final standaloneScans = standaloneScanRecords(meals: meals, scans: scans);
-    final insight = _insightBuilder.build(
+    var insight = _insightBuilder.build(
       uid: profile?.uid,
       patterns: patterns,
       sampleSizes: SampleSizes(meals: meals.length, symptoms: symptoms.length, scans: standaloneScans.length),
@@ -154,6 +216,14 @@ class GenerateInsightUseCase {
       periodTo: nowLocal.toUtc(),
       updatedAt: nowLocal,
     );
+
+    if (!personalizedReady) {
+      final history = await _insightRepository.getInsightHistory();
+      final existing = history.where((item) => item.status == AIInsight.statusReady).firstOrNull;
+      insight = existing != null
+          ? existing.copyWith(firestoreId: RuleBasedInsightBuilder.latestDocumentId, weeklyRecap: weeklyRecap, updatedAt: nowLocal)
+          : insight.copyWith(status: AIInsight.statusInsufficientData);
+    }
 
     if ((await _authFirestoreService.getUserMetadata())?.uid != profile?.uid) {
       AppLogger.insights('Cancelled rule-based insight save because the active user changed during generation.');
@@ -174,13 +244,28 @@ class GenerateInsightUseCase {
     // The repository uses the stable `rule_based_latest` document ID, so
     // refreshes update one current snapshot instead of growing AI history.
     await _insightRepository.saveInsight(insight);
-    await _notifyForNewPatterns(profile, previousPatterns, patterns, nowLocal);
+    if (generationPreferenceKey != null) {
+      try {
+        await _prefs.setString(generationPreferenceKey, localDayKey);
+        if (personalizedReady && uid != null) {
+          await _prefs.setString('last_weekly_recap_generation_$uid', localDayKey);
+        }
+      } catch (error) {
+        AppLogger.warning('Could not persist the local daily Insight refresh limit: $error');
+      }
+    }
+    if (personalizedReady) await _notifyForNewPatterns(profile, previousPatterns, patterns, nowLocal);
 
     final scoreText = scoreRecord.hasScore ? scoreRecord.gutScore.toString() : 'n/a';
     AppLogger.insights(
       'Rule-based Insights refreshed: meals=${meals.length}, symptoms=${symptoms.length}, patterns=${patterns.length}, score=$scoreText, forced=$force, elapsed=${stopwatch.elapsedMilliseconds}ms.',
     );
   }
+
+  String _generationDayPreferenceKey(String uid) => 'last_rule_based_insight_generation_$uid';
+
+  String _localDayKey(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   Future<void> _notifyForNewPatterns(
     UserProfile? profile,

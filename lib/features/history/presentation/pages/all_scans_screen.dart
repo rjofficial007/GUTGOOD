@@ -108,7 +108,7 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverPadding(
     padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
-    sliver: const SliverToBoxAdapter(child: ShimmerGridLoader(itemCount: 10, crossAxisCount: 1, variant: ShimmerVariant.list)),
+    sliver: const SliverToBoxAdapter(child: ShimmerGridLoader(itemCount: 8, variant: ShimmerVariant.scanHistory)),
   );
 }
 

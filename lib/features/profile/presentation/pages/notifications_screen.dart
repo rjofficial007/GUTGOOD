@@ -10,6 +10,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
+import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
@@ -154,10 +155,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
-        backgroundColor: context.appColorScheme.cardBackground,
-        body: Center(child: CircularProgressIndicator(color: context.appColorScheme.textPrimary)),
-      );
+      return const _NotificationsLoadingState();
     }
 
     return Scaffold(
@@ -221,6 +219,143 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
   }
+}
+
+class _NotificationsLoadingState extends StatelessWidget {
+  const _NotificationsLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.appColorScheme;
+    final placeholder = scheme.borderSubtle;
+
+    return Scaffold(
+      backgroundColor: scheme.cardBackground,
+      appBar: const GutAppBar(title: AppStrings.notificationPreferences),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.all(AppSizes.p16),
+        child: Semantics(
+          label: 'Loading notification preferences',
+          liveRegion: true,
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle),
+                Gap.h20,
+                _NotificationSkeletonHeading(width: 86.w, color: placeholder),
+                Gap.h12,
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle, hasDescription: true),
+                for (var i = 0; i < 3; i++)
+                  _NotificationTimeSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle),
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle, hasDescription: true),
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle, hasDescription: true),
+                _NotificationTimeSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle),
+                Gap.h20,
+                _NotificationSkeletonHeading(width: 74.w, color: placeholder),
+                Gap.h12,
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle, hasDescription: true),
+                _NotificationToggleSkeleton(placeholder: placeholder, card: scheme.elevatedSurface, border: scheme.borderSubtle, hasDescription: true),
+                Gap.h24,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationToggleSkeleton extends StatelessWidget {
+  const _NotificationToggleSkeleton({
+    required this.placeholder,
+    required this.card,
+    required this.border,
+    this.hasDescription = false,
+  });
+
+  final Color placeholder;
+  final Color card;
+  final Color border;
+  final bool hasDescription;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(bottom: AppSizes.p12),
+    padding: EdgeInsets.all(AppSizes.p20),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r24), border: Border.all(color: border)),
+    child: Row(
+      children: [
+        Container(width: 36.w, height: 36.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r12))),
+        Gap.w12,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _NotificationSkeletonBar(width: 138.w, height: 13.w, color: placeholder),
+            if (hasDescription) ...[
+              Gap.h6,
+              _NotificationSkeletonBar(width: double.infinity, height: 10.w, color: placeholder),
+            ],
+          ]),
+        ),
+        Gap.w10,
+        Container(width: 42.w, height: 24.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(100))),
+      ],
+    ),
+  );
+}
+
+class _NotificationTimeSkeleton extends StatelessWidget {
+  const _NotificationTimeSkeleton({required this.placeholder, required this.card, required this.border});
+
+  final Color placeholder;
+  final Color card;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(bottom: AppSizes.p12),
+    padding: EdgeInsets.all(AppSizes.p20),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r24), border: Border.all(color: border)),
+    child: Row(children: [
+      Container(width: AppSizes.w52, height: AppSizes.w52, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r18))),
+      Gap.w16,
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _NotificationSkeletonBar(width: 88.w, height: 10.w, color: placeholder),
+        Gap.h6,
+        _NotificationSkeletonBar(width: 64.w, height: 16.w, color: placeholder),
+      ])),
+      Gap.w12,
+      Container(width: 10.w, height: 10.w, decoration: BoxDecoration(color: placeholder, shape: BoxShape.circle)),
+    ]),
+  );
+}
+
+class _NotificationSkeletonHeading extends StatelessWidget {
+  const _NotificationSkeletonHeading({required this.width, required this.color});
+
+  final double width;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(left: AppSizes.p4),
+    child: _NotificationSkeletonBar(width: width, height: 12.w, color: color),
+  );
+}
+
+class _NotificationSkeletonBar extends StatelessWidget {
+  const _NotificationSkeletonBar({required this.width, required this.height, required this.color});
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSizes.r8)),
+  );
 }
 
 class _GlobalEnableSection extends StatelessWidget {

@@ -4,7 +4,7 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:shimmer/shimmer.dart';
 
-enum ShimmerVariant { grid, list, hero, card, recap, scanResult }
+enum ShimmerVariant { grid, list, hero, card, recap, scanResult, scanHistory }
 
 /// Reusable skeleton loader mirroring the real widget shapes across the app.
 /// Prevents visual "pops" when transitioning from loading to loaded state.
@@ -20,11 +20,18 @@ class ShimmerGridLoader extends StatelessWidget {
     final baseColor = AppPalette.shimmerBase(context);
     final highlightColor = AppPalette.shimmerHighlight(context);
 
-    if (variant == ShimmerVariant.recap || variant == ShimmerVariant.scanResult) {
+    if (variant == ShimmerVariant.recap || variant == ShimmerVariant.scanResult || variant == ShimmerVariant.scanHistory) {
       return Shimmer.fromColors(
         baseColor: baseColor,
         highlightColor: highlightColor,
-        child: Column(mainAxisSize: MainAxisSize.min, children: variant == ShimmerVariant.recap ? _buildRecapSkeleton(context) : _buildScanResultSkeleton(context)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: switch (variant) {
+            ShimmerVariant.recap => _buildRecapSkeleton(context),
+            ShimmerVariant.scanHistory => _buildScanHistorySkeleton(context),
+            _ => _buildScanResultSkeleton(context),
+          },
+        ),
       );
     }
 
@@ -271,5 +278,25 @@ class ShimmerGridLoader extends StatelessWidget {
     Gap.h32,
     // Cautions Section
     _buildCardSkeleton(context),
+  ];
+
+  List<Widget> _buildScanHistorySkeleton(BuildContext context) => [
+    for (var index = 0; index < itemCount; index++) ...[
+      if (index == 0 || index == 4) ...[
+        if (index > 0) Gap.h8,
+        Padding(
+          padding: EdgeInsets.fromLTRB(AppSizes.p14, AppSizes.p10, 0, AppSizes.p16),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              width: index == 0 ? 86.w : 72.w,
+              height: 11.h,
+              decoration: BoxDecoration(color: AppPalette.white, borderRadius: BorderRadius.circular(AppSizes.r4)),
+            ),
+          ),
+        ),
+      ],
+      _buildListSkeleton(context),
+    ],
   ];
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -8,6 +9,7 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/journal_timeline_widgets.dart';
@@ -64,13 +66,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
 
     final scrollView = CustomScrollView(
       controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
-      ),
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
-        const GutSliverAppBar(
-          title: AppStrings.history,
-        ),
+        const GutSliverAppBar(title: AppStrings.history),
         // Pinned Filter Bar (Stacked/Sticky at the top matching InsightsScreen)
         SliverPersistentHeader(
           pinned: true,
@@ -103,10 +101,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       ],
     );
 
-    return Scaffold(
-      backgroundColor: context.appColorScheme.cardBackground,
-      body: scrollView,
-    );
+    return Scaffold(backgroundColor: context.appColorScheme.cardBackground, body: scrollView);
   }
 }
 
@@ -133,9 +128,150 @@ class _HistoryHubLoading extends StatelessWidget {
   const _HistoryHubLoading();
 
   @override
-  Widget build(BuildContext context) => SliverFillRemaining(
-    hasScrollBody: false,
-    child: Center(child: CircularProgressIndicator(color: context.appColorScheme.textPrimary)),
+  Widget build(BuildContext context) {
+    final scheme = context.appColorScheme;
+    final placeholder = scheme.borderSubtle;
+
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(16.w, 10.w, 16.w, 0),
+      sliver: SliverToBoxAdapter(
+        child: Semantics(
+          label: 'Loading history',
+          liveRegion: true,
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var group = 0; group < 2; group++) ...[
+                  Padding(
+                    padding: EdgeInsets.only(left: AppSizes.p14, top: AppSizes.p10, bottom: AppSizes.p16),
+                    child: _HistorySkeletonBar(width: group == 0 ? 86 : 70, height: 11, color: placeholder),
+                  ),
+                  for (var item = 0; item < 2; item++)
+                    _JournalTimelineSkeletonEntry(
+                      placeholder: placeholder,
+                      cardColor: scheme.cardBackground,
+                      borderColor: scheme.borderSubtle,
+                      isLast: item == 1,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalTimelineSkeletonEntry extends StatelessWidget {
+  const _JournalTimelineSkeletonEntry({
+    required this.placeholder,
+    required this.cardColor,
+    required this.borderColor,
+    required this.isLast,
+  });
+
+  final Color placeholder;
+  final Color cardColor;
+  final Color borderColor;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 96.w,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 60.w,
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              if (!isLast)
+                Positioned(
+                  top: 38.w,
+                  bottom: 0,
+                  child: Container(width: 2.w, color: borderColor),
+                ),
+              Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: 2.w),
+                    child: _HistorySkeletonBar(width: 34.w, height: 9.w, color: placeholder),
+                  ),
+                  Gap.h14,
+                  Container(
+                    width: 30.w,
+                    height: 30.w,
+                    decoration: BoxDecoration(color: placeholder, shape: BoxShape.circle),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: AppSizes.p16, right: AppSizes.p16),
+            child: Container(
+              padding: EdgeInsets.all(AppSizes.p4),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(AppSizes.r20),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSizes.p64,
+                    height: AppSizes.p64,
+                    decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r12)),
+                  ),
+                  Gap.w8,
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _HistorySkeletonBar(width: 120.w, height: 13.w, color: placeholder),
+                        Gap.h8,
+                        _HistorySkeletonBar(width: 72.w, height: 9.w, color: placeholder),
+                      ],
+                    ),
+                  ),
+                  Gap.w8,
+                  Container(
+                    width: AppSizes.p64,
+                    height: AppSizes.p64,
+                    decoration: BoxDecoration(
+                      color: placeholder.withAlpha(45),
+                      borderRadius: BorderRadius.circular(AppSizes.r12),
+                      border: Border.all(color: placeholder),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _HistorySkeletonBar extends StatelessWidget {
+  const _HistorySkeletonBar({required this.width, required this.height, required this.color});
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSizes.r8)),
   );
 }
 
@@ -145,15 +281,14 @@ class _HistoryEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverFillRemaining(
     hasScrollBody: false,
-    child: Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(AppStrings.noEntriesFound, style: context.title.copyWith(color: context.appColorScheme.textSecondary)),
-          Gap.h8,
-          Text(AppStrings.emptyHistoryDesc, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted)),
-        ],
-      ),
+    child: GuidedEmptyState(
+      headline: AppStrings.noEntriesFound,
+      description: AppStrings.emptyHistoryDesc,
+      footerTitle: 'Your history grows over time',
+      footerDescription: 'New meals, product scans, and symptom logs will appear here as you record them.',
+      footerIcon: AppIcons.history,
+      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 28.w),
+      fillAvailableHeight: true,
     ),
   );
 }

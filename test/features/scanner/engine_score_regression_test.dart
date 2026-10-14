@@ -167,7 +167,7 @@ void main() {
       });
       final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', goals: [], sensitivities: [], lifestyle: [], cyclePhase: 'none');
       expect(calls, 1);
-      expect(systemInstructions.single, contains('ONE-PASS COMPLETENESS'));
+      expect(systemInstructions.single, contains('Prioritize the primary score and key takeaway first'));
       expect(result.scan!.productName, 'Meatball Rice Bowl');
       expect(result.scan!.nutrients!.calories, 650);
       expect(result.scan!.rawData!['insight'], isNotEmpty);

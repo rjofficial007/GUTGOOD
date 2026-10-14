@@ -71,16 +71,7 @@ class AiClassifierServiceImpl implements AiClassifierService {
     final hintedMode = _imageModeForHint(modeHint);
     if (hintedMode != null) {
       final trimmed = userText?.trim() ?? '';
-      var intent = trimmed.isEmpty ? UserIntent.completeAnalysis : await classifyTextIntent(userText: userText!);
-      if (intent == UserIntent.generalChat) {
-        intent = switch (hintedMode) {
-          ImageMode.food => UserIntent.completeAnalysis,
-          ImageMode.restaurantMenu => UserIntent.menuRecommendation,
-          ImageMode.ingredientsLabel || ImageMode.nutritionLabel => UserIntent.ingredientAnalysis,
-          ImageMode.productBarcode => UserIntent.productIdentification,
-          _ => UserIntent.generalImageAnalysis,
-        };
-      }
+      final intent = trimmed.isEmpty ? UserIntent.completeAnalysis : await classifyTextIntent(userText: userText!);
       AppLogger.ai('AiClassifier: UI hint "$modeHint" → $hintedMode (vision call skipped).');
       return AiClassificationResult(imageMode: hintedMode, intent: intent, confidence: 1.0, reason: 'ui-hint');
     }
@@ -136,15 +127,6 @@ class AiClassifierServiceImpl implements AiClassifierService {
       return Future.value(UserIntent.completeAnalysis);
     }
 
-    if (RegExp(r'^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[!.? ]*$').hasMatch(normalizedText)) {
-      return Future.value(UserIntent.completeAnalysis);
-    }
-
-    if (normalizedText.startsWith('how do i use this app') ||
-        normalizedText.startsWith('what can you do')) {
-      return Future.value(UserIntent.generalChat);
-    }
-
     for (final entry in _intentKeywords.entries) {
       for (final keyword in entry.value) {
         if (normalizedText.contains(keyword)) {
@@ -155,10 +137,10 @@ class AiClassifierServiceImpl implements AiClassifierService {
       }
     }
 
-    // Avoid treating an unmatched text-only question as a photo scan. The main
-    // model can answer food questions without inheriting the full-analysis
-    // rating and structured scan contract.
-    AppLogger.ai('AiClassifier: no local intent match; using ${UserIntent.generalFoodQuestion} without a classifier call.');
-    return Future.value(UserIntent.generalFoodQuestion);
+    // Intent is only used to choose a prompt. If no deterministic rule matches,
+    // let the main response model handle the request with the general analysis
+    // prompt instead of paying for a second AI round trip first.
+    AppLogger.ai('AiClassifier: no local intent match; using ${UserIntent.completeAnalysis} without a classifier call.');
+    return Future.value(UserIntent.completeAnalysis);
   }
 }

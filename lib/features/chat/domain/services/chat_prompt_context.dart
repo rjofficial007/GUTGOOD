@@ -60,8 +60,8 @@ abstract final class ChatPromptContext {
   static String swapsGroundingFragment(String userText, List<ProductSwap> grounded) {
     final items = jsonEncode(grounded.map((swap) => {'name': swap.title, 'barcode': swap.barcode, 'nutriscore': swap.nutriscore, 'imageUrl': swap.imageUrl}).toList());
     return '$userText\n\nREAL PRODUCT DATA: $items\n'
-        'Choose exactly 4 suitable alternatives from these candidates when four meaningful options are supported; otherwise return []. Never pad the list. '
-        'Copy each selected product\'s barcode, nutriscore and imageUrl exactly; never invent missing facts. '
+        'Return exactly 4 distinct suitable alternatives from these candidates as a non-empty JSON array. Never return null, [], fewer than 4, null entries, or incomplete objects. '
+        'Copy each selected product\'s barcode, nutriscore and imageUrl exactly; use null only when those trusted facts are absent, and never invent them. '
         'Use the shared swaps schema. Grades alone do not establish allergen safety or symptom benefits.';
   }
 }

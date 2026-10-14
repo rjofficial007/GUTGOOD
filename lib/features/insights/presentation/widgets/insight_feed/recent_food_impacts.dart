@@ -34,7 +34,7 @@ class _RecentFoodImpactsSection extends StatelessWidget {
                 ],
               ),
             _FoodImpactRow(
-              imageUrl: impacts[i].userImageUrl ?? impacts[i].imageUrl,
+              imageUrl: impacts[i].userImageUrl?.trim().isNotEmpty == true ? impacts[i].userImageUrl : impacts[i].imageUrl,
               title: impacts[i].food,
               sub: '${impacts[i].dateLabel} • ${impacts[i].timeframeLabel}',
               status: impacts[i].effect,

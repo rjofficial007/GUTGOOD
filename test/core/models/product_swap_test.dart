@@ -65,7 +65,8 @@ void main() {
       expect(fragment, contains('"barcode":"12345678"'));
       expect(fragment, contains('"barcode":null'));
       expect(fragment, contains('barcode, nutriscore and imageUrl exactly'));
-      expect(fragment, contains('exactly 4 suitable alternatives'));
+      expect(fragment, contains('exactly 4 distinct suitable alternatives'));
+      expect(fragment, contains('non-empty JSON array'));
     });
   });
 }

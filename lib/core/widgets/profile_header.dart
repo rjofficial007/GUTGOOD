@@ -26,6 +26,7 @@ class ProfileHeader extends StatefulWidget {
     required this.gutScore,
     this.hasGutScore = true,
     required this.avgFoodScore,
+    this.onGutScoreTap,
   });
 
   final String name;
@@ -39,6 +40,7 @@ class ProfileHeader extends StatefulWidget {
   final int gutScore;
   final bool hasGutScore;
   final int avgFoodScore;
+  final VoidCallback? onGutScoreTap;
 
   @override
   State<ProfileHeader> createState() => _ProfileHeaderState();
@@ -293,25 +295,46 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                   ],
                 ),
                 // Gut Score Column
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${widget.hasGutScore ? widget.gutScore : 0}',
-                            style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
+                Semantics(
+                  button: widget.onGutScoreTap != null,
+                  label: widget.hasGutScore
+                      ? 'GutGood Score ${widget.gutScore} out of 100. Tap to see how it is calculated.'
+                      : 'GutGood Score unavailable. Tap to see how it is calculated.',
+                  onTap: widget.onGutScoreTap,
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onGutScoreTap,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${widget.hasGutScore ? widget.gutScore : 0}',
+                                style: context.headingMd.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
+                              ),
+                              TextSpan(
+                                text: '/100',
+                                style: context.caption.copyWith(color: AppPalette.white.withAlpha(77)),
+                              ),
+                            ],
                           ),
-                          TextSpan(
-                            text: '/100',
-                            style: context.caption.copyWith(color: AppPalette.white.withAlpha(77)),
-                          ),
-                        ],
-                      ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(AppStrings.gutGoodScore, style: context.caption.copyWith(color: AppPalette.white.withAlpha(178))),
+                            if (widget.onGutScoreTap != null) ...[
+                              Gap.w4,
+                              Icon(Icons.info_outline_rounded, size: 12.w, color: AppPalette.white.withAlpha(178)),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    Text(AppStrings.gutGoodScore, style: context.caption.copyWith(color: AppPalette.white.withAlpha(178))),
-                  ],
+                  ),
                 ),
               ],
             ),

@@ -72,16 +72,10 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   int get totalFoodScans => fakeTotalMeals;
 
   @override
-  int get todayMeals => fakeTotalMeals;
+  int get recentMeals => fakeTotalMeals;
 
   @override
-  int get todaySymptoms => fakeTotalSymptoms;
-
-  @override
-  int get todayScans => fakeTotalScans;
-
-  @override
-  int get todayFoodScans => fakeTotalMeals;
+  int get recentSymptoms => fakeTotalSymptoms;
 
   @override
   List<AIInsight> get insightHistory => fakeLatestInsight != null ? [fakeLatestInsight!] : [];

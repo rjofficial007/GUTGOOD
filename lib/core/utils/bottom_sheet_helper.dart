@@ -19,7 +19,8 @@ class BottomSheetHelper {
 
   /// Presents a sheet using the platform's modal transition while preserving
   /// the caller's content. Android keeps the Material bottom-sheet route; iOS
-  /// uses a Cupertino popup route with safe-area, keyboard, and width limits.
+  /// uses a Cupertino popup route with keyboard and width limits. iOS sheets
+  /// extend behind the home indicator without adding inset padding to content.
   static Future<T?> showAdaptiveModalSheet<T>({
     required BuildContext context,
     required WidgetBuilder builder,
@@ -29,6 +30,8 @@ class BottomSheetHelper {
     bool isDismissible = true,
     bool enableDrag = true,
     bool useSafeArea = false,
+    bool extendToBottom = true,
+    bool padContentForBottomSafeArea = false,
   }) {
     if (!usesCupertinoModalRoute(context)) {
       return showModalBottomSheet<T>(
@@ -54,6 +57,7 @@ class BottomSheetHelper {
                 .clamp(0.0, mediaQuery.size.height)
                 .toDouble();
         final heightFactor = isScrollControlled ? 0.9 : 0.65;
+        final bottomSafeInset = extendToBottom ? mediaQuery.padding.bottom : 0.0;
 
         return Align(
           alignment: Alignment.bottomCenter,
@@ -61,17 +65,34 @@ class BottomSheetHelper {
             padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
             child: SafeArea(
               top: false,
+              bottom: !extendToBottom,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: 600,
-                  maxHeight: availableHeight * heightFactor,
+                  maxHeight: availableHeight * heightFactor + bottomSafeInset,
                 ),
                 child: SizedBox(
                   width: double.infinity,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: builder(sheetContext),
-                  ),
+                  child: extendToBottom
+                      ? Material(
+                          color: sheetContext.appColorScheme.cardBackground,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(AppSizes.r32),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              bottom: padContentForBottomSafeArea ? bottomSafeInset : 0,
+                            ),
+                            child: builder(sheetContext),
+                          ),
+                        )
+                      : Material(
+                          type: MaterialType.transparency,
+                          child: builder(sheetContext),
+                        ),
                 ),
               ),
             ),

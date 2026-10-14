@@ -148,6 +148,7 @@ class GutPaywallScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.appColorScheme.cardBackground,
       body: SafeArea(
+        bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

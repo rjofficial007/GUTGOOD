@@ -6,14 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _pexelsPreferenceKey = 'debug_use_pexels_food_images';
 
-/// Defaults to the current Pexels trial; the debug profile toggle can switch
-/// back to the previous Bing image search and persists across launches.
-final ValueNotifier<bool> usePexelsFoodImages = ValueNotifier(true);
+/// Pexels food images are opt-in; the debug profile toggle can enable them
+/// and persists that choice across launches.
+final ValueNotifier<bool> usePexelsFoodImages = ValueNotifier(false);
 Future<void>? _imageSourcePreferenceLoad;
 
 Future<void> loadImageSourcePreference() => _imageSourcePreferenceLoad ??= () async {
   try {
-    usePexelsFoodImages.value = sl<SharedPreferences>().getBool(_pexelsPreferenceKey) ?? true;
+    usePexelsFoodImages.value = sl<SharedPreferences>().getBool(_pexelsPreferenceKey) ?? false;
   } catch (_) {
     // Keep the default image source if preferences are unavailable.
   }

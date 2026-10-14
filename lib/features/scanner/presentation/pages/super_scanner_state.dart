@@ -3,8 +3,9 @@ part of 'super_scanner_screen.dart';
 /// Scanner screen state and capture orchestration.
 
 class SuperScannerScreen extends StatefulWidget {
-  const SuperScannerScreen({super.key, this.initialMode});
+  const SuperScannerScreen({super.key, this.initialMode, this.resultRequestId});
   final ScannerMode? initialMode;
+  final String? resultRequestId;
 
   @override
   State<SuperScannerScreen> createState() => _SuperScannerScreenState();
@@ -193,6 +194,8 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
       context: context,
       backgroundColor: AppPalette.transparent,
       isScrollControlled: true,
+      extendToBottom: true,
+      padContentForBottomSafeArea: false,
       builder: (context) => ScanSummarySheet(product: product, capturedImage: capturedImage),
     );
 
@@ -292,6 +295,37 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     return mounted && isReady();
   }
 
+  void _returnImageToCaller(
+    Uint8List image,
+    String mode, {
+    required ScannerNotifier notifier,
+  }) {
+    if (!mounted) return;
+
+    // Scanner routes are attached to the root navigator above the chat shell.
+    // Deliver a chat capture request explicitly before popping this route.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    if (!navigator.canPop()) {
+      AppLogger.scanner('[MealSnapTrace] No root scanner route to pop; processing image in scanner.');
+      unawaited(notifier.processImage(image, mode: mode));
+      return;
+    }
+
+    final requestId = widget.resultRequestId;
+    if (requestId != null) {
+      final delivered = ScannerCaptureResultBridge.complete(requestId, {
+        'type': mode,
+        'bytes': image,
+      });
+      AppLogger.scanner(
+        '[MealSnapTrace] Delivered captured image to chat request: delivered=$delivered.',
+      );
+    }
+
+    AppLogger.scanner('[MealSnapTrace] Returning scanner image to the opening route.');
+    navigator.pop<Map<String, Object?>>({'type': mode, 'bytes': image});
+  }
+
   Future<void> _capturePhoto() async {
     final notifier = context.read<ScannerNotifier>();
     final captureId = DateTime.now().microsecondsSinceEpoch;
@@ -342,13 +376,8 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
             AppLogger.scanner('[MealSnapTrace][$captureId] Image not returned because scanner was disposed.');
             return;
           }
-          if (context.canPop()) {
-            AppLogger.scanner('[MealSnapTrace][$captureId] Popping scanner with image result.');
-            context.pop({'type': mode, 'bytes': img});
-          } else {
-            AppLogger.scanner('[MealSnapTrace][$captureId] No route to pop; processing image in scanner.');
-            unawaited(notifier.processImage(img, mode: mode));
-          }
+          AppLogger.scanner('[MealSnapTrace][$captureId] Popping root scanner with image result.');
+          _returnImageToCaller(img, mode, notifier: notifier);
         },
         onError: (message) {
           AppLogger.scanner('[MealSnapTrace][$captureId] Capture pipeline reported an error: $message');
@@ -368,7 +397,6 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     if (!mounted) return;
     final notifier = context.read<ScannerNotifier>();
     final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
 
     try {
       final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
@@ -389,13 +417,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
         },
         onBarcodeFound: (code, img) => _handleBarcode(code, capturedImage: img),
         onImageCaptured: (img, mode) {
-          if (mounted) {
-            if (router.canPop()) {
-              router.pop({'type': mode, 'bytes': img});
-            } else {
-              unawaited(notifier.processImage(img, mode: mode));
-            }
-          }
+          _returnImageToCaller(img, mode, notifier: notifier);
         },
         onError: (message) {
           if (mounted) messenger.showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));

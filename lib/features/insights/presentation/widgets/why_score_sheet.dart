@@ -202,10 +202,33 @@ class WhyScoreSheet extends StatelessWidget {
                         ),
                   ),
                   Gap.h8,
+                  Container(
+                    padding: EdgeInsets.all(12.w),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14.w),
+                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Daily score = average food-scan score − symptom penalty + 2 activity points, limited to 0–100.',
+                          style: AppTextStyles.resolve(AppTextRole.caption, display: false, height: 1.4).copyWith(color: primaryTextColor),
+                        ),
+                        Gap.h6,
+                        Text(
+                          'Your weekly score averages only days with confirmed food scans. Days without scans do not enter that average.',
+                          style: AppTextStyles.resolve(AppTextRole.caption, display: false, height: 1.4).copyWith(color: secondaryTextColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Gap.h12,
                   const _FactorTile(
                     factor: _ScoreFactor(
                       title: 'Food Scan Quality',
-                      description: 'Your weekly score is the average of daily Gut Scores on days with food scans. Each daily score starts with that day’s average scanned food quality (0–100).',
+                      description: 'Each day starts with the average score of confirmed food-product scans for that day (0–100).',
                       points: 'Base',
                       isPositive: true,
                     ),
@@ -221,7 +244,7 @@ class WhyScoreSheet extends StatelessWidget {
                   const _FactorTile(
                     factor: _ScoreFactor(
                       title: 'Logging activity',
-                      description: 'A day with a food scan adds 2 logging points. Each daily score is kept between 0 and 100.',
+                      description: 'A scored day receives 2 activity points. Each daily score is limited to 0–100.',
                       points: 'Bonus',
                       isPositive: true,
                     ),
@@ -252,7 +275,7 @@ class WhyScoreSheet extends StatelessWidget {
                     _FactorTile(
                       factor: _ScoreFactor(
                         title: 'Scored days',
-                        description: '$scoredDays of 7 days had scans during $weekLabel (empty days are 0, not filled in)',
+                        description: '$scoredDays of 7 days had confirmed food scans during $weekLabel. Days without scans are excluded from the weekly average.',
                         points: '$scoredDays/7',
                         isPositive: true,
                       ),
@@ -305,7 +328,7 @@ class WhyScoreSheet extends StatelessWidget {
                         Gap.w8,
                         Expanded(
                           child: Text(
-                            'Daily scores only appear on days you scanned food. Days with no scans stay at 0 — we never invent a baseline. This does not diagnose a medical condition.',
+                            'Daily scores only appear on days with food scans. Unscanned days show as 0 in the chart and are excluded from the weekly average. We never invent a baseline or diagnose a medical condition.',
                             style: AppTextStyles.resolve(
                                   AppTextRole.caption,
                                   display: false,

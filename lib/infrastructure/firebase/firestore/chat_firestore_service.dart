@@ -8,6 +8,7 @@ abstract class ChatFirestoreService {
   Future<String?> saveMessage(ChatMessage message);
   Stream<List<ChatMessage>> getMessagesStream({int limit = 50});
   Future<List<ChatMessage>> getMessages({int? limit, DateTime? since});
+  Future<ChatMessage?> getMessageById(String localId);
   Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before});
   Future<void> updateMessageFeedback(String messageId, String feedback);
 
@@ -100,6 +101,24 @@ class ChatFirestoreServiceImpl implements ChatFirestoreService {
     } catch (e) {
       AppLogger.firestore('Error getting messages', error: e);
       return [];
+    }
+  }
+
+  @override
+  Future<ChatMessage?> getMessageById(String localId) async {
+    final normalizedId = localId.trim();
+    if (normalizedId.isEmpty) return null;
+
+    try {
+      final doc = _userDoc;
+      if (doc == null) return null;
+      final snapshot = await doc.collection('chat_history').doc(normalizedId).get();
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) return null;
+      return ChatMessage.fromMap({...data, 'firestoreId': snapshot.id});
+    } catch (e) {
+      AppLogger.firestore('Error getting chat message by ID', error: e);
+      return null;
     }
   }
 

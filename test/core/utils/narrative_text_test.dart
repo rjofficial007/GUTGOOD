@@ -17,4 +17,14 @@ void main() {
     expect(RegExp('GutGood Rating:').allMatches(text), hasLength(1));
     expect(text.indexOf('GutGood Rating:'), greaterThan(text.indexOf('A balanced lunch!')));
   });
+
+  test('keeps the identification lead unbolded and bolds only the food list', () {
+    final text = NarrativeText.injectRating(
+      '**A colorful pizza!**\n\n**I’m seeing Corn + Bell Peppers + Onions.**\n\n**GutGood Rating: 75/100**',
+      75,
+    );
+
+    expect(text, contains('I’m seeing **Corn + Bell Peppers + Onions.**'));
+    expect(text, isNot(contains('**I’m seeing')));
+  });
 }

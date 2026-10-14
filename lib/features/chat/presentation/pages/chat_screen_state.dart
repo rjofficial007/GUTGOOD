@@ -341,7 +341,19 @@ class ChatScreenState extends State<ChatScreen> {
     final path = mode != null ? AppRoutes.scannerPath(mode.name) : '/scanner';
     AppLogger.scanner('[MealSnapTrace] Chat opening scanner: mode=${mode?.name ?? 'default'}, path=$path');
 
-    final result = await context.push<Object?>(path);
+    final captureRequest = ScannerCaptureResultBridge.register();
+    final launchUri = Uri(path: path, queryParameters: {'requestId': captureRequest.id});
+    Object? result;
+    try {
+      captureRequest.observeNavigation(context.push<Object?>(launchUri.toString()));
+    } catch (error, stackTrace) {
+      ScannerCaptureResultBridge.completeError(captureRequest.id, error, stackTrace);
+    }
+    try {
+      result = await captureRequest.result;
+    } finally {
+      captureRequest.dispose();
+    }
     final returnedBytes = result is Map ? result['bytes'] : null;
     AppLogger.scanner(
       '[MealSnapTrace] Chat received scanner result: resultType=${result.runtimeType}, '
@@ -379,6 +391,7 @@ class ChatScreenState extends State<ChatScreen> {
       return;
     }
 
+    if (!mounted) return;
     setState(() {
       _controller.text = composerNotifier.getPromptForType(type);
     });

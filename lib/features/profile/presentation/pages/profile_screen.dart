@@ -11,6 +11,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/theme_provider.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/data/utils/auth_error_handler.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
@@ -199,7 +200,7 @@ class _ProfileContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final profileNotifier = context.watch<ProfileNotifier>();
     if (profileNotifier.isLoading) {
-      return Center(child: CircularProgressIndicator(color: context.appColorScheme.textPrimary));
+      return const _ProfileLoadingState();
     }
 
     return CustomScrollView(
@@ -225,4 +226,185 @@ class _ProfileContent extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ProfileLoadingState extends StatelessWidget {
+  const _ProfileLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.appColorScheme;
+    final placeholder = scheme.borderSubtle;
+    final card = scheme.elevatedSurface;
+
+    return CustomScrollView(
+      slivers: [
+        const GutSliverAppBar(title: AppStrings.profile),
+        SliverPadding(
+          padding: EdgeInsets.all(AppSizes.p16),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              Semantics(
+                label: 'Loading profile',
+                liveRegion: true,
+                child: ExcludeSemantics(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.fromLTRB(AppSizes.p20, AppSizes.p24, AppSizes.p20, AppSizes.p24),
+                        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(AppSizes.r28)),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 88.w,
+                              height: 88.w,
+                              decoration: BoxDecoration(color: Colors.white.withAlpha(24), shape: BoxShape.circle),
+                            ),
+                            Gap.h16,
+                            _ProfileSkeletonBar(width: 110.w, height: 20.w, color: Colors.white.withAlpha(45)),
+                            Gap.h8,
+                            _ProfileSkeletonBar(width: 150.w, height: 11.w, color: Colors.white.withAlpha(28)),
+                            Gap.h24,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (var i = 0; i < 7; i++)
+                                  Container(
+                                    width: 26.w,
+                                    height: 26.w,
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: Colors.white.withAlpha(35)),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            SizedBox(height: 28.w),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(children: [
+                                  Container(width: 34.w, height: 34.w, decoration: BoxDecoration(color: Colors.white.withAlpha(30), shape: BoxShape.circle)),
+                                  Gap.w8,
+                                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    _ProfileSkeletonBar(width: 68.w, height: 15.w, color: Colors.white.withAlpha(50)),
+                                    Gap.h6,
+                                    _ProfileSkeletonBar(width: 76.w, height: 9.w, color: Colors.white.withAlpha(28)),
+                                  ]),
+                                ]),
+                                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                  _ProfileSkeletonBar(width: 50.w, height: 18.w, color: Colors.white.withAlpha(50)),
+                                  Gap.h6,
+                                  _ProfileSkeletonBar(width: 80.w, height: 9.w, color: Colors.white.withAlpha(28)),
+                                ]),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gap.h16,
+                      _ProfileUsageSkeleton(card: card, border: scheme.borderSubtle, placeholder: placeholder),
+                      Gap.h20,
+                      for (final rowCount in [3, 3, 2, 3]) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: _ProfileSkeletonBar(width: 100.w, height: 11.w, color: placeholder),
+                        ),
+                        Gap.h10,
+                        _ProfileSectionSkeleton(rowCount: rowCount, card: card, border: scheme.borderSubtle, placeholder: placeholder),
+                        Gap.h20,
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileUsageSkeleton extends StatelessWidget {
+  const _ProfileUsageSkeleton({required this.card, required this.border, required this.placeholder});
+
+  final Color card;
+  final Color border;
+  final Color placeholder;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.all(AppSizes.p20),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r28), border: Border.all(color: border)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _ProfileSkeletonBar(width: 64.w, height: 10.w, color: placeholder),
+          Gap.h6,
+          _ProfileSkeletonBar(width: 100.w, height: 14.w, color: placeholder),
+        ]),
+        _ProfileSkeletonBar(width: 72.w, height: 34.w, color: placeholder),
+      ]),
+      Gap.h24,
+      for (var i = 0; i < 2; i++) ...[
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          _ProfileSkeletonBar(width: 84.w, height: 10.w, color: placeholder),
+          _ProfileSkeletonBar(width: 34.w, height: 10.w, color: placeholder),
+        ]),
+        Gap.h8,
+        Container(height: 5.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(100))),
+        if (i == 0) Gap.h16,
+      ],
+    ]),
+  );
+}
+
+class _ProfileSectionSkeleton extends StatelessWidget {
+  const _ProfileSectionSkeleton({required this.rowCount, required this.card, required this.border, required this.placeholder});
+
+  final int rowCount;
+  final Color card;
+  final Color border;
+  final Color placeholder;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.symmetric(horizontal: AppSizes.p16),
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r24), border: Border.all(color: border)),
+    child: Column(
+      children: [
+        for (var i = 0; i < rowCount; i++) ...[
+          SizedBox(
+            height: 64.w,
+            child: Row(children: [
+              Container(width: 30.w, height: 30.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r10))),
+              Gap.w12,
+              Expanded(child: _ProfileSkeletonBar(width: double.infinity, height: 12.w, color: placeholder)),
+              Gap.w12,
+              Container(width: 12.w, height: 12.w, decoration: BoxDecoration(color: placeholder, shape: BoxShape.circle)),
+            ]),
+          ),
+          if (i < rowCount - 1) Divider(height: 1, color: border),
+        ],
+      ],
+    ),
+  );
+}
+
+class _ProfileSkeletonBar extends StatelessWidget {
+  const _ProfileSkeletonBar({required this.width, required this.height, required this.color});
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSizes.r8)),
+  );
 }

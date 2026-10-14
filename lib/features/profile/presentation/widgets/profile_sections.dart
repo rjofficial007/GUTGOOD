@@ -31,6 +31,7 @@ import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart'
 import 'package:gutgood/features/auth/presentation/providers/purchase_provider.dart';
 import 'package:gutgood/features/auth/presentation/widgets/auth_bottom_sheets.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
+import 'package:gutgood/features/insights/presentation/widgets/why_score_sheet.dart';
 import 'package:gutgood/features/profile/data/services/debug_mock_data_service.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/features/profile/presentation/providers/usage_notifier.dart';
@@ -69,6 +70,15 @@ class ProfileHeaderSection extends StatelessWidget {
           gutScore: gutScore,
           hasGutScore: data.$4,
           avgFoodScore: avgFoodScore,
+          onGutScoreTap: () {
+            final insight = context.read<InsightsNotifier>().latestInsight ??
+                AIInsight(
+                  gutScore: gutScore,
+                  hasGutScore: data.$4,
+                  updatedAt: DateTime.now(),
+                );
+            WhyScoreSheet.show(context, insight);
+          },
           onImageTap: () {
             SemanticsService.sendAnnouncement(View.of(context), AppStrings.uploadingProfilePicture, TextDirection.ltr);
             onImageTap(profileNotifier);

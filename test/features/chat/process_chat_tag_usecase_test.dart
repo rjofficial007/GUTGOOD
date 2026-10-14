@@ -210,6 +210,27 @@ void main() {
       expect(additions.map((item) => item.title), ['Meatball quinoa bowl']);
     });
 
+    test('legacy food photo payload without nutritionBasis preserves per-serving estimates', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Rice Bowl',
+            'servingSize': '1 bowl',
+            'nutrients': {'calories': 420, 'carbs': 55, 'proteins': 18},
+          },
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+      );
+
+      expect(result.scan!.nutritionEstimated, isTrue);
+      expect(result.scan!.nutritionBasis, 'per_serving');
+      expect(result.scan!.servingSize, 'Estimated typical serving: 1 bowl');
+      expect(result.scan!.nutrients!.calories, 420);
+      expect(result.scan!.nutrients!.carbs, 55);
+      expect(result.scan!.nutrients!.proteins, 18);
+    });
+
     test('food photo validation rejects unsupported bases and keeps field confidence', () {
       final result = useCase.call(
         '[GUTGOOD_DATA]${jsonEncode({
@@ -401,7 +422,7 @@ void main() {
       expect(alternative.benefits.map((benefit) => benefit.title).toList(), alternative.benefitTags);
     });
 
-    test('generic swaps with unsupported nutrient comparisons are discarded', () {
+    test('generic swaps with unsupported nutrient comparisons are kept neutrally', () {
       const text = '''
 [GUTGOOD_DATA]{
   "swaps": [{
@@ -415,7 +436,13 @@ void main() {
 
       final result = useCase.call(text, isFinal: true);
 
-      expect(result.swaps, isEmpty);
+      expect(result.swaps, hasLength(1));
+      final alternative = result.swaps.single.toAlternative();
+      expect(alternative.name, 'Brown rice sushi roll');
+      expect(alternative.reason, 'A complete Brown rice sushi roll alternative to Sushi roll.');
+      expect(alternative.whyBetterOption, alternative.reason);
+      expect(alternative.tag, 'ALTERNATIVE');
+      expect(alternative.impactLevel, 'unknown');
     });
 
     test('catalog data enriches selected swaps without adding unselected products', () {
@@ -495,6 +522,85 @@ void main() {
       expect(normalizeSwapCards([a, duplicate, invalid, b, c, d], []), [a, b, c, d]);
       expect(normalizeSwapCards([a, b, c], []), [a, b, c]);
       expect(normalizeSwapCards([], [a, b]), isEmpty);
+    });
+
+    test('preserves complete nutrition explicitly labeled as a typical estimate', () {
+      final swap = ProductSwap.fromMap(const {
+        'name': 'Brown Rice Paella',
+        'replaces': 'Seafood Paella',
+        'reason': 'A complete rice-based alternative with a different preparation.',
+        'tag': 'ALTERNATIVE',
+        'category': 'Paella',
+        'imageKeyword': 'brown rice paella',
+        'impactLevel': 'unknown',
+        'benefitTags': ['Chewy rice texture'],
+        'structuredBenefits': [
+          {'title': 'Chewy rice texture', 'description': 'Brown rice gives this paella a firmer texture.', 'icon': 'leaf'},
+        ],
+        'whyBetterOption': 'A complete paella variation that keeps the same meal role.',
+        'nutrition': {
+          'calories': 420,
+          'protein': '18 g',
+          'totalFat': '12 g',
+          'carbohydrates': '58 g',
+          'fiber': '6 g',
+          'sugars': '4 g',
+          'saturatedFat': '3 g',
+          'sodium': '640 mg',
+          'servingSize': '1 bowl (350 g)',
+          'basis': 'Estimated typical single serving',
+        },
+      });
+
+      final normalized = normalizeSwapCards([swap], [], sourceFoodName: 'Seafood Paella');
+
+      expect(normalized, hasLength(1));
+      expect(normalized.single.toAlternative().nutrition.calories, 420);
+      expect(normalized.single.toAlternative().nutrition.basis, 'Estimated typical single serving');
+    });
+
+    test('keeps a partial complete-dish swap while removing unsupported benefit claims', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'scan': {'productName': 'Seafood Paella', 'category': 'meal'},
+          'swaps': [
+            {
+              'title': 'Vegetable Paella',
+              'subtitle': 'A plant-based alternative that adds more fiber and nutrients.',
+              'tag': 'BETTER CHOICE',
+              'imageKeyword': 'vegetable paella',
+              'imageUrl': null,
+              'barcode': null,
+              'nutriscore': null,
+              'impactLevel': 'moderate',
+              'category': 'Paella',
+              'replaces': 'seafood paella',
+              'benefitTags': ['fiber', 'nutrient-dense'],
+              'structuredBenefits': [
+                {'title': 'Increased Fiber', 'description': 'Helps with digestion and satiety.', 'icon': 'leaf'},
+              ],
+              'whyBetterOption': 'This swap provides more fiber and nutrients.',
+              'nutrition': {'calories': null, 'protein': null, 'totalFat': null, 'carbohydrates': null, 'fiber': null, 'sugars': null, 'saturatedFat': null, 'sodium': null, 'servingSize': null, 'basis': null},
+            },
+          ],
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+      );
+
+      expect(result.swaps, hasLength(1));
+      expect(result.scan!.swaps, hasLength(1));
+      expect(result.scan!.effectiveFoodSwap?.alternatives.single.name, 'Vegetable Paella');
+      final swap = result.swaps.single;
+      final alternative = swap.toAlternative();
+      expect(swap.title, 'Vegetable Paella');
+      expect(alternative.reason, 'A complete Vegetable Paella alternative to Seafood Paella.');
+      expect(alternative.whyBetterOption, alternative.reason);
+      expect(alternative.tag, 'ALTERNATIVE');
+      expect(alternative.impactLevel, 'unknown');
+      expect(alternative.benefits, isEmpty);
+      expect(alternative.benefitTags, isEmpty);
+      expect(alternative.nutrition.hasData, isFalse);
+      expect(result.metadata['discardedSwapCount'], isNull);
     });
 
     test('ice cream photo keeps swaps but removes unverified nutrition', () {

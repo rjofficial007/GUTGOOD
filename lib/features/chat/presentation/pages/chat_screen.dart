@@ -18,6 +18,7 @@ import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/journal_event_sheet.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/presentation/pages/paywall_screen.dart';
@@ -28,6 +29,7 @@ import 'package:gutgood/features/chat/presentation/providers/chat_history_notifi
 import 'package:gutgood/features/chat/presentation/widgets/chat_components.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:gutgood/features/scanner/presentation/utils/scanner_capture_result_bridge.dart';
 import 'package:gutgood/infrastructure/firebase/remote_config_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';

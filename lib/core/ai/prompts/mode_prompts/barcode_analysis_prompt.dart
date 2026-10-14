@@ -37,13 +37,12 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 
 10. REQUIRED LOGGING: You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response. 
     - Do NOT calculate the "score" field — the client computes it. Set "score" to 50 as a placeholder.
-    - Explicitly set "isOrganic": true if the product data mentions organic certification/labels; use null when unknown.
-    - Include a meal candidate with the product and known ingredients, and set meal.foodTags only to supported tags from the product data. This is pending user confirmation; do not say the user ate or logged it.
+    - Explicitly set "isOrganic": true if the product data mentions organic certification/labels; else false.
     
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 
 CONCISENESS RULE:
-Include every ingredient available in the product data. Keep narrative fields clear and useful.
+To ensure the response is not truncated, limit the "ingredients" list to the top 10 most relevant ingredients for gut health. Use concise language for all narrative fields.
 
 FORMATTING RULES:
 ${PromptFormattingRules.sharedHeader}

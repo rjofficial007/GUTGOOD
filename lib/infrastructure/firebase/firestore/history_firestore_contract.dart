@@ -42,6 +42,7 @@ abstract class HistoryFirestoreService {
   Future<bool> isFoodSaved(String? productName, {String? barcode});
 
   Future<String?> logMeal(MealLog log, {String? docId});
+  Future<MealLog?> getMealLogById(String mealId);
   Future<void> deleteScanMealProjections({required String chatMessageId, required String scanId, String? keepMealId});
   Future<List<MealLog>> getRecentMealLogs({int? limit, DateTime? since, DateTime? before, bool throwOnError = false});
 

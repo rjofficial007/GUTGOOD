@@ -10,7 +10,7 @@ import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart
 
 void main() {
   setUp(() => usePexelsFoodImages.value = false);
-  tearDown(() => usePexelsFoodImages.value = true);
+  tearDown(() => usePexelsFoodImages.value = false);
   Widget createTestWidget(Widget child) => MaterialApp(
     home: Scaffold(
       body: Builder(

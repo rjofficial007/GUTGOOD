@@ -46,7 +46,24 @@ class PatternEngineServiceImpl implements PatternEngineService {
     final fetchedScans = scanData ?? await _historyFirestoreService.getRecentScans(since: since, throwOnError: true);
     final candidateJournalMeals = fetchedMeals.where((meal) => !meal.createdAt.isAfter(startedAt) && !meal.eventTime.isAfter(startedAt) && !meal.createdAt.isBefore(since)).toList();
     final scanHistory = fetchedScans.where((scan) => !scan.createdAt.isAfter(startedAt) && !scan.createdAt.isBefore(since)).toList();
-    final journalMeals = confirmedFoodMeals(meals: candidateJournalMeals, scans: scanHistory);
+    // Resolve photos by stable scan linkage, never by a similar food name.
+    // Include older source scans supplied for recently confirmed meals.
+    final photoSources = {
+      for (final scan in fetchedScans)
+        if (scan.scanId?.trim().isNotEmpty == true && !scan.createdAt.isAfter(startedAt)) scan.scanId!.trim(): scan,
+    };
+    final journalMeals = confirmedFoodMeals(meals: candidateJournalMeals, scans: scanHistory).map((meal) {
+      final scan = photoSources[meal.scanId?.trim()];
+      final uploadedPhoto = scan?.userImageUrl?.trim();
+      final mealPhoto = meal.photoUrl?.trim();
+      final productPhoto = scan?.imageUrl?.trim();
+      final photo = uploadedPhoto?.isNotEmpty == true
+          ? uploadedPhoto
+          : mealPhoto?.isNotEmpty == true
+          ? mealPhoto
+          : productPhoto;
+      return photo?.isNotEmpty == true ? meal.copyWith(photoUrl: photo) : meal;
+    }).toList();
 
     // Only scans explicitly confirmed as eaten can use the scan-only fallback;
     // informational scans stay in scan history without entering patterns.
@@ -880,7 +897,7 @@ extension ScanResultToMealLog on ScanResult {
       chatMessageId: chatMessageId,
       items: itemNames,
       notes: impact,
-      photoUrl: imageUrl ?? userImageUrl,
+      photoUrl: userImageUrl?.trim().isNotEmpty == true ? userImageUrl!.trim() : imageUrl,
       source: source ?? 'scan',
       mealType: 'scan',
       createdAt: createdAt,

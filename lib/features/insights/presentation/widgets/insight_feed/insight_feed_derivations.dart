@@ -218,7 +218,7 @@ abstract final class InsightFeedDerivations {
     if (key.isEmpty) return null;
     for (final impact in insight.foodImpacts) {
       if (impact.food.toLowerCase().trim() == key) {
-        final img = impact.userImageUrl ?? impact.imageUrl;
+        final img = impact.userImageUrl?.trim().isNotEmpty == true ? impact.userImageUrl : impact.imageUrl;
         if (img != null && img.isNotEmpty) return img;
       }
     }

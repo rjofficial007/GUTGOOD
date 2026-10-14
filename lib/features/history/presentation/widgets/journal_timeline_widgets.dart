@@ -201,7 +201,7 @@ class JournalTimelineEntry extends StatelessWidget {
           padding: EdgeInsets.all(AppSizes.p4),
           decoration: BoxDecoration(
             color: context.appColorScheme.cardBackground,
-            borderRadius: BorderRadius.circular(AppSizes.r20),
+            borderRadius: BorderRadius.circular(AppSizes.r18),
             border: Border.all(color: context.appColorScheme.borderSubtle),
             boxShadow: [BoxShadow(color: AppPalette.black.withAlpha(3), blurRadius: 10, offset: const Offset(0, 4))],
           ),
@@ -245,7 +245,13 @@ class JournalTimelineEntry extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title.capitalizeFirst(), style: context.bodyBold.copyWith(fontWeight: AppTextWeight.bold.fontWeight), softWrap: true),
+                    Text(
+                      title.capitalizeFirst(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.bodyBold.copyWith(fontWeight: AppTextWeight.bold.fontWeight),
+                      softWrap: true,
+                    ),
                     Text(
                       type,
                       maxLines: 1,

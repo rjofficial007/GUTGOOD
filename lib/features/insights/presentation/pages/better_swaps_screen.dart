@@ -144,13 +144,15 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
       }
 
       final alternatives = _validAlternatives(
-        decoded.whereType<Map>().map(
-          (item) => SwapAlternative.fromMap(Map<String, dynamic>.from(item)),
-        ),
+        decoded
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .where(_hasCompleteSwapPayload)
+            .map(SwapAlternative.fromMap),
         sourceName,
       );
       if (alternatives.isEmpty) {
-        throw const FormatException('No suitable swaps were returned.');
+        throw const FormatException('No complete suitable swaps were returned.');
       }
       await swapCache.saveSwaps(
         sourceFoodName: sourceName,
@@ -173,7 +175,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   ) {
     final source = sourceName.trim().toLowerCase();
     final names = <String>{};
-    return normalizeSwapCards(
+    final valid = normalizeSwapCards(
       candidates.map((alternative) => ProductSwap.fromMap(alternative.toMap())).toList(),
       const [],
       sourceFoodName: sourceName,
@@ -183,10 +185,75 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
           return name.isNotEmpty &&
               name != source &&
               alternative.reason?.trim().isNotEmpty == true &&
+              alternative.replaces?.trim().toLowerCase() == source &&
+              alternative.category.trim().isNotEmpty &&
+              alternative.tag?.trim().isNotEmpty == true &&
+              alternative.imageKeyword?.trim().isNotEmpty == true &&
+              alternative.whyBetterOption?.trim().isNotEmpty == true &&
               names.add(name);
         })
         .take(4)
         .toList();
+    return valid;
+  }
+
+  bool _hasCompleteSwapPayload(Map<String, dynamic> item) {
+    const requiredFields = [
+      'name',
+      'replaces',
+      'reason',
+      'category',
+      'tag',
+      'imageKeyword',
+      'imageUrl',
+      'barcode',
+      'nutriscore',
+      'impactLevel',
+      'benefitTags',
+      'structuredBenefits',
+      'whyBetterOption',
+      'nutrition',
+    ];
+    const nutritionFields = [
+      'calories',
+      'protein',
+      'totalFat',
+      'carbohydrates',
+      'fiber',
+      'sugars',
+      'saturatedFat',
+      'sodium',
+      'servingSize',
+      'basis',
+    ];
+    bool hasText(String key) => item[key]?.toString().trim().isNotEmpty == true;
+
+    if (!requiredFields.every(item.containsKey) ||
+        ![
+          'name',
+          'replaces',
+          'reason',
+          'category',
+          'tag',
+          'imageKeyword',
+          'impactLevel',
+          'whyBetterOption',
+        ].every(hasText) ||
+        item['benefitTags'] is! List ||
+        item['structuredBenefits'] is! List ||
+        item['nutrition'] is! Map) {
+      return false;
+    }
+    final nutrition = Map<String, dynamic>.from(item['nutrition'] as Map);
+    if (!nutritionFields.every(nutrition.containsKey)) return false;
+    final benefits = item['structuredBenefits'] as List;
+    return benefits.every(
+      (benefit) =>
+          benefit is Map &&
+          const ['title', 'description', 'icon'].every(
+            (field) => benefit.containsKey(field),
+          ),
+    );
   }
 
   void _retryAlternatives(AIInsight? insight) {
@@ -673,41 +740,28 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
     },
   );
 
-  Widget _buildLoadingState(BuildContext context) {
-    final theme = context.insightTheme;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(24.w),
-      decoration: BoxDecoration(
-        color: theme.card,
-        borderRadius: BorderRadius.circular(16.w),
-        border: Border.all(color: theme.border),
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            width: 22.w,
-            height: 22.w,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.w,
-              color: const Color(0xFF059669),
-            ),
+  Widget _buildLoadingState(BuildContext context) => Semantics(
+      label: 'Loading food swap options',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: GridView.builder(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 10.w,
+            mainAxisSpacing: 10.w,
+            childAspectRatio: 0.8 /
+                (MediaQuery.textScalerOf(context).scale(16) / 16)
+                    .clamp(1.0, double.infinity)
+                    .toDouble(),
           ),
-          Gap.h10,
-          Text(
-            'Finding food-matched options…',
-            style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  display: false,
-                )
-                .copyWith(
-                  color: theme.textSecondary,
-                ),
-          ),
-        ],
+          itemCount: 4,
+          itemBuilder: (context, index) => const _SwapAlternativeSkeletonCard(),
+        ),
       ),
     );
-  }
 
   Widget _buildEmptyState(BuildContext context, {VoidCallback? onRetry}) {
     final theme = context.insightTheme;
@@ -796,7 +850,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   }
 
   static const _swapRecommendationInstruction =
-      '''You suggest practical food alternatives for the exact source food or meal in the request. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match both the source dish family and meal format: pancakes→pancakes, pizza→pizza, dessert→dessert, a drink→a drink, and a packaged product→the same product type. Never replace a dish with a side, topping, ingredient, or unrelated meal. Use the user's logged goals and sensitivities when provided. Suggest up to four distinct, realistic alternatives; return fewer or an empty array if you cannot make suitable suggestions. Give a concise, specific comparison without unsupported nutrition facts or health claims. Never estimate calories, nutrients, brands, barcodes, or product ratings. Set imageUrl, barcode, nutriscore, and nutrition facts to null when unknown; use imageKeyword for a plain food description. Return valid JSON only as an array of objects with fields: name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, nutrition. nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Calories are a numeric kcal value, gram values include g, sodium includes mg, and servingSize/basis describe what the values apply to. Use null for every unknown value; never estimate. Return 1-3 distinct structuredBenefits when supported, each with title, description, and icon (leaf, dumbbell, arrow_down, or flame). These cards describe useful features of this specific alternative: preparation, texture, flavor, or an ingredient characteristic. They do not require a nutrient comparison. Use a short title and a specific one-sentence description; do not repeat numeric macros, serving sizes, or the whyBetterOption sentence. Populate benefitTags with the same titles. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If no features are supported, use [] for both arrays.''';
+      '''You suggest practical food alternatives for the exact source food or meal in the request. Return ONLY a JSON array of exactly 4 distinct, complete alternatives; never return null, [], fewer than 4, null entries, or incomplete objects. Generate at least 8 candidates internally and choose the 4 best. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match the source's complete dish family, meal role, and format: a full meal gets another complete meal of the same kind, a drink gets drinks, and a packaged product keeps the same product type. For example, replace seafood paella with another complete paella or comparable rice-based main, not a standalone vegetable stir-fry, a side salad, plain rice, or vegetables as an add-on. Never swap a complete dish for a side, topping, ingredient, or add-on. Use the user's logged goals and sensitivities when provided. Set category to the alternative's actual dish type, not a generic value like meal. Every object must include foodId, name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and nutrition; do not leave required strings blank. Provide exactly 3 non-empty structuredBenefits with title, one-sentence description, and icon (leaf, dumbbell, arrow_down, or flame); benefitTags must contain the same 3 titles. Keep benefits practical and specific without unsupported health claims. Nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Supply conservative typical-serving estimates for every nutrition value, with units and an explicit estimate basis; never present them as measured or product-specific. Only imageUrl, barcode, and nutriscore may be null when no trusted value is supplied; never invent those facts. Use a useful imageKeyword for every alternative. Do not claim lower/higher/fewer nutrient or additive values unless the source and alternative data support the comparison. Never infer symptom relief, easier digestion, or sustained energy from a food name.''';
 }
 
 class _HeroTagPill extends StatelessWidget {
@@ -828,6 +882,71 @@ class _BenefitData {
   const _BenefitData({required this.label, required this.icon});
   final String label;
   final IconData icon;
+}
+
+class _SwapAlternativeSkeletonCard extends StatelessWidget {
+  const _SwapAlternativeSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.insightTheme;
+    final placeholder = theme.cardSubtle;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.card,
+        borderRadius: BorderRadius.circular(16.w),
+        border: Border.all(color: theme.border, width: 1.w),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: double.infinity, height: 90.w, color: placeholder),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.all(8.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _SwapSkeletonBar(width: 90.w, height: 12.w, color: placeholder),
+                    Gap.h8,
+                    _SwapSkeletonBar(width: double.infinity, height: 9.w, color: placeholder),
+                    Gap.h5,
+                    _SwapSkeletonBar(width: 62.w, height: 9.w, color: placeholder),
+                    Gap.h8,
+                    Row(children: [
+                      _SwapSkeletonBar(width: 48.w, height: 18.w, color: placeholder),
+                      Gap.w5,
+                      _SwapSkeletonBar(width: 44.w, height: 18.w, color: placeholder),
+                    ]),
+                  ]),
+                  _SwapSkeletonBar(width: double.infinity, height: 28.w, color: placeholder),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwapSkeletonBar extends StatelessWidget {
+  const _SwapSkeletonBar({required this.width, required this.height, required this.color});
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6.w)),
+  );
 }
 
 class _SwapCardItem extends StatelessWidget {

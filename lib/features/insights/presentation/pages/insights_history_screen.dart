@@ -13,9 +13,9 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
+import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/insight_states.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/insight_firestore_service.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -53,45 +53,45 @@ class _InsightsHistoryScreenState extends State<InsightsHistoryScreen> {
         final scrollView = CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           slivers: [
-            const GutSliverAppBar(title: 'Insight history', centerTitle: false, showBrandingIcon: false),
-            if (isCupertino)
-              cupertino.CupertinoSliverRefreshControl(onRefresh: _reload),
+            const GutSliverAppBar(title: 'Insight history', centerTitle: true, showBrandingIcon: false),
+            if (isCupertino) cupertino.CupertinoSliverRefreshControl(onRefresh: _reload),
 
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  if (snapshot.hasError) InsightErrorStateCard(onRetry: _reload, hasCachedData: sortedHistory.isNotEmpty),
-                  if (sortedHistory.isEmpty && snapshot.connectionState == ConnectionState.waiting)
-                    const InsightLoadingState()
-                  else if (sortedHistory.isEmpty && !snapshot.hasError)
-                    InsightEmptyStateCard(
-                      title: 'Your story starts here',
-                      message: 'Your saved insights will appear here as you log meals and symptoms.',
-                      actionLabel: 'Back to insights',
-                      onAction: () => context.pop(),
-                    )
-                  else ...[
-                    for (final insight in sortedHistory) ...[_InsightHistoryTile(insight: insight)],
-                  ],
-                ]),
+            if (sortedHistory.isEmpty && snapshot.connectionState == ConnectionState.waiting)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
+                sliver: const SliverToBoxAdapter(child: _InsightHistoryLoadingState()),
+              )
+            else if (sortedHistory.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: GuidedEmptyState(
+                  headline: snapshot.hasError ? 'Couldn’t load insights' : 'Your story starts here',
+                  description: snapshot.hasError
+                      ? 'Your saved insights are unavailable right now. Check your connection and try again.'
+                      : 'Your saved insights will appear here as you log meals and symptoms.',
+                  actionLabel: snapshot.hasError ? 'Try again' : 'Back to insights',
+                  onAction: snapshot.hasError ? _reload : () => context.pop(),
+                  footerTitle: snapshot.hasError ? null : 'Your progress, saved',
+                  footerDescription: snapshot.hasError ? null : 'Return here anytime to revisit the patterns your logs uncover.',
+                  footerIcon: AppIcons.history,
+                  padding: EdgeInsets.fromLTRB(AppSizes.p20, 0, AppSizes.p20, AppSizes.p24),
+                  fillAvailableHeight: true,
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
+                sliver: SliverList(delegate: SliverChildListDelegate([for (final insight in sortedHistory) _InsightHistoryTile(insight: insight)])),
               ),
-            ),
           ],
         );
 
         if (isCupertino) return scrollView;
 
-        return RefreshIndicator(
-          onRefresh: _reload,
-          color: context.appColorScheme.textPrimary,
-          backgroundColor: context.appColorScheme.elevatedSurface,
-          child: scrollView,
-        );
+        return RefreshIndicator(onRefresh: _reload, color: context.appColorScheme.textPrimary, backgroundColor: context.appColorScheme.elevatedSurface, child: scrollView);
       },
     ),
   );
-
 
   static List<AIInsight> _getHistoryFromNotifier(BuildContext context) {
     try {
@@ -100,6 +100,82 @@ class _InsightsHistoryScreenState extends State<InsightsHistoryScreen> {
       return const [];
     }
   }
+}
+
+class _InsightHistoryLoadingState extends StatelessWidget {
+  const _InsightHistoryLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.appColorScheme;
+    final placeholder = scheme.borderSubtle;
+
+    return Semantics(
+      label: 'Loading insight history',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            for (var index = 0; index < 3; index++) ...[
+              Container(
+                margin: EdgeInsets.only(bottom: AppSizes.p12),
+                padding: EdgeInsets.all(AppSizes.p12),
+                decoration: BoxDecoration(
+                  color: scheme.elevatedSurface,
+                  borderRadius: BorderRadius.circular(AppSizes.r20),
+                  border: Border.all(color: scheme.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppSizes.w52,
+                      height: AppSizes.w52,
+                      decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r12)),
+                    ),
+                    Gap.w16,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _HistorySkeletonBar(width: 142, color: placeholder),
+                          Gap.h8,
+                          _HistorySkeletonBar(width: double.infinity, height: 11, color: placeholder),
+                        ],
+                      ),
+                    ),
+                    Gap.w12,
+                    Container(
+                      width: AppSizes.w52,
+                      height: AppSizes.w52,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: placeholder, width: 4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistorySkeletonBar extends StatelessWidget {
+  const _HistorySkeletonBar({required this.width, required this.color, this.height = 14});
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSizes.r8)),
+  );
 }
 
 class _InsightHistoryTile extends StatelessWidget {
@@ -157,17 +233,9 @@ class _InsightHistoryTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      softWrap: true,
-                      style: context.labelBold.copyWith(fontSize: AppTextRole.subheadline.fontSize),
-                    ),
+                    Text(title, softWrap: true, style: context.labelBold.copyWith(fontSize: AppTextRole.subheadline.fontSize)),
                     Gap.h4,
-                    Text(
-                      subtitle,
-                      softWrap: true,
-                      style: context.caption.copyWith(color: context.appColorScheme.textMuted),
-                    ),
+                    Text(subtitle, softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                   ],
                 ),
               ),

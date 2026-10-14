@@ -22,18 +22,82 @@ class MockAuthFirestoreService extends Mock implements AuthFirestoreService {}
 class MockSwapRecommendationFirestoreService extends Mock
     implements SwapRecommendationFirestoreService {}
 
+Map<String, Object?> _swapPayload(String name) => {
+  'name': name,
+  'replaces': 'Steel Cut Oats',
+  'reason': 'A source-matched breakfast alternative.',
+  'category': 'Breakfast',
+  'tag': 'Breakfast option',
+  'imageKeyword': name.toLowerCase(),
+  'imageUrl': null,
+  'barcode': null,
+  'nutriscore': null,
+  'impactLevel': 'moderate',
+  'benefitTags': <String>[],
+  'structuredBenefits': <Map<String, String>>[],
+  'whyBetterOption': 'A source-specific comparison.',
+  'nutrition': {
+    'calories': null,
+    'protein': null,
+    'totalFat': null,
+    'carbohydrates': null,
+    'fiber': null,
+    'sugars': null,
+    'saturatedFat': null,
+    'sodium': null,
+    'servingSize': null,
+    'basis': null,
+  },
+};
+
 void main() {
   late MockChatRepository chatRepository;
   late MockAuthFirestoreService authFirestoreService;
   late MockSwapRecommendationFirestoreService swapCache;
   var cacheHit = true;
 
-  const alternative = SwapAlternative(
-    foodId: 'quinoa',
-    name: 'Quinoa',
-    reason: 'A whole-grain alternative with a similar texture.',
-    category: 'Grain',
-  );
+  const alternatives = [
+    SwapAlternative(
+      foodId: 'quinoa',
+      name: 'Quinoa',
+      imageKeyword: 'quinoa',
+      reason: 'A whole-grain alternative with a similar texture.',
+      tag: 'Whole grain',
+      category: 'Grain',
+      replaces: 'Steel Cut Oats',
+      whyBetterOption: 'A source-specific comparison.',
+    ),
+    SwapAlternative(
+      foodId: 'buckwheat',
+      name: 'Buckwheat Porridge',
+      imageKeyword: 'buckwheat porridge',
+      reason: 'A warm grain-based alternative.',
+      tag: 'Whole grain',
+      category: 'Breakfast',
+      replaces: 'Steel Cut Oats',
+      whyBetterOption: 'A source-specific comparison.',
+    ),
+    SwapAlternative(
+      foodId: 'millet',
+      name: 'Millet Porridge',
+      imageKeyword: 'millet porridge',
+      reason: 'A mild, spoonable breakfast option.',
+      tag: 'Grain option',
+      category: 'Breakfast',
+      replaces: 'Steel Cut Oats',
+      whyBetterOption: 'A source-specific comparison.',
+    ),
+    SwapAlternative(
+      foodId: 'amaranth',
+      name: 'Amaranth Porridge',
+      imageKeyword: 'amaranth porridge',
+      reason: 'A soft, warm breakfast alternative.',
+      tag: 'Grain option',
+      category: 'Breakfast',
+      replaces: 'Steel Cut Oats',
+      whyBetterOption: 'A source-specific comparison.',
+    ),
+  ];
 
   setUp(() async {
     await sl.reset();
@@ -52,7 +116,15 @@ void main() {
         requestContext: any(named: 'requestContext'),
         promptVersion: any(named: 'promptVersion'),
       ),
-    ).thenAnswer((_) async => cacheHit ? const [alternative] : null);
+    ).thenAnswer((_) async => cacheHit ? alternatives : null);
+    when(
+      () => swapCache.saveSwaps(
+        sourceFoodName: any(named: 'sourceFoodName'),
+        requestContext: any(named: 'requestContext'),
+        promptVersion: any(named: 'promptVersion'),
+        alternatives: any(named: 'alternatives'),
+      ),
+    ).thenAnswer((_) async {});
   });
 
   tearDown(() async {
@@ -80,14 +152,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Quinoa'), findsOneWidget);
-    verify(
-      () => swapCache.getCachedSwaps(
-        sourceFoodName: 'Steel Cut Oats',
-        requestContext: any(named: 'requestContext'),
-        promptVersion: any(named: 'promptVersion'),
-      ),
-    ).called(1);
     verifyNever(
       () => chatRepository.sendMessageStream(
         systemInstruction: any(named: 'systemInstruction'),
@@ -97,17 +161,28 @@ void main() {
         promptVersion: any(named: 'promptVersion'),
       ),
     );
+    await tester.scrollUntilVisible(
+      find.text('Quinoa'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Quinoa'), findsOneWidget);
+    verify(
+      () => swapCache.getCachedSwaps(
+        sourceFoodName: 'Steel Cut Oats',
+        requestContext: any(named: 'requestContext'),
+        promptVersion: any(named: 'promptVersion'),
+      ),
+    ).called(1);
   });
 
   testWidgets('iOS category filters provide 44pt targets and semantics', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -145,6 +220,8 @@ void main() {
     expect(filterSemantics.flagsCollection.isButton, isTrue);
     expect(filterSemantics.flagsCollection.isSelected.toBoolOrNull(), isTrue);
     expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    semantics.dispose();
+    debugDefaultTargetPlatformOverride = previousPlatform;
   });
 
   testWidgets('Android category filters use the shared 44pt target', (
@@ -152,7 +229,6 @@ void main() {
   ) async {
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -182,87 +258,74 @@ void main() {
         )
         .first;
     expect(tester.getSize(target).height, 44);
+    debugDefaultTargetPlatformOverride = previousPlatform;
   });
 
-  testWidgets('generates and caches swaps after a cache miss', (tester) async {
-    cacheHit = false;
-    when(() => chatRepository.lastResponseTruncated).thenReturn(false);
-    when(
-      () => chatRepository.sendMessageStream(
-        systemInstruction: any(named: 'systemInstruction'),
-        history: any(named: 'history'),
-        userText: any(named: 'userText'),
-        intent: any(named: 'intent'),
-        promptVersion: any(named: 'promptVersion'),
-      ),
-    ).thenAnswer(
-      (_) => Stream.value(
-        jsonEncode([
-          {
-            'name': 'Quinoa',
-            'replaces': 'Steel Cut Oats',
-            'reason': 'A whole-grain alternative with a similar texture.',
-            'category': 'Grain',
-            'tag': 'Whole Grain',
-            'imageKeyword': 'quinoa',
-            'imageUrl': null,
-            'barcode': null,
-            'nutriscore': null,
-            'impactLevel': null,
-            'benefitTags': ['Whole grain'],
-            'structuredBenefits': [],
-            'whyBetterOption': 'A source-specific comparison.',
-            'nutrition': {
-              'calories': null,
-              'protein': null,
-              'totalFat': null,
-              'carbohydrates': null,
-              'fiber': null,
-              'sugars': null,
-              'saturatedFat': null,
-              'sodium': null,
-              'servingSize': null,
-              'basis': null,
-            },
-          },
-        ]),
-      ),
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: Builder(
-          builder: (context) {
-            Responsive.init(context);
-            return const BetterSwapsScreen(
-              swap: FoodSwap(
-                id: 'oats',
-                source: SwapSource(foodId: 'oats', name: 'Steel Cut Oats'),
-              ),
-            );
-          },
+  testWidgets(
+    'shows and caches a partial generated set after a cache miss',
+    (tester) async {
+      cacheHit = false;
+      when(() => chatRepository.lastResponseTruncated).thenReturn(false);
+      when(
+        () => chatRepository.sendMessageStream(
+          systemInstruction: any(named: 'systemInstruction'),
+          history: any(named: 'history'),
+          userText: any(named: 'userText'),
+          intent: any(named: 'intent'),
+          promptVersion: any(named: 'promptVersion'),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      ).thenAnswer(
+        (_) => Stream.value(
+          jsonEncode([
+            _swapPayload('Quinoa'),
+            _swapPayload('Buckwheat Porridge'),
+          ]),
+        ),
+      );
 
-    verify(
-      () => chatRepository.sendMessageStream(
-        systemInstruction: any(named: 'systemInstruction'),
-        history: const [],
-        userText: any(named: 'userText'),
-        intent: 'meal_swaps',
-        promptVersion: any(named: 'promptVersion'),
-      ),
-    ).called(1);
-    verify(
-      () => swapCache.saveSwaps(
-        sourceFoodName: 'Steel Cut Oats',
-        requestContext: any(named: 'requestContext'),
-        promptVersion: any(named: 'promptVersion'),
-        alternatives: any(named: 'alternatives'),
-      ),
-    ).called(1);
-  });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return const BetterSwapsScreen(
+                swap: FoodSwap(
+                  id: 'oats',
+                  source: SwapSource(foodId: 'oats', name: 'Steel Cut Oats'),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => chatRepository.sendMessageStream(
+          systemInstruction: any(named: 'systemInstruction'),
+          history: const [],
+          userText: any(named: 'userText'),
+          intent: 'meal_swaps',
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).called(1);
+      final savedAlternatives = verify(
+        () => swapCache.saveSwaps(
+          sourceFoodName: 'Steel Cut Oats',
+          requestContext: any(named: 'requestContext'),
+          promptVersion: any(named: 'promptVersion'),
+          alternatives: captureAny(named: 'alternatives'),
+        ),
+      ).captured.single as List<SwapAlternative>;
+      expect(savedAlternatives, hasLength(2));
+      await tester.scrollUntilVisible(
+        find.text('Quinoa'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Buckwheat Porridge'), findsOneWidget);
+    },
+  );
 }

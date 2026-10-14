@@ -176,7 +176,7 @@ class InsightFoodImage extends StatelessWidget {
       InsightTone.purple => t.purplePastel.withValues(alpha: 0.18),
       InsightTone.neutral => t.surfaceSubtle,
     };
-    final suppliedImageUrl = userImageUrl ?? imageUrl;
+    final suppliedImageUrl = userImageUrl?.trim().isNotEmpty == true ? userImageUrl : imageUrl;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius.w),
       child: SizedBox(

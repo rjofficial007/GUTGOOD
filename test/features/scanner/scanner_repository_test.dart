@@ -7,6 +7,7 @@ import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/off_product.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
+import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/services/streak_service.dart';
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
@@ -117,7 +118,22 @@ void main() {
     });
 
     test('saveScanResult saves the scan and chat response without logging an unconfirmed meal', () async {
-      final scanResult = ScanResult(productName: 'Test Product', brand: 'Brand', score: 80, impactType: ImpactType.positive, impact: 'Good', createdAt: DateTime.now());
+      final scanResult = ScanResult(
+        productName: 'Test Product',
+        brand: 'Brand',
+        score: 80,
+        impactType: ImpactType.positive,
+        impact: 'Good',
+        swaps: const [
+          ProductSwap(
+            title: 'Alternative Product',
+            subtitle: 'A complete alternative.',
+            imageKeyword: 'alternative product',
+            tag: 'ALTERNATIVE',
+          ),
+        ],
+        createdAt: DateTime.now(),
+      );
       final result = AiAnalysisResult(text: 'Analysis', scan: scanResult);
 
       when(() => mockChatFirestoreService.saveMessage(any())).thenAnswer((_) async => 'msg_id');
@@ -135,7 +151,13 @@ void main() {
 
       await repository.saveScanResult(result);
 
-      verify(() => mockChatFirestoreService.saveMessage(any())).called(1);
+      final savedMessage =
+          verify(() => mockChatFirestoreService.saveMessage(captureAny()))
+              .captured
+              .single as ChatMessage;
+      expect(savedMessage.swapData, hasLength(1));
+      expect(savedMessage.swapData!.single.title, 'Alternative Product');
+      expect(savedMessage.isSwap, isTrue);
       verify(
         () => mockHistoryFirestoreService.trySaveToScanHistory(
           any(),

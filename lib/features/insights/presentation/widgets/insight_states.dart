@@ -1,88 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/theme/app_visual_style.dart';
-
-/// A compact state card that can be used in a page, list or SliverToBoxAdapter.
-class InsightEmptyStateCard extends StatelessWidget {
-  const InsightEmptyStateCard({
-    super.key,
-    this.title = 'No insights yet',
-    this.message = 'Log a meal and how you feel to start building your personal picture.',
-    this.icon = Icons.insights_outlined,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final String title;
-  final String message;
-  final IconData icon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isCupertino = AppVisualStyle.useCupertinoLook;
-    return Semantics(
-      container: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: colors.outlineVariant),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: CircleAvatar(
-                radius: 24,
-                backgroundColor: colors.primaryContainer,
-                child: Icon(icon, color: colors.onPrimaryContainer),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
-            const SizedBox(height: 8),
-            Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant, height: 1.5)),
-            if (onAction != null && actionLabel != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.tonal(
-                style: isCupertino ? FilledButton.styleFrom(minimumSize: const Size(0, 44)) : null,
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class InsightErrorStateCard extends StatelessWidget {
-  const InsightErrorStateCard({super.key, required this.onRetry, this.hasCachedData = false});
-  final VoidCallback onRetry;
-  final bool hasCachedData;
-
-  @override
-  Widget build(BuildContext context) => InsightEmptyStateCard(
-    title: hasCachedData ? 'Couldn’t refresh insights' : 'Couldn’t load insights',
-    message: hasCachedData ? 'Your last saved insights are shown below. Try again when you’re ready.' : 'Your logs are safe. Check your connection and try again.',
-    icon: Icons.cloud_off_outlined,
-    actionLabel: 'Try again',
-    onAction: onRetry,
-  );
-}
 
 /// Static skeletons respect reduced motion and avoid an endless shimmer.
+enum InsightLoadingVariant { forYou, patterns, foodImpact, weeklyRecap }
+
 class InsightLoadingState extends StatelessWidget {
-  const InsightLoadingState({super.key, this.label = 'Loading insights'});
+  const InsightLoadingState({super.key, this.label = 'Loading insights', this.variant = InsightLoadingVariant.forYou});
+
   final String label;
+  final InsightLoadingVariant variant;
 
   @override
   Widget build(BuildContext context) {
@@ -95,82 +21,244 @@ class InsightLoadingState extends StatelessWidget {
       label: label,
       liveRegion: true,
       child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: card,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _line(context, 220, 20, color: skeleton),
-                  const SizedBox(height: 10),
-                  _line(context, double.infinity, 12, color: skeleton),
-                  const SizedBox(height: 8),
-                  _line(context, 190, 12, color: skeleton),
-                  const SizedBox(height: 22),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final height in [24.0, 36.0, 29.0, 48.0, 40.0, 58.0, 46.0])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Container(
-                              height: height,
-                              decoration: BoxDecoration(color: skeleton, borderRadius: BorderRadius.circular(6)),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            for (var i = 0; i < 2; i++) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(color: skeleton, borderRadius: BorderRadius.circular(14)),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _line(context, 130, 12, color: skeleton),
-                          const SizedBox(height: 9),
-                          _line(context, double.infinity, 10, color: skeleton),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (i == 0) const SizedBox(height: 12),
-            ],
-          ],
-        ),
+        child: _buildVariant(context, card: card, skeleton: skeleton, border: border),
       ),
     );
   }
+
+  Widget _buildVariant(BuildContext context, {required Color card, required Color skeleton, required Color border}) => switch (variant) {
+    InsightLoadingVariant.forYou => _buildForYou(context, card: card, skeleton: skeleton, border: border),
+    InsightLoadingVariant.patterns => _buildPatterns(context, card: card, skeleton: skeleton, border: border),
+    InsightLoadingVariant.foodImpact => _buildFoodImpact(context, card: card, skeleton: skeleton, border: border),
+    InsightLoadingVariant.weeklyRecap => _buildWeeklyRecap(context, card: card, skeleton: skeleton, border: border),
+  };
+
+  Widget _buildForYou(BuildContext context, {required Color card, required Color skeleton, required Color border}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _card(
+        card: card,
+        border: border,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _line(context, 220, 20, color: skeleton),
+            const SizedBox(height: 10),
+            _line(context, double.infinity, 12, color: skeleton),
+            const SizedBox(height: 8),
+            _line(context, 190, 12, color: skeleton),
+            const SizedBox(height: 22),
+            _chartBars(skeleton),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      for (var i = 0; i < 2; i++) ...[_summaryRow(context, card: card, skeleton: skeleton, border: border), if (i == 0) const SizedBox(height: 12)],
+    ],
+  );
+
+  Widget _buildPatterns(BuildContext context, {required Color card, required Color skeleton, required Color border}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < 3; i++) ...[
+        _card(
+          card: card,
+          border: border,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(width: 20, height: 2, color: skeleton),
+                  const SizedBox(width: 8),
+                  _line(context, 110, 11, color: skeleton),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _line(context, 190, 18, color: skeleton),
+              const SizedBox(height: 8),
+              _line(context, double.infinity, 11, color: skeleton),
+              const SizedBox(height: 7),
+              _line(context, 220, 11, color: skeleton),
+              const SizedBox(height: 16),
+              Row(children: [_pill(skeleton, width: 82), const SizedBox(width: 8), _pill(skeleton, width: 64)]),
+            ],
+          ),
+        ),
+        if (i < 2) const SizedBox(height: 12),
+      ],
+    ],
+  );
+
+  Widget _buildFoodImpact(BuildContext context, {required Color card, required Color skeleton, required Color border}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _card(
+        card: card,
+        border: border,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _line(context, 170, 16, color: skeleton),
+            const SizedBox(height: 8),
+            _line(context, double.infinity, 10, color: skeleton),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: skeleton, width: 14),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < 4; i++) ...[
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(color: skeleton, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(child: _line(context, double.infinity, 9, color: skeleton)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      for (var i = 0; i < 2; i++) ...[_summaryRow(context, card: card, skeleton: skeleton, border: border), if (i == 0) const SizedBox(height: 12)],
+      const SizedBox(height: 12),
+      _summaryRow(context, card: card, skeleton: skeleton, border: border),
+    ],
+  );
+
+  Widget _buildWeeklyRecap(BuildContext context, {required Color card, required Color skeleton, required Color border}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _card(
+        card: card,
+        border: border,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: _pill(skeleton, width: 100)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: skeleton, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: _line(context, 150, 12, color: skeleton)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[Expanded(child: _summaryMetric(context, skeleton)), if (i < 2) const SizedBox(width: 8)],
+              ],
+            ),
+            const SizedBox(height: 18),
+            _chartBars(skeleton),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      for (var i = 0; i < 3; i++) ...[_summaryRow(context, card: card, skeleton: skeleton, border: border), if (i < 2) const SizedBox(height: 12)],
+    ],
+  );
+
+  Widget _summaryRow(BuildContext context, {required Color card, required Color skeleton, required Color border}) => _card(
+    card: card,
+    border: border,
+    padding: const EdgeInsets.all(18),
+    child: Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(color: skeleton, borderRadius: BorderRadius.circular(14)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _line(context, 130, 12, color: skeleton),
+              const SizedBox(height: 9),
+              _line(context, double.infinity, 10, color: skeleton),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _summaryMetric(BuildContext context, Color skeleton) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(color: skeleton.withAlpha(55), borderRadius: BorderRadius.circular(12)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _line(context, 44, 16, color: skeleton),
+        const SizedBox(height: 8),
+        _line(context, double.infinity, 9, color: skeleton),
+      ],
+    ),
+  );
+
+  Widget _chartBars(Color skeleton) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      for (final height in [24.0, 36.0, 29.0, 48.0, 40.0, 58.0, 46.0])
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(color: skeleton, borderRadius: BorderRadius.circular(6)),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _pill(Color color, {required double width}) => Container(
+    width: width,
+    height: 22,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(100)),
+  );
+
+  Widget _card({required Color card, required Color border, required EdgeInsets padding, required Widget child}) => Container(
+    width: double.infinity,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: card,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: border),
+    ),
+    child: child,
+  );
 
   Widget _line(BuildContext context, double width, double height, {required Color color}) => Container(
     width: width,

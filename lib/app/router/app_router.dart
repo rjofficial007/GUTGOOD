@@ -364,14 +364,23 @@ class AppRouter {
       ),
 
       // Global Full-Screen Overlays
-      GoRoute(parentNavigatorKey: rootNavigatorKey, path: '/scanner', builder: (context, state) => const SuperScannerScreen()),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/scanner',
+        builder: (context, state) => SuperScannerScreen(
+          resultRequestId: state.uri.queryParameters['requestId'],
+        ),
+      ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: AppRoutes.scanner,
         builder: (context, state) {
           final modeName = state.pathParameters['mode'];
           final mode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
-          return SuperScannerScreen(initialMode: mode);
+          return SuperScannerScreen(
+            initialMode: mode,
+            resultRequestId: state.uri.queryParameters['requestId'],
+          );
         },
       ),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.scanningAnimation, builder: (context, state) => const ScanningAnimationScreen()),

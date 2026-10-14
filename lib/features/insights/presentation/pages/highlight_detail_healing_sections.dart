@@ -920,7 +920,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
     if (insight.healingSummary?.foods.isNotEmpty == true) {
       return insight.healingSummary!.foods;
     }
-    return [for (final food in insight.healingFoods) InsightFood(foodId: 'f_${food.name}', name: food.name, emoji: food.emoji, imageUrl: food.userImageUrl ?? food.imageUrl, effect: food.effect)];
+    return [for (final food in insight.healingFoods) InsightFood(foodId: 'f_${food.name}', name: food.name, emoji: food.emoji, imageUrl: food.userImageUrl?.trim().isNotEmpty == true ? food.userImageUrl : food.imageUrl, effect: food.effect)];
   }
 
   List<String> _progressHighlights(AIInsight? insight) =>

@@ -484,7 +484,7 @@ class AdditiveDetailScreen extends StatelessWidget {
                       Text(
                         additive.whyFlagged.isNotEmpty ? additive.whyFlagged : additive.whatItIs,
                         style: AppTextStyles.resolve(
-                              AppTextRole.footnote,
+                              AppTextRole.caption,
                               display: false,
                               weight: AppTextWeight.regular,
                             )
@@ -540,7 +540,7 @@ class _BentoRiskPill extends StatelessWidget {
         label,
         softWrap: true,
         style: AppTextStyles.resolve(
-              AppTextRole.caption,
+              AppTextRole.caption2,
               display: false,
               weight: AppTextWeight.semibold,
             )

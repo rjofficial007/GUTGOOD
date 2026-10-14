@@ -74,46 +74,46 @@ extension AppTextWeightValue on AppTextWeight {
 
 extension AppTextRoleValue on AppTextRole {
   double get fontSize => switch (this) {
-    AppTextRole.caption2 => 11,
-    AppTextRole.caption => 12,
-    AppTextRole.captionComfortable => 12,
-    AppTextRole.footnote => 13,
-    AppTextRole.compactFootnote => 12.5,
-    AppTextRole.footnoteComfortable => 13.5,
-    AppTextRole.compactLabel => 14,
-    AppTextRole.compactSubheadline => 14.5,
-    AppTextRole.subheadline => 15,
-    AppTextRole.callout => 16,
-    AppTextRole.body => 17,
-    AppTextRole.bodyComfortable => 17.5,
-    AppTextRole.body18 => 18,
-    AppTextRole.bodyEmphasis => 18,
-    AppTextRole.title3Compact => 19,
-    AppTextRole.title3 => 20,
-    AppTextRole.title2Compact => 21,
-    AppTextRole.title2 => 22,
-    AppTextRole.title1 => 28,
-    AppTextRole.largeTitle => 34,
-    AppTextRole.display42 => 42,
-    AppTextRole.display44 => 44,
-    AppTextRole.display56 => 56,
-    AppTextRole.metric23 => 23,
-    AppTextRole.metric24 => 24,
-    AppTextRole.metric26 => 26,
-    AppTextRole.metric27 => 27,
-    AppTextRole.metric30 => 30,
-    AppTextRole.metric31 => 31,
-    AppTextRole.metric32 => 32,
-    AppTextRole.metric36 => 36,
-    AppTextRole.metric38 => 38,
-    AppTextRole.metric40 => 40,
-    AppTextRole.metric50 => 50,
-    AppTextRole.metric58 => 58,
-    AppTextRole.metric72 => 72,
-    AppTextRole.metric92 => 92,
-    AppTextRole.metric96 => 96,
-    AppTextRole.metric104 => 104,
-    AppTextRole.metric150 => 150,
+    AppTextRole.caption2 => 10,
+    AppTextRole.caption => 11,
+    AppTextRole.captionComfortable => 11,
+    AppTextRole.footnote => 12,
+    AppTextRole.compactFootnote => 11.5,
+    AppTextRole.footnoteComfortable => 12.5,
+    AppTextRole.compactLabel => 12.5,
+    AppTextRole.compactSubheadline => 13,
+    AppTextRole.subheadline => 13,
+    AppTextRole.callout => 14,
+    AppTextRole.body => 15,
+    AppTextRole.bodyComfortable => 15.5,
+    AppTextRole.body18 => 16,
+    AppTextRole.bodyEmphasis => 16,
+    AppTextRole.title3Compact => 17,
+    AppTextRole.title3 => 18,
+    AppTextRole.title2Compact => 19,
+    AppTextRole.title2 => 20,
+    AppTextRole.title1 => 24,
+    AppTextRole.largeTitle => 28,
+    AppTextRole.display42 => 34,
+    AppTextRole.display44 => 36,
+    AppTextRole.display56 => 46,
+    AppTextRole.metric23 => 20,
+    AppTextRole.metric24 => 21,
+    AppTextRole.metric26 => 22,
+    AppTextRole.metric27 => 23,
+    AppTextRole.metric30 => 26,
+    AppTextRole.metric31 => 27,
+    AppTextRole.metric32 => 28,
+    AppTextRole.metric36 => 31,
+    AppTextRole.metric38 => 32,
+    AppTextRole.metric40 => 34,
+    AppTextRole.metric50 => 42,
+    AppTextRole.metric58 => 48,
+    AppTextRole.metric72 => 60,
+    AppTextRole.metric92 => 76,
+    AppTextRole.metric96 => 80,
+    AppTextRole.metric104 => 86,
+    AppTextRole.metric150 => 120,
   };
 
   /// Neutral by default so role migration never silently increases weight.
@@ -194,7 +194,7 @@ class AppTextStyles {
   }) =>
       fromSize(
         role.fontSize,
-        display: display ?? (role.fontSize >= 20),
+        display: display ?? (role.fontSize >= 17),
         weight: weight ?? role.defaultWeight,
         height: height ?? role.lineHeight,
         letterSpacing: letterSpacing,
@@ -210,7 +210,7 @@ class AppTextStyles {
     double? letterSpacing,
   }) =>
       TextStyle(
-        fontFamily: (display ?? (fontSize >= 20))
+        fontFamily: (display ?? (fontSize >= 17))
             ? systemDisplayFont
             : systemTextFont,
         fontSize: fontSize,
@@ -220,15 +220,15 @@ class AppTextStyles {
       );
 
   static double _defaultLineHeight(double size) => switch (size) {
-    >= 120 => 1.0,
-    >= 56 => 1.05,
-    >= 42 => 1.1,
-    >= 34 => 1.18,
-    >= 28 => 1.22,
-    >= 20 => 1.3,
-    >= 17 => 1.45,
-    >= 16 => 1.4,
-    >= 13 => 1.35,
+    >= 76 => 1.0,
+    >= 46 => 1.05,
+    >= 34 => 1.1,
+    >= 28 => 1.18,
+    >= 24 => 1.22,
+    >= 17 => 1.3,
+    >= 15 => 1.45,
+    >= 13 => 1.4,
+    >= 11.5 => 1.35,
     _ => 1.3,
   };
 
@@ -236,67 +236,67 @@ class AppTextStyles {
   // alias; reading, control, and metadata roles use system text.
   static const TextStyle largeTitle = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 34,
+    fontSize: 28,
     fontWeight: FontWeight.w400,
     height: 1.18,
   );
   static const TextStyle title1 = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: FontWeight.w400,
     height: 1.22,
   );
   static const TextStyle title2 = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: FontWeight.w400,
     height: 1.25,
   );
   static const TextStyle title3 = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: FontWeight.w400,
     height: 1.3,
   );
   static const TextStyle headline = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
   static const TextStyle bodyText = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.45,
   );
   static const TextStyle callout = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
   static const TextStyle subheadline = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
   static const TextStyle footnote = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.35,
   );
   static const TextStyle caption1 = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w400,
     height: 1.3,
   );
   static const TextStyle caption2 = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: FontWeight.w400,
     height: 1.25,
   );
@@ -305,19 +305,19 @@ class AppTextStyles {
   // scale. They still use fixed logical points and remain subject to TextScaler.
   static const TextStyle displayHero = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 72,
+    fontSize: 60,
     fontWeight: FontWeight.w700,
     height: 1.05,
   );
   static const TextStyle displayLg = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 56,
+    fontSize: 46,
     fontWeight: FontWeight.w700,
     height: 1.1,
   );
   static const TextStyle displayMd = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 44,
+    fontSize: 36,
     fontWeight: FontWeight.w700,
     height: 1.12,
   );
@@ -327,19 +327,19 @@ class AppTextStyles {
   // migrate without losing their shared style or Dynamic Type behavior.
   static const TextStyle headingLg = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.22,
   );
   static const TextStyle headingMd = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
   static const TextStyle headingSm = TextStyle(
     fontFamily: systemDisplayFont,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
@@ -352,14 +352,14 @@ class AppTextStyles {
   static const TextStyle label = footnote;
   static const TextStyle labelBold = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w600,
     height: 1.35,
   );
   static const TextStyle caption = caption1;
   static const TextStyle captionBold = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
@@ -367,7 +367,7 @@ class AppTextStyles {
   static const TextStyle captionMicro = caption2;
   static const TextStyle overline = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
@@ -375,31 +375,31 @@ class AppTextStyles {
 
   static const TextStyle bodyBold = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 17,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.4,
   );
   static const TextStyle button = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
   static const TextStyle buttonSmall = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
   static const TextStyle tabLabel = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w400,
     height: 1.25,
   );
   static const TextStyle tabLabelSelected = TextStyle(
     fontFamily: systemTextFont,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );

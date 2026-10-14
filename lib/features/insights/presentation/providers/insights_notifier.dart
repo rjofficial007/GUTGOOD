@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -15,7 +16,15 @@ import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_se
 import 'package:rxdart/rxdart.dart';
 
 class InsightsNotifier with ChangeNotifier {
-  InsightsNotifier(this._repository, this._appStateService, this._authRepository, this._analyticsService, this._generateInsightUseCase, this._generateInsightAiInterpretationUseCase, [this._gutScoreFirestoreService]) {
+  InsightsNotifier(
+    this._repository,
+    this._appStateService,
+    this._authRepository,
+    this._analyticsService,
+    this._generateInsightUseCase,
+    this._generateInsightAiInterpretationUseCase, [
+    this._gutScoreFirestoreService,
+  ]) {
     _initDashboardStream();
     // Client-owned refresh: chat, manual journal, scanner, or profile writes
     // emit the existing data-change pulse; generation is debounced while the
@@ -37,6 +46,8 @@ class InsightsNotifier with ChangeNotifier {
       }
     });
   }
+  static const int initialMealLogTarget = GenerateInsightUseCase.minimumMealsForInitialInsight;
+  static const int initialSymptomLogTarget = GenerateInsightUseCase.minimumSymptomsForInitialInsight;
 
   final InsightRepository _repository;
   final AppStateService _appStateService;
@@ -53,16 +64,13 @@ class InsightsNotifier with ChangeNotifier {
 
   GutScoreRecord? get latestScoreRecord => _latestScoreRecord;
 
-  int _todayMeals = 0;
-  bool _todayCountsLoaded = false;
+  int _recentMeals = 0;
+  bool _readinessCountsLoaded = false;
   String? _countsError;
-  int _todaySymptoms = 0;
-  int _todayScans = 0;
+  int _recentSymptoms = 0;
 
-  int get todayMeals => _todayMeals;
-  int get todaySymptoms => _todaySymptoms;
-  int get todayScans => _todayScans;
-  int get todayFoodScans => _todayMeals;
+  int get recentMeals => _recentMeals;
+  int get recentSymptoms => _recentSymptoms;
 
   String? _loadError;
   String? _generationError;
@@ -79,7 +87,7 @@ class InsightsNotifier with ChangeNotifier {
 
   Future<void> retry() async {
     if (_isLoading || _isGenerating) return;
-    _todayCountsLoaded = false;
+    _readinessCountsLoaded = false;
     _countsError = null;
     _initDashboardStream();
     await generateNewInsight(force: true);
@@ -108,7 +116,7 @@ class InsightsNotifier with ChangeNotifier {
     notifyListeners();
 
     _fetchHistory();
-    _fetchTodayCounts();
+    _fetchReadinessCounts();
     _fetchActiveExperiment();
     _initExperimentStream();
     _initScoreStream();
@@ -119,7 +127,8 @@ class InsightsNotifier with ChangeNotifier {
         .listen(
           (newState) {
             final oldInsight = _state.latestInsight;
-            final hasNewJournalCounts = _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms || newState.totalScans != _state.totalScans);
+            final hasNewJournalCounts =
+                _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms || newState.totalScans != _state.totalScans);
             _state = newState;
             _hasSeenDashboardState = true;
             _loadError = null;
@@ -135,9 +144,9 @@ class InsightsNotifier with ChangeNotifier {
 
             _appStateService.setInsightsData(_state.latestInsight);
 
-            // Deterministic generation can build a useful baseline from any
-            // stored history; the daily learning-progress threshold must not
-            // block first-run generation. Session-flagged, never loops.
+            // Bootstrap the daily snapshot when the recent meal and symptom
+            // thresholds are met. The count loader also schedules
+            // generation when it finishes, so this is safe during loading.
             if (_state.latestInsight == null && !_isGenerating && !_bootstrapAttempted) {
               _bootstrapAttempted = true;
               generateNewInsight();
@@ -218,7 +227,7 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   AIInsight? get latestInsight => _state.latestInsight ?? (_insightHistory.isNotEmpty ? _insightHistory.first : null);
-  List<AIInsight> get insightHistory => _insightHistory;
+  List<AIInsight> get insightHistory => _insightHistory.where((insight) => insight.status == AIInsight.statusReady).toList();
   GutExperiment? get activeExperiment => _activeExperiment;
 
   /// Returns up to five observations prioritized by repeated log count and recency.
@@ -245,30 +254,41 @@ class InsightsNotifier with ChangeNotifier {
 
   List<HealthAlert> get healthAlerts => _state.alerts;
 
-  Future<void> _fetchTodayCounts() async {
-    final hadCounts = _todayCountsLoaded;
-    final oldMeals = _todayMeals;
-    final oldSymptoms = _todaySymptoms;
-    final oldScans = _todayScans;
+  Future<void> _fetchReadinessCounts() async {
     try {
       final now = DateTime.now();
-      final startOfToday = DateTime(now.year, now.month, now.day);
-      final results = await Future.wait([_repository.getRecentMeals(startOfToday), _repository.getRecentSymptoms(startOfToday), _repository.getRecentScans(startOfToday)]);
-      final todayMealLogs = results[0] as List<MealLog>;
-      final todayScans = results[2] as List<ScanResult>;
-      _todayMeals = confirmedFoodMeals(meals: todayMealLogs, scans: todayScans).length;
-      _todaySymptoms = (results[1] as List<SymptomLog>).length;
-      _todayScans = todayScans.length;
+      final readinessStart = now.subtract(const Duration(days: GenerateInsightUseCase.initialInsightWindowDays));
+      final results = await Future.wait([
+        _repository.getRecentMeals(readinessStart),
+        _repository.getRecentSymptoms(readinessStart),
+        _repository.getRecentScans(readinessStart),
+      ]);
+      final recentMealLogs = (results[0] as List<MealLog>)
+          .where((meal) => !meal.createdAt.isAfter(now) && !meal.eventTime.isAfter(now) && !meal.eventTime.isBefore(readinessStart))
+          .toList();
+      final recentScans = (results[2] as List<ScanResult>).where((scan) => !scan.createdAt.isAfter(now)).toList();
+      final confirmedMeals = confirmedFoodMeals(meals: recentMealLogs, scans: recentScans);
+      final confirmedScanOnlyMeals = standaloneScanRecords(meals: recentMealLogs, scans: recentScans)
+          .where((scan) => !scan.createdAt.isBefore(readinessStart))
+          .length;
+      _recentMeals = confirmedMeals.length + confirmedScanOnlyMeals;
+      _recentSymptoms = (results[1] as List<SymptomLog>)
+          .where((symptom) =>
+              !symptom.createdAt.isAfter(now) &&
+              !symptom.eventTime.isAfter(now) &&
+              !symptom.eventTime.isBefore(readinessStart) &&
+              symptom.symptom.trim().isNotEmpty &&
+              symptom.symptom.toLowerCase() != 'unknown' &&
+              symptom.provenance != RecordProvenance.keywordFallback)
+          .length;
       _countsError = null;
-      _todayCountsLoaded = true;
-      if (hadCounts && (oldMeals != _todayMeals || oldSymptoms != _todaySymptoms || oldScans != _todayScans)) {
-        _scheduleGeneration();
-      }
+      _readinessCountsLoaded = true;
+      _scheduleGeneration();
       notifyListeners();
     } catch (e) {
-      _countsError = 'Could not load today’s log counts';
-      _todayCountsLoaded = true;
-      AppLogger.error('InsightsNotifier: Failed to fetch today counts', error: e);
+      _countsError = 'Could not load recent log counts';
+      _readinessCountsLoaded = true;
+      AppLogger.error('InsightsNotifier: Failed to fetch recent readiness counts', error: e);
       notifyListeners();
     }
   }
@@ -276,14 +296,18 @@ class InsightsNotifier with ChangeNotifier {
   int get totalMeals => _state.totalMeals;
   int get totalSymptoms => _state.totalSymptoms;
   int get totalScans => _state.totalScans;
+
   /// Only journaled meals count toward personal food-learning progress;
   /// informational scans remain visible in scan history but are not meals.
   int get totalFoodScans => _state.totalMeals;
 
-  /// Learning-screen progress only; deterministic analysis is not gated on this daily threshold.
-  bool get isSufficient => todayFoodScans >= 3 && todaySymptoms >= 1;
+  /// Initial readiness needs recent confirmed meals plus a user-reported
+  /// symptom. The generated snapshot still refreshes at most once per day.
+  bool get isSufficient =>
+      recentMeals >= GenerateInsightUseCase.minimumMealsForInitialInsight &&
+      recentSymptoms >= GenerateInsightUseCase.minimumSymptomsForInitialInsight;
 
-  bool get isLoading => _isLoading || !_todayCountsLoaded;
+  bool get isLoading => _isLoading || !_readinessCountsLoaded;
   bool get isGenerating => _isGenerating;
   bool get isGeneratingAiInterpretation => _isGeneratingAiInterpretation;
   String? get aiInterpretationError => _aiInterpretationError;
@@ -479,6 +503,19 @@ class InsightsNotifier with ChangeNotifier {
   /// updates, dashboard-counter changes, screen bootstrap, and manual refresh.
   Future<void> generateNewInsight({bool force = false}) async {
     if (_isGenerating) return;
+    if (!_readinessCountsLoaded) {
+      AppLogger.insights(
+        'Rule-based insight refresh deferred: recentMeals=$recentMeals/${GenerateInsightUseCase.minimumMealsForInitialInsight}, '
+        'recentSymptoms=$recentSymptoms/${GenerateInsightUseCase.minimumSymptomsForInitialInsight}, '
+        'windowDays=${GenerateInsightUseCase.initialInsightWindowDays}.',
+      );
+      return;
+    }
+    final activeUid = _activeUid;
+    if (activeUid != null && _generateInsightUseCase.hasGeneratedToday(activeUid, personalized: isSufficient)) {
+      AppLogger.insights('Rule-based insight refresh skipped: already generated for the local day.');
+      return;
+    }
     _isGenerating = true;
     _generationError = null;
     _aiInterpretationError = null;
@@ -505,11 +542,13 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   void _onDataUpdated() {
-    _fetchTodayCounts();
-    _scheduleGeneration();
+    _fetchReadinessCounts();
   }
 
   void _scheduleGeneration() {
+    if (!_readinessCountsLoaded) return;
+    final activeUid = _activeUid;
+    if (activeUid != null && _generateInsightUseCase.hasGeneratedToday(activeUid, personalized: isSufficient)) return;
     _generationDebounce?.cancel();
     _generationDebounce = Timer(const Duration(seconds: 5), () {
       generateNewInsight().catchError((e, st) {
@@ -523,11 +562,10 @@ class InsightsNotifier with ChangeNotifier {
     _generationDebounce?.cancel();
     _bootstrapAttempted = false;
     _hasSeenDashboardState = false;
-    _todayMeals = 0;
-    _todayCountsLoaded = false;
+    _recentMeals = 0;
+    _readinessCountsLoaded = false;
     _countsError = null;
-    _todaySymptoms = 0;
-    _todayScans = 0;
+    _recentSymptoms = 0;
     _loadError = null;
     _generationError = null;
     _aiInterpretationError = null;

@@ -113,6 +113,7 @@ class Gap {
 
   static Widget get h20 => SizedBox(height: 20.0.h);
   static Widget get h24 => SizedBox(height: 24.0.h);
+  static Widget get h28 => SizedBox(height: 28.0.h);
   static Widget get h32 => SizedBox(height: 32.0.h);
   static Widget get h40 => SizedBox(height: 40.0.h);
   static Widget get h48 => SizedBox(height: 48.0.h);

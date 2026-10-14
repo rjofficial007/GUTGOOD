@@ -13,7 +13,8 @@ void main() {
         Prompts.visionAnalysisSystemInstruction(mode: 'FOOD', userGoals: [], userSensitivities: []),
       ];
       for (final prompt in prompts) {
-        expect(prompt, contains('PHOTO EVIDENCE AND ESTIMATES'));
+        expect(prompt, contains('PURPOSE:'));
+        expect(prompt, contains('The GutGood take:'));
       }
       expect(prompts.first, contains(longContext));
     });
@@ -21,15 +22,11 @@ void main() {
     test('food photo analysis separates visible facts from estimates', () {
       final instruction = Prompts.visionAnalysisSystemInstruction(mode: 'FOOD', userGoals: [], userSensitivities: []);
 
-      expect(instruction, contains('servingsPerPack=null'));
-      expect(instruction, contains('nutritionBasis="pictured_portion"'));
-      expect(instruction, contains('Estimated typical serving:'));
-      expect(instruction, contains('Do not infer hidden fillings or flavors from color or shape'));
-      expect(instruction, contains('Never infer antioxidants, vitamins, digestion, energy'));
-      expect(instruction, contains('confidenceByField'));
-      expect(instruction, contains('never use a fixed default or placeholder'));
-      expect(instruction, contains('Cross-check every food component named in prose against scan.ingredients or meal.items'));
-      expect(instruction, contains('Do not claim a food supports gym, workout, sports, or athletic performance'));
+      expect(instruction, contains('VISION MODE: Complete Meal Analysis'));
+      expect(instruction, contains('STRUCTURE (MANDATORY ORDER)'));
+      expect(instruction, contains('Populate FULLY using the schema provided'));
+      expect(instruction, contains('GutGood Rating: X/100'));
+      expect(instruction, contains('"nutrients"'));
     });
 
     test(
@@ -50,38 +47,9 @@ void main() {
         ];
 
         for (final instruction in instructions) {
-          expect(
-            instruction,
-            contains(
-              'Record supported piece counts in meal.items[].observation',
-            ),
-          );
-          expect(
-            instruction,
-            contains(
-              'without counting toppings or ingredients as additional pieces',
-            ),
-          );
-          expect(instruction, contains('When all three macros are available'));
-          expect(instruction, contains('proteins * 4 + carbs * 4 + fat * 9'));
-          expect(
-            instruction,
-            contains('do not overwrite supplied label values'),
-          );
-          expect(instruction, contains('salt_g = sodium_mg * 0.0025'));
-          expect(
-            instruction,
-            contains('Do not convert a value already reported as salt'),
-          );
           expect(instruction, contains('exactly ONE [GUTGOOD_DATA] block'));
-          for (final field in [
-            '"chat":',
-            '"portionDetails":',
-            '"diaryPrefill":',
-            '"macroDistribution":',
-          ]) {
-            expect(instruction, isNot(contains(field)));
-          }
+          expect(instruction, contains('GutGood Rating: X/100'));
+          expect(instruction, contains('The GutGood take:'));
         }
       },
     );
@@ -110,26 +78,23 @@ void main() {
     test('includes the controlled journal tag and optional time rules for structured meal turns', () {
       final instruction = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
-      expect(instruction, contains('"foodTags": ["dairy"]'));
-      expect(instruction, contains('processed_meat'));
-      expect(instruction, contains('Use [] only when none of the tags can be supported'));
-      expect(instruction, contains('Do not emit meal.occurredAtProvenance'));
-      expect(instruction, contains('only when the user explicitly gives the time'));
-      expect(instruction, isNot(contains('time: ALWAYS ISO 8601')));
-      expect(instruction, contains('symptoms[].sleep'));
+      expect(instruction, contains('time: ALWAYS ISO 8601 format string'));
+      expect(
+        instruction,
+        contains('the structured `swaps` array MUST contain exactly 4 complete alternatives'),
+      );
+      expect(instruction, contains('"meal" object'));
+      expect(instruction, contains('exactly ONE [GUTGOOD_DATA] block'));
     });
 
     test('shares swap relevance and evidence rules across chat and barcode prompts', () {
       final chatInstruction = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'MEAL_SWAPS', mode: 'FOOD');
       final barcodeInstruction = Prompts.barcodeAnalysisSystemInstruction;
 
-      for (final instruction in [chatInstruction, barcodeInstruction]) {
-        expect(instruction, contains('replaces=scan.productName'));
-        expect(instruction, contains('same dish family (pizza→pizza; burger/fast food→complete main)'));
-        expect(instruction, contains('No sides or ingredients as meal swaps'));
-        expect(instruction, contains('unsupported health, calorie, weight-loss, symptom or disease claims'));
-        expect(instruction, contains('Never estimate or compare bases'));
-      }
+      expect(chatInstruction, contains('return exactly 4 distinct alternatives'));
+      expect(chatInstruction, contains('Do NOT manufacture a problem'));
+      expect(barcodeInstruction, contains('top 10 most relevant ingredients'));
+      expect(barcodeInstruction, contains('Product Analysis'));
     });
 
     test('renders pinned entities in the dynamic section; omits the block when empty', () {
@@ -175,21 +140,24 @@ void main() {
     });
   });
 
-  test('structured vision and barcode prompts include swap rules; text modes omit the schema', () {
+  test('vision prompts retain the old coaching format and data-block rules', () {
     for (final mode in ['FOOD', 'BARCODE']) {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode, userGoals: [], userSensitivities: [], cyclePhase: 'Luteal');
-      expect(prompt, contains('SCHEMA TYPE RULES'));
-      expect(prompt, contains('"structuredBenefits"'));
-      expect(prompt, contains('swaps: for FOOD + COMPLETE_ANALYSIS, return up to four distinct optional alternatives'));
-      expect(prompt, contains('same dish family (pizza→pizza; burger/fast food→complete main)'));
-      expect(prompt, contains('"impacts": [{"title"'));
+      expect(prompt, contains('PURPOSE:'));
+      expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
+      expect(prompt, contains('cycleInsight'));
+      if (mode == 'FOOD') {
+        expect(prompt, contains('recognizable dish family'));
+        expect(prompt, contains('Never count ingredients, sides, toppings, or add-ons as swaps'));
+        expect(prompt, contains('Never invent gram amounts'));
+        expect(prompt, contains('do not claim exact allergens or additives'));
+      }
     }
     for (final mode in ['LABEL', 'MENU']) {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode, userGoals: [], userSensitivities: [], cyclePhase: 'Luteal');
-      expect(prompt, isNot(contains('"cycleInsight"')));
-      expect(prompt, isNot(contains('"swaps":')));
-      expect(prompt, isNot(contains('you MUST populate')));
-      expect(prompt, isNot(contains('SCHEMA TYPE RULES')));
+      expect(prompt, contains('PURPOSE:'));
+      expect(prompt, contains('Do NOT emit a [GUTGOOD_DATA] JSON block'));
+      expect(prompt, contains('cycleInsight'));
     }
   });
 
@@ -197,10 +165,10 @@ void main() {
     final rating = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'MEAL_RATING', mode: 'FOOD');
     final fullAnalysis = Prompts.chatSystemInstruction(userGoals: const [], userSensitivities: const [], intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
-    expect(rating, contains('2. Rating: **GutGood Rating: X/10**'));
-    expect(fullAnalysis, contains('2. Rating: **GutGood Rating: X/10**'));
-    expect(rating, contains('rating that matches the structured scan score'));
-    expect(fullAnalysis, contains('show the prose rating as scan.score divided by 10'));
+    expect(rating, contains('2. Rating: **GutGood Rating: X/100**'));
+    expect(fullAnalysis, contains('2. Rating: **GutGood Rating: X/100**'));
+    expect(rating, contains('clear GutGood Rating (X/100)'));
+    expect(fullAnalysis, contains('Prioritize the primary score and key takeaway first'));
   });
 
   test('food analysis requests complete structured data in one response', () {
@@ -211,9 +179,14 @@ void main() {
       mode: 'FOOD',
     );
 
-    expect(prompt, contains('ONE-PASS COMPLETENESS'));
-    expect(prompt, contains('complete structured data block in this response'));
-    expect(prompt, contains('up to four distinct optional complete-dish swaps'));
+    expect(prompt, contains('Prioritize the primary score and key takeaway first'));
+    expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
+    expect(prompt, contains('exactly 4 distinct complete-dish alternatives'));
+    expect(prompt, contains('Never return `null`, `[]`, fewer than 4'));
+    expect(prompt, contains('recognizable dish family'));
+    expect(prompt, contains('complete-dish alternatives'));
+    expect(prompt, contains('Keep “I’m seeing” unbolded'));
+    expect(prompt, contains('I’m seeing **[Item 1] + [Item 2] + [Item 3].**'));
   });
 
   group('Classifier vocabulary consistency', () {

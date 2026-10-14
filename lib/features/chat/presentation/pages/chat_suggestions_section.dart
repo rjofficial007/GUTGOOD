@@ -11,7 +11,6 @@ class _SuggestionChipsSection extends StatelessWidget {
   Widget build(BuildContext context) => Selector<ChatHistoryNotifier, int>(
     selector: (_, n) => n.messages.length,
     builder: (context, count, _) {
-      final isCupertino = AppVisualStyle.useCupertinoLook;
       final suggestions = [
         AppStrings.suggestRateMeal,
         AppStrings.suggestBetterSwap,
@@ -22,30 +21,30 @@ class _SuggestionChipsSection extends StatelessWidget {
         AppStrings.menuPhotoPrompt,
       ];
 
-      final baseHeight = isCupertino ? 44.0 : 38.0;
-      final textScale =
-          (MediaQuery.textScalerOf(context).scale(16) / 16)
-              .clamp(1.0, double.infinity)
-              .toDouble();
-
       return Container(
-        // Grow the horizontal suggestion row with Dynamic Type so chip labels
-        // retain a comfortable minimum target without clipping vertically.
-        height: baseHeight * textScale,
         margin: EdgeInsets.only(bottom: AppSizes.p12),
-        child: ListView.builder(
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(horizontal: AppSizes.p16),
-          itemCount: suggestions.length,
-          itemBuilder: (context, i) => ChatSuggestionChip(
-            label: suggestions[i],
-            onTap: () {
-              HapticHelper.light();
+          physics: const BouncingScrollPhysics(),
+          clipBehavior: Clip.none,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < suggestions.length; i++) ...[
+                if (i > 0) SizedBox(width: 6.w),
+                ChatSuggestionChip(
+                  label: suggestions[i],
+                  onTap: () {
+                    HapticHelper.light();
 
-              controller.text = suggestions[i];
+                    controller.text = suggestions[i];
 
-              controller.selection = TextSelection.fromPosition(TextPosition(offset: controller.text.length));
-            },
+                    controller.selection = TextSelection.fromPosition(TextPosition(offset: controller.text.length));
+                  },
+                ),
+              ],
+            ],
           ),
         ),
       );

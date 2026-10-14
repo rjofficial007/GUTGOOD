@@ -319,6 +319,11 @@ class ScannerRepositoryImpl implements ScannerRepository {
       role: 'ai',
       text: bubbleText,
       scanData: hydratedScan,
+      // Scanner-created chat bubbles render swaps from `swapData`; carrying
+      // them only inside `scanData` leaves the scan result intact but hides
+      // the swap cards in chat history.
+      swapData: hydratedScan.swaps.isEmpty ? null : hydratedScan.swaps,
+      isSwap: hydratedScan.swaps.isNotEmpty,
       imageUrl: hydratedScan.displayImageUrl ?? (hydratedScan.isBarcodeScan ? null : userImageUrl),
       symptomLogs: hydrated.symptoms,
       mealLogs: hydrated.meal != null ? [hydrated.meal!] : const [],

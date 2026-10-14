@@ -33,9 +33,9 @@ class NarrativeText {
   /// deterministic engine score.
   static String ratingLine(int score) => '**GutGood Rating: $score/100 — ${GutScoreBand.fromScore(score).label}**';
 
-  /// Compact meal-photo rating used in chat narratives. Structured scan scores
-  /// stay on the 0–100 scale; only this prose line is shown out of 10.
-  static String _mealRatingLine(int score) => '**GutGood Rating: ${(score / 10).toStringAsFixed(1)}/10**';
+  /// Meal-photo rating used in chat narratives, matching the prompt's 0–100
+  /// score format and the structured scan score shown elsewhere in the app.
+  static String _mealRatingLine(int score) => '**GutGood Rating: $score/100**';
 
   /// Keeps the scan greeting and rating visually prominent even when the
   /// model omits Markdown emphasis in its response.
@@ -59,12 +59,18 @@ class NarrativeText {
   }
 
   /// Places the finalized scan rating after the greeting, replacing any
-  /// model-authored rating and normalizing the complete identification line.
+  /// model-authored rating and bolding only the food list in the identification line.
   static String injectRating(String text, int score) {
     final sanitized = sanitize(text).replaceAll(_existingRatingLine, '').trim();
     final normalized = sanitized.replaceFirstMapped(_identificationLine, (match) {
-      final sentence = match.group(0)!.replaceAll('**', '').trim();
-      return '**$sentence**';
+      final line = match.group(0)!.replaceAll('**', '').trim();
+      final identification = RegExp(r"^(?:Identification:\s*)?(I'm seeing|I’m seeing)\s*(.*)$", caseSensitive: false).firstMatch(line);
+      if (identification == null) return match.group(0)!;
+
+      final lead = identification.group(1)!;
+      final items = identification.group(2)!.trim().replaceFirst(RegExp(r'[.!?]+$'), '').trim();
+      if (items.isEmpty) return line;
+      return '$lead **$items.**';
     });
     final lines = normalized.split('\n');
     final greetingIndex = lines.indexWhere((line) => line.trim().isNotEmpty);

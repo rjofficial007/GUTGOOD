@@ -43,7 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final Set<String> _selectedSensitivities = {};
   final Set<String> _selectedLifestyle = {};
   bool _cycleSyncEnabled = false;
-  String _selectedCyclePhase = AppStrings.phaseLuteal; // 🟢 Default to Luteal Phase when enabled
+  String _selectedCyclePhase = AppStrings.phaseMenstrual; // 🟢 Default to Luteal Phase when enabled
 
   final List<SelectionOption> _goalOptions = AppConfigData.goalOptions;
   final List<SelectionOption> _sensitivityOptions = AppConfigData.sensitivityOptions;
@@ -84,13 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _next() {
     FocusScope.of(context).unfocus();
     if (_page < _totalPages - 1) {
-      _pageController.nextPage(
-        duration: AccessibilityMotion.duration(
-          context,
-          const Duration(milliseconds: 300),
-        ),
-        curve: Curves.easeOut,
-      );
+      _pageController.nextPage(duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 300)), curve: Curves.easeOut);
       unawaited(sl<AnalyticsService>().logEvent(name: 'onboarding_step_complete', parameters: {'step': _page}));
     } else {
       _finish();
@@ -100,13 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _back() {
     FocusScope.of(context).unfocus();
     if (_page > 0) {
-      _pageController.previousPage(
-        duration: AccessibilityMotion.duration(
-          context,
-          const Duration(milliseconds: 300),
-        ),
-        curve: Curves.easeOut,
-      );
+      _pageController.previousPage(duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 300)), curve: Curves.easeOut);
       unawaited(sl<AnalyticsService>().logEvent(name: 'onboarding_step_back', parameters: {'from_step': _page}));
     } else {
       context.pop();
@@ -252,22 +240,12 @@ class _OnboardingNamePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Gap.h16,
-            const Text(
-              AppStrings.whatShouldWeCallYou,
-              style: AppTextStyles.displaySm,
-            ).animateRespectingAccessibility(context).fadeIn(
-              duration: 400.ms,
-            ).slideY(begin: 0.2, end: 0),
+            const Text(AppStrings.whatShouldWeCallYou, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
             Gap.h10,
             Text(
               AppStrings.enterNameContinuePrompt,
-              style: AppTextStyles.bodyLg.copyWith(
-                color: context.appColorScheme.textSecondary,
-              ),
-            ).animateRespectingAccessibility(context).fadeIn(
-              delay: 100.ms,
-              duration: 400.ms,
-            ).slideY(begin: 0.2, end: 0),
+              style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
+            ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
             Gap.h24,
             GutTextField(
               controller: controller,
@@ -275,26 +253,14 @@ class _OnboardingNamePage extends StatelessWidget {
               prefixIcon: AppIcons.user,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
-            ).animateRespectingAccessibility(context).fadeIn(
-              delay: 200.ms,
-              duration: 500.ms,
-            ),
+            ).animateRespectingAccessibility(context).fadeIn(delay: 200.ms, duration: 500.ms),
             Gap.h12,
             Row(
               children: [
-                Icon(
-                  AppIcons.lock,
-                  size: AppSizes.icon14,
-                  color: context.appColorScheme.textMuted,
-                ),
+                Icon(AppIcons.lock, size: AppSizes.icon14, color: context.appColorScheme.textMuted),
                 Gap.w6,
                 Expanded(
-                  child: Text(
-                    'Used to personalize your GutGood experience',
-                    style: context.caption.copyWith(
-                      color: context.appColorScheme.textMuted,
-                    ),
-                  ),
+                  child: Text('Used to personalize your GutGood experience', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                 ),
               ],
             ),
@@ -324,32 +290,19 @@ class _OnboardingSelectionPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Gap.h16,
-            Text(
-              title,
-              style: AppTextStyles.displaySm,
-            ).animateRespectingAccessibility(context).fadeIn(
-              duration: 400.ms,
-            ).slideY(begin: 0.2, end: 0),
+            Text(title, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
             Gap.h10,
             Text(
               subtitle,
-              style: AppTextStyles.bodyLg.copyWith(
-                color: context.appColorScheme.textSecondary,
-              ),
-            ).animateRespectingAccessibility(context).fadeIn(
-              delay: 100.ms,
-              duration: 400.ms,
-            ).slideY(begin: 0.2, end: 0),
+              style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
+            ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
             Gap.h20,
             Row(
               children: [
                 Expanded(
                   child: Text(
                     AppStrings.selectAnyThatApply,
-                    style: context.bodySm.copyWith(
-                      color: context.appColorScheme.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: context.bodySm.copyWith(color: context.appColorScheme.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ),
                 Gap.w8,
@@ -357,42 +310,24 @@ class _OnboardingSelectionPage extends StatelessWidget {
                   duration: const Duration(milliseconds: 180),
                   child: Container(
                     key: ValueKey(selections.length),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppSizes.p10,
-                      vertical: AppSizes.p6,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: AppSizes.p10, vertical: AppSizes.p6),
                     decoration: BoxDecoration(
                       color: context.appColorScheme.surfaceSubtle,
                       borderRadius: BorderRadius.circular(AppSizes.r100),
-                      border: Border.all(
-                        color: context.appColorScheme.borderSubtle,
-                      ),
+                      border: Border.all(color: context.appColorScheme.borderSubtle),
                     ),
                     child: Text(
                       '${selections.length} ${AppStrings.selectedCount}',
-                      style: context.caption.copyWith(
-                        color: context.appColorScheme.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: context.caption.copyWith(color: context.appColorScheme.textSecondary, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
               ],
             ),
             Gap.h12,
-            for (final option in options) ...[
-              OnboardingOptionCard(
-                option: option,
-                selected: selections.contains(option.label),
-                onTap: () => onToggle(option.label),
-              ),
-              Gap.h10,
-            ],
+            for (final option in options) ...[OnboardingOptionCard(option: option, selected: selections.contains(option.label), onTap: () => onToggle(option.label)), Gap.h10],
           ],
-        ).animateRespectingAccessibility(context).fadeIn(
-          delay: 150.ms,
-          duration: 350.ms,
-        ),
+        ).animateRespectingAccessibility(context).fadeIn(delay: 150.ms, duration: 350.ms),
       ),
     ),
   );

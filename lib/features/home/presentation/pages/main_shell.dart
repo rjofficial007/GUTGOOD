@@ -42,10 +42,13 @@ class MainShell extends StatelessWidget {
                 ),
               ),
               child: SafeArea(
+                // Keep the system inset for the home indicator; the tab row
+                // itself should not add a second bottom gap.
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.p8,
-                    vertical: AppSizes.p4,
+                  padding: EdgeInsets.only(
+                    left: AppSizes.p8,
+                    right: AppSizes.p8,
+                    top: AppSizes.p4,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -100,7 +103,7 @@ class _TabItem extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSizes.p8),
+        padding: EdgeInsets.only(top: AppSizes.p8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

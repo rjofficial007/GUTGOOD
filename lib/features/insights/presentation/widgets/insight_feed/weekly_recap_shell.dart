@@ -41,10 +41,14 @@ class WeeklyRecapView extends StatelessWidget {
       return const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _InsightsEmptyState(
+          GuidedEmptyState(
             headline: 'Your week.\nYour score.\nYour recap.',
-            description: 'Keep logging meals and symptoms this week. Your Sunday–Saturday recap will appear here on Saturday.',
-            banner: _InsightsLearningBannerCard(title: 'Your weekly recap gets clearer over time', description: 'Keep logging meals and symptoms to unlock a more meaningful weekly summary.'),
+            description:
+                'Keep logging meals and symptoms this week. Your Sunday–Saturday recap will appear here on Saturday.',
+            footerTitle: 'Your weekly recap gets clearer over time',
+            footerDescription:
+                'Keep logging meals and symptoms to unlock a more meaningful weekly summary.',
+            fillAvailableHeight: false,
           ),
         ],
       );
@@ -54,6 +58,11 @@ class WeeklyRecapView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _WeeklyRecapOverview(recap: recap, history: history),
+        if (recap?.stats.contains('No symptom check-ins recorded') == true)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('No symptom check-ins recorded. Missing check-ins are unknown.'),
+          ),
         Gap.h10,
         _WeeklyRecapObservation(data: data, recap: recap, patterns: patterns),
         Gap.h10,
@@ -237,7 +246,8 @@ class _WeeklyRecapObservation extends StatelessWidget {
         : 'Keep logging meals and symptoms to reveal a useful pattern for this week.';
     final color = negative.isEmpty ? const Color(0xFF15803D) : const Color(0xFFB42318);
     final surface = negative.isEmpty ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2);
-    final image = negative.firstOrNull;
+    // A general weekly summary is not tied to one meal. Keep meal photos
+    // on the individual food-impact entries instead of implying a link here.
     return Container(
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
@@ -285,13 +295,7 @@ class _WeeklyRecapObservation extends StatelessWidget {
               ],
             ),
           ),
-          if (image != null) ...[
-            Gap.w8,
-            ClipRRect(
-              borderRadius: BorderRadius.circular(13.w),
-              child: DynamicFoodImage(keyword: image.food, imageUrl: image.userImageUrl ?? image.imageUrl, width: 62.w, height: 62.w, fit: BoxFit.cover),
-            ),
-          ],
+
         ],
       ),
     );

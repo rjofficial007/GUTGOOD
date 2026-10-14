@@ -28,25 +28,11 @@ class ScanSwapsSection extends StatelessWidget {
                 children: [
                   Text(
                     AppStrings.betterSwapsLabel,
-                    style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
-                          weight: AppTextWeight.semibold,
-                        )
-                        .copyWith(
-                          color: t.textPrimary,
-                        ),
+                    style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                   ),
                   Text(
                     'Options based on the available food data.',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          display: false,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
+                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
                   ),
                 ],
               ),
@@ -55,11 +41,7 @@ class ScanSwapsSection extends StatelessWidget {
         ),
         Gap.h16,
         SizedBox(
-          height:
-              230.h *
-              (MediaQuery.textScalerOf(context).scale(16) / 16)
-                  .clamp(1.0, double.infinity)
-                  .toDouble(),
+          height: 230.h * (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, double.infinity).toDouble(),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -79,7 +61,7 @@ class ScanSwapsSection extends StatelessWidget {
                   tag: (alternative.tag ?? alternative.impactLevel).capitalizeFirst(),
                   cardHeight: 230,
                   width: 200,
-                  imageHeight: 120,
+                  imageHeight: 110,
                 ),
               );
             },

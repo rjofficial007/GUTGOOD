@@ -31,6 +31,7 @@ Future<AuthUser?> showAuthBottomSheet(BuildContext context, {String? customMessa
   isScrollControlled: true,
   // 🟢 Fix: Ensure the sheet is on the same navigator as the login screen.
   useRootNavigator: true,
+  extendToBottom: true,
   backgroundColor: AppPalette.transparent,
   builder: (context) => _LoginSheet(customMessage: customMessage, onSuccess: onSuccess),
 );
@@ -198,7 +199,39 @@ class _LoginSheetState extends State<_LoginSheet> {
       ),
     );
 
+    final legalFooter = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.p24,
+        AppSizes.p12,
+        AppSizes.p24,
+        AppSizes.p8,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            AppStrings.bySigningInNotice,
+            textAlign: TextAlign.center,
+            style: legalTextStyle,
+          ),
+          Gap.h4,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              legalLink(AppStrings.termsOfService, _onTermsTap),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSizes.p4),
+                child: Text(AppStrings.andLabel, style: legalTextStyle),
+              ),
+              legalLink(AppStrings.privacyPolicy, _onPrivacyTap),
+            ],
+          ),
+        ],
+      ),
+    );
+
     return GutSheetWrapper(
+      footer: legalFooter,
       children: [
         GutSheetHeader(title: '', onClose: () => context.pop()),
         Text(AppStrings.keepDiscoveringPatterns, textAlign: TextAlign.center, style: context.headingLg),
@@ -267,21 +300,6 @@ class _LoginSheetState extends State<_LoginSheet> {
         ),
 
         if (authNotifier.isLoading) ...[Gap.h24, CircularProgressIndicator(color: context.appColorScheme.textPrimary)],
-        Gap.h32,
-        Text(AppStrings.bySigningInNotice, textAlign: TextAlign.center, style: legalTextStyle),
-        Gap.h4,
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            legalLink(AppStrings.termsOfService, _onTermsTap),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSizes.p4),
-              child: Text(AppStrings.andLabel, style: legalTextStyle),
-            ),
-            legalLink(AppStrings.privacyPolicy, _onPrivacyTap),
-          ],
-        ),
-        Gap.h24,
       ],
     );
   }
