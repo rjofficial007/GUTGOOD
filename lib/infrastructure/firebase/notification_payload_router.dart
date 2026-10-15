@@ -17,7 +17,7 @@ class NotificationPayloadRouter {
       _navigation.push(AppRoutes.chat);
     } else if (payload.startsWith('meal_reminder_') || payload == 'no_meal_logged') {
       _navigation.push(AppRoutes.chat);
-    } else if (payload == 'insight_generated') {
+    } else if (payload == 'insight_generated' || payload == 'weekly_summary') {
       _navigation.push(AppRoutes.insights);
     } else if (payload == 'scan_reminder' || payload == 'restaurant_reminder') {
       _navigation.push(AppRoutes.chat);

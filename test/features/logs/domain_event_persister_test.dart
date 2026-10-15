@@ -68,8 +68,9 @@ void main() {
         scanId: 'scan-id',
       );
       final savedAnalysis = jsonDecode(meal.analysisResult!) as Map<String, dynamic>;
+      final savedItems = (savedAnalysis['items'] as List).cast<Map<String, dynamic>>();
 
-      expect((savedAnalysis['items'] as List).single['observation'], 'About six visible pieces');
+      expect(savedItems.single['observation'], 'About six visible pieces');
       expect(meal.items, contains('Persist Yogurt'));
     });
 

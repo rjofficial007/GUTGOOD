@@ -26,7 +26,7 @@ void main() {
 
       expect(find.text('85'), findsOneWidget);
       expect(find.text('/100'), findsOneWidget);
-      expect(find.text('GUTGOOD SCORE'), findsOneWidget);
+      expect(find.text('GutGood Score'), findsOneWidget);
       expect(find.textContaining('5 pts'), findsOneWidget);
     });
 
@@ -35,7 +35,7 @@ void main() {
 
       expect(find.text('92'), findsOneWidget);
       expect(find.text('/100'), findsOneWidget);
-      expect(find.text('EXCELLENT'), findsOneWidget);
+      expect(find.text('Excellent'), findsOneWidget);
       expect(find.text('↑3'), findsOneWidget);
     });
 
@@ -43,7 +43,7 @@ void main() {
       await tester.pumpWidget(createTestWidget(const GutScoreCard.gauge(score: 65)));
 
       expect(find.text('65'), findsOneWidget);
-      expect(find.text('SCORE'), findsOneWidget);
+      expect(find.text('Score'), findsOneWidget);
       expect(find.text('Good'), findsOneWidget);
     });
 

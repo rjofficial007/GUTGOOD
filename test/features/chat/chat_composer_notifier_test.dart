@@ -484,6 +484,7 @@ void main() {
             imageBytes: any(named: 'imageBytes'),
             userText: any(named: 'userText'),
             modeHint: any(named: 'modeHint'),
+            historySummary: any(named: 'historySummary'),
           ),
         ).thenAnswer((_) async => const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 1.0));
         when(() => repository.saveMessage(any())).thenAnswer((inv) async => (inv.positionalArguments[0] as ChatMessage).copyWith(firestoreId: 'f1'));

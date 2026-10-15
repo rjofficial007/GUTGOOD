@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:gutgood/core/ai/classification/local_intent_classifier.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
@@ -9,12 +10,16 @@ import 'package:gutgood/core/utils/logger_service.dart';
 class AiClassificationResult {
   const AiClassificationResult({required this.imageMode, required this.intent, required this.confidence, this.reason});
 
-  factory AiClassificationResult.fromMap(Map<String, dynamic> map) => AiClassificationResult(
-    imageMode: map['image_mode'] as String? ?? 'UNKNOWN',
-    intent: map['intent'] as String? ?? 'COMPLETE_ANALYSIS',
-    confidence: (map['confidence'] as num?)?.toDouble() ?? 0.0,
-    reason: map['reason'] as String?,
-  );
+  factory AiClassificationResult.fromMap(Map<String, dynamic> map) {
+    final rawMode = map['image_mode']?.toString().trim().toUpperCase();
+    final rawIntent = map['intent']?.toString().trim().toUpperCase();
+    return AiClassificationResult(
+      imageMode: rawMode != null && ImageMode.all.contains(rawMode) ? rawMode : ImageMode.unknown,
+      intent: rawIntent != null && UserIntent.all.contains(rawIntent) ? rawIntent : UserIntent.completeAnalysis,
+      confidence: (map['confidence'] as num?)?.toDouble() ?? 0.0,
+      reason: map['reason'] as String?,
+    );
+  }
 
   final String imageMode;
   final String intent;
@@ -30,10 +35,15 @@ class AiClassificationResult {
 abstract class AiClassifierService {
   /// Classifies an image turn. [modeHint] is the UI entry point
   /// (`ScannerMode.name` / attachment source): when it names a known mode,
-  /// the vision round-trip is skipped and only the text intent resolves
-  /// (keyword fast-path first, model only on miss). Null/unknown hints —
+  /// the redundant vision round-trip is skipped and the text intent is
+  /// classified separately. Null/unknown hints —
   /// gallery, legacy callers — still run the full vision classification.
-  Future<AiClassificationResult> classifyImage({required Uint8List imageBytes, String? userText, String? modeHint});
+  Future<AiClassificationResult> classifyImage({
+    required Uint8List imageBytes,
+    String? userText,
+    String? modeHint,
+    String? historySummary,
+  });
   Future<String> classifyTextIntent({required String userText, String? historySummary});
 }
 
@@ -54,29 +64,32 @@ class AiClassifierServiceImpl implements AiClassifierService {
   };
 
   @override
-  Future<AiClassificationResult> classifyImage({required Uint8List imageBytes, String? userText, String? modeHint}) async {
+  Future<AiClassificationResult> classifyImage({
+    required Uint8List imageBytes,
+    String? userText,
+    String? modeHint,
+    String? historySummary,
+  }) async {
     AppLogger.ai('AiClassifier: Starting image classification');
 
-    // 🚀 Professional Override: If the user sends the default gallery/food prompt,
-    // force COMPLETE_ANALYSIS immediately to save tokens and ensure 100% consistency.
-    final normalizedText = userText?.trim().toLowerCase() ?? '';
-    if (normalizedText == 'what am i getting from this?' || normalizedText == 'what do you think of this meal?') {
-      AppLogger.ai('AiClassifier: Detected default food/gallery prompt. Forcing COMPLETE_ANALYSIS.');
-      return const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 1.0);
-    }
-
-    // K-3: trust the UI mode hint. Intent still resolves from text (free
-    // keyword fast-path, model only on miss), but the vision round-trip —
-    // the blocking, token-heavy half of the old call — is gone.
+    // Trust the UI mode hint to avoid re-classifying a known scan mode. The
+    // user's text still gets its own intent-classification call when present.
     final hintedMode = _imageModeForHint(modeHint);
     if (hintedMode != null) {
       final trimmed = userText?.trim() ?? '';
-      final intent = trimmed.isEmpty ? UserIntent.completeAnalysis : await classifyTextIntent(userText: userText!);
+      final intent = trimmed.isEmpty
+          ? UserIntent.completeAnalysis
+          : await classifyTextIntent(userText: userText!, historySummary: historySummary);
       AppLogger.ai('AiClassifier: UI hint "$modeHint" → $hintedMode (vision call skipped).');
       return AiClassificationResult(imageMode: hintedMode, intent: intent, confidence: 1.0, reason: 'ui-hint');
     }
 
-    final prompt = userText != null && userText.isNotEmpty ? 'Analyze this image. User message: "$userText"' : 'Analyze this image.';
+    final context = historySummary?.trim();
+    final localIntent = userText == null ? null : LocalIntentClassifier.classify(userText);
+    final prompt = '''
+${context != null && context.isNotEmpty ? 'RECENT CONVERSATION CONTEXT (context only):\n$context\n\n' : ''}Analyze this image and classify the latest user request.
+${userText != null && userText.trim().isNotEmpty ? 'LATEST USER MESSAGE:\n${userText.trim()}' : 'No text accompanied the image; infer the image mode and intent from the image.'}
+''';
 
     try {
       final jsonResponse = await _aiService.generateContent(
@@ -87,60 +100,75 @@ class AiClassifierServiceImpl implements AiClassifierService {
       );
 
       final decoded = jsonDecode(jsonResponse) as Map<String, dynamic>;
-      final result = AiClassificationResult.fromMap(decoded);
+      final aiResult = AiClassificationResult.fromMap(decoded);
+      final result = localIntent == null
+          ? aiResult
+          : AiClassificationResult(
+              imageMode: aiResult.imageMode,
+              intent: localIntent,
+              confidence: aiResult.confidence,
+              reason: 'local-intent',
+            );
 
-      AppLogger.info('AiClassifier: Result -> $result');
+      AppLogger.info('AiClassifier: Result -> $result${localIntent == null ? '' : ' (local intent override)'}');
       return result;
     } catch (e) {
       AppLogger.error('AiClassifier: Classification failed', error: e);
-      // Fallback to Complete Analysis
-      return const AiClassificationResult(imageMode: 'UNKNOWN', intent: 'COMPLETE_ANALYSIS', confidence: 0.0, reason: 'Classification error');
+      // Keep a clear local intent even if vision classification fails.
+      return AiClassificationResult(
+        imageMode: ImageMode.unknown,
+        intent: localIntent ?? UserIntent.completeAnalysis,
+        confidence: 0.0,
+        reason: 'Classification error',
+      );
     }
   }
 
-  /// Phrasings resolved on-device instead of by a model call.
-  ///
-  /// Every text-only turn used to pay a full round trip to the model purely to
-  /// pick a prompt, and streaming cannot start until that returns (~0.5-1.5 s
-  /// of dead time before the first token). These patterns cover the phrasings
-  /// that dominate real traffic. Unmatched wording falls back to the general
-  /// analysis prompt, avoiding a second model round trip before chat. Ordered
-  /// most-specific first.
-  static const Map<String, List<String>> _intentKeywords = {
-    UserIntent.mealRating: ['rate my', 'rate this', 'how did i do', 'give me a score', 'score this', 'grade this', 'out of ten', 'how is my lunch', 'thoughts on that lunch', 'thoughts on my lunch'],
-    UserIntent.healthAssessment: ['is this healthy', 'is this balanced', 'is this good for me', 'good for my gut', 'should i eat this'],
-    UserIntent.nutritionAnalysis: ['how many calories', 'how much protein', 'how many carbs', 'how much sugar', 'nutrition facts', 'macros'],
-    UserIntent.mealPlanning: ['what should i eat', 'what can i have for', 'plan my', 'meal plan'],
-    UserIntent.menuRecommendation: ['what should i order', 'what to order', 'best thing on the menu'],
-    UserIntent.swapRequest: ['what should i improve', 'suggest a swap', 'what to swap', 'make it healthier', 'healthier alternative', 'instead of this', 'better option'],
-    UserIntent.symptomAnalysis: ['bloat', 'cramp', 'nausea', 'constipat', 'diarrh', 'heartburn', 'acid reflux', 'stomach', 'symptom', 'how am i doing', 'i feel', 'feeling', 'tired'],
-  };
-
   @override
-  Future<String> classifyTextIntent({required String userText, String? historySummary}) {
-    AppLogger.ai('AiClassifier: Starting text intent detection');
+  Future<String> classifyTextIntent({required String userText, String? historySummary}) async {
+    if (userText.trim().isEmpty) return UserIntent.completeAnalysis;
 
-    final normalizedText = userText.trim().toLowerCase();
-
-    // Fast-path client overrides for common user intent phrases
-    if (normalizedText == 'what am i getting from this?' || normalizedText == 'what do you think of this meal?') {
-      return Future.value(UserIntent.completeAnalysis);
+    final localIntent = LocalIntentClassifier.classify(userText);
+    if (localIntent != null) {
+      AppLogger.ai('AiClassifier: Local rules selected text intent $localIntent');
+      return localIntent;
     }
 
-    for (final entry in _intentKeywords.entries) {
-      for (final keyword in entry.value) {
-        if (normalizedText.contains(keyword)) {
-          // No model call, so the reply can start streaming immediately.
-          AppLogger.ai('AiClassifier: fast-path intent ${entry.key} (matched "$keyword")');
-          return Future.value(entry.key);
-        }
+    AppLogger.ai('AiClassifier: Starting AI text intent classification');
+
+    final context = historySummary?.trim().isNotEmpty == true ? historySummary!.trim() : '(No recent conversation summary.)';
+    final prompt = '''
+RECENT CONVERSATION CONTEXT (summary and recent turns; context only):
+$context
+
+LATEST USER MESSAGE (classify this message):
+${userText.trim()}
+''';
+
+    try {
+      final response = await _aiService.generateContent(
+        systemInstruction: Prompts.intentDetectionInstruction,
+        prompt: prompt,
+        usageType: 'system',
+        mode: 'json',
+      );
+
+      final decoded = jsonDecode(response);
+      final rawIntent = decoded is Map ? decoded['intent']?.toString() : null;
+      final intent = rawIntent?.trim().toUpperCase();
+      if (intent != null && UserIntent.all.contains(intent)) {
+        AppLogger.ai('AiClassifier: AI selected text intent $intent');
+        return intent;
       }
+
+      AppLogger.warning('AiClassifier: intent response was missing or invalid; using ${UserIntent.completeAnalysis}.');
+    } catch (e, st) {
+      AppLogger.warning(
+        'AiClassifier: AI text intent classification failed; using ${UserIntent.completeAnalysis}. Error: $e',
+        stackTrace: st,
+      );
     }
 
-    // Intent is only used to choose a prompt. If no deterministic rule matches,
-    // let the main response model handle the request with the general analysis
-    // prompt instead of paying for a second AI round trip first.
-    AppLogger.ai('AiClassifier: no local intent match; using ${UserIntent.completeAnalysis} without a classifier call.');
-    return Future.value(UserIntent.completeAnalysis);
+    return UserIntent.completeAnalysis;
   }
 }

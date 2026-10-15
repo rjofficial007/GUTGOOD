@@ -374,7 +374,7 @@ class AdditiveDetailScreen extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 4.w),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Text(
@@ -414,13 +414,10 @@ class AdditiveDetailScreen extends StatelessWidget {
                             Text(
                               AppStrings.seeAll,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.footnote,
-                                    display: false,
-                                    weight: AppTextWeight.semibold,
-                                  )
-                                  .copyWith(
-                                    color: context.bentoTheme.positive,
-                                  ),
+                                AppTextRole.footnote,
+                                display: false,
+                                weight: AppTextWeight.semibold,
+                              ).copyWith(color: context.bentoTheme.positive),
                             ),
                             Gap.w2,
                             Icon(Icons.chevron_right_rounded, color: context.bentoTheme.positive, size: 18.w),

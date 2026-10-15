@@ -8,6 +8,10 @@ abstract class ChatFirestoreService {
   Future<String?> saveMessage(ChatMessage message);
   Stream<List<ChatMessage>> getMessagesStream({int limit = 50});
   Future<List<ChatMessage>> getMessages({int? limit, DateTime? since});
+  Future<List<ChatMessage>> getMessagesMentioningFoods(
+    List<String> foodNames, {
+    int limit = 100,
+  });
   Future<ChatMessage?> getMessageById(String localId);
   Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before});
   Future<void> updateMessageFeedback(String messageId, String feedback);
@@ -101,6 +105,29 @@ class ChatFirestoreServiceImpl implements ChatFirestoreService {
     } catch (e) {
       AppLogger.firestore('Error getting messages', error: e);
       return [];
+    }
+  }
+
+  @override
+  Future<List<ChatMessage>> getMessagesMentioningFoods(
+    List<String> foodNames, {
+    int limit = 100,
+  }) async {
+    final names = foodNames.map((name) => name.trim()).where((name) => name.isNotEmpty).toSet().take(30).toList();
+    if (names.isEmpty || limit <= 0) return const [];
+
+    try {
+      final doc = _userDoc;
+      if (doc == null) return const [];
+      final snapshot = await doc
+          .collection('chat_history')
+          .where('foodMentions', arrayContainsAny: names)
+          .limit(limit)
+          .get();
+      return snapshot.docs.map((message) => ChatMessage.fromMap({...message.data(), 'firestoreId': message.id})).toList();
+    } catch (error) {
+      AppLogger.firestore('Error finding chat messages by food mention', error: error);
+      return const [];
     }
   }
 

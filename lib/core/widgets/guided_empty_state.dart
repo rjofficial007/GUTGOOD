@@ -106,6 +106,7 @@ class GuidedEmptyState extends StatelessWidget {
       foreground: foreground,
       muted: muted,
       surface: surface,
+      border: context.appColorScheme.borderSubtle,
     );
 
     return Padding(
@@ -128,28 +129,32 @@ class GuidedEmptyState extends StatelessWidget {
     required Color foreground,
     required Color muted,
     required Color surface,
+    required Color border,
   }) {
     if (footerTitle == null && footerDescription == null) return null;
 
     return Container(
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(10.w),
-        border: Border.all(color: foreground),
+        borderRadius: BorderRadius.circular(14.w),
+        border: Border.all(color: border),
       ),
       clipBehavior: Clip.antiAlias,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.w),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.w),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            padding: EdgeInsets.all(8.w),
+            width: 38.w,
+            height: 38.w,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: foreground,
-              borderRadius: BorderRadius.circular(8.w),
+              borderRadius: BorderRadius.circular(11.w),
             ),
-            child: Icon(footerIcon, size: 16.w, color: surface),
+            child: Icon(footerIcon, size: 18.w, color: surface),
           ),
-          Gap.w10,
+          Gap.w12,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,19 +163,19 @@ class GuidedEmptyState extends StatelessWidget {
                   Text(
                     footerTitle!,
                     style: AppTextStyles.resolve(
-                      AppTextRole.footnote,
+                      AppTextRole.subheadline,
                       display: false,
-                      weight: AppTextWeight.bold,
+                      weight: AppTextWeight.semibold,
                     ).copyWith(color: foreground),
                   ),
-                if (footerTitle != null && footerDescription != null) Gap.h2,
+                if (footerTitle != null && footerDescription != null) Gap.h3,
                 if (footerDescription != null)
                   Text(
                     footerDescription!,
                     style: AppTextStyles.resolve(
-                      AppTextRole.caption2,
+                      AppTextRole.footnote,
                       display: false,
-                      height: 1.25,
+                      height: 1.3,
                     ).copyWith(color: muted),
                   ),
               ],
@@ -206,6 +211,9 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.appColorScheme;
+    final progressColor = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white
+        : Colors.black;
     final currentCount = item.count < 0 ? 0 : item.count;
     final target = item.target <= 0 ? 1 : item.target;
     final progress = (currentCount / target).clamp(0.0, 1.0).toDouble();
@@ -219,8 +227,9 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
               child: Text(
                 item.label,
                 style: AppTextStyles.resolve(
-                  AppTextRole.caption,
+                  AppTextRole.footnote,
                   display: false,
+                  weight: AppTextWeight.medium,
                 ).copyWith(color: scheme.textSecondary),
               ),
             ),
@@ -229,36 +238,48 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
                 label: 'Loading ${item.label.toLowerCase()}',
                 child: ExcludeSemantics(
                   child: Container(
-                    width: 30.w,
-                    height: 10.w,
+                    width: 42.w,
+                    height: 22.w,
                     decoration: BoxDecoration(
-                      color: scheme.borderSubtle,
+                      color: scheme.surfaceSubtle,
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),
                 ),
               )
             else
-              Text(
-                '$currentCount/$target',
-                style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  display: false,
-                  weight: AppTextWeight.bold,
-                ).copyWith(color: scheme.textPrimary),
+              Semantics(
+                label: '${item.label}: $currentCount of $target',
+                child: ExcludeSemantics(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.w),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text(
+                      '$currentCount/$target',
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        display: false,
+                        weight: AppTextWeight.semibold,
+                      ).copyWith(color: scheme.textPrimary),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
-        Gap.h5,
+        Gap.h6,
         ClipRRect(
           borderRadius: BorderRadius.circular(100),
           child: isLoading
-              ? Container(height: 5.w, color: scheme.borderSubtle)
+              ? Container(height: 6.w, color: scheme.borderSubtle)
               : LinearProgressIndicator(
                   value: progress,
-                  minHeight: 5.w,
+                  minHeight: 6.w,
                   backgroundColor: scheme.borderSubtle,
-                  color: scheme.textPrimary,
+                  color: progressColor,
                 ),
         ),
       ],

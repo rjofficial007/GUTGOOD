@@ -3,6 +3,7 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/full_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/general_rules_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/health_assessment_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/image_classification_prompt.dart';
+import 'package:gutgood/core/ai/prompts/mode_prompts/informational_chat_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/ingredients_label_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/insights_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/intent_detection_prompt.dart';
@@ -17,6 +18,7 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/summarization_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/symptom_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/unknown_vision_prompt.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 
 class Prompts {
   Prompts._();
@@ -91,7 +93,7 @@ $pinnedEntities
 
     final intentPrompt = _getPromptForIntent(intent);
 
-    final normalizedIntent = (intent ?? '').toUpperCase();
+    final normalizedIntent = (intent ?? '').toUpperCase().trim();
     final normalizedMode = (mode ?? '').toUpperCase();
     final isLabelOrMenu =
         normalizedMode.contains('LABEL') ||
@@ -100,18 +102,27 @@ $pinnedEntities
         normalizedIntent.contains('LABEL') ||
         normalizedIntent.contains('MENU') ||
         normalizedIntent.contains('INGREDIENT');
+    const informationalIntents = {
+      UserIntent.generalChat,
+      UserIntent.generalFoodQuestion,
+      UserIntent.nutritionAnalysis,
+      UserIntent.productIdentification,
+      UserIntent.generalImageAnalysis,
+    };
+    final isInformationalIntent = informationalIntents.contains(normalizedIntent);
+    final omitStructuredData = isLabelOrMenu || isInformationalIntent;
 
     // The schema body is emitted ONCE (see the static block below). It used to
     // be interpolated a second time inside `formatInstruction`, which cost
     // ~790 tokens on every single turn and made the model see the same
     // contract twice.
-    final includeSchema = includeStructuredSchemas && !isLabelOrMenu;
+    final includeSchema = includeStructuredSchemas && !omitStructuredData;
 
-    final formatInstruction = isLabelOrMenu
+    final formatInstruction = omitStructuredData
         ? '''
-STRICT FORMAT (TOKEN OPTIMIZATION FOR LABELS & MENUS):
+STRICT FORMAT (INFORMATIONAL RESPONSE):
 Provide ONLY your clean conversational Markdown response.
-CRITICAL: Do NOT output a [GUTGOOD_DATA] block or any JSON tags at all.
+CRITICAL: Do NOT output a [GUTGOOD_DATA] block or any JSON tags for this informational turn.
 '''
         : '''
 STRICT FORMAT:
@@ -200,6 +211,14 @@ $summaryText$pinsText
       return RestaurantMenuPrompt.instruction;
     } else if (normalized.contains('LABEL') || normalized.contains('INGREDIENT_ANALYSIS')) {
       return IngredientsLabelPrompt.instruction;
+    } else if (normalized == UserIntent.nutritionAnalysis ||
+        normalized == UserIntent.generalFoodQuestion ||
+        normalized == UserIntent.productIdentification) {
+      return InformationalChatPrompt.foodQuestion;
+    } else if (normalized == UserIntent.generalImageAnalysis) {
+      return InformationalChatPrompt.generalImageAnalysis;
+    } else if (normalized == UserIntent.generalChat) {
+      return InformationalChatPrompt.generalChat;
     } else if (normalized.contains('COMPLETE_ANALYSIS') || normalized.contains('FULL_ANALYSIS')) {
       return FullAnalysisPrompt.instruction;
     }

@@ -60,7 +60,7 @@ class _RecentFoodImpactsHeader extends StatelessWidget {
     subtitle: isEmpty ? 'No recent impacts yet. Log meals and symptoms to see how specific foods relate to your gut.' : 'Your latest logged food responses.',
     icon: LucideIcons.clock,
     iconColor: const Color(0xFF2563EB),
-    trailing: onSeeAll == null ? null : FoodImpactSectionAction(label: 'See All', onPressed: onSeeAll!),
+    trailing: onSeeAll == null ? null : ViewAllButton(onPressed: onSeeAll!),
   );
 }
 

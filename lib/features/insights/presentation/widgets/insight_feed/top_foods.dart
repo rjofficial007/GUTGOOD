@@ -58,44 +58,67 @@ class _TopFoodsSection extends StatelessWidget {
     final isCupertino = AppVisualStyle.useCupertinoLook;
 
     if (foodItems.isEmpty) {
+      final theme = context.insightTheme;
+      final logMeal = () => openScannerAndProcessResult(context, 'meal');
+
       return Container(
         width: double.infinity,
         padding: EdgeInsets.all(12.w),
         decoration: BoxDecoration(
-          color: context.insightTheme.card,
+          color: theme.successSoft,
           borderRadius: BorderRadius.circular(18.w),
-          border: Border.all(color: context.insightColor(const Color(0xFFE2E8F0))),
+          border: Border.all(color: theme.success.withValues(alpha: 0.14)),
+          boxShadow: [
+            BoxShadow(
+              color: theme.success.withValues(alpha: 0.045),
+              blurRadius: 12.w,
+              offset: Offset(0, 3.w),
+            ),
+          ],
         ),
         child: FoodImpactSectionHeader(
           title: 'Discover Your Top Foods',
           subtitle: 'Log a few meals and we’ll start finding what works for you.',
           icon: LucideIcons.leaf,
-          iconColor: const Color(0xFF15803D),
+          iconColor: theme.success,
           trailing: Semantics(
             button: true,
-            label: 'Log Meal',
-            onTap: () => openScannerAndProcessResult(context, 'meal'),
+            label: 'Log a meal',
+            onTap: logMeal,
             excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => openScannerAndProcessResult(context, 'meal'),
-              child: SizedBox(
-                height: isCupertino ? 44 : null,
-                child: Center(
-                  heightFactor: isCupertino ? null : 1,
-                  child: Container(
+            child: Material(
+              color: theme.success,
+              borderRadius: BorderRadius.circular(14.w),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: logMeal,
+                borderRadius: BorderRadius.circular(14.w),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: isCupertino ? 44.w : 36.w),
+                  child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
-                    decoration: BoxDecoration(color: const Color(0xFF15803D), borderRadius: BorderRadius.circular(12.w)),
-                    child: Text(
-                      'Log Meal',
-                      style: AppTextStyles.resolve(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 16.w,
+                          height: 16.w,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(AppIcons.plus, size: 12.w, color: theme.success),
+                        ),
+                        Gap.w5,
+                        Text(
+                          'Log Meal',
+                          style: AppTextStyles.resolve(
                             AppTextRole.caption2,
                             display: false,
                             weight: AppTextWeight.semibold,
-                          )
-                          .copyWith(
-                            color: Colors.white,
-                          ),
+                          ).copyWith(color: Colors.white),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -122,14 +145,13 @@ class _TopFoodsSection extends StatelessWidget {
             subtitle: 'Based on your logs, these foods are linked to positive impact for you.',
             icon: LucideIcons.leaf,
             iconColor: const Color(0xFF15803D),
-            trailing: FoodImpactSectionAction(
-              label: 'View All',
+            trailing: ViewAllButton(
               onPressed: () => context.push(AppRoutes.topFoods, extra: insight),
             ),
           ),
           Gap.h12,
           SizedBox(
-            height: 150.w * math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12),
+            height: 160.w * math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: foodItems.length,
@@ -186,7 +208,7 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                   keyword: item.title,
                   imageUrl: item.imageUrl,
                   width: double.infinity,
-                  height: 80.w,
+                  height: 72.w,
                   fit: BoxFit.cover,
                   placeholder: Container(color: lightGreen),
                   errorWidget: Container(
@@ -203,6 +225,8 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                       children: [
                         Text(
                           item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           softWrap: true,
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
@@ -216,6 +240,8 @@ class _WeeklyTopFoodCard extends StatelessWidget {
                         Gap.h2,
                         Text(
                           description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           softWrap: true,
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption2,

@@ -70,12 +70,14 @@ class ProfileNotifier with ChangeNotifier {
   StreamSubscription<int>? _avgScoreSub;
   StreamSubscription<GutScoreRecord?>? _gutScoreSub;
   StreamSubscription? _authSub;
+  String? _dependentStreamsUid;
   Timer? _dayRolloverTimer;
 
   void _initProfileStream() {
     _profileSub?.cancel();
     _avgScoreSub?.cancel();
     _gutScoreSub?.cancel();
+    _dependentStreamsUid = null;
     _latestScoreRecord = null;
     _startDayRolloverTimer();
     _isInitialized = false; // Reset initialization state during user switch
@@ -110,10 +112,21 @@ class ProfileNotifier with ChangeNotifier {
       }
 
       _profile = profile;
+      if (profile != null) _startDependentStreams();
       _updateInsights();
       _syncTimezoneOffset();
       notifyListeners();
     }, onError: (e) => AppLogger.error('ProfileNotifier: Stream error', error: e));
+  }
+
+  /// These subcollections are protected by `isOwnerWithProfile` rules, so
+  /// wait until the root profile document exists before subscribing or
+  /// refreshing the score. Firebase emits the auth change before the
+  /// anonymous profile creation write has completed.
+  void _startDependentStreams() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || _dependentStreamsUid == uid) return;
+    _dependentStreamsUid = uid;
 
     _avgScoreSub = _historyFirestoreService.getAverageFoodScoreStream().listen((avg) {
       if (_avgFoodScore != avg) {

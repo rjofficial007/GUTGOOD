@@ -11,4 +11,14 @@ void main() {
     expect(imageUrl, contains('Veggie%20Burger'));
     expect(imageUrl, isNot(contains('example.com')));
   });
+
+  test('falls back to the supplied image when the uploaded URL is blank', () {
+    final imageUrl = InsightUiKit.foodImageUrl(
+      'Veggie Burger',
+      userImageUrl: '  ',
+      imageUrl: 'https://cdn.example.test/veggie_burger.jpg',
+    );
+
+    expect(imageUrl, 'https://cdn.example.test/veggie_burger.jpg');
+  });
 }

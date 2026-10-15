@@ -34,6 +34,7 @@ abstract class NotificationService {
   Future<void> scheduleDailyReminder({int hour = 9, int minute = 0});
   Future<void> markAppOpened();
   Future<void> showInsightGeneratedNotification();
+  Future<void> showWeeklySummaryNotification();
   Future<void> scheduleStreakSaverReminder(int currentStreak);
   Future<void> cancel(int id);
   Future<void> cancelMealReminders();
@@ -183,6 +184,9 @@ class NotificationServiceImpl implements NotificationService {
 
   @override
   Future<void> showInsightGeneratedNotification() => _scheduler.showInsightGeneratedNotification();
+
+  @override
+  Future<void> showWeeklySummaryNotification() => _scheduler.showWeeklySummaryNotification();
 
   @override
   Future<void> scheduleStreakSaverReminder(int currentStreak) => _scheduler.scheduleStreakSaverReminder(currentStreak);

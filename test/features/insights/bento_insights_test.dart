@@ -1,6 +1,5 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -17,12 +16,13 @@ Future<void> pumpBento(
   WidgetTester tester,
   Widget widget, {
   Brightness brightness = Brightness.light,
+  TargetPlatform platform = TargetPlatform.iOS,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: brightness == Brightness.light
-          ? AppTheme.lightTheme
-          : AppTheme.darkTheme,
+          ? AppTheme.lightTheme.copyWith(platform: platform)
+          : AppTheme.darkTheme.copyWith(platform: platform),
       home: Builder(
         builder: (context) {
           Responsive.init(context);
@@ -239,14 +239,14 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.text('50'), findsOneWidget);
-      expect(find.text('GUTGOOD SCORE'), findsOneWidget);
+      expect(find.text('GutGood Score'), findsOneWidget);
       expect(find.textContaining('+6 vs previous scored day'), findsOneWidget);
       expect(find.textContaining('Fast food dinners'), findsOneWidget);
       expect(find.textContaining('94% match'), findsNothing);
       expect(find.textContaining('Repeated observation'), findsWidgets);
       // Card titles keep their casing; only tags are uppercased.
       expect(find.text('Late Iced Coffee'), findsOneWidget);
-      expect(find.textContaining('TO WATCH'), findsOneWidget);
+      expect(find.text('To watch'), findsOneWidget);
       expect(
         find.textContaining(RegExp('Your Top Foods', caseSensitive: false)),
         findsOneWidget,
@@ -314,7 +314,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('50'), findsOneWidget);
       expect(find.byType(FoilSparkCard), findsOneWidget);
-      expect(find.textContaining('TOP WIN'), findsOneWidget);
+      expect(find.text('Top win'), findsOneWidget);
     });
 
     testWidgets('omits the sparkline when there is only one data point', (
@@ -343,9 +343,9 @@ void main() {
       await pumpBento(tester, const InsightBentoPattern(pattern: kPattern));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('High · 94%'), findsNothing);
-      expect(find.text('MATCHED LOGS'), findsOneWidget);
-      expect(find.text('MEALS LOGGED'), findsOneWidget);
-      expect(find.textContaining('WHAT WE OBSERVED'), findsOneWidget);
+      expect(find.text('Matched logs'), findsOneWidget);
+      expect(find.text('Meals logged'), findsOneWidget);
+      expect(find.text('What we observed'), findsOneWidget);
       expect(find.text('Chicken Bowl'), findsOneWidget);
       expect(find.text('Apple & Nuts'), findsOneWidget);
     });
@@ -368,7 +368,7 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('LOGGED ASSOCIATIONS'), findsOneWidget);
+      expect(find.text('Logged associations'), findsOneWidget);
       expect(find.textContaining('2× RISK'), findsNothing);
       expect(find.textContaining('Driver 1'), findsOneWidget);
       expect(find.text('Continue tracking'), findsOneWidget);
@@ -439,11 +439,6 @@ void main() {
       'iOS Food Intelligence filters expose full-size accessible targets',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
-
-        final previousPlatform = debugDefaultTargetPlatformOverride;
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
         tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1;
@@ -452,7 +447,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.lightTheme,
+            theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.iOS),
             home: MediaQuery(
               data: const MediaQueryData(size: Size(320, 568)),
               child: Builder(
@@ -480,6 +475,7 @@ void main() {
         final filterSemantics = tester.getSemantics(allFilter);
         expect(filterSemantics.flagsCollection.isButton, isTrue);
         expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        semantics.dispose();
       },
     );
   });
@@ -689,11 +685,6 @@ void main() {
       'iOS history sort chips provide accessible 44pt targets',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
-
-        final previousPlatform = debugDefaultTargetPlatformOverride;
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
         await pumpBento(
           tester,
@@ -701,14 +692,16 @@ void main() {
             insights: const [],
             onTapInsight: (_) {},
           ),
+          platform: TargetPlatform.iOS,
         );
 
-        final gainsTarget = find
-            .ancestor(
-              of: find.text('Gains'),
-              matching: find.byType(GestureDetector),
-            )
-            .first;
+        final gainsTarget = find.ancestor(
+          of: find.text('Gains'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ConstrainedBox && widget.constraints.minHeight >= 44,
+          ),
+        );
+        expect(gainsTarget, findsOneWidget);
         expect(tester.getSize(gainsTarget).width, greaterThanOrEqualTo(44));
         expect(tester.getSize(gainsTarget).height, greaterThanOrEqualTo(44));
 
@@ -717,16 +710,12 @@ void main() {
         );
         expect(gainsSemantics.flagsCollection.isButton, isTrue);
         expect(gainsSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        semantics.dispose();
       },
     );
 
     testWidgets('Android history search can clear text with the iOS-style affordance', (tester) async {
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
-
-      final previousPlatform = debugDefaultTargetPlatformOverride;
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
       await pumpBento(
         tester,
@@ -734,6 +723,7 @@ void main() {
           insights: const [],
           onTapInsight: (_) {},
         ),
+          platform: TargetPlatform.android,
       );
 
       await tester.tap(find.bySemanticsLabel('Search insights'));
@@ -758,21 +748,17 @@ void main() {
 
       expect(tester.widget<TextField>(searchField).controller?.text, isEmpty);
       expect(clearButton, findsNothing);
+      semantics.dispose();
     });
 
     testWidgets(
       'iOS segmented tabs provide accessible 44pt targets',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
-
-        final previousPlatform = debugDefaultTargetPlatformOverride;
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.lightTheme,
+            theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.iOS),
             home: MediaQuery(
               data: const MediaQueryData(size: Size(375, 667)),
               child: Builder(
@@ -794,20 +780,20 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final weekTarget = find
-            .ancestor(
-              of: find.text('Week'),
-              matching: find.byType(GestureDetector),
-            )
-            .first;
+        final weekTarget = find.ancestor(
+          of: find.text('Week'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ConstrainedBox && widget.constraints.minHeight >= 44,
+          ),
+        );
+        expect(weekTarget, findsOneWidget);
         expect(tester.getSize(weekTarget).height, 44);
         expect(tester.getSize(weekTarget).width, greaterThanOrEqualTo(44));
 
-        final weekSemantics = tester.getSemantics(
-          find.bySemanticsLabel('Week'),
-        );
+        final weekSemantics = tester.getSemantics(find.bySemanticsLabel('Week'));
         expect(weekSemantics.flagsCollection.isButton, isTrue);
         expect(weekSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        semantics.dispose();
       },
     );
 

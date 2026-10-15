@@ -15,11 +15,9 @@ void main() {
     'iOS scan section actions have accessible 44pt targets',
     (tester) async {
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
 
       final previousPlatform = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
       final scan = ScanResult(
         productName: 'Sample food',
@@ -122,6 +120,8 @@ void main() {
       final detailRows = find.byType(InkWell);
       expect(detailRows, findsOneWidget);
       expect(tester.getSize(detailRows).height, greaterThanOrEqualTo(44));
+      semantics.dispose();
+      debugDefaultTargetPlatformOverride = previousPlatform;
     },
   );
 }

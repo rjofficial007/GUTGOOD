@@ -48,98 +48,112 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     final scheme = context.appColorScheme;
     final isAnalyzed = _analyzedResult != null;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.35,
-      minChildSize: 0.35,
-      maxChildSize: 0.92,
-      snap: true,
-      shouldCloseOnMinExtent: false,
-      expand: false,
-      builder: (context, scrollController) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.cardBackground,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          boxShadow: const [BoxShadow(color: AppPalette.scrim, blurRadius: 20, offset: Offset(0, -5))],
-        ),
-        child: Column(
-          children: [
-            // Top Bar with Drag Handle & Close Button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Drag Handle Bar
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: scheme.borderSubtle, borderRadius: BorderRadius.circular(2)),
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The collapsed sheet should fit the handle, image, and product
+        // summary only. Calculate its extent from the available sheet height
+        // so it stays compact across device sizes; the remaining content stays
+        // in the same scroll view and appears when the user drags the sheet up.
+        final availableHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+        final compactHeight = 196.h;
+        final compactExtent = (compactHeight / availableHeight).clamp(0.2, 0.5).toDouble();
 
-                  // Explicit Close Button
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      onPressed: () {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
-                        }
-                      },
-                      icon: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: scheme.elevatedSurface,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: scheme.borderSubtle),
-                        ),
-                        child: Icon(Icons.close_rounded, size: 18.sp, color: scheme.textPrimary),
+        return DraggableScrollableSheet(
+          initialChildSize: compactExtent,
+          minChildSize: compactExtent,
+          maxChildSize: 0.92,
+          snap: true,
+          shouldCloseOnMinExtent: false,
+          expand: false,
+          builder: (context, scrollController) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.cardBackground,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+              boxShadow: const [BoxShadow(color: AppPalette.scrim, blurRadius: 20, offset: Offset(0, -5))],
+            ),
+            child: Column(
+              children: [
+                // Top Bar with Drag Handle & Close Button
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Drag Handle Bar
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(color: scheme.borderSubtle, borderRadius: BorderRadius.circular(2)),
                       ),
-                      tooltip: 'Close Summary',
-                      splashRadius: 20,
-                    ),
+
+                      // Explicit Close Button
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          onPressed: () {
+                            if (Navigator.canPop(context)) {
+                              Navigator.pop(context);
+                            }
+                          },
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: scheme.elevatedSurface,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: scheme.borderSubtle),
+                            ),
+                            child: Icon(Icons.close_rounded, size: 18.sp, color: scheme.textPrimary),
+                          ),
+                          tooltip: 'Close Summary',
+                          splashRadius: 20,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    physics: const ClampingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(AppSizes.p20, 0, AppSizes.p20, AppSizes.p24),
+                    children: [
+                      // 1. Header (Image + Name + Score)
+                      _buildHeader(context),
+
+                      Gap.h24,
+
+                      // 2. Intelligence Result
+                      if (isAnalyzed) ...[_buildAnalyzedContent(context), Gap.h24],
+
+                      // 3. Positives Section (all figures are per 100 g)
+                      _buildFactorSection(context, title: AppStrings.positivesLabel, subtitle: 'per $_perBasisLabel', factors: _getPositives(context)),
+
+                      Gap.h24,
+
+                      // 4. Negatives Section (all figures are per 100 g)
+                      _buildFactorSection(context, title: AppStrings.negativesLabel, subtitle: 'per $_perBasisLabel', factors: _getNegatives(context)),
+
+                      Gap.h24,
+
+                      // 5. Full OFF fact sheet — expandable sections, shown only
+                      // for data that actually exists on the product.
+                      ScanProductDetails(product: widget.product),
+
+                      Gap.h24,
+
+                      // 6. Action CTA Button
+                      _buildActionButton(context),
+                    ],
+                  ),
+                ),
+              ],
             ),
-
-            Expanded(
-              child: ListView(
-                controller: scrollController,
-                physics: const ClampingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(AppSizes.p20, 0, AppSizes.p20, AppSizes.p24),
-                children: [
-                  // 1. Header (Image + Name + Score)
-                  _buildHeader(context),
-
-                  Gap.h24,
-
-                  // 2. Intelligence Result
-                  if (isAnalyzed) ...[_buildAnalyzedContent(context), Gap.h24],
-
-                  // 3. Positives Section (all figures are per 100 g)
-                  _buildFactorSection(context, title: AppStrings.positivesLabel, subtitle: 'per $_perBasisLabel', factors: _getPositives(context)),
-
-                  Gap.h24,
-
-                  // 4. Negatives Section (all figures are per 100 g)
-                  _buildFactorSection(context, title: AppStrings.negativesLabel, subtitle: 'per $_perBasisLabel', factors: _getNegatives(context)),
-
-                  Gap.h24,
-
-                  // 5. Full OFF fact sheet — expandable sections, shown only
-                  // for data that actually exists on the product.
-                  ScanProductDetails(product: widget.product),
-
-                  Gap.h24,
-
-                  // 6. Action CTA Button
-                  _buildActionButton(context),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -177,11 +191,15 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                 scanData.productName,
                 style: context.title.copyWith(fontSize: AppTextRole.title3.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, height: 1.2),
                 softWrap: true,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
               Text(
                 scanData.brand,
                 style: context.body.copyWith(color: scheme.textSecondary, fontSize: AppTextRole.subheadline.fontSize, fontWeight: AppTextWeight.medium.fontWeight),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               Gap.h12,
               Row(

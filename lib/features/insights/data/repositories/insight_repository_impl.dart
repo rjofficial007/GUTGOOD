@@ -21,6 +21,11 @@ class InsightRepositoryImpl implements InsightRepository {
   final InsightFirestoreService _insightFirestoreService;
   final SharedPreferences _prefs;
 
+  String? get _activeExperimentCacheKey {
+    final uid = _insightFirestoreService.activeUserId?.trim();
+    return uid == null || uid.isEmpty ? null : 'active_gut_experiment_cache_$uid';
+  }
+
   @override
   Future<List<AIInsight>> getInsightHistory() async => _insightFirestoreService.getInsightsHistory();
 
@@ -51,7 +56,8 @@ class InsightRepositoryImpl implements InsightRepository {
 
   @override
   Future<void> saveActiveExperiment(GutExperiment experiment) async {
-    await _prefs.setString('active_gut_experiment_cache', jsonEncode(experiment.toMap()));
+    final cacheKey = _activeExperimentCacheKey;
+    if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(experiment.toMap()));
     await _insightFirestoreService.saveActiveExperiment(experiment);
   }
 
@@ -59,10 +65,13 @@ class InsightRepositoryImpl implements InsightRepository {
   Future<GutExperiment?> getActiveExperiment() async {
     final cloud = await _insightFirestoreService.getActiveExperiment();
     if (cloud != null) {
-      await _prefs.setString('active_gut_experiment_cache', jsonEncode(cloud.toMap()));
+      final cacheKey = _activeExperimentCacheKey;
+      if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(cloud.toMap()));
       return cloud;
     }
-    final cached = _prefs.getString('active_gut_experiment_cache');
+    final cacheKey = _activeExperimentCacheKey;
+    if (cacheKey == null) return null;
+    final cached = _prefs.getString(cacheKey);
     if (cached != null) {
       try {
         return GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
@@ -78,7 +87,8 @@ class InsightRepositoryImpl implements InsightRepository {
   Future<void> updateExperimentCheckIn(String experimentId, String dateKey, bool adhered, bool hadSymptoms) async {
     await _insightFirestoreService.updateExperimentCheckIn(experimentId, dateKey, adhered, hadSymptoms);
     // Update cache
-    final cached = _prefs.getString('active_gut_experiment_cache');
+    final cacheKey = _activeExperimentCacheKey;
+    final cached = cacheKey == null ? null : _prefs.getString(cacheKey);
     if (cached != null) {
       try {
         final exp = GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
@@ -88,7 +98,7 @@ class InsightRepositoryImpl implements InsightRepository {
             dateKey: ExperimentDailyCheckIn(date: dateKey, adhered: adhered, hadSymptoms: hadSymptoms),
           },
         );
-        await _prefs.setString('active_gut_experiment_cache', jsonEncode(updated.toMap()));
+        if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(updated.toMap()));
       } catch (_) {}
     }
   }
@@ -96,12 +106,13 @@ class InsightRepositoryImpl implements InsightRepository {
   @override
   Future<void> completeExperiment(String experimentId, String outcomeSummary) async {
     await _insightFirestoreService.completeExperiment(experimentId, outcomeSummary);
-    final cached = _prefs.getString('active_gut_experiment_cache');
+    final cacheKey = _activeExperimentCacheKey;
+    final cached = cacheKey == null ? null : _prefs.getString(cacheKey);
     if (cached != null) {
       try {
         final exp = GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
         final updated = exp.copyWith(status: 'completed', completedOutcome: outcomeSummary);
-        await _prefs.setString('active_gut_experiment_cache', jsonEncode(updated.toMap()));
+        if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(updated.toMap()));
       } catch (_) {}
     }
   }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/classification/ai_classifier_service.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
+import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAiService extends Mock implements AiClient {}
@@ -36,38 +37,86 @@ void main() {
       expect(result.confidence, 0.9);
     });
 
-    test('meal rating phrasing keeps its specialized route without a classifier call', () async {
+    test('AI text classification uses the app prompt for meal rating requests', () async {
+      when(
+        () => mockAiService.generateContent(
+          imageBytes: any(named: 'imageBytes'),
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).thenAnswer((_) async => '{"intent":"MEAL_RATING"}');
+
       for (final phrase in ['So, thoughts on that lunch?', 'How is my lunch?']) {
         expect(await classifierService.classifyTextIntent(userText: phrase), 'MEAL_RATING');
       }
-      verifyZeroInteractions(mockAiService);
+      verify(
+        () => mockAiService.generateContent(
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).called(2);
     });
 
-    test('classifyTextIntent resolves common phrasings on-device without a model call', () async {
-      // Otherwise every text turn pays a round trip before the reply can stream.
+    test('text classification includes the latest message and recent context', () async {
+      String? submittedPrompt;
+      when(
+        () => mockAiService.generateContent(
+          imageBytes: any(named: 'imageBytes'),
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).thenAnswer((invocation) async {
+        submittedPrompt = invocation.namedArguments[#prompt] as String;
+        return '{"intent":"NUTRITION_ANALYSIS"}';
+      });
+
       final result = await classifierService.classifyTextIntent(userText: 'How many calories are in this?');
 
       expect(result, 'NUTRITION_ANALYSIS');
-      verifyNever(
-        () => mockAiService.generateContent(
-          systemInstruction: any(named: 'systemInstruction'),
-          prompt: any(named: 'prompt'),
-          usageType: any(named: 'usageType'),
-        ),
+      await classifierService.classifyTextIntent(
+        userText: 'How much protein does that have?',
+        historySummary: 'The user was asking about a chicken curry meal.',
       );
+      expect(submittedPrompt, contains('The user was asking about a chicken curry meal.'));
+      expect(submittedPrompt, contains('How much protein does that have?'));
     });
 
-    test('classifyTextIntent fast-path is case and whitespace tolerant', () async {
+    test('invalid classifier output safely defaults to complete analysis', () async {
+      when(
+        () => mockAiService.generateContent(
+          imageBytes: any(named: 'imageBytes'),
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).thenAnswer((_) async => '{"intent":"NOT_A_REAL_INTENT"}');
+
       final result = await classifierService.classifyTextIntent(userText: '  Is This Healthy?  ');
 
-      expect(result, 'HEALTH_ASSESSMENT');
+      expect(result, 'COMPLETE_ANALYSIS');
     });
 
-    test('greetings use the general route without a classifier model call', () async {
+    test('greetings can be classified as general chat by the model', () async {
+      when(
+        () => mockAiService.generateContent(
+          imageBytes: any(named: 'imageBytes'),
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).thenAnswer((_) async => '{"intent":"GENERAL_CHAT"}');
+
       final result = await classifierService.classifyTextIntent(userText: 'Hello');
 
-      expect(result, 'COMPLETE_ANALYSIS');
-      verifyZeroInteractions(mockAiService);
+      expect(result, 'GENERAL_CHAT');
     });
   });
 
@@ -86,11 +135,28 @@ void main() {
     });
 
     test('hinted intent resolves from text without vision bytes', () async {
+      when(
+        () => mockAiService.generateContent(
+          imageBytes: any(named: 'imageBytes'),
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).thenAnswer((_) async => '{"intent":"NUTRITION_ANALYSIS"}');
+
       final result = await classifierService.classifyImage(imageBytes: Uint8List(0), userText: 'How many calories?', modeHint: 'food');
 
       expect(result.imageMode, 'FOOD');
       expect(result.intent, 'NUTRITION_ANALYSIS');
-      verifyZeroInteractions(mockAiService);
+      verify(
+        () => mockAiService.generateContent(
+          systemInstruction: Prompts.intentDetectionInstruction,
+          prompt: any(named: 'prompt'),
+          usageType: 'system',
+          mode: 'json',
+        ),
+      ).called(1);
     });
 
     test('hints are case and whitespace tolerant', () async {

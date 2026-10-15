@@ -22,9 +22,12 @@ class MockAuthFirestoreService extends Mock implements AuthFirestoreService {}
 class MockSwapRecommendationFirestoreService extends Mock
     implements SwapRecommendationFirestoreService {}
 
-Map<String, Object?> _swapPayload(String name) => {
+Map<String, Object?> _swapPayload(
+  String name, {
+  String replaces = 'Steel Cut Oats',
+}) => {
   'name': name,
-  'replaces': 'Steel Cut Oats',
+  'replaces': replaces,
   'reason': 'A source-matched breakfast alternative.',
   'category': 'Breakfast',
   'tag': 'Breakfast option',
@@ -174,6 +177,53 @@ void main() {
         promptVersion: any(named: 'promptVersion'),
       ),
     ).called(1);
+  });
+
+  testWidgets('uses supplied alternatives without cache or AI requests', (
+    tester,
+  ) async {
+    cacheHit = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) {
+            Responsive.init(context);
+            return const BetterSwapsScreen(
+              swap: FoodSwap(
+                id: 'oats',
+                source: SwapSource(foodId: 'oats', name: 'Steel Cut Oats'),
+                alternatives: alternatives,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    verifyNever(
+      () => swapCache.getCachedSwaps(
+        sourceFoodName: any(named: 'sourceFoodName'),
+        requestContext: any(named: 'requestContext'),
+        promptVersion: any(named: 'promptVersion'),
+      ),
+    );
+    verifyNever(
+      () => chatRepository.sendMessageStream(
+        systemInstruction: any(named: 'systemInstruction'),
+        history: const [],
+        userText: any(named: 'userText'),
+        intent: any(named: 'intent'),
+        promptVersion: any(named: 'promptVersion'),
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Quinoa'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Quinoa'), findsOneWidget);
   });
 
   testWidgets('iOS category filters provide 44pt targets and semantics', (
@@ -326,6 +376,84 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Buckwheat Porridge'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'accepts swaps targeting foods in a comma-separated source label',
+    (tester) async {
+      cacheHit = false;
+      when(() => chatRepository.lastResponseTruncated).thenReturn(false);
+      when(
+        () => chatRepository.sendMessageStream(
+          systemInstruction: any(named: 'systemInstruction'),
+          history: any(named: 'history'),
+          userText: any(named: 'userText'),
+          intent: any(named: 'intent'),
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).thenAnswer(
+        (_) => Stream.value(
+          jsonEncode([
+            _swapPayload('Black Tea', replaces: 'Red Wine'),
+            _swapPayload('Herbal Cooler', replaces: 'Red Wine'),
+            _swapPayload('Chocolate Almonds', replaces: 'Dark Chocolate'),
+            _swapPayload('Oat Energy Bites', replaces: 'Dark Chocolate'),
+          ]),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return const BetterSwapsScreen(
+                swap: FoodSwap(
+                  id: 'wine-chocolate',
+                  source: SwapSource(
+                    foodId: 'wine-chocolate',
+                    name: 'Red Wine, Dark Chocolate',
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Couldn’t load food-matched options right now.'),
+        findsNothing,
+      );
+      final savedAlternatives = verify(
+        () => swapCache.saveSwaps(
+          sourceFoodName: 'Red Wine, Dark Chocolate',
+          requestContext: any(named: 'requestContext'),
+          promptVersion: any(named: 'promptVersion'),
+          alternatives: captureAny(named: 'alternatives'),
+        ),
+      ).captured.single as List<SwapAlternative>;
+      expect(savedAlternatives, hasLength(4));
+      expect(
+        savedAlternatives.map((alternative) => alternative.replaces),
+        ['Red Wine', 'Red Wine', 'Dark Chocolate', 'Dark Chocolate'],
+      );
+      for (final name in [
+        'Black Tea',
+        'Herbal Cooler',
+        'Chocolate Almonds',
+        'Oat Energy Bites',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(name),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(name), findsOneWidget);
+      }
     },
   );
 }

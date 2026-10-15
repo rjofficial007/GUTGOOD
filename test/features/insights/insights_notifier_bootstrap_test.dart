@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
@@ -50,6 +52,49 @@ void main() {
 
     expect(notifier.isSufficient, isFalse);
     verify(() => generateInsight.execute(force: false)).called(1);
+    notifier.dispose();
+  });
+
+  test('discards readiness counts that finish after the Insights session resets', () async {
+    final repository = MockInsightRepository();
+    final authRepository = MockAuthRepository();
+    final analytics = MockAnalyticsService();
+    final generateInsight = MockGenerateInsightUseCase();
+    final appState = AppStateServiceImpl();
+    final meals = Completer<List<MealLog>>();
+    final symptoms = Completer<List<SymptomLog>>();
+    final scans = Completer<List<ScanResult>>();
+
+    when(repository.getDashboardStateStream).thenAnswer((_) => Stream.value(const InsightsDashboardState()));
+    when(repository.getInsightHistory).thenAnswer((_) async => const []);
+    when(repository.getActiveExperiment).thenAnswer((_) async => null);
+    when(repository.getActiveExperimentStream).thenAnswer((_) => Stream.value(null));
+    when(() => repository.getRecentMeals(any())).thenAnswer((_) => meals.future);
+    when(() => repository.getRecentSymptoms(any())).thenAnswer((_) => symptoms.future);
+    when(() => repository.getRecentScans(any())).thenAnswer((_) => scans.future);
+    when(() => authRepository.authStateChanges).thenAnswer((_) => const Stream.empty());
+    when(() => analytics.logEvent(name: any(named: 'name'), parameters: any(named: 'parameters'))).thenAnswer((_) async {});
+    when(() => generateInsight.execute(force: any(named: 'force'))).thenAnswer((_) async {});
+
+    final notifier = InsightsNotifier(
+      repository,
+      appState,
+      authRepository,
+      analytics,
+      generateInsight,
+      MockGenerateInsightAiInterpretationUseCase(),
+    );
+
+    appState.resetSession();
+    meals.complete([MealLog(items: const ['Oats'], createdAt: DateTime.now())]);
+    symptoms.complete([SymptomLog(symptom: 'Bloating', createdAt: DateTime.now())]);
+    scans.complete(const []);
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+
+    expect(notifier.recentMeals, 0);
+    expect(notifier.recentSymptoms, 0);
+    expect(notifier.isSufficient, isFalse);
+    expect(notifier.isLoading, isTrue);
     notifier.dispose();
   });
 }

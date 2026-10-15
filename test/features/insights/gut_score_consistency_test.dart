@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/core/widgets/profile_header.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/widgets/gut_score_card.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insights_feed.dart';
-import 'package:gutgood/features/insights/presentation/widgets/insight_score_card.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -193,7 +193,10 @@ void main() {
         ..notifyListeners();
       await tester.pumpAndSettle();
       expect(find.text('Score unavailable'), findsOneWidget);
-      expect(find.byType(InsightScoreCard), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GuidedEmptyState), findsOneWidget);
+      expect(find.text('74'), findsNothing);
       expect(find.byType(GutScoreCard), findsNothing);
     },
   );

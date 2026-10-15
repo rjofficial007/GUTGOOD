@@ -540,7 +540,8 @@ class AppStrings {
   static const String scoreTrend = InsightStrings.scoreTrend;
   static const String topBodyInsights = InsightStrings.topBodyInsights;
   static const String whenIEatThis = InsightStrings.whenIEatThis;
-  static const String seeAll = InsightStrings.seeAll;
+  static const String viewAll = InsightStrings.viewAll;
+  static const String seeAll = InsightStrings.viewAll;
   static const String yourGutGoodScore = InsightStrings.yourGutGoodScore;
   static const String fromLastWeek = InsightStrings.fromLastWeek;
   static const String scoreUpChip = InsightStrings.scoreUpChip;
@@ -1078,6 +1079,7 @@ class AppStrings {
   static const String notifFoodScanReminderTitle = NotificationStrings.notifFoodScanReminderTitle;
   static const String notifRestaurantReminderTitle = NotificationStrings.notifRestaurantReminderTitle;
   static const String notifInsightGeneratedTitle = NotificationStrings.notifInsightGeneratedTitle;
+  static const String notifWeeklySummaryTitle = NotificationStrings.notifWeeklySummaryTitle;
   static const String notifStreakSaverTitle = NotificationStrings.notifStreakSaverTitle;
   static const String notifMealCheckBody = NotificationStrings.notifMealCheckBody;
   static const String notifNoMealLoggedBody = NotificationStrings.notifNoMealLoggedBody;
@@ -1088,6 +1090,7 @@ class AppStrings {
   static const String notifFoodScanReminderBody = NotificationStrings.notifFoodScanReminderBody;
   static const String notifRestaurantReminderBody = NotificationStrings.notifRestaurantReminderBody;
   static const String notifInsightGeneratedBody = NotificationStrings.notifInsightGeneratedBody;
+  static const String notifWeeklySummaryBody = NotificationStrings.notifWeeklySummaryBody;
   static const String notifStreakSaverBody = NotificationStrings.notifStreakSaverBody;
   static const String notifProcessedFoodWarning = NotificationStrings.notifProcessedFoodWarning;
 

@@ -1,6 +1,7 @@
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/insight_firestore_service.dart';
 
@@ -8,7 +9,14 @@ abstract class PatternEngineService {
   Future<List<BodyPattern>> runAnalysis({List<MealLog>? mealData, List<SymptomLog>? symptomData, List<ScanResult>? scanData, bool persistResults = true});
 }
 
-class PatternEngineServiceImpl implements PatternEngineService {
+/// Optional diagnostics exposed by the deterministic pattern detector.
+/// Keeping this separate from [PatternEngineService] means existing fakes and
+/// alternate implementations do not need to implement debug-only behavior.
+abstract class PatternGenerationDiagnosticsSource {
+  Map<String, dynamic>? get lastPatternGenerationDiagnostics;
+}
+
+class PatternEngineServiceImpl implements PatternEngineService, PatternGenerationDiagnosticsSource {
   PatternEngineServiceImpl({required HistoryFirestoreService historyFirestoreService, required InsightFirestoreService insightFirestoreService})
     : _historyFirestoreService = historyFirestoreService,
       _insightFirestoreService = insightFirestoreService;
@@ -24,6 +32,11 @@ class PatternEngineServiceImpl implements PatternEngineService {
   // Two repeats on separate days can surface as an early, low-confidence
   // signal. Medium confidence still requires three observations on three days.
   static const _minFrequency = 2;
+
+  Map<String, dynamic>? _lastPatternGenerationDiagnostics;
+
+  @override
+  Map<String, dynamic>? get lastPatternGenerationDiagnostics => _lastPatternGenerationDiagnostics;
 
   /// P1-7: per-detector timing windows, exact [Duration] comparisons (the
   /// old `inHours <= N` checks leaked almost an extra hour via truncation).
@@ -54,14 +67,14 @@ class PatternEngineServiceImpl implements PatternEngineService {
     };
     final journalMeals = confirmedFoodMeals(meals: candidateJournalMeals, scans: scanHistory).map((meal) {
       final scan = photoSources[meal.scanId?.trim()];
-      final uploadedPhoto = scan?.userImageUrl?.trim();
+      final uploadedFoodPhoto = scan?.isBarcodeScan == true ? null : scan?.userImageUrl?.trim();
       final mealPhoto = meal.photoUrl?.trim();
-      final productPhoto = scan?.imageUrl?.trim();
-      final photo = uploadedPhoto?.isNotEmpty == true
-          ? uploadedPhoto
+      final scanPhoto = scan?.displayImageUrl?.trim();
+      final photo = uploadedFoodPhoto?.isNotEmpty == true
+          ? uploadedFoodPhoto
           : mealPhoto?.isNotEmpty == true
           ? mealPhoto
-          : productPhoto;
+          : scanPhoto;
       return photo?.isNotEmpty == true ? meal.copyWith(photoUrl: photo) : meal;
     }).toList();
 
@@ -75,7 +88,51 @@ class PatternEngineServiceImpl implements PatternEngineService {
     // P2-4: keyword-guessed symptoms (no structured AI entry, no user numbers)
     // are excluded from corroboration until a confirmation flow exists. They
     // still render in chat/history and still feed the insight journal text.
-    final symptoms = allSymptoms.where((s) => s.provenance != RecordProvenance.keywordFallback).toList();
+    final symptoms = allSymptoms.where(isEligibleInsightSymptom).toList();
+
+    _lastPatternGenerationDiagnostics = {
+      'startedAt': startedAt.toIso8601String(),
+      'status': 'running',
+      'analysisWindowDays': _analysisWindowDays,
+      'minimumFrequency': _minFrequency,
+      'distinctDaysRequired': _minFrequency,
+      'timingMatchRule': 'A stored meal link is preferred. Without a link, both the meal and symptom need user-confirmed occurred-at times and the symptom must fall inside its detector window.',
+      'symptomWindowsHours': {
+        'bloating': _bloatWindow.inHours,
+        'energy': _energyWindow.inHours,
+        'headache': _headacheWindow.inHours,
+        'digestion': _digestionWindow.inHours,
+        'fullness': _fullnessWindow.inHours,
+      },
+      'counts': {
+        'confirmedMeals': journalMeals.length,
+        'excludedUnconfirmedMeals': candidateJournalMeals.length - journalMeals.length,
+        'standaloneConfirmedScans': scanMeals.length,
+        'combinedMeals': meals.length,
+        'allSymptoms': allSymptoms.length,
+        'eligibleSymptoms': symptoms.length,
+        'excludedIneligibleSymptoms': allSymptoms.length - symptoms.length,
+        'excludedFutureMeals': fetchedMeals.length - candidateJournalMeals.length,
+        'excludedFutureSymptoms': fetchedSymptoms.length - allSymptoms.length,
+      },
+      'mealEvents': meals
+          .take(10)
+          .map((meal) => {
+                'foods': meal.items,
+                'eventTime': meal.eventTime.toIso8601String(),
+                'occurredAtProvenance': meal.occurredAtProvenance ?? 'unknown',
+              })
+          .toList(),
+      'symptomEvents': allSymptoms
+          .take(10)
+          .map((symptom) => {
+                'symptom': symptom.symptom,
+                'eligible': isEligibleInsightSymptom(symptom),
+                'eventTime': symptom.eventTime.toIso8601String(),
+                'occurredAtProvenance': symptom.occurredAtProvenance ?? 'unknown',
+              })
+          .toList(),
+    };
 
     AppLogger.data('PATTERN GENERATION INPUT', {
       'startedAtDeviceLocal': startedAt.toIso8601String(),
@@ -92,7 +149,7 @@ class PatternEngineServiceImpl implements PatternEngineService {
         'combinedMeals': meals.length,
         'allSymptoms': allSymptoms.length,
         'excludedFutureSymptoms': fetchedSymptoms.length - allSymptoms.length,
-        'excludedKeywordFallbackSymptoms': allSymptoms.length - symptoms.length,
+        'excludedIneligibleSymptoms': allSymptoms.length - symptoms.length,
         'correlationSymptoms': symptoms.length,
       },
       'mealEvents': meals
@@ -126,6 +183,15 @@ class PatternEngineServiceImpl implements PatternEngineService {
 
     if (meals.isEmpty || symptoms.isEmpty) {
       AppLogger.insights('Pattern generation skipped: meals=${meals.length}, eligibleSymptoms=${symptoms.length}; clearing stale patterns.');
+      _lastPatternGenerationDiagnostics = {
+        ...?_lastPatternGenerationDiagnostics,
+        'status': 'skipped',
+        'reason': meals.isEmpty ? 'No confirmed food meals in the analysis window.' : 'No eligible, structured symptom check-ins in the analysis window.',
+        'rawCandidateCount': 0,
+        'coOccurrenceCollapsedCount': 0,
+        'qualifiedPatternCount': 0,
+        'patterns': const <Map<String, dynamic>>[],
+      };
       if (persistResults) await _savePatterns([]); // P1-7: clear stale patterns, same as no-match
       AppLogger.data('PATTERN GENERATION OUTPUT', const <BodyPattern>[]);
       AppLogger.insights('Pattern generation complete: 0 patterns; elapsed=${stopwatch.elapsedMilliseconds}ms');
@@ -151,10 +217,11 @@ class PatternEngineServiceImpl implements PatternEngineService {
     // A symptom after a meal containing several foods does not establish that
     // each item was independently causal. Collapse those exposures into one
     // conservative combination candidate before handing evidence to Insights.
-    final allPatterns = _collapseCoOccurringPatterns(rawPatterns, meals).where(_meetsEvidenceThreshold).toList();
+    final collapsedPatterns = _collapseCoOccurringPatterns(rawPatterns, meals);
+    final allPatterns = collapsedPatterns.where(_meetsEvidenceThreshold).toList();
 
     AppLogger.insights(
-      'Detector results: raw=${rawPatterns.length}, afterCoOccurrenceCollapse=${allPatterns.length}, timeframeDays=$timeframeDays; detectors=bloating,energy,headache,digestion,fullness,sleep',
+      'Detector results: raw=${rawPatterns.length}, afterCoOccurrenceCollapse=${collapsedPatterns.length}, passedEvidenceThreshold=${allPatterns.length}, timeframeDays=$timeframeDays; detectors=bloating,energy,headache,digestion,fullness,sleep',
     );
     if (allPatterns.isNotEmpty) {
       // Repeated observations sort before early ones, then by frequency. This
@@ -173,10 +240,41 @@ class PatternEngineServiceImpl implements PatternEngineService {
       if (persistResults) await _savePatterns([]); // Clear stale patterns if any
     }
 
+    _lastPatternGenerationDiagnostics = {
+      ...?_lastPatternGenerationDiagnostics,
+      'status': allPatterns.isEmpty ? 'completed_no_patterns' : 'completed_with_patterns',
+      'reason': allPatterns.isNotEmpty
+          ? 'One or more candidate associations met the repeated-evidence threshold.'
+          : rawPatterns.isEmpty
+              ? 'No candidate association matched the supported symptom timing and meal-link rules.'
+              : collapsedPatterns.isEmpty
+                  ? 'Candidate associations were merged because the foods appeared together in the same meals.'
+                  : 'Candidates did not meet the minimum evidence: at least $_minFrequency observations on $_minFrequency distinct days.',
+      'timeframeDays': timeframeDays,
+      'rawCandidateCount': rawPatterns.length,
+      'coOccurrenceCollapsedCount': collapsedPatterns.length,
+      'qualifiedPatternCount': allPatterns.length,
+      'rawCandidates': rawPatterns.take(10).map(_diagnosticPatternSummary).toList(),
+      'groupedCandidates': collapsedPatterns.take(10).map(_diagnosticPatternSummary).toList(),
+      'patterns': allPatterns
+          .take(10)
+          .map(_diagnosticPatternSummary)
+          .toList(),
+    };
+
     AppLogger.data('PATTERN GENERATION OUTPUT', allPatterns.map((pattern) => pattern.toMap()).toList());
     AppLogger.insights('Pattern generation complete: ${allPatterns.length} patterns saved; elapsed=${stopwatch.elapsedMilliseconds}ms');
     return allPatterns;
   }
+
+  Map<String, dynamic> _diagnosticPatternSummary(BodyPattern pattern) => {
+    'trigger': pattern.trigger,
+    'reaction': pattern.reaction,
+    'frequency': pattern.frequency,
+    'confidence': pattern.confidence,
+    'distinctDays': pattern.occurrences.map((occurrence) => occurrence.date).toSet().length,
+    'dates': pattern.occurrences.map((occurrence) => occurrence.date).toSet().take(5).toList(),
+  };
 
   /// Passive logging has no explicit symptom-free check-in, so an absent
   /// symptom document is unknown rather than a negative outcome. These tiers
@@ -897,7 +995,7 @@ extension ScanResultToMealLog on ScanResult {
       chatMessageId: chatMessageId,
       items: itemNames,
       notes: impact,
-      photoUrl: userImageUrl?.trim().isNotEmpty == true ? userImageUrl!.trim() : imageUrl,
+      photoUrl: displayImageUrl,
       source: source ?? 'scan',
       mealType: 'scan',
       createdAt: createdAt,

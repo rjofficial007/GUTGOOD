@@ -14,6 +14,7 @@ class AppIcons {
   static const arrowLeft = LucideIcons.arrowLeft;
   static const checkCircle = LucideIcons.checkCircle;
   static const checkCircle2 = LucideIcons.checkCircle2;
+  static const eye = LucideIcons.eye;
   static const chevronRight = LucideIcons.chevronRight;
   static const chevronLeft = LucideIcons.chevronLeft;
   static const chevronUp = LucideIcons.chevronUp;

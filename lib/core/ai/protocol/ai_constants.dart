@@ -101,7 +101,7 @@ class AiVersions {
   static const int chatPromptVersion = 1;
 
   /// Independent version for the Better Food Swaps request/cache contract.
-  static const int swapPromptVersion = 1;
+  static const int swapPromptVersion = 2;
 
   /// J-4 §17: one-shot analysis builders (`visionAnalysisSystemInstruction`,
   /// `barcodeAnalysisSystemInstruction`, `productAnalysisPrompt`) version,

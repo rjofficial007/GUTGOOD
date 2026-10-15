@@ -33,7 +33,6 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -63,7 +62,7 @@ void main() {
 
     final filterText = find.text('For You');
     final filterTarget = find
-        .ancestor(of: filterText, matching: find.byType(GestureDetector))
+        .ancestor(of: filterText, matching: find.byType(InkWell))
         .first;
     expect(tester.getSize(filterTarget).width, greaterThanOrEqualTo(44));
     expect(tester.getSize(filterTarget).height, greaterThanOrEqualTo(44));
@@ -73,6 +72,7 @@ void main() {
     );
     expect(filterSemantics.flagsCollection.isButton, isTrue);
     expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    semantics.dispose();
   });
 
   testWidgets('Android Insights filters use the shared Cupertino styling', (
@@ -193,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your Weekly Recap'), findsOneWidget);
-    expect(find.text('Avg GutGood Score'), findsOneWidget);
+    expect(find.text('Avg Score'), findsOneWidget);
     expect(find.text('70'), findsOneWidget);
   });
 
@@ -266,7 +266,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('BASELINE SCORE'), findsOneWidget);
+    expect(find.text('Baseline score'), findsOneWidget);
     expect(find.text('Starting baseline'), findsOneWidget);
   });
 
@@ -450,7 +450,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Recent Food Impacts'), findsOneWidget);
-    expect(find.text('See All'), findsOneWidget);
+    expect(find.text('View all'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 

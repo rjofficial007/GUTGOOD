@@ -10,6 +10,7 @@ class NotificationStrings {
   static const String notifFoodScanReminderTitle = 'GutGood';
   static const String notifRestaurantReminderTitle = 'GutGood';
   static const String notifInsightGeneratedTitle = 'GutGood';
+  static const String notifWeeklySummaryTitle = 'Weekly recap ready';
   static const String notifStreakSaverTitle = 'Don\'t Break the Chain! 🔥';
 
   static const String notifMealCheckBody =
@@ -30,6 +31,8 @@ class NotificationStrings {
       'Eating out tonight? Upload the menu before you order.';
   static const String notifInsightGeneratedBody =
       'GutGood has learned something new about your patterns. See it now.';
+  static const String notifWeeklySummaryBody =
+      'Your weekly food and symptom recap is ready. See it in Insights.';
   static const String notifStreakSaverBody =
       'You have a {streak}-day streak going! Log a quick meal or scan something to keep it alive.';
   static const String notifProcessedFoodWarning =

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
-import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -11,6 +10,7 @@ import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_ai_interpretation_usecase.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
+import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:rxdart/rxdart.dart';
@@ -72,6 +72,28 @@ class InsightsNotifier with ChangeNotifier {
   int get recentMeals => _recentMeals;
   int get recentSymptoms => _recentSymptoms;
 
+  Future<Map<String, dynamic>?> getPatternGenerationDebugReport() async =>
+      _generateInsightUseCase.getLastPatternGenerationDebugReport(_activeUid ?? _state.latestInsight?.uid);
+
+  Future<void> _savePatternGenerationSkip(String stage, String reason) =>
+      _generateInsightUseCase.savePatternGenerationDebugReport(
+        uid: _activeUid,
+        report: {
+          'status': 'skipped',
+          'stage': stage,
+          'reason': reason,
+          'attemptedAt': DateTime.now().toIso8601String(),
+          'readiness': {
+            'mealCount': _recentMeals,
+            'mealTarget': GenerateInsightUseCase.minimumMealsForInitialInsight,
+            'eligibleSymptomCount': _recentSymptoms,
+            'symptomTarget': GenerateInsightUseCase.minimumSymptomsForInitialInsight,
+            'windowDays': GenerateInsightUseCase.initialInsightWindowDays,
+            'personalizedReady': isSufficient,
+          },
+        },
+      );
+
   String? _loadError;
   String? _generationError;
   String? get errorMessage => _loadError ?? _countsError ?? _generationError;
@@ -102,12 +124,14 @@ class InsightsNotifier with ChangeNotifier {
   bool _bootstrapAttempted = false;
   bool _hasSeenDashboardState = false;
   Timer? _generationDebounce;
+  Timer? _readinessCountsDebounce;
   Timer? _interpretationDayReset;
   StreamSubscription<InsightsDashboardState>? _dashboardSub;
   StreamSubscription<GutExperiment?>? _experimentSub;
   StreamSubscription<GutScoreRecord?>? _scoreSub;
 
   void _initDashboardStream() {
+    final requestEpoch = _sessionEpoch;
     _dashboardSub?.cancel();
     _experimentSub?.cancel();
     _scoreSub?.cancel();
@@ -126,6 +150,7 @@ class InsightsNotifier with ChangeNotifier {
         .debounceTime(const Duration(milliseconds: 500))
         .listen(
           (newState) {
+            if (requestEpoch != _sessionEpoch) return;
             final oldInsight = _state.latestInsight;
             final hasNewJournalCounts =
                 _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms || newState.totalScans != _state.totalScans);
@@ -160,6 +185,7 @@ class InsightsNotifier with ChangeNotifier {
             notifyListeners();
           },
           onError: (e) {
+            if (requestEpoch != _sessionEpoch) return;
             AppLogger.error('InsightsNotifier: Stream error', error: e);
             _loadError = 'Could not load insights';
             _isLoading = false;
@@ -169,9 +195,13 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   Future<void> _fetchHistory() async {
+    final requestEpoch = _sessionEpoch;
     try {
-      _insightHistory = await _repository.getInsightHistory();
-      await _analyticsService.logEvent(name: 'insight_history_viewed', parameters: {'count': _insightHistory.length});
+      final history = await _repository.getInsightHistory();
+      if (requestEpoch != _sessionEpoch) return;
+      await _analyticsService.logEvent(name: 'insight_history_viewed', parameters: {'count': history.length});
+      if (requestEpoch != _sessionEpoch) return;
+      _insightHistory = history;
 
       // If we have history but no stream data yet, notify so UI can show the latest cached insight
       notifyListeners();
@@ -181,10 +211,14 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   Future<void> _fetchActiveExperiment() async {
+    final requestEpoch = _sessionEpoch;
     try {
-      _activeExperiment = await _repository.getActiveExperiment();
+      final experiment = await _repository.getActiveExperiment();
+      if (requestEpoch != _sessionEpoch) return;
+      _activeExperiment = experiment;
       notifyListeners();
     } catch (e) {
+      if (requestEpoch != _sessionEpoch) return;
       if (e.toString().contains('permission-denied')) {
         AppLogger.debug('InsightsNotifier: Fetch active experiment skipped (permission-denied)');
       } else {
@@ -194,13 +228,16 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   void _initExperimentStream() {
+    final requestEpoch = _sessionEpoch;
     _experimentSub?.cancel();
     _experimentSub = _repository.getActiveExperimentStream().listen(
       (experiment) {
+        if (requestEpoch != _sessionEpoch) return;
         _activeExperiment = experiment;
         notifyListeners();
       },
       onError: (e) {
+        if (requestEpoch != _sessionEpoch) return;
         if (e.toString().contains('permission-denied')) {
           AppLogger.debug('InsightsNotifier: Experiment stream permission denied');
         } else {
@@ -211,15 +248,18 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   void _initScoreStream() {
+    final requestEpoch = _sessionEpoch;
     _scoreSub?.cancel();
     final scoreService = _gutScoreFirestoreService;
     if (scoreService != null) {
       _scoreSub = scoreService.watchLatestGutScore().listen(
         (record) {
+          if (requestEpoch != _sessionEpoch) return;
           _latestScoreRecord = record;
           notifyListeners();
         },
         onError: (e) {
+          if (requestEpoch != _sessionEpoch) return;
           AppLogger.error('InsightsNotifier: Score stream error', error: e);
         },
       );
@@ -255,6 +295,7 @@ class InsightsNotifier with ChangeNotifier {
   List<HealthAlert> get healthAlerts => _state.alerts;
 
   Future<void> _fetchReadinessCounts() async {
+    final requestEpoch = _sessionEpoch;
     try {
       final now = DateTime.now();
       final readinessStart = now.subtract(const Duration(days: GenerateInsightUseCase.initialInsightWindowDays));
@@ -263,6 +304,7 @@ class InsightsNotifier with ChangeNotifier {
         _repository.getRecentSymptoms(readinessStart),
         _repository.getRecentScans(readinessStart),
       ]);
+      if (requestEpoch != _sessionEpoch) return;
       final recentMealLogs = (results[0] as List<MealLog>)
           .where((meal) => !meal.createdAt.isAfter(now) && !meal.eventTime.isAfter(now) && !meal.eventTime.isBefore(readinessStart))
           .toList();
@@ -277,15 +319,14 @@ class InsightsNotifier with ChangeNotifier {
               !symptom.createdAt.isAfter(now) &&
               !symptom.eventTime.isAfter(now) &&
               !symptom.eventTime.isBefore(readinessStart) &&
-              symptom.symptom.trim().isNotEmpty &&
-              symptom.symptom.toLowerCase() != 'unknown' &&
-              symptom.provenance != RecordProvenance.keywordFallback)
+              isEligibleInsightSymptom(symptom))
           .length;
       _countsError = null;
       _readinessCountsLoaded = true;
       _scheduleGeneration();
       notifyListeners();
     } catch (e) {
+      if (requestEpoch != _sessionEpoch) return;
       _countsError = 'Could not load recent log counts';
       _readinessCountsLoaded = true;
       AppLogger.error('InsightsNotifier: Failed to fetch recent readiness counts', error: e);
@@ -438,6 +479,7 @@ class InsightsNotifier with ChangeNotifier {
     _disposed = true;
     _authSub?.cancel();
     _generationDebounce?.cancel();
+    _readinessCountsDebounce?.cancel();
     _interpretationDayReset?.cancel();
     _dashboardSub?.cancel();
     _experimentSub?.cancel();
@@ -509,14 +551,17 @@ class InsightsNotifier with ChangeNotifier {
         'recentSymptoms=$recentSymptoms/${GenerateInsightUseCase.minimumSymptomsForInitialInsight}, '
         'windowDays=${GenerateInsightUseCase.initialInsightWindowDays}.',
       );
+      await _savePatternGenerationSkip('readiness_counts', 'Recent meal and symptom counts have not finished loading; generation was deferred.');
       return;
     }
     final activeUid = _activeUid;
     if (activeUid != null && _generateInsightUseCase.hasGeneratedToday(activeUid, personalized: isSufficient)) {
       AppLogger.insights('Rule-based insight refresh skipped: already generated for the local day.');
+      await _savePatternGenerationSkip('daily_refresh_guard', 'The local daily refresh limit has already been reached. New pattern detection did not run.');
       return;
     }
     _isGenerating = true;
+    final requestEpoch = _sessionEpoch;
     _generationError = null;
     _aiInterpretationError = null;
     notifyListeners();
@@ -527,7 +572,24 @@ class InsightsNotifier with ChangeNotifier {
       await _generateInsightUseCase.execute(force: force);
       AppLogger.insights('InsightsNotifier: generation successful');
     } catch (e) {
-      _generationError = 'Could not refresh insights';
+      if (requestEpoch == _sessionEpoch) _generationError = 'Could not refresh insights';
+      await _generateInsightUseCase.savePatternGenerationDebugReport(
+        uid: activeUid,
+        report: {
+          'status': 'failed',
+          'stage': 'generation_error',
+          'reason': 'Pattern generation or Insight refresh stopped with an error: $e',
+          'attemptedAt': DateTime.now().toIso8601String(),
+          'readiness': {
+            'mealCount': _recentMeals,
+            'mealTarget': GenerateInsightUseCase.minimumMealsForInitialInsight,
+            'eligibleSymptomCount': _recentSymptoms,
+            'symptomTarget': GenerateInsightUseCase.minimumSymptomsForInitialInsight,
+            'windowDays': GenerateInsightUseCase.initialInsightWindowDays,
+            'personalizedReady': isSufficient,
+          },
+        },
+      );
       // Background-only generation: the UI keeps showing the cached
       // dashboard. Classify so offline failures read as offline in logs.
       if (isOfflineError(e)) {
@@ -536,19 +598,28 @@ class InsightsNotifier with ChangeNotifier {
         AppLogger.error('InsightsNotifier: generation failed', error: e);
       }
     } finally {
-      _isGenerating = false;
-      notifyListeners();
+      if (requestEpoch == _sessionEpoch) {
+        _isGenerating = false;
+        notifyListeners();
+      }
     }
   }
 
   void _onDataUpdated() {
-    _fetchReadinessCounts();
+    _readinessCountsDebounce?.cancel();
+    _readinessCountsDebounce = Timer(const Duration(seconds: 2), () {
+      if (!_disposed) _fetchReadinessCounts();
+    });
   }
 
   void _scheduleGeneration() {
     if (!_readinessCountsLoaded) return;
     final activeUid = _activeUid;
-    if (activeUid != null && _generateInsightUseCase.hasGeneratedToday(activeUid, personalized: isSufficient)) return;
+    if (activeUid != null && _generateInsightUseCase.hasGeneratedToday(activeUid, personalized: isSufficient)) {
+      _savePatternGenerationSkip('daily_refresh_guard', 'New journal data arrived, but the local daily refresh limit had already been reached. Pattern detection did not run again.')
+          .catchError((error) => AppLogger.warning('Could not record pattern generation cooldown: $error'));
+      return;
+    }
     _generationDebounce?.cancel();
     _generationDebounce = Timer(const Duration(seconds: 5), () {
       generateNewInsight().catchError((e, st) {
@@ -560,6 +631,7 @@ class InsightsNotifier with ChangeNotifier {
   void _onSessionReset() {
     _sessionEpoch++;
     _generationDebounce?.cancel();
+    _readinessCountsDebounce?.cancel();
     _bootstrapAttempted = false;
     _hasSeenDashboardState = false;
     _recentMeals = 0;
@@ -573,6 +645,7 @@ class InsightsNotifier with ChangeNotifier {
     _lastAiInterpretation = null;
     _lastAiInterpretationUid = null;
     _isLoading = false;
+    _isGenerating = false;
     _state = const InsightsDashboardState();
     _insightHistory = [];
     _activeExperiment = null;

@@ -82,6 +82,9 @@ void main() {
     final consumedProducts = scans.where((scan) => scan.scanId?.startsWith('debug_mock_product_') == true && scan.category == 'food').toList();
     expect(consumedProducts, isNotEmpty);
     expect(consumedProducts.every((scan) => scan.consumed == true), isTrue);
+    final uploadedPizzaScans = scans.where((scan) => scan.scanId?.startsWith('debug_mock_uploaded_pizza_') == true).toList();
+    expect(uploadedPizzaScans, isNotEmpty);
+    expect(uploadedPizzaScans.every((scan) => scan.userImageUrl?.isNotEmpty == true && scan.consumed == true), isTrue);
     expect(scans.where((scan) => scan.category == 'label' || scan.category == 'menu').every((scan) => scan.consumed != true), isTrue);
     final scanDates = scans.map((scan) => scan.createdAt).toList();
     final oldestScan = scanDates.reduce((a, b) => a.isBefore(b) ? a : b);
@@ -95,5 +98,7 @@ void main() {
     expect(patterns, isNotEmpty);
     expect(patterns.any((pattern) => pattern.type == BodyPattern.typeBloating && pattern.frequency >= 2), isTrue);
     expect(patterns.any((pattern) => pattern.commonFactors.any((factor) => factor.label == 'Dairy')), isTrue);
+    final bloatingPattern = patterns.firstWhere((pattern) => pattern.type == BodyPattern.typeBloating);
+    expect(bloatingPattern.occurrences.every((occurrence) => occurrence.imageUrl?.isNotEmpty == true), isTrue);
   });
 }

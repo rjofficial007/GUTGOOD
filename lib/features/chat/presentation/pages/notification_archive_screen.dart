@@ -146,6 +146,8 @@ class _AlertTile extends StatelessWidget {
         return AppIcons.alertTriangle;
       case 'insight_ready':
         return AppIcons.salad;
+      case 'weekly_summary':
+        return AppIcons.calendar;
       case 'streak_saver':
         return AppIcons.flame;
       default:

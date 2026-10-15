@@ -152,10 +152,16 @@ class PatternCardStyle {
 }
 
 class PatternCard extends StatelessWidget {
-  const PatternCard({super.key, required this.pattern, this.interactive = true});
+  const PatternCard({
+    super.key,
+    required this.pattern,
+    this.interactive = true,
+    this.occurrenceContext = false,
+  });
 
   final BodyPattern pattern;
   final bool interactive;
+  final bool occurrenceContext;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +174,10 @@ class PatternCard extends StatelessWidget {
     final description = pattern.description.trim();
     final metaText = timeframeText == null ? observationText : '$observationText • $timeframeText';
     final backgroundFoodName = pattern.involvedFoods.isNotEmpty ? pattern.involvedFoods.first : trigger;
+
+    if (occurrenceContext) {
+      return _buildOccurrenceContextCard(context, style, occurrenceCount, timeframeText);
+    }
 
     return Semantics(
       button: interactive,
@@ -360,6 +370,101 @@ class PatternCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOccurrenceContextCard(
+    BuildContext context,
+    PatternCardStyle style,
+    int occurrenceCount,
+    String? timeframeText,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final countText = occurrenceCount > 0
+        ? '$occurrenceCount linked ${occurrenceCount == 1 ? 'observation' : 'observations'}'
+        : 'Linked log context';
+    final label = [
+      'Pattern context',
+      countText,
+      ?timeframeText,
+      'An observed association in your logs, not proof of cause.',
+    ].join('. ');
+
+    return Semantics(
+      label: label,
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(14.w),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1B1B24) : style.cardBg,
+          borderRadius: BorderRadius.circular(18.w),
+          border: Border.all(
+            color: isDark ? style.accentColor.withValues(alpha: 0.35) : style.borderColor,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38.w,
+              height: 38.w,
+              decoration: BoxDecoration(
+                color: style.accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(style.icon, size: 18.w, color: style.accentColor),
+            ),
+            Gap.w12,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Pattern context',
+                    style: AppTextStyles.resolve(
+                      AppTextRole.caption2,
+                      display: false,
+                      weight: AppTextWeight.semibold,
+                    ).copyWith(color: style.accentColor),
+                  ),
+                  Gap.h4,
+                  Text(
+                    countText,
+                    style: AppTextStyles.resolve(
+                      AppTextRole.compactLabel,
+                      display: false,
+                      weight: AppTextWeight.bold,
+                    ).copyWith(color: isDark ? Colors.white : const Color(0xFF17171B)),
+                  ),
+                  if (timeframeText != null) ...[
+                    Gap.h2,
+                    Text(
+                      'Across $timeframeText',
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption2,
+                        display: false,
+                        weight: AppTextWeight.medium,
+                      ).copyWith(color: isDark ? Colors.white70 : const Color(0xFF667085)),
+                    ),
+                  ],
+                  Gap.h6,
+                  Text(
+                    'This is an observed association, not proof of cause.',
+                    style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      display: false,
+                      weight: AppTextWeight.medium,
+                      height: 1.3,
+                    ).copyWith(color: isDark ? Colors.white70 : const Color(0xFF667085)),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

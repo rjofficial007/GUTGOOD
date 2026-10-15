@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/chat/chat_message.dart';
+import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/models/scans/scanner_mode.dart';
@@ -57,6 +59,8 @@ class ChatBubble extends StatelessWidget {
     this.onScannerModeSelected,
     this.onScanConsumptionResolved,
     this.isResolvingConsumption = false,
+    this.symptomTimePrompts = const [],
+    this.onSymptomTimePressed,
   });
 
   final String text;
@@ -93,6 +97,8 @@ class ChatBubble extends StatelessWidget {
   final void Function(ScannerMode)? onScannerModeSelected;
   final Future<bool> Function(bool consumed)? onScanConsumptionResolved;
   final bool isResolvingConsumption;
+  final List<SymptomLog> symptomTimePrompts;
+  final Future<void> Function(SymptomLog symptom)? onSymptomTimePressed;
 
   String get _displayText => isUser ? text : stripAiStructuredDataForDisplay(text);
 
@@ -300,8 +306,13 @@ class ChatBubble extends StatelessWidget {
                                 Divider(color: colorScheme.borderSubtle, height: 1),
                                 Gap.h16,
                                 ScanResultInlineCard(scanData: scanData!, isEmbedded: true, onViewFullReport: onViewFullReport),
-                                if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[Gap.h16, _buildConsumptionQuestion(context)],
+                                if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[Gap.h10, _buildConsumptionQuestion(context)],
                               ],
+                              for (final symptom in symptomTimePrompts)
+                                if (symptom.firestoreId != null) ...[
+                                  Gap.h12,
+                                  _buildSymptomTimePrompt(context, symptom),
+                                ],
 
                               if (wasTruncated) ...[Gap.h12, _buildTrimmedRow(context)],
                               Gap.h12,
@@ -339,37 +350,129 @@ class ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _buildConsumptionQuestion(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(AppStrings.didYouEatThis, style: context.bodyBold.copyWith(color: context.appColorScheme.textPrimary)),
-      Gap.h10,
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: onScanConsumptionResolved == null || isResolvingConsumption ? null : () => onScanConsumptionResolved!(true),
-          child: isResolvingConsumption
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)),
-                    Gap.w8,
-                    const Text(AppStrings.loggingMeal),
-                  ],
-                )
-              : const Text(AppStrings.yesIAteIt),
+  Widget _buildConsumptionQuestion(BuildContext context) {
+    final colors = context.appColorScheme;
+    final isEnabled = onScanConsumptionResolved != null && !isResolvingConsumption;
+    final actionTextStyle = AppTextStyles.button.copyWith(fontSize: 14, fontWeight: FontWeight.w600);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          AppStrings.didYouEatThis,
+          textAlign: TextAlign.center,
+          style: context.headingLg.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
         ),
-      ),
-      Center(
-        child: TextButton(
-          onPressed: onScanConsumptionResolved == null || isResolvingConsumption ? null : () => onScanConsumptionResolved!(false),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.padded),
-          child: const Text(AppStrings.justChecking),
+        Gap.h10,
+        SizedBox(
+          height: 44,
+          child: FilledButton(
+            onPressed: isEnabled ? () => onScanConsumptionResolved!(true) : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.textPrimary,
+              foregroundColor: colors.cardBackground,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            child: isResolvingConsumption
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: colors.cardBackground)),
+                      Gap.w10,
+                      Text(AppStrings.loggingMeal, style: actionTextStyle),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
+                        alignment: Alignment.center,
+                        child: Icon(AppIcons.check, size: 15, color: colors.textPrimary),
+                      ),
+                      Gap.w12,
+                      Text(AppStrings.yesIAteIt, style: actionTextStyle),
+                    ],
+                  ),
+          ),
         ),
-      ),
-    ],
-  );
+        Gap.h8,
+        SizedBox(
+          height: 44,
+          child: OutlinedButton(
+            onPressed: isEnabled ? () => onScanConsumptionResolved!(false) : null,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.textPrimary,
+              side: BorderSide(color: colors.border, width: 1.4),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.eye, size: 20, color: colors.textPrimary),
+                Gap.w12,
+                Text(AppStrings.justChecking, style: actionTextStyle),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSymptomTimePrompt(BuildContext context, SymptomLog symptom) {
+    final colors = context.appColorScheme;
+    final wasConfirmedByUser = symptom.occurredAtProvenance == OccurrenceProvenance.user;
+    final localTime = symptom.eventTime.toLocal();
+    final promptTitle = wasConfirmedByUser
+        ? '${symptom.symptom} · ${MaterialLocalizations.of(context).formatMediumDate(localTime)} ${TimeOfDay.fromDateTime(localTime).format(context)}'
+        : 'Confirm symptom time · ${symptom.symptom}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          promptTitle,
+          textAlign: TextAlign.center,
+          style: context.headingLg.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        Gap.h10,
+        SizedBox(
+          height: 44,
+          child: FilledButton(
+            onPressed: onSymptomTimePressed == null ? null : () => onSymptomTimePressed!(symptom),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.textPrimary,
+              foregroundColor: colors.cardBackground,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(AppIcons.clock, size: 14, color: colors.textPrimary),
+                ),
+                Gap.w12,
+                Text(
+                  wasConfirmedByUser ? 'Change time' : 'Confirm time',
+                  style: AppTextStyles.button.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildMarkdownContent(BuildContext context, String displayText) {
     final colorScheme = context.appColorScheme;

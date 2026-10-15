@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/bento/insight_bento_feed.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insights_feed.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +34,9 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
 
   @override
   Future<void> retry() async {}
+
+  @override
+  Future<Map<String, dynamic>?> getPatternGenerationDebugReport() async => null;
 
   @override
   AIInsight? get latestInsight => fakeLatestInsight;
@@ -122,16 +125,15 @@ void main() {
     ),
   );
 
-  testWidgets('New user with no insight shows learning grid without mock data', (WidgetTester tester) async {
+  testWidgets('New user with no insight sees the current learning empty state without mock data', (WidgetTester tester) async {
     final notifier = FakeInsightsNotifier(fakeLatestInsight: null, fakeIsSufficient: false);
 
     await tester.pumpWidget(buildTestableWidget(notifier));
     await tester.pumpAndSettle();
 
-    // Should render InsightBentoLearning
-    expect(find.byType(InsightBentoLearning), findsOneWidget);
+    expect(find.byType(GuidedEmptyState), findsOneWidget);
     expect(find.textContaining('Your food'), findsWidgets);
-    expect(find.text('0 / 3'), findsOneWidget);
+    expect(find.text('0/3'), findsOneWidget);
 
     // Should NOT show mock gut score 78 or mock trigger texts
     expect(find.text('78'), findsNothing);
@@ -146,8 +148,8 @@ void main() {
     await tester.pumpWidget(buildTestableWidget(notifier));
     await tester.pumpAndSettle();
 
-    // Should NOT show InsightBentoLearning
-    expect(find.byType(InsightBentoLearning), findsNothing);
+    // Existing users with data use the feed, not the first-use empty state.
+    expect(find.byType(GuidedEmptyState), findsNothing);
     expect(find.byType(InsightsFeed), findsOneWidget);
 
     // Should display real score 85

@@ -67,7 +67,33 @@ extension DebugMockThirtyDays on DebugMockDataService {
       // Dinner
       if (isPizzaDay) {
         final time = DateTime(date.year, date.month, date.day, 19, 0);
-        await _logMockMeal(MealLog(items: const ['Pepperoni Pizza', 'Garlic Bread', 'Soda'], foodTags: const ['dairy', 'processed_meat'], mealType: 'dinner', photoUrl: pizzaPhoto, createdAt: time, source: 'debug'));
+        final scanId = 'debug_mock_uploaded_pizza_$dayIndex';
+        await _logMockMeal(
+          MealLog(
+            scanId: scanId,
+            consumptionConfirmed: true,
+            items: const ['Pepperoni Pizza', 'Garlic Bread', 'Soda'],
+            foodTags: const ['dairy', 'processed_meat'],
+            mealType: 'dinner',
+            createdAt: time,
+            source: 'debug',
+          ),
+        );
+        await _saveMockScan(
+          ScanResult(
+            productName: 'Pepperoni Pizza',
+            brand: 'GutGood',
+            category: 'food',
+            source: 'photo',
+            userImageUrl: pizzaPhoto,
+            score: 58,
+            impactType: ImpactType.neutral,
+            impact: 'Debug uploaded meal photo for Insights image testing.',
+            consumed: true,
+            createdAt: time,
+          ),
+          scanId: scanId,
+        );
       } else if (isDairyDay) {
         await _logMockMeal(MealLog(items: const ['Creamy Pasta Carbonara', 'Parmesan Cheese'], foodTags: const ['dairy'], mealType: 'dinner', createdAt: DateTime(date.year, date.month, date.day, 19, 30), source: 'debug'));
       } else {

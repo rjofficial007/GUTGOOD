@@ -260,6 +260,9 @@ class ProcessChatTagUseCase {
         if (isFoodPhoto) {
           // A plated-food photo cannot establish label-only facts or package data.
           scanMap['category'] = 'meal';
+          // Consumption must come from the user's confirmation control, never
+          // from the model's guess based on an uploaded food image.
+          scanMap['consumed'] = null;
           for (final key in ['allergens', 'additives', 'servingsPerPack', 'portionEaten', 'nutriscore', 'novaGroup', 'barcode']) {
             scanMap[key] = null;
           }

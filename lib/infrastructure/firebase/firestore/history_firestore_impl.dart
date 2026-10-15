@@ -207,6 +207,29 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
     }
   }
 
+  @override
+  Future<List<ScanResult>> getScansByProductNames(
+    List<String> productNames, {
+    int limit = 100,
+  }) async {
+    final names = productNames.map((name) => name.trim()).where((name) => name.isNotEmpty).toSet().take(30).toList();
+    if (names.isEmpty || limit <= 0) return const [];
+
+    try {
+      final doc = _userDoc;
+      if (doc == null) return const [];
+      final snapshot = await doc
+          .collection('scan_history')
+          .where('productName', whereIn: names)
+          .limit(limit)
+          .get();
+      return snapshot.docs.map((scan) => ScanResult.fromMap({...scan.data(), 'id': scan.id})).toList();
+    } catch (error) {
+      AppLogger.firestore('Error finding scans by product name', error: error);
+      return const [];
+    }
+  }
+
   // Document cursors retain records sharing a timestamp at page boundaries.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _historyDocuments(Query<Map<String, dynamic>> query, {required bool allPages}) async {
     if (!allPages) return (await query.get()).docs;

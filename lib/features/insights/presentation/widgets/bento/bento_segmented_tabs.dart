@@ -21,21 +21,24 @@ class BentoSegmentedTabs extends StatelessWidget {
           // The strip scrolls rather than overflows, so long or numerous labels
           // can never push the trailing action off-screen.
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < tabs.length; i++) ...[
-                    if (i > 0) SizedBox(width: 18.w),
-                    _BentoSegmentedTab(
-                      label: tabs[i],
-                      isSelected: i == selectedIndex,
-                      onTap: () => onChanged(i),
-                    ),
+            child: SizedBox(
+              height: 44,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < tabs.length; i++) ...[
+                      if (i > 0) SizedBox(width: 18.w),
+                      _BentoSegmentedTab(
+                        label: tabs[i],
+                        isSelected: i == selectedIndex,
+                        onTap: () => onChanged(i),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

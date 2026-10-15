@@ -404,25 +404,6 @@ extension SynergyDetailSections on SynergyDetailScreen {
       return const SizedBox.shrink();
     }
 
-    final isCupertino = AppVisualStyle.useCupertinoLook;
-    final viewAllLabel = Row(
-      children: [
-        Text(
-          'View All',
-          style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                display: false,
-                weight: AppTextWeight.semibold,
-              )
-              .copyWith(
-                color: context.insightColor(const Color(0xFF0F172A)),
-              ),
-        ),
-        Gap.w2,
-        Icon(Icons.arrow_forward_rounded, size: 11.w, color: context.insightColor(const Color(0xFF0F172A))),
-      ],
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -464,18 +445,9 @@ extension SynergyDetailSections on SynergyDetailScreen {
                 ],
               ),
             ),
-            Semantics(
-              button: true,
-              label: 'View all involved foods',
-              onTap: () => context.push(AppRoutes.foodIntelligence),
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => context.push(AppRoutes.foodIntelligence),
-                child: isCupertino
-                    ? SizedBox(height: 44, child: Center(child: viewAllLabel))
-                    : viewAllLabel,
-              ),
+            ViewAllButton(
+              semanticLabel: 'View all involved foods',
+              onPressed: () => context.push(AppRoutes.foodIntelligence),
             ),
           ],
         ),

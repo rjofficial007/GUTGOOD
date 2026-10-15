@@ -25,6 +25,13 @@ abstract class HistoryFirestoreService {
   /// Newest scan for [barcode], or null when never scanned. Backs the personal
   /// barcode cache (P0-3). Requires the (barcode, createdAt) composite index.
   Future<ScanResult?> getLatestScanByBarcode(String barcode);
+
+  /// Scans whose saved product name exactly matches one of [productNames].
+  Future<List<ScanResult>> getScansByProductNames(
+    List<String> productNames, {
+    int limit = 100,
+  });
+
   Future<List<ScanResult>> getScanHistory({int? limit, DateTime? since, DateTime? before, bool throwOnError = false});
   Future<List<ScanResult>> getLabelScans({int? limit, DateTime? since, DateTime? before});
   Future<List<ScanResult>> getMenuScans({int? limit, DateTime? since, DateTime? before});

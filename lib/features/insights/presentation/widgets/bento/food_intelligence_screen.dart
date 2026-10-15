@@ -18,7 +18,9 @@ class _FoodIntelligenceScreenState extends State<FoodIntelligenceScreen> {
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
     final activeInsight = widget.insight ?? _getLatestInsight(context);
-    final items = _buildFoodItems(activeInsight);
+    // The no-insight path intentionally returns an immutable empty list; sort a
+    // local copy so opening Food Intelligence before the first snapshot is safe.
+    final items = List<TopFoodItemData>.of(_buildFoodItems(activeInsight));
 
     final healingCount = items.where((i) => i.category == 'healing').length;
     final goodCount = items.where((i) => i.category == 'good').length;

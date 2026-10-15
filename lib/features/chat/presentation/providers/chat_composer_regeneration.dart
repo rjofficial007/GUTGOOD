@@ -37,7 +37,12 @@ extension ChatComposerRegeneration on ChatComposerNotifier {
 
     if (_lastSentImages.isNotEmpty) {
       try {
-        final classification = await _aiClassifierService.classifyImage(imageBytes: _lastSentImages.first, userText: _lastUserText, modeHint: _lastSource);
+        final classification = await _aiClassifierService.classifyImage(
+          imageBytes: _lastSentImages.first,
+          userText: _lastUserText,
+          modeHint: _lastSource,
+          historySummary: _buildIntentHistoryContext(_historyNotifier),
+        );
         detectedMode = classification.imageMode;
         detectedIntent = classification.intent;
       } catch (e) {

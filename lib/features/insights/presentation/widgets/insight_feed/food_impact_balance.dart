@@ -27,6 +27,7 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
     }
 
     final observations = counts.values.fold<int>(0, (sum, value) => sum + value);
+    final hasObservationCounts = observations > 0;
     final storedTotal = (balance?.positivePercent ?? 0) + (balance?.neutralPercent ?? 0) + (balance?.negativePercent ?? 0);
     int percent(String key, int fallback) => observations > 0 ? (counts[key]! * 100 / observations).round() : fallback.clamp(0, 100).toInt();
     final positive = percent('positive', balance?.positivePercent ?? 0);
@@ -37,75 +38,90 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
     double ratio(String key, int fallback) => chartTotal == 0 ? 0 : (observations > 0 ? counts[key]! : fallback) / chartTotal;
     final secondary = context.insightColor(const Color(0xFF64748B));
 
+    final foreground = context.insightTheme.textPrimary;
+    final separator = context.insightTheme.borderSubtle;
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(14.w),
+      padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
         color: context.insightTheme.card,
-        borderRadius: BorderRadius.circular(20.w),
-        border: Border.all(color: context.insightColor(const Color(0xFFE2E8F0))),
-        boxShadow: [BoxShadow(color: context.insightColor(const Color(0xFF0F172A)).withValues(alpha: 0.035), blurRadius: 12.w, offset: Offset(0, 3.w))],
+        borderRadius: BorderRadius.circular(18.w),
+        border: Border.all(color: separator),
+        boxShadow: [
+          BoxShadow(
+            color: context.insightColor(const Color(0xFF0F172A)).withValues(alpha: 0.035),
+            blurRadius: 14.w,
+            offset: Offset(0, 4.w),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const FoodImpactSectionHeader(title: 'Food Impact So Far', subtitle: 'Based on your logged meals and how you felt afterward.'),
-          Gap.h14,
+          Gap.h12,
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 flex: 5,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final size = math.min(constraints.maxWidth, 120.w);
+                    final size = math.min(constraints.maxWidth, 128.w);
                     return SizedBox(
                       width: size,
                       height: size,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CustomPaint(
-                            size: Size.square(size),
-                            painter: _FoodImpactDonutPainter(
-                              positiveRatio: ratio('positive', balance?.positivePercent ?? 0),
-                              neutralRatio: ratio('neutral', balance?.neutralPercent ?? 0),
-                              negativeRatio: ratio('negative', balance?.negativePercent ?? 0),
-                              unknownRatio: ratio('unknown', 0),
-                              positiveColor: _positive,
-                              neutralColor: _neutral,
-                              negativeColor: _negative,
-                              unknownColor: _unknown,
+                      child: Semantics(
+                        label: hasObservationCounts
+                            ? '$observations food impact observations'
+                            : 'Food impact counts are not available yet',
+                        excludeSemantics: true,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CustomPaint(
+                              size: Size.square(size),
+                              painter: _FoodImpactDonutPainter(
+                                positiveRatio: ratio('positive', balance?.positivePercent ?? 0),
+                                neutralRatio: ratio('neutral', balance?.neutralPercent ?? 0),
+                                negativeRatio: ratio('negative', balance?.negativePercent ?? 0),
+                                unknownRatio: ratio('unknown', 0),
+                                positiveColor: _positive,
+                                neutralColor: _neutral,
+                                negativeColor: _negative,
+                                unknownColor: _unknown,
+                              ),
                             ),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '$observations',
-                                style: AppTextStyles.resolve(
+                            SizedBox(
+                              width: size * 0.62,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    hasObservationCounts ? '$observations' : '—',
+                                    style: AppTextStyles.resolve(
                                       AppTextRole.title2,
                                       display: true,
                                       weight: AppTextWeight.bold,
-                                    )
-                                    .copyWith(
-                                      color: context.insightColor(const Color(0xFF0F172A)),
-                                    ),
-                              ),
-                              Text(
-                                'total\nobservations',
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.resolve(
+                                    ).copyWith(color: foreground),
+                                  ),
+                                  Text(
+                                    hasObservationCounts
+                                        ? 'total\nobservations'
+                                        : 'Log meals to see counts',
+                                    textAlign: TextAlign.center,
+                                    style: AppTextStyles.resolve(
                                       AppTextRole.caption2,
                                       display: false,
                                       height: 1.15,
-                                    )
-                                    .copyWith(
-                                      color: secondary,
-                                    ),
+                                    ).copyWith(color: secondary),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -115,29 +131,38 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
               Expanded(
                 flex: 7,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ImpactBalanceLegend(color: _positive, label: 'Positive Impact', value: positive, observations: counts['positive']!),
-                        ),
-                        Gap.w8,
-                        Expanded(
-                          child: _ImpactBalanceLegend(color: _neutral, label: 'Neutral Impact', value: neutral, observations: counts['neutral']!),
-                        ),
-                      ],
+                    _ImpactBalanceLegend(
+                      color: _positive,
+                      label: 'Positive Impact',
+                      value: positive,
+                      observations: counts['positive']!,
+                      hasObservationCounts: hasObservationCounts,
                     ),
-                    Gap.h12,
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ImpactBalanceLegend(color: _negative, label: 'Negative Impact', value: negative, observations: counts['negative']!),
-                        ),
-                        Gap.w8,
-                        Expanded(
-                          child: _ImpactBalanceLegend(color: _unknown, label: 'Not Enough Data', value: unknown, observations: counts['unknown']!),
-                        ),
-                      ],
+                    _impactBalanceDivider(separator),
+                    _ImpactBalanceLegend(
+                      color: _neutral,
+                      label: 'Neutral Impact',
+                      value: neutral,
+                      observations: counts['neutral']!,
+                      hasObservationCounts: hasObservationCounts,
+                    ),
+                    _impactBalanceDivider(separator),
+                    _ImpactBalanceLegend(
+                      color: _negative,
+                      label: 'Negative Impact',
+                      value: negative,
+                      observations: counts['negative']!,
+                      hasObservationCounts: hasObservationCounts,
+                    ),
+                    _impactBalanceDivider(separator),
+                    _ImpactBalanceLegend(
+                      color: _unknown,
+                      label: 'Not Enough Data',
+                      value: unknown,
+                      observations: counts['unknown']!,
+                      hasObservationCounts: hasObservationCounts,
                     ),
                   ],
                 ),
@@ -148,70 +173,79 @@ class _FoodImpactBalanceHeroCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _impactBalanceDivider(Color color) => Padding(
+        padding: EdgeInsets.symmetric(vertical: 4.w),
+        child: Divider(height: 1, thickness: 1, color: color),
+      );
 }
 
 class _ImpactBalanceLegend extends StatelessWidget {
-  const _ImpactBalanceLegend({required this.color, required this.label, required this.value, required this.observations});
+  const _ImpactBalanceLegend({
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.observations,
+    required this.hasObservationCounts,
+  });
 
   final Color color;
   final String label;
   final int value;
   final int observations;
+  final bool hasObservationCounts;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
-      Row(
-        children: [
-          Container(
-            width: 8.w,
-            height: 8.w,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          Gap.w5,
-          Expanded(
-            child: Text(
+      Container(
+        width: 9.w,
+        height: 9.w,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      Gap.w6,
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
               label,
-              softWrap: true,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.resolve(
                     AppTextRole.caption2,
                     display: false,
+                    weight: AppTextWeight.bold,
                   )
                   .copyWith(
                     color: context.insightColor(const Color(0xFF64748B)),
                   ),
             ),
-          ),
-        ],
-      ),
-      Padding(
-        padding: EdgeInsets.only(left: 13.w, top: 2.w),
-        child: Text(
-          '$value%',
-          style: AppTextStyles.resolve(
-                AppTextRole.compactLabel,
-                display: false,
-                weight: AppTextWeight.bold,
-              )
-              .copyWith(
-                color: context.insightColor(const Color(0xFF0F172A)),
-              ),
-        ),
-      ),
-      Padding(
-        padding: EdgeInsets.only(left: 13.w),
-        child: Text(
-          '$observations observation${observations == 1 ? '' : 's'}',
-          softWrap: true,
-          style: AppTextStyles.resolve(
+            Text(
+              hasObservationCounts
+                  ? '$observations observation${observations == 1 ? '' : 's'}'
+                  : 'Count unavailable',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.resolve(
                 AppTextRole.caption2,
                 display: false,
-              )
-              .copyWith(
-                color: context.insightColor(const Color(0xFF64748B)),
-              ),
+              ).copyWith(color: context.insightColor(const Color(0xFF64748B))),
+            ),
+          ],
         ),
+      ),
+      Gap.w4,
+      Text(
+        '$value%',
+        textAlign: TextAlign.end,
+        style: AppTextStyles.resolve(
+          AppTextRole.compactLabel,
+          display: false,
+          weight: AppTextWeight.bold,
+        ).copyWith(color: context.insightTheme.textPrimary),
       ),
     ],
   );
@@ -240,7 +274,7 @@ class _FoodImpactDonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final strokeWidth = size.width * 0.18;
+    final strokeWidth = size.width * 0.15;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);

@@ -31,8 +31,10 @@ abstract final class InsightUiKit {
   /// Legacy synchronous URL selection; image widgets should use [foodImage]
   /// so Pexels can resolve asynchronously.
   static String foodImageUrl(String name, {String? userImageUrl, String? imageUrl}) {
-    if (userImageUrl != null && userImageUrl.isNotEmpty) return userImageUrl;
-    if (imageUrl != null && imageUrl.isNotEmpty && !_isPlaceholderUrl(imageUrl)) return imageUrl;
+    final uploaded = userImageUrl?.trim();
+    if (uploaded != null && uploaded.isNotEmpty) return uploaded;
+    final fallback = imageUrl?.trim();
+    if (fallback != null && fallback.isNotEmpty && !_isPlaceholderUrl(fallback)) return fallback;
     return getFallbackFoodImageUrl(name);
   }
 

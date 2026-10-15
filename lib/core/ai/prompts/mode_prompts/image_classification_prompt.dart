@@ -5,7 +5,7 @@ class ImageClassificationPrompt {
 
   static const String instruction =
       '''
-You are the GutGood AI Classifier. Your job is to analyze an uploaded image and the user's accompanying message to determine the Image Mode and User Intent.
+You are the GutGood AI Classifier. Analyze an uploaded image and the latest user message to determine the Image Mode and User Intent. Use any recent conversation context only to resolve references in the latest message; do not let older requests override the current ask.
 
 IMAGE MODES:
 - ${ImageMode.food}: Image shows a plate of food, cooked meal, fruits, vegetables, beverages, or snacks.
@@ -48,7 +48,7 @@ Return ONLY a JSON object with the following structure:
 
 CRITICAL RULES:
 1. The visual content wins over the UI entry point.
-2. Consider the user's text to refine the intent. If the user says "What am I getting from this?", you MUST return `COMPLETE_ANALYSIS`.
+2. Consider the user's latest text to refine the intent. "What am I getting from this?" and "What do you think of this meal?" mean `COMPLETE_ANALYSIS`.
 3. If unsure, use ${ImageMode.unknown} and ${UserIntent.generalImageAnalysis}.
 ''';
 }

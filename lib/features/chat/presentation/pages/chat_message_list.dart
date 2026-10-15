@@ -191,6 +191,36 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                     }
                     return didSave;
                   },
+                  symptomTimePrompts: msg.role == 'ai' && !isLoading && !isStreaming
+                      ? msg.symptomLogs.where((symptom) => symptom.firestoreId != null).toList()
+                      : const [],
+                  onSymptomTimePressed: (symptom) async {
+                    try {
+                      final meals = await historyNotifier.recentConfirmedMeals();
+                      if (!ctx.mounted) return;
+                      final choice = await showJournalEventSheet(
+                        ctx,
+                        title: 'When did you feel this?',
+                        initialTime: symptom.eventTime,
+                        meals: meals,
+                        initialMealId: symptom.lastMealFirestoreId,
+                      );
+                      if (choice == null) return;
+                      final saved = await historyNotifier.confirmJournalTiming(
+                        msg,
+                        symptom: symptom,
+                        occurredAt: choice.occurredAt,
+                        linkedMealId: choice.mealId,
+                      );
+                      if (!saved && ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
+                      }
+                    } catch (_) {
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
+                      }
+                    }
+                  },
                   swapData: msg.swapData,
                   onSeeMoreSwaps: () async {
                     final messenger = ScaffoldMessenger.of(context);
@@ -230,30 +260,6 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                           if (choice == null) return;
                           final saved = await historyNotifier.confirmJournalTiming(msg, meal: meal, occurredAt: choice.occurredAt);
                           if (!saved && ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
-                        },
-                      ),
-                    ),
-                  for (final symptom in msg.symptomLogs.where((symptom) => symptom.firestoreId != null))
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.schedule, size: 16),
-                        label: Text(
-                          symptom.occurredAtProvenance == OccurrenceProvenance.user
-                              ? '${symptom.symptom} · ${MaterialLocalizations.of(ctx).formatMediumDate(symptom.eventTime.toLocal())} ${TimeOfDay.fromDateTime(symptom.eventTime.toLocal()).format(ctx)}'
-                              : 'Confirm symptom time · ${symptom.symptom}',
-                        ),
-                        onPressed: () async {
-                          try {
-                            final meals = await historyNotifier.recentConfirmedMeals();
-                            if (!ctx.mounted) return;
-                            final choice = await showJournalEventSheet(ctx, title: 'When did you feel this?', initialTime: symptom.eventTime, meals: meals, initialMealId: symptom.lastMealFirestoreId);
-                            if (choice == null) return;
-                            final saved = await historyNotifier.confirmJournalTiming(msg, symptom: symptom, occurredAt: choice.occurredAt, linkedMealId: choice.mealId);
-                            if (!saved && ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
-                          } catch (_) {
-                            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
-                          }
                         },
                       ),
                     ),

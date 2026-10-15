@@ -2,12 +2,47 @@ part of 'chat_composer_notifier.dart';
 
 /// Primary message-send workflow.
 
+String? _buildIntentHistoryContext(ChatHistoryNotifier historyNotifier) {
+  final recentTurns = historyNotifier.messages
+      .where(
+        (message) =>
+            (message.role == 'user' || message.role == 'ai') &&
+            message.text.trim().isNotEmpty &&
+            !message.isHidden,
+      )
+      .take(6)
+      .toList()
+      .reversed
+      .map((message) {
+        final cleanText = message.text.split('[GUTGOOD_DATA]').first.trim();
+        if (cleanText.isEmpty) return '';
+        final runes = cleanText.runes;
+        final excerpt = runes.length > 500 ? '${String.fromCharCodes(runes.take(500))}…' : cleanText;
+        final role = message.role == 'user' ? 'USER' : 'ASSISTANT';
+        return '$role: $excerpt';
+      })
+      .where((turn) => turn.isNotEmpty)
+      .join('\n');
+
+  var summaryExcerpt = historyNotifier.cachedSummary?.trim();
+  if (summaryExcerpt != null && summaryExcerpt.length > 2000) {
+    summaryExcerpt = summaryExcerpt.substring(summaryExcerpt.length - 2000);
+  }
+  final context = [
+    if (summaryExcerpt?.isNotEmpty == true) 'SUMMARY:\n$summaryExcerpt',
+    if (recentTurns.isNotEmpty) 'RECENT TURNS:\n$recentTurns',
+  ].join('\n\n');
+
+  return context.isEmpty ? null : context;
+}
+
 extension ChatComposerSend on ChatComposerNotifier {
   Future<ChatSendError?> send({String text = '', String? hiddenContext, String? source, String? providedUserMsgId}) async {
     if (_isLoading) return ChatSendError.busy;
 
     final displayText = text.trim();
     final sending = List<ChatAttachment>.of(_attachments);
+    final classificationHistory = _buildIntentHistoryContext(_historyNotifier);
 
     if (displayText.isEmpty && sending.isEmpty) return ChatSendError.empty;
     if (!_connectionChecker.isInternetAvailable.value) {
@@ -58,10 +93,15 @@ extension ChatComposerSend on ChatComposerNotifier {
     // 🚀 Latency Optimization: Start classification and message saving in parallel.
     // We also prepare the classification future early to avoid sequential blocking.
     final classificationFuture = sending.isNotEmpty
-        ? _aiClassifierService.classifyImage(imageBytes: sending.first.bytes, userText: displayText, modeHint: sending.first.source)
+        ? _aiClassifierService.classifyImage(
+            imageBytes: sending.first.bytes,
+            userText: displayText,
+            modeHint: sending.first.source,
+            historySummary: classificationHistory,
+          )
         : (displayText.isNotEmpty
               ? _aiClassifierService
-                    .classifyTextIntent(userText: displayText, historySummary: _historyNotifier.cachedSummary)
+                    .classifyTextIntent(userText: displayText, historySummary: classificationHistory)
                     .then((intent) => AiClassificationResult(imageMode: 'UNKNOWN', intent: intent, confidence: 1.0))
               : Future.value(const AiClassificationResult(imageMode: 'UNKNOWN', intent: 'COMPLETE_ANALYSIS', confidence: 1.0)));
 
@@ -77,11 +117,11 @@ extension ChatComposerSend on ChatComposerNotifier {
         return ChatSendError.uploadFailed;
       }
 
-      // P1-3a: the Storage upload must not gate the AI turn. Classify now
-      // (fast, shapes the prompt; defaults on failure), save the user message
-      // immediately so the turn is durable, stream from in-memory bytes, and
-      // hydrate Storage URLs as a background patch. A failed upload degrades
-      // to local-only bytes instead of killing a turn the AI could complete.
+      // P1-3a: classification and message persistence run together so the
+      // classifier round-trip does not delay saving the turn. Stream from
+      // in-memory bytes and hydrate Storage URLs as a background patch. A
+      // failed upload degrades to local-only bytes instead of killing the turn.
+      final saveFuture = _repository.saveMessage(userMsg);
       try {
         final classification = await classificationFuture;
         detectedMode = classification.imageMode;
@@ -91,7 +131,7 @@ extension ChatComposerSend on ChatComposerNotifier {
         AppLogger.warning('ChatComposer: image classification failed, continuing with defaults. Error: $e');
       }
 
-      final saved = await _repository.saveMessage(userMsg);
+      final saved = await saveFuture;
       _historyNotifier.replaceMessage(userMsg.localId, saved);
 
       unawaited(_uploadAndHydrate(sending, userMsg.localId));
@@ -109,6 +149,21 @@ extension ChatComposerSend on ChatComposerNotifier {
       } catch (e) {
         AppLogger.warning('ChatComposer: text-turn setup failed, falling back to defaults. Error: $e');
       }
+    }
+
+    // Keep the classifier's resolved image mode on the assistant message too.
+    // The stream parser reads this source when normalizing the structured scan;
+    // without it, a gallery food photo can remain tagged as `gallery` and miss
+    // the user's eaten/not-eaten confirmation gate.
+    if (sending.isNotEmpty && detectedMode != null) {
+      final currentPlaceholder = _historyNotifier.messages.firstWhere(
+        (message) => message.localId == aiPlaceholder.localId,
+        orElse: () => aiPlaceholder,
+      );
+      _historyNotifier.replaceMessage(
+        aiPlaceholder.localId,
+        currentPlaceholder.copyWith(source: detectedMode),
+      );
     }
 
     await _streamReply(

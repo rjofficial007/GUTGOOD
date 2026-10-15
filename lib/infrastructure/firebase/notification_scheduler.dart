@@ -234,6 +234,16 @@ class NotificationScheduler {
     await showNotification(id: NotificationIds.insightGenerated, title: AppStrings.notifInsightGeneratedTitle, body: AppStrings.notifInsightGeneratedBody, payload: 'insight_generated');
   }
 
+  Future<void> showWeeklySummaryNotification() async {
+    AppLogger.info('NotificationService: Showing weekly summary notification.');
+    await showNotification(
+      id: NotificationIds.weeklySummary,
+      title: AppStrings.notifWeeklySummaryTitle,
+      body: AppStrings.notifWeeklySummaryBody,
+      payload: 'weekly_summary',
+    );
+  }
+
   Future<void> scheduleStreakSaverReminder(int currentStreak) async {
     if (currentStreak == 0) return;
 

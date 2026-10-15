@@ -81,6 +81,7 @@ class GutSliverAppBar extends StatelessWidget {
     this.automaticallyImplyLeading = true,
     this.streak,
     this.backgroundColor,
+    this.backgroundOpacity = 0.94,
     this.foregroundColor,
   });
   final String? title;
@@ -96,6 +97,7 @@ class GutSliverAppBar extends StatelessWidget {
   final bool automaticallyImplyLeading;
   final int? streak;
   final Color? backgroundColor;
+  final double backgroundOpacity;
   final Color? foregroundColor;
 
   @override
@@ -113,7 +115,7 @@ class GutSliverAppBar extends StatelessWidget {
       scrolledUnderElevation: 0,
       forceElevated: forceElevated,
       backgroundColor: (backgroundColor ?? colors.cardBackground).withValues(
-        alpha: 0.94,
+        alpha: backgroundOpacity,
       ),
       foregroundColor: foregroundColor ?? colors.textPrimary,
       surfaceTintColor: Colors.transparent,

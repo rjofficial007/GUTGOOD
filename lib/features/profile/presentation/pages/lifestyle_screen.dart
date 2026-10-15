@@ -63,13 +63,13 @@ class _LifestyleScreenState extends State<LifestyleScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(AppSizes.p24),
+            padding: EdgeInsets.fromLTRB(AppSizes.p24, AppSizes.p16, AppSizes.p24, AppSizes.p24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ProfileSelectionHeader(title: AppStrings.onboardingLifestyleTitle, subtitle: AppStrings.updatePreferencesSubtitle),
-                Gap.h32,
-                SelectionWrap(options: _lifestyleOptions, selectedValues: _selectedLifestyle, onToggle: _toggleLifestyle),
+                Gap.h20,
+                ProfileSelectionOptions(options: _lifestyleOptions, selectedValues: _selectedLifestyle, onToggle: _toggleLifestyle),
               ],
             ),
           ),

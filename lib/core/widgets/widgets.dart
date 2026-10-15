@@ -15,6 +15,7 @@ export 'gut_text_field.dart';
 export 'onboarding_header.dart';
 export 'premium_badge.dart';
 export 'scan_result_inline_card.dart';
+export 'selection_option_card.dart';
 export 'selection_wrap.dart';
 export 'shimmer_grid_loader.dart';
 export 'streak_celebration_overlay.dart';

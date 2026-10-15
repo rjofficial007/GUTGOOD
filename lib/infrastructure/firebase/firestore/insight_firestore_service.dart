@@ -9,6 +9,7 @@ import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 
 abstract class InsightFirestoreService {
+  String? get activeUserId;
   Future<String?> saveInsights(AIInsight insight, {bool useServerTimestamp = true});
   Future<bool> saveAiInterpretation({required String uid, required String insightId, required DateTime expectedPeriodTo, required InsightAiInterpretation interpretation});
   Stream<AIInsight?> getLatestInsightsStream();
@@ -33,6 +34,8 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
   final FirebaseFirestore _db;
 
   String? get _uid => _auth.currentUser?.uid;
+  @override
+  String? get activeUserId => _uid;
   DocumentReference? get _userDoc {
     final uid = _uid;
     if (uid == null) return null;

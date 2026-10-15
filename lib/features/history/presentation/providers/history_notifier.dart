@@ -100,44 +100,76 @@ class HistoryNotifier with ChangeNotifier {
 
   List<JournalEntry> get filteredEntries {
     final entriesMap = <String, JournalEntry>{};
+    final scansForMatching = allScans;
+    final confirmedMeals = _currentFilter == HistoryFilter.all
+        ? confirmedFoodMeals(meals: _meals, scans: scansForMatching)
+        : const <MealLog>[];
 
     if (_currentFilter == HistoryFilter.all || _currentFilter == HistoryFilter.scans) {
       // 🚀 Professional Deduplication: Use scanId as the unique key to prevent
       // items from appearing twice if they exist in multiple source streams.
       for (final s in _scans) {
         final id = s.scanId ?? 'scan_${s.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
+        entriesMap['scan:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.scan,
+          createdAt: s.createdAt,
+          scan: s,
+        );
       }
       for (final s in _labelScans) {
         final id = s.scanId ?? 'label_${s.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
+        entriesMap['scan:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.scan,
+          createdAt: s.createdAt,
+          scan: s,
+        );
       }
       for (final s in _menuScans) {
         final id = s.scanId ?? 'menu_${s.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
+        entriesMap['scan:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.scan,
+          createdAt: s.createdAt,
+          scan: s,
+        );
       }
     }
 
     if (_currentFilter == HistoryFilter.all) {
-      // Scan-derived meals are persisted for journal/pattern evidence, but
-      // their matching scan entry already represents the same event in this
-      // timeline. Keep standalone meals visible when a legacy/filtered scan
-      // has no corresponding presentation entry.
-      for (final m in standaloneMealRecords(meals: _meals, scans: allScans)) {
+      // Show confirmed meals alongside their source scans in All. Keep type in
+      // the map key so a meal and scan with the same underlying ID both render.
+      for (final m in confirmedMeals) {
         final id = m.firestoreId ?? m.id?.toString() ?? 'meal_${m.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.meal, createdAt: m.eventTime, meal: m);
+        entriesMap['meal:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.meal,
+          createdAt: m.eventTime,
+          meal: m,
+        );
       }
     } else if (_currentFilter == HistoryFilter.meals) {
       for (final meal in _meals) {
         final id = meal.firestoreId ?? meal.id?.toString() ?? 'meal_${meal.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.meal, createdAt: meal.eventTime, meal: meal);
+        entriesMap['meal:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.meal,
+          createdAt: meal.eventTime,
+          meal: meal,
+        );
       }
     }
 
     if (_currentFilter == HistoryFilter.all || _currentFilter == HistoryFilter.body) {
       for (final s in _symptoms) {
         final id = s.firestoreId ?? s.id?.toString() ?? 'symptom_${s.createdAt.millisecondsSinceEpoch}';
-        entriesMap[id] = JournalEntry(id: id, type: JournalEntryType.symptom, createdAt: s.eventTime, symptom: s);
+        entriesMap['symptom:$id'] = JournalEntry(
+          id: id,
+          type: JournalEntryType.symptom,
+          createdAt: s.eventTime,
+          symptom: s,
+        );
       }
     }
 

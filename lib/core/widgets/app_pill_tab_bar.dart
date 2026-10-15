@@ -84,28 +84,33 @@ class _PillTab extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Center(
-            child: AnimatedContainer(
-              duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 180)),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.w),
-              decoration: BoxDecoration(
-                color: selected ? selectedColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(100.w),
-                border: selected ? null : Border.all(color: inactiveBorderColor, width: 1.w),
-              ),
-              child: Text(
-                label,
-                style: AppTextStyles.resolve(
-                  AppTextRole.compactLabel,
-                  display: false,
-                  weight: AppTextWeight.semibold,
-                ).copyWith(color: selected ? selectedTextColor : inactiveTextColor),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(100.w),
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: AnimatedContainer(
+                duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 180)),
+                curve: Curves.easeOut,
+                height: 36,
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                decoration: BoxDecoration(
+                  color: selected ? selectedColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(100.w),
+                  border: selected ? null : Border.all(color: inactiveBorderColor, width: 1.w),
+                ),
+                child: Text(
+                  label,
+                  style: AppTextStyles.resolve(
+                    AppTextRole.compactLabel,
+                    display: false,
+                    weight: selected ? AppTextWeight.bold : AppTextWeight.semibold,
+                  ).copyWith(color: selected ? selectedTextColor : inactiveTextColor),
+                ),
               ),
             ),
           ),

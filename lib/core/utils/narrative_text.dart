@@ -18,6 +18,10 @@ class NarrativeText {
 
   static final RegExp _existingRatingLine = RegExp(r'^[^\n]*GutGood Rating:[^\n]*(?:\n|$)', caseSensitive: false, multiLine: true);
   static final RegExp _identificationLine = RegExp(r"^[^\n]*(?:I'm seeing|I’m seeing)[^\n]*$", caseSensitive: false, multiLine: true);
+  static final RegExp _inlineIdentificationAfterRating = RegExp(
+    r"(GutGood Rating:[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)",
+    caseSensitive: false,
+  );
 
   /// Matches whitespace + one or more emoji-ish codepoints (pictographs,
   /// ZWJ chains, variation selectors, skin tones) inside square brackets,
@@ -40,7 +44,14 @@ class NarrativeText {
   /// Keeps the scan greeting and rating visually prominent even when the
   /// model omits Markdown emphasis in its response.
   static String emphasizeScanLead(String text) {
-    final lines = text.split('\n');
+    // Markdown treats a single newline as a soft break, so an identification
+    // that follows the rating on the same line can appear inline. Separate it
+    // into its own paragraph for consistent chat rendering.
+    final normalizedText = text.replaceAllMapped(
+      _inlineIdentificationAfterRating,
+      (match) => '${match.group(1)}\n\n${match.group(2)}',
+    );
+    final lines = normalizedText.split('\n');
     final ratingIndex = lines.indexWhere((line) => line.contains('GutGood Rating:'));
     if (ratingIndex == -1) return text;
 

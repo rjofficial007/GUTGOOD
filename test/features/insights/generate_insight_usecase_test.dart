@@ -90,8 +90,7 @@ void main() {
     notifications = MockNotificationService();
     scoreStore = MockGutScoreFirestoreService();
 
-    final currentWeekStart = GutScoreCalculatorService.startOfLocalWeek(now);
-    final previousWeekAt = currentWeekStart.subtract(const Duration(days: 3)).add(const Duration(hours: 9));
+    final previousWeekAt = now.subtract(const Duration(days: 6));
     meals = [
       MealLog(items: const ['Oats'], scanId: 'scan-1', journalEntryId: 'scan-1_meal', createdAt: previousWeekAt),
       MealLog(items: const ['Rice'], createdAt: previousWeekAt.add(const Duration(hours: 1))),
@@ -120,6 +119,7 @@ void main() {
       ),
     ).thenAnswer((_) async => const []);
     when(() => notifications.showInsightGeneratedNotification()).thenAnswer((_) async {});
+    when(() => notifications.showWeeklySummaryNotification()).thenAnswer((_) async {});
     when(() => scoreStore.getLatestGutScore()).thenAnswer((_) async => null);
     when(() => scoreStore.saveGutScore(any())).thenAnswer((_) async {});
   });
@@ -215,8 +215,9 @@ void main() {
     expect(saved.foodImpacts, hasLength(3));
     expect(saved.foodImpacts.first.food, 'Oats');
     expect(saved.foodImpactBalance?.negativePercent, 100);
-    verify(() => repository.saveHealthAlert(any())).called(1);
+    verify(() => repository.saveHealthAlert(any())).called(2);
     verify(() => notifications.showInsightGeneratedNotification()).called(1);
+    verify(() => notifications.showWeeklySummaryNotification()).called(1);
   });
 
   test('passes the fetched journal snapshot to the pattern engine for its time-window filter', () async {
@@ -284,6 +285,60 @@ void main() {
         persistResults: false,
       ),
     );
+  });
+
+  test('requires eligible logs within the rolling seven-day readiness window', () async {
+    final olderThanWindow = now.subtract(const Duration(days: 8));
+    meals = [
+      for (var i = 0; i < 3; i++) MealLog(items: ['Food $i'], createdAt: olderThanWindow.add(Duration(days: i))),
+    ];
+    symptoms = [SymptomLog(symptom: 'Bloating', severity: 3, createdAt: olderThanWindow.add(const Duration(days: 1)))];
+    scans = const [];
+    when(() => repository.getRecentMeals(any())).thenAnswer((_) async => meals);
+    when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => symptoms);
+    when(() => repository.getRecentScans(any())).thenAnswer((_) async => scans);
+    final useCase = await createUseCase();
+
+    await useCase.execute();
+
+    verifyNever(
+      () => patternEngine.runAnalysis(
+        mealData: any(named: 'mealData'),
+        symptomData: any(named: 'symptomData'),
+        scanData: any(named: 'scanData'),
+        persistResults: false,
+      ),
+    );
+    final saved = verify(() => repository.saveInsight(captureAny())).captured.single as AIInsight;
+    expect(saved.status, AIInsight.statusInsufficientData);
+  });
+
+  test('keyword-fallback symptom entries do not unlock personalized Insights', () async {
+    symptoms = [
+      SymptomLog(
+        symptom: 'Bloating',
+        severity: 8,
+        provenance: RecordProvenance.keywordFallback,
+        createdAt: now.subtract(const Duration(hours: 1)),
+      ),
+    ];
+    when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => symptoms);
+    final useCase = await createUseCase();
+
+    await useCase.execute();
+
+    verifyNever(
+      () => patternEngine.runAnalysis(
+        mealData: any(named: 'mealData'),
+        symptomData: any(named: 'symptomData'),
+        scanData: any(named: 'scanData'),
+        persistResults: false,
+      ),
+    );
+    final saved = verify(() => repository.saveInsight(captureAny())).captured.single as AIInsight;
+    expect(saved.status, AIInsight.statusInsufficientData);
+    expect(saved.evidence?.sampleSizes.symptoms, 0);
+    expect(saved.weeklyRecap?.stats, contains('No symptom check-ins recorded'));
   });
 
   test('generates only a weekly recap without symptom check-ins', () async {

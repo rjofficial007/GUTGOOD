@@ -94,7 +94,7 @@ class _WeeklyRecapOverview extends StatelessWidget {
     final date = from != null && to != null ? '${_month(from.month)} ${from.day} – ${_month(to.month)} ${to.day}' : (recap?.dateRange ?? 'This week');
     final stats = [
       (LucideIcons.utensils, const Color(0xFF2563EB), const Color(0xFFEFF6FF), const Color(0xFFDBEAFE), (recap?.foodsLogged ?? 0).toString(), 'Meals Logged'),
-      (LucideIcons.gauge, const Color(0xFF15803D), const Color(0xFFF0FDF4), const Color(0xFFDCFCE7), (score ?? 0).toString(), 'Avg GutGood Score'),
+      (LucideIcons.gauge, const Color(0xFF15803D), const Color(0xFFF0FDF4), const Color(0xFFDCFCE7), (score ?? 0).toString(), 'Avg Score'),
       (LucideIcons.trendingUp, const Color(0xFF7C3AED), const Color(0xFFF5F3FF), const Color(0xFFEDE9FE), '${delta != null && delta > 0 ? '+' : ''}${delta ?? 0}', 'Score Change'),
     ];
     return Container(
@@ -246,8 +246,6 @@ class _WeeklyRecapObservation extends StatelessWidget {
         : 'Keep logging meals and symptoms to reveal a useful pattern for this week.';
     final color = negative.isEmpty ? const Color(0xFF15803D) : const Color(0xFFB42318);
     final surface = negative.isEmpty ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2);
-    // A general weekly summary is not tied to one meal. Keep meal photos
-    // on the individual food-impact entries instead of implying a link here.
     return Container(
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
@@ -295,7 +293,6 @@ class _WeeklyRecapObservation extends StatelessWidget {
               ],
             ),
           ),
-
         ],
       ),
     );

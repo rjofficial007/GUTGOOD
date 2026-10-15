@@ -65,6 +65,8 @@ class _ImprovingCardWidget extends StatelessWidget {
           Gap.h10,
           Text(
             headline,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             softWrap: true,
             style: AppTextStyles.resolve(
                   AppTextRole.footnote,
@@ -79,6 +81,8 @@ class _ImprovingCardWidget extends StatelessWidget {
           Gap.h4,
           Text(
             description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             softWrap: true,
             style: AppTextStyles.resolve(
                   AppTextRole.caption2,
@@ -93,27 +97,29 @@ class _ImprovingCardWidget extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _BaselineFactTile(
-                  label: 'Logged',
-                  value: '$scoredCount day${scoredCount == 1 ? '' : 's'}',
-                  background: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.78),
-                  valueColor: primary,
-                  labelColor: secondary,
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.calendarDays, size: 14.w, color: primary),
+                    Gap.w5,
+                    Flexible(
+                      child: Text(
+                        '$scoredCount day${scoredCount == 1 ? '' : 's'} logged',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.resolve(
+                          AppTextRole.caption2,
+                          display: false,
+                          weight: AppTextWeight.medium,
+                          letterSpacing: 0,
+                        ).copyWith(color: secondary),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Gap.w6,
-              Expanded(
-                child: _BaselineFactTile(
-                  label: 'Status',
-                  value: isBaseline ? 'No trend yet' : 'Tracking',
-                  background: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.78),
-                  valueColor: primary,
-                  labelColor: secondary,
-                ),
-              ),
+              if (onTap != null) _SideCardAction(label: 'Details', color: primary),
             ],
           ),
-          if (onTap != null) ...[Gap.h10, _SideCardAction(label: 'Details', color: primary)],
         ],
       ),
     );
@@ -132,7 +138,9 @@ class _WatchCardWidget extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasTrigger = data != null && data!.pattern != null && data!.title.isNotEmpty && data!.title != 'No Triggers Detected';
     final title = hasTrigger ? data!.title : 'No confirmed trigger yet';
-    final description = hasTrigger && data!.description.isNotEmpty ? data!.description : 'One observation is not enough to identify a pattern.';
+    final description = hasTrigger && data!.description.isNotEmpty
+        ? data!.description
+        : 'We look for repeated food and symptom links before suggesting a trigger.';
     final background = hasTrigger ? (isDark ? const Color(0xFF231416) : const Color(0xFFFFF5F5)) : (isDark ? const Color(0xFF111E2E) : const Color(0xFFF8FAFC));
     final border = hasTrigger
         ? (isDark ? const Color(0xFFEF4444).withValues(alpha: 0.45) : const Color(0xFFFCA5A5))
@@ -153,7 +161,7 @@ class _WatchCardWidget extends StatelessWidget {
                 final swapObj = FoodSwap(
                   id: 'swap_watch',
                   source: SwapSource(foodId: 'food_trigger', name: title),
-                  alternatives: [SwapAlternative(foodId: 'food_alt_01', name: data?.swapAfter ?? 'Gentle Gut Alternative', reason: data?.swapTip ?? 'Lower digestive burden and easier to process.')],
+                  alternatives: const [],
                 );
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => BetterSwapsScreen(swap: swapObj)));
               })
@@ -176,6 +184,8 @@ class _WatchCardWidget extends StatelessWidget {
           Gap.h10,
           Text(
             title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             softWrap: true,
             style: AppTextStyles.resolve(
                   AppTextRole.footnote,
@@ -190,6 +200,8 @@ class _WatchCardWidget extends StatelessWidget {
           Gap.h4,
           Text(
             description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             softWrap: true,
             style: AppTextStyles.resolve(
                   AppTextRole.caption2,
@@ -211,6 +223,8 @@ class _WatchCardWidget extends StatelessWidget {
             ),
             child: Text(
               observationText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               softWrap: true,
               style: AppTextStyles.resolve(
                     AppTextRole.caption2,
@@ -241,18 +255,18 @@ class _InsightSideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = Container(
-      padding: EdgeInsets.all(12.w),
+      padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(18.w),
+        borderRadius: BorderRadius.circular(20.w),
         border: Border.all(color: borderColor),
-        boxShadow: [BoxShadow(color: borderColor.withValues(alpha: 0.22), blurRadius: 8.w, offset: Offset(0, 2.w))],
+        boxShadow: [BoxShadow(color: borderColor.withValues(alpha: 0.16), blurRadius: 10.w, offset: Offset(0, 3.w))],
       ),
       child: child,
     );
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18.w), child: card),
+      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20.w), child: card),
     );
   }
 }
@@ -280,6 +294,8 @@ class _SideCardHeader extends StatelessWidget {
       Expanded(
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           softWrap: true,
           style: AppTextStyles.resolve(
                 AppTextRole.caption2,
@@ -294,53 +310,6 @@ class _SideCardHeader extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-class _BaselineFactTile extends StatelessWidget {
-  const _BaselineFactTile({required this.label, required this.value, required this.background, required this.valueColor, required this.labelColor});
-
-  final String label;
-  final String value;
-  final Color background;
-  final Color valueColor;
-  final Color labelColor;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 8.w),
-    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8.w)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppTextStyles.resolve(
-                AppTextRole.caption2,
-                display: false,
-                weight: AppTextWeight.bold,
-                letterSpacing: 0,
-              )
-              .copyWith(
-                color: labelColor,
-              ),
-        ),
-        Gap.h2,
-        Text(
-          value,
-          softWrap: true,
-          style: AppTextStyles.resolve(
-                AppTextRole.caption2,
-                display: false,
-                weight: AppTextWeight.bold,
-                height: 1.1,
-              )
-              .copyWith(
-                color: valueColor,
-              ),
-        ),
-      ],
-    ),
   );
 }
 

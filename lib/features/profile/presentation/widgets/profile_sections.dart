@@ -32,6 +32,7 @@ import 'package:gutgood/features/auth/presentation/providers/purchase_provider.d
 import 'package:gutgood/features/auth/presentation/widgets/auth_bottom_sheets.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/why_score_sheet.dart';
+import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
 import 'package:gutgood/features/profile/data/services/debug_mock_data_service.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/features/profile/presentation/providers/usage_notifier.dart';
@@ -71,12 +72,7 @@ class ProfileHeaderSection extends StatelessWidget {
           hasGutScore: data.$4,
           avgFoodScore: avgFoodScore,
           onGutScoreTap: () {
-            final insight = context.read<InsightsNotifier>().latestInsight ??
-                AIInsight(
-                  gutScore: gutScore,
-                  hasGutScore: data.$4,
-                  updatedAt: DateTime.now(),
-                );
+            final insight = context.read<InsightsNotifier>().latestInsight ?? AIInsight(gutScore: gutScore, hasGutScore: data.$4, updatedAt: DateTime.now());
             WhyScoreSheet.show(context, insight);
           },
           onImageTap: () {
@@ -121,13 +117,7 @@ class PersonalizationSection extends StatelessWidget {
         title: AppStrings.sectionPersonalization,
         showCard: true,
         children: [
-          if (kDebugMode)
-            AppTile(
-              icon: AppIcons.sparkles,
-              title: 'GenZ Insights',
-              subtitle: 'Demo insights experience',
-              onTap: () => unawaited(context.push(AppRoutes.genzInsight)),
-            ),
+          if (kDebugMode) AppTile(icon: AppIcons.sparkles, title: 'GenZ Insights', subtitle: 'Demo insights experience', onTap: () => unawaited(context.push(AppRoutes.genzInsight))),
           AppTile(
             icon: AppIcons.target,
             title: AppStrings.goals,
@@ -330,14 +320,6 @@ class DebugToolsSection extends StatelessWidget {
         title: AppStrings.sectionDebugTools,
         showCard: true,
         children: [
-          FutureBuilder<void>(
-            future: loadImageSourcePreference(),
-            builder: (context, _) => ValueListenableBuilder<bool>(
-              valueListenable: usePexelsFoodImages,
-              builder: (context, usePexels, _) =>
-                  AppSwitchTile(icon: AppIcons.image, title: AppStrings.pexelsImagesDebug, desc: AppStrings.pexelsImagesDebugDescription, value: usePexels, onChanged: setUsePexelsFoodImages),
-            ),
-          ),
           AppSwitchTile(
             icon: AppIcons.shieldCheck,
             title: AppStrings.premiumStatusDebug,
@@ -349,51 +331,93 @@ class DebugToolsSection extends StatelessWidget {
               unawaited(profileNotifier.refresh());
             },
           ),
-
-          AppTile(
-            icon: AppIcons.bell,
-            title: AppStrings.testPushNotification,
-            onTap: () async {
-              await sl<NotificationService>().testNotification();
-            },
-          ),
-          Selector<InsightsNotifier, bool>(
-            selector: (_, notifier) => notifier.isGenerating,
-            builder: (context, isGenerating, _) => AppTile(
-              icon: AppIcons.sparkles,
-              title: AppStrings.generateInsightDebug,
-              subtitle: AppStrings.generateInsightDebugSubtitle,
-              trailing: isGenerating
-                  ? SizedBox(
-                      width: 18.w,
-                      height: 18.w,
-                      child: CircularProgressIndicator(strokeWidth: 2.w),
-                    )
-                  : Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
+          if (kDebugMode)
+            FutureBuilder<void>(
+              future: loadImageSourcePreference(),
+              builder: (context, _) => ValueListenableBuilder<bool>(
+                valueListenable: usePexelsFoodImages,
+                builder: (context, usePexels, _) =>
+                    AppSwitchTile(icon: AppIcons.image, title: AppStrings.pexelsImagesDebug, desc: AppStrings.pexelsImagesDebugDescription, value: usePexels, onChanged: setUsePexelsFoodImages),
+              ),
+            ),
+          if (kDebugMode)
+            AppTile(
+              icon: AppIcons.bell,
+              title: AppStrings.testPushNotification,
               onTap: () async {
-                if (!isGenerating) await context.read<InsightsNotifier>().generateNewInsight(force: true);
+                await sl<NotificationService>().testNotification();
               },
             ),
-          ),
-          AppTile(
-            icon: AppIcons.copy,
-            title: AppStrings.copyFcmToken,
-            subtitle: AppStrings.copyFcmTokenSubtitle,
-            onTap: () async {
-              final token = await FirebaseMessaging.instance.getToken();
-              if (token != null) {
-                await Clipboard.setData(ClipboardData(text: token));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.fcmTokenCopied)));
+
+          if (kDebugMode)
+            AppTile(
+              icon: AppIcons.copy,
+              title: AppStrings.copyFcmToken,
+              subtitle: AppStrings.copyFcmTokenSubtitle,
+              onTap: () async {
+                final token = await FirebaseMessaging.instance.getToken();
+                if (token != null) {
+                  await Clipboard.setData(ClipboardData(text: token));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.fcmTokenCopied)));
+                  }
                 }
-              }
-            },
-          ),
-          const _GenerateMockDataTile(),
+              },
+            ),
+          if (kDebugMode) const _ResetInsightRefreshLimitTile(),
+          if (kDebugMode) const _GenerateMockDataTile(),
         ],
       ),
     );
   }
+}
+
+class _ResetInsightRefreshLimitTile extends StatefulWidget {
+  const _ResetInsightRefreshLimitTile();
+
+  @override
+  State<_ResetInsightRefreshLimitTile> createState() => _ResetInsightRefreshLimitTileState();
+}
+
+class _ResetInsightRefreshLimitTileState extends State<_ResetInsightRefreshLimitTile> {
+  bool _isResetting = false;
+
+  Future<void> _reset() async {
+    if (_isResetting) return;
+    final uid = context.read<GutAuthNotifier>().user?.uid;
+    if (uid == null || uid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in before resetting the Insight refresh limit.')));
+      return;
+    }
+
+    setState(() => _isResetting = true);
+    try {
+      final useCase = sl<GenerateInsightUseCase>();
+      await useCase.clearDailyRefreshCooldown(uid);
+      await useCase.execute(force: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Insight refresh limit cleared and refresh requested.')));
+      }
+    } catch (error, stackTrace) {
+      AppLogger.error('Could not reset the Insight refresh limit', error: error, stackTrace: stackTrace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not reset the Insight refresh limit.')));
+      }
+    } finally {
+      if (mounted) setState(() => _isResetting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppTile(
+    icon: Icons.refresh,
+    title: 'Clear daily Insight refresh limit',
+    subtitle: _isResetting ? 'Refreshing Insights…' : 'Reset the cooldown and rerun Insights now',
+    trailing: _isResetting
+        ? SizedBox(width: 18.w, height: 18.w, child: CircularProgressIndicator(strokeWidth: 2.w))
+        : Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
+    onTap: _reset,
+  );
 }
 
 class _GenerateMockDataTile extends StatefulWidget {
@@ -517,11 +541,7 @@ class AIUsageCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(AppStrings.limits, style: context.captionBold.copyWith(color: textColor.withAlpha(153))),
-                    Text(
-                      isAnon ? AppStrings.guestAccount : AppStrings.freePlan,
-                      style: context.bodyBold.copyWith(color: textColor),
-                      softWrap: true,
-                    ),
+                    Text(isAnon ? AppStrings.guestAccount : AppStrings.freePlan, style: context.bodyBold.copyWith(color: textColor), softWrap: true),
                   ],
                 ),
               ),
@@ -566,11 +586,7 @@ class UsageRow extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
-              child: Text(
-                label,
-                softWrap: true,
-                style: context.caption.copyWith(color: context.appColorScheme.textSecondary),
-              ),
+              child: Text(label, softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textSecondary)),
             ),
             Text('$current / $total', style: context.captionBold.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ],

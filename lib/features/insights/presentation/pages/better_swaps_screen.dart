@@ -20,6 +20,8 @@ import 'package:gutgood/features/insights/presentation/pages/swap_detail_screen.
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
+import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
+import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/swap_recommendation_firestore_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +43,8 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   bool _isLoadingAlternatives = false;
   bool _alternativeRequestFailed = false;
   List<SwapAlternative> _generatedAlternatives = const [];
+  String? _matchedScanHistoryIdForSync;
+  ChatMessage? _matchedChatMessageForSync;
 
   AIInsight? _insightOf(BuildContext context) {
     try {
@@ -63,6 +67,30 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   Future<void> _loadAlternatives(AIInsight? insight) async {
     final sourceName = widget.swap.source.name.trim();
     try {
+      final savedAlternatives = await _findSavedAlternatives(sourceName);
+      if (savedAlternatives.isNotEmpty) {
+        AppLogger.ai(
+          'Reusing ${savedAlternatives.length} saved swaps for $sourceName',
+        );
+        await _syncRecommendationsToSources(savedAlternatives);
+        if (mounted) {
+          setState(() => _generatedAlternatives = savedAlternatives);
+        }
+        return;
+      }
+
+      final suppliedAlternatives = _reuseExistingAlternatives(
+        widget.swap.alternatives,
+        sourceName,
+      );
+      if (suppliedAlternatives.isNotEmpty) {
+        await _syncRecommendationsToSources(suppliedAlternatives);
+        if (mounted) {
+          setState(() => _generatedAlternatives = suppliedAlternatives);
+        }
+        return;
+      }
+
       final pattern = insight?.detectedPatterns.where((candidate) {
         final source = sourceName.toLowerCase();
         return candidate.trigger.toLowerCase().trim() == source ||
@@ -78,6 +106,8 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
       }
       final requestContext = <String, Object?>{
         'food': sourceName,
+        if (_sourceFoodItems(sourceName).length > 1)
+          'source_name_parts': _sourceFoodItems(sourceName),
         if (pattern != null)
           'logged_observation': {
             'response': pattern.reaction,
@@ -90,6 +120,8 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
         if (profile?.goals.isNotEmpty == true) 'user_goals': profile!.goals,
         if (profile?.sensitivities.isNotEmpty == true)
           'user_sensitivities': profile!.sensitivities,
+        if (profile?.lifestyle.isNotEmpty == true)
+          'user_lifestyle': profile!.lifestyle,
       };
       final swapCache = sl<SwapRecommendationFirestoreService>();
       final cached = await swapCache.getCachedSwaps(
@@ -99,24 +131,8 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
       );
       final cachedAlternatives = _validAlternatives(cached ?? const [], sourceName);
       if (cachedAlternatives.isNotEmpty) {
+        await _syncRecommendationsToSources(cachedAlternatives);
         if (mounted) setState(() => _generatedAlternatives = cachedAlternatives);
-        return;
-      }
-
-      final suppliedAlternatives = _validAlternatives(
-        widget.swap.alternatives,
-        sourceName,
-      );
-      if (suppliedAlternatives.isNotEmpty) {
-        await swapCache.saveSwaps(
-          sourceFoodName: sourceName,
-          requestContext: requestContext,
-          promptVersion: AiVersions.swapPromptVersion,
-          alternatives: suppliedAlternatives,
-        );
-        if (mounted) {
-          setState(() => _generatedAlternatives = suppliedAlternatives);
-        }
         return;
       }
 
@@ -160,6 +176,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
         promptVersion: AiVersions.swapPromptVersion,
         alternatives: alternatives,
       );
+      await _syncRecommendationsToSources(alternatives);
       if (mounted) setState(() => _generatedAlternatives = alternatives);
     } catch (error) {
       AppLogger.ai('Load better food swaps failed', error: error);
@@ -169,11 +186,323 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
     }
   }
 
+  Future<List<SwapAlternative>> _findSavedAlternatives(
+    String sourceName,
+  ) async {
+    if (_normalizeFoodName(sourceName).isEmpty) return const [];
+
+    final history = sl<HistoryFirestoreService>();
+    final chatHistory = sl<ChatFirestoreService>();
+    final sourceIds = {
+      widget.swap.id.trim(),
+      widget.swap.source.foodId.trim(),
+    }.where((id) => id.isNotEmpty && !_isSyntheticSourceId(id)).toList();
+    final directSets = <List<SwapAlternative>>[];
+    final directChatIds = <String>{};
+
+    // A scan-backed FoodSwap carries its history document ID or barcode. Read
+    // those directly first so old scans are found without scanning the history.
+    for (final id in sourceIds) {
+      try {
+        final scan = await history.getScanById(id);
+        if (scan != null && _scanMatchesFood(scan, sourceName)) {
+          _rememberScanForSync(scan);
+          final chatMessageId = scan.chatMessageId?.trim();
+          if (chatMessageId != null && chatMessageId.isNotEmpty) {
+            directChatIds.add(chatMessageId);
+          }
+          final alternatives = _alternativesFromScan(scan, sourceName);
+          if (alternatives.isNotEmpty) {
+            directSets.add(alternatives);
+          }
+        }
+        if (RegExp(r'^\d{8,14}$').hasMatch(id)) {
+          final barcodeScan = await history.getLatestScanByBarcode(id);
+          if (barcodeScan != null && _scanMatchesFood(barcodeScan, sourceName)) {
+            _rememberScanForSync(barcodeScan);
+            final chatMessageId = barcodeScan.chatMessageId?.trim();
+            if (chatMessageId != null && chatMessageId.isNotEmpty) {
+              directChatIds.add(chatMessageId);
+            }
+            final alternatives = _alternativesFromScan(barcodeScan, sourceName);
+            if (alternatives.isNotEmpty) {
+              directSets.add(alternatives);
+            }
+          }
+        }
+      } catch (error) {
+        AppLogger.firestore('Could not read saved swaps for scan $id', error: error);
+      }
+    }
+
+    // Insight-created FoodSwaps have no scan ID. Search exact food-name fields
+    // as well as recent records so older matching recommendations are found.
+    final foodNameTerms = <String>{
+      sourceName,
+      sourceName.toLowerCase(),
+      ..._sourceFoodItems(sourceName),
+      ..._sourceFoodItems(sourceName).map((food) => food.toLowerCase()),
+    }.where((name) => name.trim().isNotEmpty).toList();
+    final scansResults = await Future.wait([
+      history.getScanHistory(limit: 100),
+      history.getScansByProductNames(foodNameTerms),
+    ]);
+    final messagesResults = await Future.wait([
+      chatHistory.getMessages(limit: 100),
+      chatHistory.getMessagesMentioningFoods(foodNameTerms),
+    ]);
+    final scansById = <String, ScanResult>{};
+    for (final scan in scansResults.expand((result) => result)) {
+      final key = scan.scanId ??
+          scan.barcode ??
+          '${_normalizeFoodName(scan.productName)}_${scan.createdAt.toIso8601String()}';
+      scansById[key] = scan;
+    }
+    final messagesById = <String, ChatMessage>{};
+    for (final message in messagesResults.expand((result) => result)) {
+      final key = message.localId.isNotEmpty
+          ? message.localId
+          : '${message.createdAt.toIso8601String()}_${message.role}_${message.text}';
+      messagesById[key] = message;
+    }
+
+    final savedSets = <List<SwapAlternative>>[];
+    for (final scan in scansById.values) {
+      if (!_scanMatchesFood(scan, sourceName)) continue;
+      _rememberScanForSync(scan);
+      final alternatives = _alternativesFromScan(scan, sourceName);
+      if (alternatives.isNotEmpty) savedSets.add(alternatives);
+    }
+    for (final messageId in directChatIds) {
+      try {
+        final message = await chatHistory.getMessageById(messageId);
+        if (message == null || message.role != 'ai') continue;
+        final alternatives = _alternativesFromChatMessage(message, sourceName);
+        if (alternatives.isNotEmpty) {
+          _matchedChatMessageForSync ??= message;
+          savedSets.add(alternatives);
+        } else if (_chatMessageMatchesFood(message, sourceName)) {
+          _matchedChatMessageForSync ??= message;
+        }
+      } catch (error) {
+        AppLogger.firestore(
+          'Could not read saved swaps for chat message $messageId',
+          error: error,
+        );
+      }
+    }
+    for (final message in messagesById.values) {
+      if (message.role != 'ai') continue;
+      final alternatives = _alternativesFromChatMessage(message, sourceName);
+      if (alternatives.isNotEmpty) {
+        _matchedChatMessageForSync ??= message;
+        savedSets.add(alternatives);
+      } else if (_chatMessageMatchesFood(message, sourceName)) {
+        _matchedChatMessageForSync ??= message;
+      }
+    }
+    savedSets.addAll(directSets);
+
+    if (savedSets.isEmpty) return const [];
+    // Prefer the saved set with the most distinct recommendations; ties keep
+    // the first matching source record.
+    var bestSet = savedSets.first;
+    for (final savedSet in savedSets.skip(1)) {
+      if (savedSet.length > bestSet.length) {
+        bestSet = savedSet;
+      }
+    }
+    return bestSet;
+  }
+
+  bool _isSyntheticSourceId(String id) {
+    final normalized = id.toLowerCase().trim();
+    return normalized == 'food_trigger' ||
+        normalized.startsWith('swap_') ||
+        normalized.startsWith('food_alt_');
+  }
+
+  String _normalizeFoodName(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+      .trim();
+
+  bool _sameFoodName(String candidate, String sourceName) {
+    final candidateKey = _normalizeFoodName(candidate);
+    return candidateKey.isNotEmpty &&
+        candidateKey == _normalizeFoodName(sourceName);
+  }
+
+  bool _scanMatchesFood(ScanResult scan, String sourceName) {
+    final linkedSwap = scan.effectiveFoodSwap;
+    final sourceIdKeys = {widget.swap.id, widget.swap.source.foodId}
+        .where((id) => id.trim().isNotEmpty && !_isSyntheticSourceId(id))
+        .map(_normalizeFoodName)
+        .toSet();
+    final scanIdKeys = {
+      scan.scanId ?? '',
+      scan.barcode ?? '',
+      scan.productName,
+      linkedSwap?.id ?? '',
+      linkedSwap?.source.foodId ?? '',
+    }
+        .where((id) => id.trim().isNotEmpty)
+        .map(_normalizeFoodName)
+        .toSet();
+    if (sourceIdKeys.intersection(scanIdKeys).isNotEmpty) return true;
+    return _sameFoodName(scan.productName, sourceName) ||
+        _sameFoodName(linkedSwap?.source.name ?? '', sourceName);
+  }
+
+  void _rememberScanForSync(ScanResult scan) {
+    final scanId = scan.scanId?.trim();
+    if (scanId != null && scanId.isNotEmpty) {
+      _matchedScanHistoryIdForSync ??= scanId;
+    }
+  }
+
+  List<SwapAlternative> _alternativesFromScan(
+    ScanResult scan,
+    String sourceName,
+  ) => _reuseExistingAlternatives(
+    [
+      ...?scan.effectiveFoodSwap?.alternatives,
+      ...scan.swaps.map((swap) => swap.toAlternative()),
+    ],
+    sourceName,
+  );
+
+  List<SwapAlternative> _alternativesFromChatMessage(
+    ChatMessage message,
+    String sourceName,
+  ) {
+    final scan = message.scanData ?? message.analysisResult?.scan;
+    final alternatives = <SwapAlternative>[
+      ...?message.swapData?.map((swap) => swap.toAlternative()),
+      ...?message.analysisResult?.swaps.map((swap) => swap.toAlternative()),
+      ...?scan?.effectiveFoodSwap?.alternatives,
+    ];
+    if (alternatives.isEmpty) return const [];
+
+    final sourceMatches = _chatMessageMatchesFood(message, sourceName);
+    final replacementsMatch = alternatives.any((alternative) {
+      final replaces = alternative.replaces ?? '';
+      return _sameFoodName(replaces, sourceName) ||
+          _sourceFoodItems(sourceName).any(
+            (food) => _sameFoodName(replaces, food),
+          );
+    });
+    if (!sourceMatches && !replacementsMatch) return const [];
+    return _reuseExistingAlternatives(alternatives, sourceName);
+  }
+
+  bool _chatMessageMatchesFood(ChatMessage message, String sourceName) {
+    final scan = message.scanData ?? message.analysisResult?.scan;
+    return _sameFoodName(scan?.productName ?? '', sourceName) ||
+        _sameFoodName(
+          scan?.effectiveFoodSwap?.source.name ?? '',
+          sourceName,
+        ) ||
+        message.mealLogs
+            .expand((meal) => meal.items)
+            .any((food) => _sameFoodName(food, sourceName)) ||
+        message.foodMentions.any(
+          (food) => _sameFoodName(food, sourceName),
+        );
+  }
+
+  Future<void> _syncRecommendationsToSources(
+    List<SwapAlternative> alternatives,
+  ) async {
+    final additions = alternatives
+        .map((alternative) => ProductSwap.fromMap(alternative.toMap()))
+        .toList();
+    if (additions.isEmpty) return;
+
+    try {
+      final scanId = _matchedScanHistoryIdForSync;
+      if (scanId?.isNotEmpty == true) {
+        await sl<HistoryFirestoreService>().appendScanSwaps(
+          scanId: scanId!,
+          swaps: additions,
+        );
+      }
+
+      final message = _matchedChatMessageForSync;
+      if (message == null || message.localId.trim().isEmpty) return;
+      final scan = message.scanData ?? message.analysisResult?.scan;
+      final existing = <ProductSwap>[
+        ...?message.swapData,
+        ...?message.analysisResult?.swaps,
+        ...?scan?.swaps,
+      ];
+      final merged = _mergeSwapRecords(existing, additions);
+      if (merged.length == _mergeSwapRecords(existing, const []).length) return;
+
+      final updatedScan = scan?.copyWith(swaps: merged);
+      final updatedAnalysis = message.analysisResult?.copyWith(
+        swaps: merged,
+        scan: updatedScan,
+      );
+      final updatedMessage = message.copyWith(
+        scanData: updatedScan,
+        swapData: merged,
+        analysisResult: updatedAnalysis,
+        isSwap: true,
+      );
+      await sl<ChatFirestoreService>().saveMessage(updatedMessage);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Could not sync Better Food Swaps to scan/chat history',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  List<ProductSwap> _mergeSwapRecords(
+    Iterable<ProductSwap> existing,
+    Iterable<ProductSwap> additions,
+  ) {
+    final merged = <ProductSwap>[];
+    final names = <String>{};
+    final barcodes = <String>{};
+    for (final swap in [...existing, ...additions]) {
+      final name = _normalizeFoodName(swap.title);
+      final barcode = swap.barcode?.trim() ?? '';
+      if (name.isEmpty ||
+          names.contains(name) ||
+          (barcode.isNotEmpty && barcodes.contains(barcode))) {
+        continue;
+      }
+      names.add(name);
+      if (barcode.isNotEmpty) barcodes.add(barcode);
+      merged.add(swap);
+    }
+    return merged;
+  }
+
+  List<SwapAlternative> _reuseExistingAlternatives(
+    Iterable<SwapAlternative> candidates,
+    String sourceName,
+  ) {
+    final sourceKey = _normalizeFoodName(sourceName);
+    final seen = <String>{};
+    return candidates.where((alternative) {
+      final name = _normalizeFoodName(alternative.name);
+      return name.isNotEmpty && name != sourceKey && seen.add(name);
+    }).toList();
+  }
+
   List<SwapAlternative> _validAlternatives(
     Iterable<SwapAlternative> candidates,
     String sourceName,
   ) {
     final source = sourceName.trim().toLowerCase();
+    final replacementTargets = _sourceFoodItems(sourceName)
+        .map((food) => food.toLowerCase())
+        .toSet()
+      ..add(source);
     final names = <String>{};
     final valid = normalizeSwapCards(
       candidates.map((alternative) => ProductSwap.fromMap(alternative.toMap())).toList(),
@@ -185,7 +514,9 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
           return name.isNotEmpty &&
               name != source &&
               alternative.reason?.trim().isNotEmpty == true &&
-              alternative.replaces?.trim().toLowerCase() == source &&
+              replacementTargets.contains(
+                alternative.replaces?.trim().toLowerCase(),
+              ) &&
               alternative.category.trim().isNotEmpty &&
               alternative.tag?.trim().isNotEmpty == true &&
               alternative.imageKeyword?.trim().isNotEmpty == true &&
@@ -196,6 +527,15 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
         .toList();
     return valid;
   }
+
+  /// Insight summaries can group separate logged foods in one comma-separated
+  /// label. Allow each swap to identify the exact food it replaces while still
+  /// keeping the full label as a valid target for a composite meal.
+  List<String> _sourceFoodItems(String sourceName) => sourceName
+      .split(',')
+      .map((food) => food.trim())
+      .where((food) => food.isNotEmpty)
+      .toList();
 
   bool _hasCompleteSwapPayload(Map<String, dynamic> item) {
     const requiredFields = [
@@ -346,6 +686,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
             centerTitle: true,
             showBrandingIcon: false,
             backgroundColor: scaffoldBg,
+            backgroundOpacity: 1.0,
           ),
 
           SliverPadding(
@@ -728,7 +1069,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
       crossAxisSpacing: 10.w,
       mainAxisSpacing: 10.w,
       childAspectRatio:
-          0.8 /
+          0.74 /
           (MediaQuery.textScalerOf(context).scale(16) / 16)
               .clamp(1.0, double.infinity)
               .toDouble(),
@@ -752,7 +1093,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 10.w,
             mainAxisSpacing: 10.w,
-            childAspectRatio: 0.8 /
+            childAspectRatio: 0.74 /
                 (MediaQuery.textScalerOf(context).scale(16) / 16)
                     .clamp(1.0, double.infinity)
                     .toDouble(),
@@ -850,7 +1191,7 @@ class _BetterSwapsScreenState extends State<BetterSwapsScreen> {
   }
 
   static const _swapRecommendationInstruction =
-      '''You suggest practical food alternatives for the exact source food or meal in the request. Return ONLY a JSON array of exactly 4 distinct, complete alternatives; never return null, [], fewer than 4, null entries, or incomplete objects. Generate at least 8 candidates internally and choose the 4 best. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match the source's complete dish family, meal role, and format: a full meal gets another complete meal of the same kind, a drink gets drinks, and a packaged product keeps the same product type. For example, replace seafood paella with another complete paella or comparable rice-based main, not a standalone vegetable stir-fry, a side salad, plain rice, or vegetables as an add-on. Never swap a complete dish for a side, topping, ingredient, or add-on. Use the user's logged goals and sensitivities when provided. Set category to the alternative's actual dish type, not a generic value like meal. Every object must include foodId, name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and nutrition; do not leave required strings blank. Provide exactly 3 non-empty structuredBenefits with title, one-sentence description, and icon (leaf, dumbbell, arrow_down, or flame); benefitTags must contain the same 3 titles. Keep benefits practical and specific without unsupported health claims. Nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Supply conservative typical-serving estimates for every nutrition value, with units and an explicit estimate basis; never present them as measured or product-specific. Only imageUrl, barcode, and nutriscore may be null when no trusted value is supplied; never invent those facts. Use a useful imageKeyword for every alternative. Do not claim lower/higher/fewer nutrient or additive values unless the source and alternative data support the comparison. Never infer symptom relief, easier digestion, or sustained energy from a food name.''';
+      '''You suggest practical, meaningfully healthier food alternatives for the exact source food or meal in the request. Return ONLY a JSON array of exactly 4 distinct, complete alternatives; never return null, [], fewer than 4, null entries, or incomplete objects. Generate at least 8 candidates internally and choose the 4 best. source_name_parts is only the source label split at commas; first decide whether the food value names a list of separate foods or a composite dish. For a list of separate foods such as Red Wine, Dark Chocolate, set replaces to the exact listed food each suggestion replaces and keep its food type and role (for example, beverage for beverage, snack for snack). Distribute the 4 suggestions across the listed foods when useful. For a named composite dish or full meal, set replaces to the complete source and follow the complete-dish rules below; do not swap it for a component or side. The logged observation is personal context only; it is an association, not proof that the food caused a response. Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Match the source's complete dish family, meal role, and format: a full meal gets another complete meal of the same kind, a drink gets drinks, and a packaged product keeps the same product type. For example, replace seafood paella with another complete paella or comparable rice-based main, not a standalone vegetable stir-fry, a side salad, plain rice, or vegetables as an add-on. Never swap a complete dish for a side, topping, ingredient, or add-on. Use the user's logged goals, sensitivities, and lifestyle factors when provided. Prefer practical alternatives that fit those preferences and offer a sensible nutritional upgrade; when source nutrition is unavailable, do not claim specific nutrient reductions or superiority. Set category to the alternative's actual dish type, not a generic value like meal. Every object must include foodId, name, replaces, reason, category, tag, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and nutrition; do not leave required strings blank. Provide exactly 3 non-empty structuredBenefits with title, one-sentence description, and icon (leaf, dumbbell, arrow_down, or flame); benefitTags must contain the same 3 titles. Keep benefits practical and specific without unsupported health claims. Nutrition must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Supply conservative typical-serving estimates for every nutrition value, with units and an explicit estimate basis; never present them as measured or product-specific. Only imageUrl, barcode, and nutriscore may be null when no trusted value is supplied; never invent those facts. Use a useful imageKeyword for every alternative. Do not claim lower/higher/fewer nutrient or additive values unless the source and alternative data support the comparison. Never infer symptom relief, easier digestion, or sustained energy from a food name.''';
 }
 
 class _HeroTagPill extends StatelessWidget {
@@ -1112,6 +1453,8 @@ class _SwapCardItem extends StatelessWidget {
                           // Title
                           Text(
                             alt.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             softWrap: true,
                             style: AppTextStyles.resolve(
                                   AppTextRole.caption,
@@ -1129,6 +1472,8 @@ class _SwapCardItem extends StatelessWidget {
                             alt.reason?.trim().isNotEmpty == true
                                 ? alt.reason!
                                 : 'No comparison details are available for this alternative yet.',
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
                             softWrap: true,
                             style: AppTextStyles.resolve(
                                   AppTextRole.caption2,
@@ -1219,6 +1564,8 @@ class _BenefitPill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               softWrap: true,
               style: AppTextStyles.resolve(
                     AppTextRole.caption2,

@@ -47,7 +47,6 @@ void main() {
 
     testWidgets('exposes a descriptive pattern button to accessibility services', (tester) async {
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
 
       await tester.pumpWidget(createTestWidget(ArcPatternCard(pattern: testPattern)));
 
@@ -59,6 +58,7 @@ void main() {
       final button = tester.getSemantics(buttonFinder);
       expect(button.flagsCollection.isButton, isTrue);
       expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      semantics.dispose();
     });
 
     testWidgets('triggers onTap callback when card is tapped', (tester) async {
@@ -92,7 +92,7 @@ void main() {
     testWidgets('renders the pattern as a banner with its signal and action', (tester) async {
       await tester.pumpWidget(createTestWidget(PatternCard(pattern: testPattern)));
 
-      expect(find.text('HEADACHE PATTERN'), findsOneWidget);
+      expect(find.text('Headache pattern'), findsOneWidget);
       expect(find.text('Sodium'), findsOneWidget);
       expect(find.text('Followed by Headache'), findsOneWidget);
       expect(find.text('Explore pattern'), findsOneWidget);

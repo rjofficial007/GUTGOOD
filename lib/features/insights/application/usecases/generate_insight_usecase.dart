@@ -1,10 +1,13 @@
-import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'dart:convert';
+
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/gut_score_calculator_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/insights/data/services/pattern_engine_service.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/services/rule_based_insight_builder.dart';
+import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
@@ -47,23 +50,88 @@ class GenerateInsightUseCase {
   static const int minimumSymptomsForInitialInsight = 1;
 
   /// Logs can accumulate across days; they do not all need to be entered today.
-  static const int initialInsightWindowDays = 14;
+  static const int initialInsightWindowDays = 7;
 
   /// The cooldown is local to the signed-in user and device. Keeping it in
   /// preferences avoids a Firestore read just to decide whether to refresh.
   bool hasGeneratedToday(String uid, {DateTime? at, bool personalized = true}) =>
       _prefs.getString(personalized ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid') == _localDayKey(at ?? DateTime.now());
 
+  Future<void> clearDailyRefreshCooldown(String uid, {bool personalized = true}) =>
+      _prefs.remove(personalized ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid');
+
+  static const _patternGenerationReportPrefix = 'last_pattern_generation_debug_';
+
+  Future<void> savePatternGenerationDebugReport({String? uid, required Map<String, dynamic> report}) async {
+    final key = '$_patternGenerationReportPrefix${uid?.trim().isNotEmpty == true ? uid!.trim() : 'guest'}';
+    try {
+      Map<String, dynamic>? previous;
+      final previousJson = _prefs.getString(key);
+      if (previousJson != null) {
+        try {
+          final decoded = jsonDecode(previousJson);
+          if (decoded is Map<String, dynamic>) previous = decoded;
+        } on FormatException {
+          // Replace a corrupted old report with the new valid one below.
+        }
+      }
+      var previousDetectorRun = previous?['previousDetectorRun'];
+      if (previous?['stage'] == 'pattern_detector') {
+        final previousDetector = previous?['detector'];
+        previousDetectorRun = {
+          'attemptedAt': previous?['attemptedAt'] ?? previous?['recordedAt'],
+          'status': previous?['status'],
+          'reason': previous?['reason'],
+          if (previousDetector is Map<String, dynamic>)
+            'result': {
+              'rawCandidates': previousDetector['rawCandidateCount'] ?? 0,
+              'groupedCandidates': previousDetector['coOccurrenceCollapsedCount'] ?? 0,
+              'qualifiedPatterns': previousDetector['qualifiedPatternCount'] ?? 0,
+            },
+        };
+      }
+      final payload = <String, dynamic>{
+        'recordedAt': DateTime.now().toIso8601String(),
+        ...report,
+        if (previousDetectorRun is Map<String, dynamic>) 'previousDetectorRun': previousDetectorRun,
+      };
+      await _prefs.setString(key, jsonEncode(payload));
+    } catch (error) {
+      AppLogger.warning('Could not save the local pattern generation report: $error');
+    }
+  }
+
+  Map<String, dynamic>? getLastPatternGenerationDebugReport(String? uid) {
+    final key = '$_patternGenerationReportPrefix${uid?.trim().isNotEmpty == true ? uid!.trim() : 'guest'}';
+    final json = _prefs.getString(key);
+    if (json == null || json.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(json);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> execute({bool force = false}) async {
     final stopwatch = Stopwatch()..start();
     final nowLocal = DateTime.now();
     final profile = await _authFirestoreService.getUserMetadata();
+    final uid = profile?.uid.trim();
     if (profile?.insightsDisabled ?? false) {
       AppLogger.insights('Rule-based insight refresh skipped: Insights are disabled.');
+      await savePatternGenerationDebugReport(
+        uid: uid,
+        report: {
+          'status': 'skipped',
+          'stage': 'profile_check',
+          'reason': 'Insights are disabled for this profile, so pattern generation did not run.',
+          'attemptedAt': nowLocal.toIso8601String(),
+        },
+      );
       return;
     }
 
-    final uid = profile?.uid.trim();
     final localDayKey = _localDayKey(nowLocal);
 
     const window = Duration(days: 30);
@@ -81,7 +149,8 @@ class GenerateInsightUseCase {
     final recentScans = fetchedScans.where((scan) => !scan.createdAt.isAfter(nowLocal)).toList();
 
     final fetchedSymptoms = await _insightRepository.getRecentSymptoms(periodFrom);
-    final symptoms = fetchedSymptoms.where((symptom) => !symptom.createdAt.isAfter(nowLocal) && !symptom.eventTime.isAfter(nowLocal)).toList();
+    final allSymptoms = fetchedSymptoms.where((symptom) => !symptom.createdAt.isAfter(nowLocal) && !symptom.eventTime.isAfter(nowLocal)).toList();
+    final symptoms = allSymptoms.where(isEligibleInsightSymptom).toList();
 
     // Readiness is based on recent accumulated logs, not today's activity.
     // The refresh itself remains capped at once per local day above.
@@ -93,16 +162,7 @@ class GenerateInsightUseCase {
     final confirmedReadinessMeals = confirmedFoodMeals(meals: readinessMeals, scans: readinessScans);
     final readinessScanMeals = standaloneScanRecords(meals: readinessMeals, scans: readinessScans).length;
     final readinessMealCount = confirmedReadinessMeals.length + readinessScanMeals;
-    final readinessSymptoms = symptoms
-        .where(
-          (symptom) =>
-              !symptom.createdAt.isBefore(readinessStart) &&
-              !symptom.eventTime.isBefore(readinessStart) &&
-              symptom.symptom.trim().isNotEmpty &&
-              symptom.symptom.toLowerCase() != 'unknown' &&
-              symptom.provenance != RecordProvenance.keywordFallback,
-        )
-        .length;
+    final readinessSymptoms = symptoms.where((symptom) => !symptom.createdAt.isBefore(readinessStart) && !symptom.eventTime.isBefore(readinessStart)).length;
     final personalizedReady = readinessMealCount >= minimumMealsForInitialInsight &&
         readinessSymptoms >= minimumSymptomsForInitialInsight;
     final generationPreferenceKey = uid == null || uid.isEmpty
@@ -110,6 +170,23 @@ class GenerateInsightUseCase {
         : personalizedReady ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid';
     if (generationPreferenceKey != null && _prefs.getString(generationPreferenceKey) == localDayKey) {
       AppLogger.insights('Refresh skipped: this refresh path already ran today.');
+      await savePatternGenerationDebugReport(
+        uid: uid,
+        report: {
+          'status': 'skipped',
+          'stage': 'daily_refresh_guard',
+          'reason': 'This Insight refresh path already ran today. The pattern detector was not called again.',
+          'attemptedAt': nowLocal.toIso8601String(),
+          'readiness': {
+            'mealCount': readinessMealCount,
+            'mealTarget': minimumMealsForInitialInsight,
+            'eligibleSymptomCount': readinessSymptoms,
+            'symptomTarget': minimumSymptomsForInitialInsight,
+            'windowDays': initialInsightWindowDays,
+            'personalizedReady': personalizedReady,
+          },
+        },
+      );
       return;
     }
     final previousPatterns = await _insightRepository.getLatestPatterns();
@@ -128,6 +205,7 @@ class GenerateInsightUseCase {
     final linkedScans = linkedScanIds.isEmpty ? <ScanResult>[] : await _insightRepository.getScansByIds(linkedScanIds);
     final scans = [...recentScans, ...linkedScans.where((scan) => !scan.createdAt.isAfter(nowLocal))];
     final meals = confirmedFoodMeals(meals: candidateMeals, scans: scans);
+    final standaloneScans = standaloneScanRecords(meals: meals, scans: scans);
 
     // PatternEngineService uses structured symptoms only for meal-symptom
     // patterns. Reuse the fetched journal snapshot to avoid repeating history
@@ -136,6 +214,40 @@ class GenerateInsightUseCase {
     final patterns = personalizedReady
         ? await _patternEngineService.runAnalysis(mealData: meals, symptomData: symptoms, scanData: scans, persistResults: false)
         : <BodyPattern>[];
+
+    final engineDiagnostics = _patternEngineService is PatternGenerationDiagnosticsSource
+        ? (_patternEngineService as PatternGenerationDiagnosticsSource).lastPatternGenerationDiagnostics
+        : null;
+    await savePatternGenerationDebugReport(
+      uid: uid,
+      report: {
+        'status': personalizedReady ? (patterns.isEmpty ? 'completed_no_patterns' : 'completed_with_patterns') : 'skipped_readiness',
+        'stage': personalizedReady ? 'pattern_detector' : 'readiness_gate',
+        'reason': personalizedReady
+            ? (engineDiagnostics?['reason'] as String?) ?? (patterns.isEmpty ? 'The detector returned no patterns.' : 'The detector returned patterns.')
+            : 'The initial personalization threshold was not met, so the pattern detector did not run.',
+        'attemptedAt': nowLocal.toIso8601String(),
+        'analysisWindowDays': 30,
+        'readiness': {
+          'mealCount': readinessMealCount,
+          'mealTarget': minimumMealsForInitialInsight,
+          'eligibleSymptomCount': readinessSymptoms,
+          'symptomTarget': minimumSymptomsForInitialInsight,
+          'windowDays': initialInsightWindowDays,
+          'personalizedReady': personalizedReady,
+        },
+        'inputSummary': {
+          'confirmedMealsInAnalysisWindow': meals.length + standaloneScans.length,
+          'eligibleSymptomsInAnalysisWindow': symptoms.length,
+          'scansInAnalysisWindow': scans.length,
+          'allSymptomsInAnalysisWindow': allSymptoms.length,
+        },
+        'detector': engineDiagnostics ?? {
+          'status': personalizedReady ? 'completed' : 'not_run',
+          'qualifiedPatternCount': patterns.length,
+        },
+      },
+    );
 
     final isSaturday = nowLocal.weekday == DateTime.saturday;
     final currentWeekStart = GutScoreCalculatorService.startOfLocalWeek(nowLocal);
@@ -185,8 +297,7 @@ class GenerateInsightUseCase {
       AppLogger.insights('Weekly recap deferred: no qualifying weekly food or score data.');
       return;
     }
-    if (!weekSymptoms.any((symptom) => symptom.provenance != RecordProvenance.keywordFallback &&
-        symptom.symptom.trim().isNotEmpty && symptom.symptom.trim().toLowerCase() != 'unknown')) {
+    if (weekSymptoms.isEmpty) {
       weeklyRecap = weeklyRecap.copyWith(stats: [...weeklyRecap.stats, 'No symptom check-ins recorded']);
     }
 
@@ -204,7 +315,6 @@ class GenerateInsightUseCase {
         latestRecord.periodFrom.isAtSameMomentAs(currentRecord.periodFrom);
     final scoreRecord = hasCurrentScore ? latestRecord : currentRecord;
 
-    final standaloneScans = standaloneScanRecords(meals: meals, scans: scans);
     var insight = _insightBuilder.build(
       uid: profile?.uid,
       patterns: patterns,
@@ -255,6 +365,7 @@ class GenerateInsightUseCase {
       }
     }
     if (personalizedReady) await _notifyForNewPatterns(profile, previousPatterns, patterns, nowLocal);
+    await _notifyForWeeklySummary(profile, weeklyRecap, recapWeekStart, nowLocal);
 
     final scoreText = scoreRecord.hasScore ? scoreRecord.gutScore.toString() : 'n/a';
     AppLogger.insights(
@@ -266,6 +377,47 @@ class GenerateInsightUseCase {
 
   String _localDayKey(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Future<void> _notifyForWeeklySummary(
+    UserProfile? profile,
+    WeeklyRecap recap,
+    DateTime recapWeekStart,
+    DateTime now,
+  ) async {
+    if (profile == null || profile.uid.trim().isEmpty) return;
+    if (!profile.notifPrefs.enableAll || !profile.notifPrefs.weeklySummary) return;
+
+    // A recap is useful once it contains at least one confirmed food event or
+    // a scored day. Do not notify users about an empty placeholder recap.
+    if ((recap.foodsLogged ?? 0) == 0 && recap.scoredDayCount == 0) return;
+
+    final weekKey = _localDayKey(recapWeekStart);
+    final notificationPreferenceKey = 'last_weekly_summary_notification_${profile.uid}';
+    if (_prefs.getString(notificationPreferenceKey) == weekKey) return;
+    final lastNotifiedAt = _prefs.getInt('last_weekly_summary_notification_at_${profile.uid}');
+    if (lastNotifiedAt != null &&
+        now.difference(DateTime.fromMillisecondsSinceEpoch(lastNotifiedAt)) < const Duration(days: 7)) {
+      return;
+    }
+
+    try {
+      await _insightRepository.saveHealthAlert(
+        HealthAlert(
+          id: '',
+          title: AppStrings.notifWeeklySummaryTitle,
+          message: AppStrings.notifWeeklySummaryBody,
+          type: 'weekly_summary',
+          createdAt: now,
+          isRead: false,
+        ),
+      );
+      await _notificationService.showWeeklySummaryNotification();
+      await _prefs.setString(notificationPreferenceKey, weekKey);
+      await _prefs.setInt('last_weekly_summary_notification_at_${profile.uid}', now.millisecondsSinceEpoch);
+    } catch (error) {
+      AppLogger.warning('Could not notify user about the weekly recap: $error');
+    }
+  }
 
   Future<void> _notifyForNewPatterns(
     UserProfile? profile,

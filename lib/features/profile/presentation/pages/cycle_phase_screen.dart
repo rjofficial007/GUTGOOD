@@ -8,6 +8,7 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:gutgood/features/profile/presentation/widgets/profile_selection_widgets.dart';
 import 'package:provider/provider.dart';
 
 class CyclePhaseScreen extends StatefulWidget {
@@ -70,13 +71,34 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(AppSizes.p24),
+            padding: EdgeInsets.fromLTRB(AppSizes.p24, AppSizes.p16, AppSizes.p24, AppSizes.p24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _PhaseHeader(),
-                Gap.h32,
-                SelectionWrap(options: _phaseOptions, selectedValues: _selectedPhase, onToggle: _togglePhase),
+                const ProfileSelectionHeader(title: AppStrings.bodyRhythm, subtitle: AppStrings.bodyRhythmSubtitle),
+                Gap.h24,
+                Text(AppStrings.selectCyclePhase, style: context.bodyBold),
+                Gap.h12,
+                for (final option in _phaseOptions) ...[SelectionOptionCard(option: option, selected: _selectedPhase.contains(option.label), onTap: () => _togglePhase(option.label)), Gap.h10],
+                Gap.h10,
+                Container(
+                  padding: EdgeInsets.all(AppSizes.p14),
+                  decoration: BoxDecoration(
+                    color: context.appColorScheme.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(AppSizes.r16),
+                    border: Border.all(color: context.appColorScheme.borderSubtle),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(AppIcons.info, size: AppSizes.icon16, color: context.appColorScheme.textMuted),
+                      Gap.w10,
+                      Expanded(
+                        child: Text(AppStrings.cycleSyncHormonalPatterns, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -84,20 +106,6 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
         _PhaseFooter(isLoading: _isSaving, isEnabled: _selectedPhase.isNotEmpty, onSave: _save),
       ],
     ),
-  );
-}
-
-class _PhaseHeader extends StatelessWidget {
-  const _PhaseHeader();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(AppStrings.selectCyclePhase, style: context.title.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, fontSize: AppTextRole.body18.fontSize)),
-      Gap.h8,
-      Text(AppStrings.cycleSyncDesc, style: context.bodySm.copyWith(color: context.appColorScheme.textSecondary)),
-    ],
   );
 }
 

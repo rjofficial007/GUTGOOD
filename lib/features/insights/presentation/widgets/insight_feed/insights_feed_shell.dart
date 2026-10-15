@@ -98,12 +98,12 @@ class _InsightsFeedState extends State<InsightsFeed> {
         progressItems: widget.showForYouProgress
             ? [
                 GuidedEmptyStateProgressItem(
-                  label: 'Meal logs (14 days)',
+                  label: 'Meal logs',
                   count: widget.recentMeals,
                   target: InsightsNotifier.initialMealLogTarget,
                 ),
                 GuidedEmptyStateProgressItem(
-                  label: 'Symptom check-ins (14 days)',
+                  label: 'Symptom check-ins',
                   count: widget.recentSymptoms,
                   target: InsightsNotifier.initialSymptomLogTarget,
                 ),
@@ -188,6 +188,7 @@ class _InsightsFeedState extends State<InsightsFeed> {
                 if (widget.patterns.isNotEmpty) ...[
                   for (final pattern in widget.patterns) ...[PatternCard(pattern: pattern), Gap.h10],
                 ],
+                const _PatternGenerationLogButton(),
               ] else if (isFoodImpactTab) ...[
                 // -------------------------------------------------------------------
                 // TAB: FOOD IMPACT

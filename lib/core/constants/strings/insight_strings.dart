@@ -25,7 +25,8 @@ class InsightStrings {
   static const String scoreTrend = 'Score Trend';
   static const String topBodyInsights = 'Top Body Insights';
   static const String whenIEatThis = 'When I Eat This, I Feel This';
-  static const String seeAll = 'See All';
+  static const String viewAll = 'View all';
+  static const String seeAll = viewAll;
   static const String recentLogs = 'Recent Logs';
   static const String noPatternsDetected = 'No patterns detected yet.';
   static const String personalizedImpactLabel = 'Personalized impact';
@@ -295,7 +296,7 @@ class InsightStrings {
   static const String bentoWins = 'Wins';
   static const String bentoWatch = 'Watch';
   static const String bentoFilter = 'Filter';
-  static const String bentoSeeAll = 'See all';
+  static const String bentoSeeAll = viewAll;
   static const String bentoAiCore = 'AI core';
   static const String bentoScans = 'scans';
   static const String bentoLogged = 'logged';

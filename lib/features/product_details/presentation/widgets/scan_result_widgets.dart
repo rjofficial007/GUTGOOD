@@ -57,19 +57,12 @@ class _ScanSeeAllAction extends StatelessWidget {
         Text(
           AppStrings.seeAll,
           style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                display: false,
-                weight: AppTextWeight.semibold,
-              )
-              .copyWith(
-                color: theme.textSecondary,
-              ),
+            AppTextRole.caption,
+            display: false,
+            weight: AppTextWeight.semibold,
+          ).copyWith(color: theme.textSecondary),
         ),
-        Icon(
-          AppIcons.chevronRight,
-          size: 16.sp,
-          color: theme.textQuaternary,
-        ),
+        Icon(AppIcons.chevronRight, size: 16.sp, color: theme.textQuaternary),
       ],
     );
 
@@ -90,3 +83,4 @@ class _ScanSeeAllAction extends StatelessWidget {
     );
   }
 }
+

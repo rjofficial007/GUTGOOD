@@ -25,11 +25,7 @@ class _TopFoodsScreenState extends State<TopFoodsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _TopFoodsPageHeader(
-              title: 'Your Top Foods',
-              subtitle: 'Foods that appear to work well for you based on your logs.',
-              onInfo: () => _showInfo(context),
-            ),
+            _TopFoodsPageHeader(title: 'Your Top Foods', subtitle: 'Foods that appear to work well for you based on your logs.', onInfo: () => _showInfo(context)),
             AppPillTabBar(
               tabs: _filters,
               selectedTab: _selectedFilter,
@@ -172,14 +168,7 @@ class _TopFoodsPageHeader extends StatelessWidget {
                 child: Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.resolve(
-                        AppTextRole.body18,
-                        display: false,
-                        weight: AppTextWeight.semibold,
-                      )
-                      .copyWith(
-                        color: theme.textPrimary,
-                      ),
+                  style: AppTextStyles.resolve(AppTextRole.body18, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
                 ),
               ),
               _CircleHeaderButton(icon: Icons.info_outline_rounded, label: 'About food insights', onPressed: onInfo),
@@ -191,14 +180,7 @@ class _TopFoodsPageHeader extends StatelessWidget {
           child: Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  display: false,
-                  height: 1.3,
-                )
-                .copyWith(
-                  color: theme.textSecondary,
-                ),
+            style: AppTextStyles.resolve(AppTextRole.caption, display: false, height: 1.3).copyWith(color: theme.textSecondary),
           ),
         ),
       ],
@@ -273,12 +255,19 @@ class _TopFoodInsightCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
     final positive = statusLabel == null ? item.isConfirmedPositive : statusLabel!.toLowerCase() != 'watch';
-    final evidence = item.observations == 1 ? '1 observation' : '${item.observations} observations';
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    final imageSize = compact ? 92.w : 120.w;
+    final evidence = item.observations == 1
+        ? '1 observation'
+        : compact
+        ? '${item.observations} logs'
+        : '${item.observations} observations';
     final detail = item.negativeObservations > 0
-        ? item.negativeObservations.toString() + (item.negativeObservations == 1 ? ' negative response reported' : ' negative responses reported')
+        ? '${item.negativeObservations} negative ${item.negativeObservations == 1 ? 'response' : 'responses'} reported'
         : item.observations >= 2
         ? 'No negative responses recorded.'
         : 'Not enough data yet to confirm impact.';
+    final effects = item.effects.take(3).toList();
     final effectSummary = item.effect?.trim().replaceFirst(RegExp(r'^reported\s+', caseSensitive: false), '').trim() ?? '';
     final subtitle = effectSummary.isEmpty ? null : '${effectSummary[0].toUpperCase()}${effectSummary.substring(1)}';
 
@@ -291,127 +280,141 @@ class _TopFoodInsightCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TopFoodDetailScreen(item: item, statusLabel: statusLabel))),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => _TopFoodDetailScreen(item: item, statusLabel: statusLabel),
+          ),
+        ),
         child: Padding(
           padding: EdgeInsets.all(8.w),
           child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(17.w),
-              child: DynamicFoodImage(
-                keyword: item.name,
-                imageUrl: item.imageUrl,
-                width: 120.w,
-                height: 120.w,
-                fit: BoxFit.cover,
-                placeholder: Container(color: const Color(0xFFE9F5EE)),
-                errorWidget: Container(
-                  color: const Color(0xFFE9F5EE),
-                  alignment: Alignment.center,
-                  child: Icon(Icons.eco_outlined, size: 28.w, color: const Color(0xFF078449)),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(17.w),
+                child: DynamicFoodImage(
+                  keyword: item.name,
+                  imageUrl: item.imageUrl,
+                  width: imageSize,
+                  height: imageSize,
+                  fit: BoxFit.cover,
+                  placeholder: Container(color: const Color(0xFFE9F5EE)),
+                  errorWidget: Container(
+                    color: const Color(0xFFE9F5EE),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.eco_outlined, size: 28.w, color: const Color(0xFF078449)),
+                  ),
                 ),
               ),
-            ),
-            Gap.w10,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.name,
-                              style: AppTextStyles.resolve(
-                                    AppTextRole.subheadline,
-                                    display: false,
-                                    weight: AppTextWeight.semibold,
-                                  )
-                                  .copyWith(
-                                    color: theme.textPrimary,
-                                  ),
-                            ),
-                            if (subtitle?.isNotEmpty == true) ...[
-                              Gap.h2,
+              Gap.w10,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                subtitle!,
-                                style: AppTextStyles.resolve(
-                                      AppTextRole.caption,
-                                      display: false,
-                                    )
-                                    .copyWith(
-                                      color: theme.textSecondary,
+                                item.name,
+                                maxLines: compact ? 2 : 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary, height: 1.15),
+                              ),
+                              if (subtitle?.isNotEmpty == true) ...[
+                                Gap.h2,
+                                Text(
+                                  subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Gap.w4,
+                        Expanded(
+                          flex: 11,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _TopFoodStatusBadge(positive: positive, label: statusLabel),
+                              Gap.h6,
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Container(width: 1.w, color: theme.border),
+                                    Gap.w6,
+                                    Expanded(
+                                      child: Text(
+                                        evidence,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+                                      ),
                                     ),
+                                  ],
+                                ),
                               ),
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      Gap.w4,
-                      Expanded(flex: 11, child: _TopFoodStatusBadge(positive: statusLabel == null ? positive : statusLabel!.toLowerCase() != 'watch', label: statusLabel)),
-                      Icon(Icons.chevron_right_rounded, size: 16.w, color: theme.textTertiary),
-                    ],
-                  ),
-                  Gap.h10,
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final effect in item.effects.take(3)) ...[_TopFoodEffectLine(effect: effect, positive: positive), Gap.h4],
-                          ],
-                        ),
-                      ),
-                      Container(width: 1.w, height: 58.w, color: theme.borderSubtle),
-                      Gap.w8,
-                      Expanded(
-                        flex: 11,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              evidence,
-                              style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
-                                    display: false,
-                                    weight: AppTextWeight.semibold,
-                                  )
-                                  .copyWith(
-                                    color: theme.textPrimary,
-                                  ),
+                        Icon(Icons.chevron_right_rounded, size: 16.w, color: theme.textTertiary),
+                      ],
+                    ),
+                    Gap.h10,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 12,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var index = 0; index < effects.length; index++) ...[
+                                  _TopFoodEffectLine(effect: effects[index], positive: positive, maxLines: 1),
+                                  if (index < effects.length - 1) Gap.h4,
+                                ],
+                              ],
                             ),
-                            Gap.h8,
-                            Text(
-                              detail,
-                              style: AppTextStyles.resolve(
-                                    AppTextRole.caption2,
-                                    display: false,
-                                    height: 1.25,
-                                  )
-                                  .copyWith(
-                                    color: theme.textSecondary,
+                          ),
+                          Gap.w4,
+                          Expanded(
+                            flex: 11,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(width: 1.w, color: theme.border),
+                                Gap.w6,
+                                Expanded(
+                                  child: Text(
+                                    detail,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.resolve(AppTextRole.caption2, display: false, height: 1.25).copyWith(color: theme.textSecondary),
                                   ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          SizedBox(width: 16.w),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -434,7 +437,10 @@ class _TopFoodDetailScreen extends StatelessWidget {
       height: 200.w,
       fit: BoxFit.cover,
       placeholder: Container(color: const Color(0xFFE9F5EE)),
-      errorWidget: Container(color: const Color(0xFFE9F5EE), child: Icon(Icons.eco_outlined, color: const Color(0xFF078449), size: 40.w)),
+      errorWidget: Container(
+        color: const Color(0xFFE9F5EE),
+        child: Icon(Icons.eco_outlined, color: const Color(0xFF078449), size: 40.w),
+      ),
     );
 
     return Scaffold(
@@ -445,101 +451,67 @@ class _TopFoodDetailScreen extends StatelessWidget {
         children: [
           ClipRRect(borderRadius: BorderRadius.circular(20.w), child: image),
           Gap.h16,
-        Row(
+          Row(
             children: [
-              Expanded(child: Text(item.name, style: AppTextStyles.resolve(
-                    AppTextRole.title2,
-                    display: true,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: theme.textPrimary,
-                  ))),
+              Expanded(
+                child: Text(
+                  item.name,
+                  style: AppTextStyles.resolve(AppTextRole.title2, display: true, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+                ),
+              ),
               _TopFoodStatusBadge(positive: statusLabel == null ? item.isConfirmedPositive : statusLabel!.toLowerCase() != 'watch', label: statusLabel),
             ],
           ),
           Gap.h8,
           Text(
             item.observations == 1 ? '1 recorded meal-response observation' : '${item.observations} recorded meal-response observations',
-            style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  display: false,
-                )
-                .copyWith(
-                  color: theme.textSecondary,
-                ),
+            style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
           ),
           if (item.observations > 0) ...[
             Gap.h4,
             Text(
               '${item.positiveObservations} positive · ${item.negativeObservations} negative',
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    display: false,
-                  )
-                  .copyWith(
-                    color: theme.textSecondary,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
             ),
           ],
           if (item.effects.isNotEmpty) ...[
             Gap.h24,
-            Text('Noted effects', style: AppTextStyles.resolve(
-                  AppTextRole.subheadline,
-                  display: false,
-                  weight: AppTextWeight.semibold,
-                )
-                .copyWith(
-                  color: theme.textPrimary,
-                )),
+            Text(
+              'Noted effects',
+              style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+            ),
             Gap.h10,
-              for (final effect in item.effects) ...[_TopFoodEffectLine(effect: effect, positive: positive), Gap.h8],
+            for (final effect in item.effects) ...[_TopFoodEffectLine(effect: effect, positive: positive), Gap.h8],
           ],
           Gap.h24,
-          Text('Your observations', style: AppTextStyles.resolve(
-                AppTextRole.subheadline,
-                display: false,
-                weight: AppTextWeight.semibold,
-              )
-              .copyWith(
-                color: theme.textPrimary,
-              )),
+          Text(
+            'Your observations',
+            style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+          ),
           Gap.h10,
           if (item.impacts.isEmpty)
-            Text('No individual meal-response observations are available for this food yet.', style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  display: false,
-                )
-                .copyWith(
-                  color: theme.textSecondary,
-                ))
+            Text('No individual meal-response observations are available for this food yet.', style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary))
           else
             for (final impact in item.impacts) ...[
               Container(
                 padding: EdgeInsets.all(12.w),
-                decoration: BoxDecoration(color: theme.card, borderRadius: BorderRadius.circular(14.w), border: Border.all(color: theme.borderSubtle)),
+                decoration: BoxDecoration(
+                  color: theme.card,
+                  borderRadius: BorderRadius.circular(14.w),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       [impact.dateLabel, impact.timeframeLabel].where((part) => part.trim().isNotEmpty).join(' · '),
-                      style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            display: false,
-                          )
-                          .copyWith(
-                            color: theme.textSecondary,
-                          ),
+                      style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
                     ),
                     Gap.h6,
-                    Text(impact.effect.trim().isEmpty ? 'Response recorded' : impact.effect.trim(), style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
-                          display: false,
-                          weight: AppTextWeight.semibold,
-                        )
-                        .copyWith(
-                          color: theme.textPrimary,
-                        )),
+                    Text(
+                      impact.effect.trim().isEmpty ? 'Response recorded' : impact.effect.trim(),
+                      style: AppTextStyles.resolve(AppTextRole.footnote, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+                    ),
                     Gap.h4,
                     Text(
                       const {'positive', 'healing', 'good', 'supportive'}.contains(impact.impactType.toLowerCase())
@@ -547,13 +519,7 @@ class _TopFoodDetailScreen extends StatelessWidget {
                           : const {'negative', 'trigger', 'watch', 'bad'}.contains(impact.impactType.toLowerCase())
                           ? 'Negative observation'
                           : 'Observation',
-                      style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            display: false,
-                          )
-                          .copyWith(
-                            color: theme.textSecondary,
-                          ),
+                      style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
                     ),
                   ],
                 ),
@@ -561,13 +527,10 @@ class _TopFoodDetailScreen extends StatelessWidget {
               Gap.h8,
             ],
           Gap.h16,
-          Text('These are associations in your logs, not proof that this food caused a response.', style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                display: false,
-              )
-              .copyWith(
-                color: theme.textSecondary,
-              )),
+          Text(
+            'These are associations in your logs, not proof that this food caused a response.',
+            style: AppTextStyles.resolve(AppTextRole.caption, display: false).copyWith(color: theme.textSecondary),
+          ),
         ],
       ),
     );
@@ -600,15 +563,9 @@ class _TopFoodStatusBadge extends StatelessWidget {
           Flexible(
             child: Text(
               label ?? (positive ? 'Positive' : 'Still learning'),
-              softWrap: true,
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: color,
-                  ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.resolve(AppTextRole.caption2, display: false, weight: AppTextWeight.semibold).copyWith(color: color),
             ),
           ),
         ],
@@ -618,10 +575,11 @@ class _TopFoodStatusBadge extends StatelessWidget {
 }
 
 class _TopFoodEffectLine extends StatelessWidget {
-  const _TopFoodEffectLine({required this.effect, required this.positive});
+  const _TopFoodEffectLine({required this.effect, required this.positive, this.maxLines = 2});
 
   final String effect;
   final bool positive;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -647,14 +605,9 @@ class _TopFoodEffectLine extends StatelessWidget {
         Expanded(
           child: Text(
             effect,
-            softWrap: true,
-            style: AppTextStyles.resolve(
-                  AppTextRole.caption2,
-                  display: false,
-                )
-                .copyWith(
-                  color: context.insightTheme.textSecondary,
-                ),
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.resolve(AppTextRole.caption2, display: false).copyWith(color: context.insightTheme.textSecondary),
           ),
         ),
       ],
@@ -679,27 +632,13 @@ class _EmptyTopFoodsState extends StatelessWidget {
             Text(
               'Your top foods will appear here',
               textAlign: TextAlign.center,
-              style: AppTextStyles.resolve(
-                    AppTextRole.subheadline,
-                    display: false,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: theme.textPrimary,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
             ),
             Gap.h6,
             Text(
               'Keep logging meals and how you feel afterward to build your personal food history.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    display: false,
-                    height: 1.35,
-                  )
-                  .copyWith(
-                    color: theme.textSecondary,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.caption, display: false, height: 1.35).copyWith(color: theme.textSecondary),
             ),
           ],
         ),

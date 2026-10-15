@@ -63,13 +63,13 @@ class _SensitivitiesScreenState extends State<SensitivitiesScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(AppSizes.p24),
+            padding: EdgeInsets.fromLTRB(AppSizes.p24, AppSizes.p16, AppSizes.p24, AppSizes.p24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ProfileSelectionHeader(title: AppStrings.onboardingSensitivitiesTitle, subtitle: AppStrings.updatePreferencesSubtitle),
-                Gap.h32,
-                SelectionWrap(options: _sensitivityOptions, selectedValues: _selectedSensitivities, onToggle: _toggleSensitivity),
+                Gap.h20,
+                ProfileSelectionOptions(options: _sensitivityOptions, selectedValues: _selectedSensitivities, onToggle: _toggleSensitivity),
               ],
             ),
           ),

@@ -80,6 +80,25 @@ void main() {
   }
 
   group('PatternEngineService (P1-7)', () {
+    test('scan-only meal projection chooses uploaded food photos and product photos for barcodes', () {
+      ScanResult scan({required String source, String? barcode}) => ScanResult(
+        productName: 'Oats',
+        brand: 'Brand',
+        category: 'food',
+        source: source,
+        barcode: barcode,
+        imageUrl: 'https://catalog.example.test/oats.jpg',
+        userImageUrl: 'https://uploads.example.test/oats.jpg',
+        score: 80,
+        impactType: ImpactType.positive,
+        impact: 'Good',
+        createdAt: DateTime.now(),
+      );
+
+      expect(scan(source: 'photo').toMealLog().photoUrl, 'https://uploads.example.test/oats.jpg');
+      expect(scan(source: 'barcode', barcode: '123456').toMealLog().photoUrl, 'https://catalog.example.test/oats.jpg');
+    });
+
     test('does not correlate records whose event times are outside the 30-day window', () async {
       final now = DateTime.now();
       final oldEventTime = now.subtract(const Duration(days: 31));
@@ -508,6 +527,9 @@ void main() {
           brand: 'Brand',
           category: 'food',
           scanId: 'scan-$i',
+          source: 'photo',
+          imageUrl: 'https://catalog.example.test/oats-$i.jpg',
+          userImageUrl: 'https://uploads.example.test/oats-$i.jpg',
           score: 80,
           impactType: ImpactType.positive,
           impact: 'Good',
@@ -527,6 +549,11 @@ void main() {
       expect(patterns, hasLength(1));
       expect(patterns.first.frequency, 3);
       expect(patterns.first.totalSimilarMeals, 3);
+      expect(patterns.first.occurrences.map((occurrence) => occurrence.imageUrl), unorderedEquals([
+        'https://uploads.example.test/oats-0.jpg',
+        'https://uploads.example.test/oats-1.jpg',
+        'https://uploads.example.test/oats-2.jpg',
+      ]));
     });
 
     test('patterns sort repeated observations by frequency without a High confidence tier', () async {
