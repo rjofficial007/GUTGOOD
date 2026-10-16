@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:gutgood/core/theme/app_text_styles.dart';
 
 /// Design tokens for the "Real Tokens" Insights language.
 ///
@@ -93,10 +92,6 @@ class InsightTheme extends ThemeExtension<InsightTheme> {
 
   /// Scrim behind the dark recommendation card icon tile.
   final Color overlayBarrier;
-
-  /// Compatibility aliases to the shared system type families.
-  static const String fontFamily = AppTextStyles.systemTextFont;
-  static const String displayFont = AppTextStyles.systemDisplayFont;
 
   // --- Radii (design: Bento r20 · Chip r14 · Button r12) ---
   static const double radiusCard = 20;

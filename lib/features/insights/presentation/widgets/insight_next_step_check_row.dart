@@ -46,7 +46,6 @@ class InsightNextStepCheckRow extends StatelessWidget {
               title,
               style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.2,
                   )
@@ -58,8 +57,7 @@ class InsightNextStepCheckRow extends StatelessWidget {
             Text(
               subtitle,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     height: 1.2,
                   )
                   .copyWith(

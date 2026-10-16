@@ -37,7 +37,7 @@ class InsightPatternPill extends StatelessWidget {
                   softWrap: true,
                   style: InsightUiKit.text(
                     context,
-                    role: AppTextRole.captionComfortable,
+                    role: AppTextRole.caption,
                     weight: AppTextWeight.semibold,
                   ),
                 ),
@@ -48,7 +48,7 @@ class InsightPatternPill extends StatelessWidget {
                     softWrap: true,
                     style: InsightUiKit.text(
                       context,
-                      role: AppTextRole.captionComfortable,
+                      role: AppTextRole.caption,
                       color: t.textTertiary,
                     ),
                   ),

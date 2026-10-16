@@ -106,8 +106,7 @@ class _PillTab extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppTextStyles.resolve(
-                    AppTextRole.compactLabel,
-                    display: false,
+                    AppTextRole.label,
                     weight: selected ? AppTextWeight.bold : AppTextWeight.semibold,
                   ).copyWith(color: selected ? selectedTextColor : inactiveTextColor),
                 ),

@@ -3,19 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 
-const _iosSystemFontFamily = AppTextStyles.systemTextFont;
-
 class AppTheme {
   const AppTheme._();
-
-  // Use the iOS system type aliases without changing platform widget behavior.
-  static final bool _usesUnifiedSystemTypography =
-      AppVisualStyle.useCupertinoLook;
 
   static final PageTransitionsTheme _pageTransitionsTheme =
       PageTransitionsTheme(
@@ -31,7 +24,7 @@ class AppTheme {
   static ThemeData get lightTheme => ThemeData(
     pageTransitionsTheme: _pageTransitionsTheme,
     useMaterial3: true,
-    fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
+    fontFamily: AppTextStyles.fontFamily,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     brightness: Brightness.light,
     scaffoldBackgroundColor: AppPalette.gray25,
@@ -65,12 +58,10 @@ class AppTheme {
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
       titleTextStyle: AppTextStyles.title.copyWith(
-        fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.black,
         fontWeight: FontWeight.w700,
       ),
       toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
-        fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.black,
       ),
       iconTheme: const IconThemeData(color: AppPalette.black),
@@ -128,7 +119,7 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppPalette.red),
       ),
-      hintStyle: AppTextStyles.bodySm.copyWith(color: AppPalette.gray400),
+      hintStyle: AppTextStyles.bodyText.copyWith(color: AppPalette.gray400),
     ),
     extensions: const [
       AppColorScheme.light,
@@ -140,7 +131,7 @@ class AppTheme {
   static ThemeData get darkTheme => ThemeData(
     pageTransitionsTheme: _pageTransitionsTheme,
     useMaterial3: true,
-    fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
+    fontFamily: AppTextStyles.fontFamily,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppPalette.darkPrimary,
@@ -172,12 +163,10 @@ class AppTheme {
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
       titleTextStyle: AppTextStyles.title.copyWith(
-        fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.darkTextPrimary,
         fontWeight: FontWeight.w700,
       ),
       toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
-        fontFamily: _usesUnifiedSystemTypography ? _iosSystemFontFamily : null,
         color: AppPalette.darkTextPrimary,
       ),
       iconTheme: const IconThemeData(color: AppPalette.darkTextPrimary),
@@ -235,7 +224,7 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppPalette.red),
       ),
-      hintStyle: AppTextStyles.bodySm.copyWith(
+      hintStyle: AppTextStyles.bodyText.copyWith(
         color: AppPalette.darkTextSecondary,
       ),
     ),

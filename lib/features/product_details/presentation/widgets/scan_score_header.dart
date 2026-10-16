@@ -67,8 +67,7 @@ class ScanScoreHeader extends StatelessWidget {
                 Text(
                   brandLabel,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.semibold,
                         height: 1.3,
                       )
@@ -82,11 +81,9 @@ class ScanScoreHeader extends StatelessWidget {
                 scanData.productName.capitalizeFirst(),
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.title3,
-                      display: true,
+                      AppTextRole.titleSmall,
                       weight: AppTextWeight.semibold,
                       height: 1.2,
-                      letterSpacing: 0,
                     )
                     .copyWith(
                       color: t.textPrimary,

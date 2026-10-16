@@ -353,7 +353,7 @@ class ChatBubble extends StatelessWidget {
   Widget _buildConsumptionQuestion(BuildContext context) {
     final colors = context.appColorScheme;
     final isEnabled = onScanConsumptionResolved != null && !isResolvingConsumption;
-    final actionTextStyle = AppTextStyles.button.copyWith(fontSize: 14, fontWeight: FontWeight.w600);
+    const actionTextStyle = AppTextStyles.buttonSmall;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,7 +361,7 @@ class ChatBubble extends StatelessWidget {
         Text(
           AppStrings.didYouEatThis,
           textAlign: TextAlign.center,
-          style: context.headingLg.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+          style: context.bodySm.copyWith(fontWeight: FontWeight.w700),
         ),
         Gap.h10,
         SizedBox(
@@ -438,7 +438,7 @@ class ChatBubble extends StatelessWidget {
         Text(
           promptTitle,
           textAlign: TextAlign.center,
-          style: context.headingLg.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+          style: context.bodySm.copyWith(fontWeight: FontWeight.w700),
         ),
         Gap.h10,
         SizedBox(
@@ -464,7 +464,7 @@ class ChatBubble extends StatelessWidget {
                 Gap.w12,
                 Text(
                   wasConfirmedByUser ? 'Change time' : 'Confirm time',
-                  style: AppTextStyles.button.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: AppTextStyles.buttonSmall,
                 ),
               ],
             ),

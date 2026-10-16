@@ -50,7 +50,6 @@ class InsightEvidenceMetricRow extends StatelessWidget {
               title,
               style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.1,
                   )
@@ -61,8 +60,7 @@ class InsightEvidenceMetricRow extends StatelessWidget {
             Text(
               subtitle,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     height: 1.1,
                   )
                   .copyWith(
@@ -75,8 +73,7 @@ class InsightEvidenceMetricRow extends StatelessWidget {
       Text(
         value,
         style: AppTextStyles.resolve(
-              AppTextRole.footnoteComfortable,
-              display: false,
+              AppTextRole.bodySmall,
               weight: AppTextWeight.bold,
             )
             .copyWith(

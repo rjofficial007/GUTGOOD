@@ -67,7 +67,7 @@ class ScanScoreSection extends StatelessWidget {
             children: [
               SizedBox(
                 width: 96.w,
-                child: ScoreGauge(score: scanData.score, color: band.color, fontSize: AppTextRole.metric26.fontSize),
+                child: ScoreGauge(score: scanData.score, color: band.color, fontSize: AppTextRole.metricSmall.fontSize),
               ),
               Gap.w14,
               Expanded(
@@ -82,10 +82,8 @@ class ScanScoreSection extends StatelessWidget {
                           child: Text(
                             band.label,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption2,
-                                  display: false,
+                                  AppTextRole.caption,
                                   weight: AppTextWeight.bold,
-                                  letterSpacing: 0,
                                 )
                                 .copyWith(
                                   color: Colors.white,
@@ -97,7 +95,6 @@ class ScanScoreSection extends StatelessWidget {
                           '${scanData.score}/100',
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
-                                display: false,
                                 weight: AppTextWeight.bold,
                               )
                               .copyWith(
@@ -111,7 +108,6 @@ class ScanScoreSection extends StatelessWidget {
                         explanation,
                         style: AppTextStyles.resolve(
                               AppTextRole.footnote,
-                              display: false,
                               weight: AppTextWeight.medium,
                               height: 1.4,
                             )
@@ -159,7 +155,6 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
             AppStrings.whyThisScore,
             style: AppTextStyles.resolve(
                   AppTextRole.footnote,
-                  display: false,
                   weight: AppTextWeight.semibold,
                   height: 1.2,
                 )
@@ -213,7 +208,6 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
                   AppStrings.scoreFootnote,
                   style: AppTextStyles.resolve(
                         AppTextRole.caption,
-                        display: false,
                         weight: AppTextWeight.regular,
                         height: 1.35,
                       )
@@ -263,7 +257,6 @@ class _ScoreFactorRow extends StatelessWidget {
                   title,
                   style: AppTextStyles.resolve(
                     AppTextRole.footnote,
-                    display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.25,
                   ).copyWith(color: t.textPrimary),
@@ -274,7 +267,6 @@ class _ScoreFactorRow extends StatelessWidget {
                     detail,
                     style: AppTextStyles.resolve(
                       AppTextRole.caption,
-                      display: false,
                       weight: AppTextWeight.regular,
                       height: 1.3,
                     ).copyWith(color: t.textSecondary),
@@ -291,7 +283,6 @@ class _ScoreFactorRow extends StatelessWidget {
               '${isPos ? '+' : ''}${factor.delta}',
               style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.bold,
                   )
                   .copyWith(

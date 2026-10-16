@@ -1,7 +1,5 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:genz_insights/genz_insights.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -25,14 +23,11 @@ import 'package:gutgood/features/history/presentation/pages/saved_foods_screen.d
 import 'package:gutgood/features/history/presentation/pages/scan_history_screen.dart';
 import 'package:gutgood/features/home/presentation/pages/main_shell.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/insight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_history_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/pattern_detail_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/smart_insight_detail_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/synergy_detail_screen.dart';
+import 'package:gutgood/features/insights/presentation/pages/insight_details_screen.dart';
+import 'package:gutgood/features/insights/presentation/pages/score_breakdown_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/bento/insight_bento_screens.dart';
 import 'package:gutgood/features/onboarding/presentation/pages/onboarding_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additive_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additives_list_screen.dart';
@@ -151,6 +146,12 @@ class AppRouter {
       GoRoute(path: AppRoutes.welcome, builder: (context, state) => const WelcomeScreen()),
       GoRoute(path: AppRoutes.onboarding, builder: (context, state) => const OnboardingScreen()),
       GoRoute(path: AppRoutes.login, builder: (context, state) => const EmailLoginScreen()),
+      GoRoute(
+        path: AppRoutes.scoreBreakdown,
+        builder: (context, state) => ScoreBreakdownScreen(
+          insight: state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight,
+        ),
+      ),
 
       // Main Application Shell
       StatefulShellRoute.indexedStack(
@@ -165,11 +166,13 @@ class AppRouter {
             routes: [
               GoRoute(path: AppRoutes.insights, builder: (context, state) => const InsightsScreen()),
               GoRoute(
-                path: AppRoutes.insightDetail,
+                path: AppRoutes.insightDetails,
                 builder: (context, state) {
-                  final insight = state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight;
-                  if (insight == null) return const InsightsHistoryScreen();
-                  return InsightDetailScreen(insight: insight);
+                  final insight = state.extra is InsightSummary
+                      ? state.extra as InsightSummary
+                      : (context.read<InsightsNotifier>().latestInsight?.topInsight ??
+                            const InsightSummary(title: 'Your food and symptom snapshot', description: '', type: 'Pattern'));
+                  return InsightDetailsScreen(insight: insight);
                 },
               ),
               GoRoute(
@@ -182,52 +185,6 @@ class AppRouter {
                 },
               ),
               GoRoute(path: AppRoutes.insightHistory, builder: (context, state) => const InsightsHistoryScreen()),
-              GoRoute(
-                path: AppRoutes.patternDetail,
-                builder: (context, state) {
-                  final pattern = state.extra is BodyPattern
-                      ? state.extra as BodyPattern
-                      : (context.read<InsightsNotifier>().prioritizedPatterns.firstOrNull ??
-                            BodyPattern(
-                              type: 'Pattern',
-                              trigger: 'Meal',
-                              reaction: 'Symptom',
-                              frequency: 1,
-                              confidence: 'Medium',
-                              description: 'Pattern details',
-                              updatedAt: DateTime.now().toIso8601String(),
-                            ));
-                  return PatternDetailScreen(pattern: pattern);
-                },
-              ),
-              GoRoute(
-                path: AppRoutes.smartInsightDetail,
-                builder: (context, state) {
-                  final insight = state.extra is InsightSummary
-                      ? state.extra as InsightSummary
-                      : state.extra is AIInsight
-                      ? ((state.extra as AIInsight).topInsight ?? const InsightSummary(title: 'Top Insight', description: 'Insight details', type: 'Pattern'))
-                      : (context.read<InsightsNotifier>().latestInsight?.topInsight ?? const InsightSummary(title: 'Top Insight', description: 'Insight details', type: 'Pattern'));
-                  return SmartInsightDetailScreen(insight: insight);
-                },
-              ),
-              GoRoute(
-                path: AppRoutes.fiberSynergyDetail,
-                builder: (context, state) {
-                  if (state.extra is BodyPattern) {
-                    return SynergyDetailScreen(pattern: state.extra as BodyPattern);
-                  }
-                  return SynergyDetailScreen(insight: state.extra is AIInsight ? state.extra as AIInsight : null);
-                },
-              ),
-              GoRoute(
-                path: AppRoutes.foodIntelligence,
-                builder: (context, state) => FoodIntelligenceScreen(insight: state.extra is AIInsight ? state.extra as AIInsight : null),
-              ),
-              GoRoute(
-                path: AppRoutes.topFoods,
-                builder: (context, state) => TopFoodsScreen(insight: state.extra is AIInsight ? state.extra as AIInsight : null),
-              ),
               GoRoute(path: AppRoutes.notificationArchive, builder: (context, state) => const NotificationArchiveScreen()),
             ],
           ),
@@ -337,26 +294,6 @@ class AppRouter {
               GoRoute(
                 path: AppRoutes.cyclePhase,
                 builder: (context, state) => CyclePhaseScreen(currentPhase: state.extra as String?),
-              ),
-              GoRoute(
-                path: AppRoutes.genzInsight,
-                redirect: (context, state) => kDebugMode ? null : AppRoutes.insights,
-                pageBuilder: (context, state) {
-                  final screen = InsightGenzScreen(
-                    onBack: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go(AppRoutes.profile);
-                      }
-                    },
-                    onOpenRoute: (path) => context.push(path),
-                  );
-                  if (defaultTargetPlatform == TargetPlatform.iOS) {
-                    return CupertinoPage<void>(key: state.pageKey, child: screen);
-                  }
-                  return MaterialPage<void>(key: state.pageKey, child: screen);
-                },
               ),
             ],
           ),

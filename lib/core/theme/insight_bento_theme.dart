@@ -149,10 +149,6 @@ class InsightBentoTheme extends ThemeExtension<InsightBentoTheme> {
 
   BentoPalette bento(BentoTone tone) => bentos[tone]!;
 
-  /// Compatibility aliases to the shared system type families.
-  static const String fontFamily = AppTextStyles.systemTextFont;
-  static const String displayFont = AppTextStyles.systemDisplayFont;
-
   @override
   InsightBentoTheme copyWith({
     Color? screenBackground,

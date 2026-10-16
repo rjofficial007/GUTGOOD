@@ -53,7 +53,6 @@ class _ScannerBottomDock extends StatelessWidget {
                   softWrap: true,
                   style: AppTextStyles.resolve(
                     AppTextRole.body,
-                    display: false,
                     weight: AppTextWeight.semibold,
                   ).copyWith(color: AppPalette.white),
                 ),

@@ -121,7 +121,7 @@ class OccurrenceTile extends StatelessWidget {
                         reactionStr,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption2,
+                              AppTextRole.caption,
                               weight: AppTextWeight.semibold,
                               height: 1.1,
                             )
@@ -136,7 +136,7 @@ class OccurrenceTile extends StatelessWidget {
                         timeStr.isNotEmpty ? '$dateStr • $timeStr' : dateStr,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption2,
+                              AppTextRole.caption,
                               weight: AppTextWeight.medium,
                               height: 1.1,
                             )

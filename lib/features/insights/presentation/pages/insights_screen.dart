@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
+import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
-import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insights_feed.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
 import 'package:provider/provider.dart';
 
 /// The Insights tab — presenting the GutGood Insights feed.
@@ -17,25 +19,12 @@ class InsightsScreen extends StatefulWidget {
   /// 7-day chart series for score cards.
   ///
   /// Prefers the current deterministic gut_scores `dailyScores` (0 = no data
-  /// that day). A completed Weekly Recap belongs to the previous calendar
-  /// week, so it is never reused as the current For You trend.
+  /// that day), then falls back to the current score as a one-day baseline.
   static List<double> scoreWindowFor(InsightsNotifier notifier, AIInsight? insight) {
     try {
       final record = notifier.latestScoreRecord;
       if (record != null && record.dailyScores.isNotEmpty) {
         return [for (final s in record.dailyScores) s.toDouble()];
-      }
-
-      // Weekly Recap represents the previous completed week. If no score
-      // record is available, do not reuse that completed-week trend for the
-      // current For You chart; show the current insight score as a baseline.
-      if (insight != null && insight.weeklyRecap?.periodTo != null && insight.hasGutScore) {
-        return [insight.gutScore.toDouble()];
-      }
-
-      final trend = insight?.weeklyRecap?.gutScoreTrend;
-      if (trend != null && trend.isNotEmpty) {
-        return [for (final s in trend) s.toDouble()];
       }
 
       if (insight != null && insight.hasGutScore) {
@@ -84,29 +73,61 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   confidenceLevel: 'Building baseline',
                 );
 
+            if (latestInsight != null &&
+                latestInsight.foodSwaps.isEmpty &&
+                !notifier.isLoading &&
+                notifier.shouldGetBetterFoodSwaps) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && notifier.shouldGetBetterFoodSwaps) {
+                  notifier.getBetterFoodSwaps();
+                }
+              });
+            }
+
             return CustomScrollView(
               slivers: [
                 GutSliverAppBar(
-                  title: AppStrings.insightsTab,
+                  titleWidget: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        AppStrings.insightsTab.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.headingMd.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Your food. Your patterns. A healthier you.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.resolve(
+                          AppTextRole.footnote,
+                          weight: AppTextWeight.regular,
+                        ).copyWith(color: context.appColorScheme.textSecondary),
+                      ),
+                    ],
+                  ),
                   actions: [
                     IconButton(
-                      icon: const Icon(LucideIcons.history),
                       tooltip: 'Insight History',
+                      icon: Icon(
+                        AppIcons.history,
+                        color: context.appColorScheme.textPrimary,
+                        size: AppSizes.icon20,
+                      ),
                       onPressed: () => context.push(AppRoutes.insightHistory),
                     ),
                   ],
                 ),
-                InsightsFeed(
+                InsightsHomeFeed(
                   data: feedData,
                   patterns: prioritizedPatterns,
                   series: scoreSeries,
-                  history: notifier.insightHistory,
                   isLoading: isLoading,
-                  recentMeals: notifier.recentMeals,
-                  recentSymptoms: notifier.recentSymptoms,
-                  showForYouProgress: true,
-                  hasEnoughDataForInsight: notifier.isSufficient,
-                  hasGeneratedInsight: notifier.latestInsight?.status == AIInsight.statusReady,
+                  swapRecommendations: notifier.betterFoodSwaps,
+                  isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
                 ),
               ],
             );

@@ -16,7 +16,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
     final isSingleObservation = observationCount == 1;
 
     final reactionText = pattern?.reaction.trim().isNotEmpty == true ? pattern!.reaction : 'Symptom not specified';
-    final rawDelay = observationCount < 2 ? 'Building your baseline' : InsightFeedDerivations.reactionTime(insight ?? AIInsight(gutScore: 0, updatedAt: DateTime.now()), pattern);
+    final rawDelay = observationCount < 2 ? 'Building your baseline' : ObservationInsightData.reactionTime(insight ?? AIInsight(gutScore: 0, updatedAt: DateTime.now()), pattern);
     final delayText = (rawDelay.toLowerCase() == 'n/a' || rawDelay.toLowerCase() == 'not enough data yet' || rawDelay == '—' || rawDelay.isEmpty) ? 'Building your baseline.' : rawDelay;
     final evidenceLabel = pattern == null || observationCount == 0 ? 'No observation' : pattern.evidenceLabel;
 
@@ -60,9 +60,6 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                 _buildLatestObservationSection(context, occurrences: occurrences),
                 Gap.h10,
 
-                // 3. WANT A DIFFERENT OPTION? (Better Swaps)
-                if (loggedFoodName.isNotEmpty) _buildBetterSwapsOptionCard(context, foodName: loggedFoodName),
-                Gap.h12,
               ]),
             ),
           ),
@@ -148,10 +145,8 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                                   ? 'Possible connection'
                                   : 'Observed in logs',
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption2,
-                                    display: false,
+                                    AppTextRole.caption,
                                     weight: AppTextWeight.bold,
-                                    letterSpacing: 0,
                                   )
                                   .copyWith(
                                     color: pillFg,
@@ -168,10 +163,8 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                         softWrap: true,
                         style: AppTextStyles.resolve(
                               AppTextRole.body,
-                              display: false,
                               weight: AppTextWeight.bold,
                               height: 1.15,
-                              letterSpacing: 0,
                             )
                             .copyWith(
                               color: context.insightColor(const Color(0xFF0F172A)),
@@ -185,7 +178,6 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                         softWrap: true,
                         style: AppTextStyles.resolve(
                               AppTextRole.caption,
-                              display: false,
                               weight: AppTextWeight.regular,
                               height: 1.3,
                             )
@@ -201,7 +193,6 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                           '“Keep logging to see if this happens again.”',
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
-                                display: false,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -290,7 +281,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const FoodImpactSectionHeader(
+          const InsightSectionHeader(
             title: 'Latest Observation',
             subtitle: 'Your latest logged food responses.',
             icon: LucideIcons.clock,
@@ -310,83 +301,6 @@ extension HighlightTriggerSections on HighlightDetailScreen {
     );
   }
 
-  /// 3. Better Swaps Option Card ("Want a different option?")
-  Widget _buildBetterSwapsOptionCard(BuildContext context, {required String foodName}) {
-    final theme = context.insightTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final insight = _highlightInsightOf(context);
-    FoodSwap? matchingSwap;
-    final targetName = foodName.toLowerCase().trim();
-    for (final s in insight?.foodSwaps ?? <FoodSwap>[]) {
-      if (s.source.name.toLowerCase().trim() == targetName) {
-        matchingSwap = s;
-        break;
-      }
-    }
-    final swapObj = matchingSwap ?? FoodSwap(
-      id: 'swap_${foodName.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '_')}',
-      source: SwapSource(foodId: 'food_trigger', name: foodName),
-      alternatives: const [],
-    );
-
-    return InkWell(
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => BetterSwapsScreen(swap: swapObj)));
-      },
-      borderRadius: BorderRadius.circular(18.w),
-      child: Container(
-        padding: EdgeInsets.all(12.w),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFF5F3FF),
-          borderRadius: BorderRadius.circular(18.w),
-          border: Border.all(color: isDark ? const Color(0xFF6366F1).withValues(alpha: 0.3) : const Color(0xFFE0E7FF), width: 1.w),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36.w,
-              height: 36.w,
-              decoration: BoxDecoration(color: isDark ? const Color(0xFF6366F1).withValues(alpha: 0.2) : const Color(0xFFE0E7FF), shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Icon(LucideIcons.repeat, size: 16.w, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
-            ),
-            Gap.w12,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Want a different option?',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
-                          display: false,
-                          weight: AppTextWeight.bold,
-                        )
-                        .copyWith(
-                          color: theme.textPrimary,
-                        ),
-                  ),
-                  Gap.h2,
-                  Text(
-                    'Explore better swaps for this food and find options that may work better for you.',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          display: false,
-                        )
-                        .copyWith(
-                          color: theme.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            Gap.w8,
-            Icon(LucideIcons.chevronRight, size: 16.w, color: theme.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _LatestObservationRow extends StatelessWidget {
@@ -433,7 +347,6 @@ class _LatestObservationRow extends StatelessWidget {
             children: [
               Text(occurrence.mealName, softWrap: true, style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.bold,
                   )
                   .copyWith(
@@ -441,8 +354,7 @@ class _LatestObservationRow extends StatelessWidget {
                   )),
               Text(time.isEmpty ? date : '$date • $time', softWrap: true, style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
-                  )
+                    )
                   .copyWith(
                     color: theme.textSecondary,
                   )),
@@ -460,8 +372,7 @@ class _LatestObservationRow extends StatelessWidget {
                   Icon(statusIcon, size: 11.w, color: statusColor),
                   Gap.w4,
                   Flexible(child: Text(reaction, softWrap: true, style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.semibold,
                       )
                       .copyWith(
@@ -470,8 +381,7 @@ class _LatestObservationRow extends StatelessWidget {
                 ],
               ),
               Text(statusLabel, style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     weight: AppTextWeight.semibold,
                   )
                   .copyWith(

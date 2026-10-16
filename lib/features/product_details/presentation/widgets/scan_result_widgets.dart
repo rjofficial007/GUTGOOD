@@ -58,7 +58,6 @@ class _ScanSeeAllAction extends StatelessWidget {
           AppStrings.seeAll,
           style: AppTextStyles.resolve(
             AppTextRole.caption,
-            display: false,
             weight: AppTextWeight.semibold,
           ).copyWith(color: theme.textSecondary),
         ),

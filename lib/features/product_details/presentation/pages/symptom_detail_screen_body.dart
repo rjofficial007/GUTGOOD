@@ -152,8 +152,7 @@ class _SymptomHeaderState extends State<_SymptomHeader> {
                 AppStrings.symptomAnalysis,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption2,
-                      display: false,
+                      AppTextRole.caption,
                       weight: AppTextWeight.semibold,
                       height: 1.3,
                     )
@@ -166,11 +165,9 @@ class _SymptomHeaderState extends State<_SymptomHeader> {
                 symptom.symptom,
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.title3,
-                      display: true,
+                      AppTextRole.titleSmall,
                       weight: AppTextWeight.semibold,
                       height: 1.2,
-                      letterSpacing: 0,
                     )
                     .copyWith(
                       color: t.textPrimary,
@@ -241,7 +238,7 @@ class _SymptomSeveritySection extends StatelessWidget {
             children: [
               SizedBox(
                 width: 96.w,
-                child: ScoreGauge(score: (severity * 10).clamp(0, 100), color: color, label: 'Severity', fontSize: AppTextRole.metric26.fontSize),
+                child: ScoreGauge(score: (severity * 10).clamp(0, 100), color: color, label: 'Severity', fontSize: AppTextRole.metricSmall.fontSize),
               ),
               Gap.w14,
               Expanded(
@@ -260,8 +257,7 @@ class _SymptomSeveritySection extends StatelessWidget {
                             bandLabel,
                             softWrap: true,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption2,
-                                  display: false,
+                                  AppTextRole.caption,
                                   weight: AppTextWeight.semibold,
                                   height: 1.2,
                                 )
@@ -274,7 +270,6 @@ class _SymptomSeveritySection extends StatelessWidget {
                           '$severity/10',
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
-                                display: false,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -288,7 +283,6 @@ class _SymptomSeveritySection extends StatelessWidget {
                       explanation,
                       style: AppTextStyles.resolve(
                             AppTextRole.footnote,
-                            display: false,
                             weight: AppTextWeight.medium,
                             height: 1.4,
                           )

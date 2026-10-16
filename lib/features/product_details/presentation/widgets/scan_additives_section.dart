@@ -35,8 +35,7 @@ class ScanAdditivesSection extends StatelessWidget {
                         child: Text(
                           '${AppStrings.additivesLabel} (${scanData.additiveConcerns.length})',
                           style: AppTextStyles.resolve(
-                                AppTextRole.subheadline,
-                                display: false,
+                                AppTextRole.bodySmall,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -57,7 +56,6 @@ class ScanAdditivesSection extends StatelessWidget {
                     'Tap an additive to learn more about what it is and how it may impact you.',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

@@ -161,7 +161,7 @@ class _WelcomeContent extends StatelessWidget {
           Text(
             AppStrings.understandBodyNeeds2,
             textAlign: TextAlign.center,
-            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary, fontSize: 18, height: 1.55),
+            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary, height: 1.55),
           ).animateRespectingAccessibility(context).fadeIn(delay: 350.ms, duration: 400.ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
         ],
       ),
@@ -199,13 +199,13 @@ class _WelcomeActions extends StatelessWidget {
         final isCupertino = AppVisualStyle.useCupertinoLook;
         final signInContent = RichText(
           text: TextSpan(
-            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary, fontSize: 16),
+            style: AppTextStyles.bodyText.copyWith(color: colorScheme.textSecondary),
             children: [
               const TextSpan(text: AppStrings.alreadyHaveAccount),
               const TextSpan(text: ' '),
               TextSpan(
                 text: AppStrings.signIn,
-                style: AppTextStyles.bodyText.copyWith(color: colorScheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                style: AppTextStyles.bodyText.copyWith(color: colorScheme.textPrimary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
               ),
             ],
           ),

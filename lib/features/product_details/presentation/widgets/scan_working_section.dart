@@ -133,8 +133,7 @@ class ScanWorkingSection extends StatelessWidget {
                   Text(
                     'What\'s Working',
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -145,7 +144,6 @@ class ScanWorkingSection extends StatelessWidget {
                     scanData.nutritionBasisLabel.capitalizeFirst(),
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

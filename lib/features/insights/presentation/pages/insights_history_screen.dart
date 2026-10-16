@@ -7,6 +7,8 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/insights/ai_insight.dart';
+import 'package:gutgood/core/models/insights/ai_insight_details.dart';
+import 'package:gutgood/core/models/navigation/route_arguments.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -198,7 +200,68 @@ class _InsightHistoryTile extends StatelessWidget {
     final trackColor = context.insightColor(score >= 70 ? const Color(0xFFDCFCE7) : (score >= 50 ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2)));
 
     void openInsightDetails() {
-      context.push(AppRoutes.insightDetail, extra: insight);
+      final summary = insight.topInsight;
+      if (summary != null &&
+          (summary.title.trim().isNotEmpty || summary.description.trim().isNotEmpty || summary.observation?.trim().isNotEmpty == true)) {
+        context.push(AppRoutes.insightDetails, extra: summary);
+        return;
+      }
+
+      final pattern = insight.detectedPatterns.firstOrNull;
+      if (pattern != null) {
+        final trigger = pattern.trigger.trim();
+        final reaction = pattern.reaction.trim();
+        final title = reaction.isNotEmpty && trigger.isNotEmpty
+            ? '$reaction after $trigger'
+            : (reaction.isNotEmpty ? reaction : (trigger.isNotEmpty ? '$trigger observation' : 'Your food and symptom observation'));
+        final description = pattern.description.trim().isNotEmpty
+            ? pattern.description
+            : 'This observation is based on your logged meals and symptoms.';
+        context.push(
+          AppRoutes.insightDetails,
+          extra: InsightSummary(
+            id: pattern.id,
+            title: title,
+            description: description,
+            type: 'Pattern',
+            domain: pattern.type,
+            observation: reaction.isNotEmpty ? reaction : null,
+            involvedFoods: pattern.involvedFoods,
+            strength: pattern.confidence,
+            confidenceScore: pattern.confidenceScore,
+            frequency: pattern.frequency > 0 ? pattern.frequency : null,
+            evidenceRatio: pattern.evidenceRatio,
+            positiveCount: pattern.positiveCount,
+            negativeCount: pattern.negativeCount,
+          ),
+        );
+        return;
+      }
+
+      final highlight = insight.validTopTrigger ?? insight.topTrigger ?? insight.topHealing;
+      if (highlight != null) {
+        final isTrigger = insight.validTopTrigger != null || insight.topTrigger != null;
+        context.push(
+          AppRoutes.highlightDetail,
+          extra: HighlightDetailArgs(
+            tag: isTrigger ? 'Something to watch' : 'What’s improving',
+            emoji: highlight.emoji,
+            imageUrl: highlight.imageUrl,
+            userImageUrl: highlight.userImageUrl,
+            title: highlight.food,
+            body: highlight.effects,
+            accentColor: isTrigger ? 0xFFF08019 : 0xFF14A38F,
+            backgroundColor: isTrigger ? 0xFFFDF1E7 : 0xFFE9F6F3,
+            chartType: isTrigger ? 'trigger' : 'healing',
+            footLeft: highlight.timeframe,
+            frequency: highlight.frequency,
+            whyPoints: highlight.whyPoints,
+          ),
+        );
+        return;
+      }
+
+      context.push(AppRoutes.scoreBreakdown, extra: insight);
     }
 
     return Semantics(
@@ -233,7 +296,7 @@ class _InsightHistoryTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, softWrap: true, style: context.labelBold.copyWith(fontSize: AppTextRole.subheadline.fontSize)),
+                    Text(title, softWrap: true, style: context.labelBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize)),
                     Gap.h4,
                     Text(subtitle, softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                   ],

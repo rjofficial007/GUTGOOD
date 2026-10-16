@@ -11,7 +11,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
   Widget _buildHealingTrendDetail(BuildContext context) {
     final theme = context.insightTheme;
     final insight = _highlightInsightOf(context);
-    final scoreRecord = WhyScoreSheet.resolveRecord(context);
+    final scoreRecord = ScoreDataResolver.resolveRecord(context);
     int? profileScore;
     bool? profileHasScore;
     try {
@@ -39,7 +39,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
 
     // A single score is a baseline regardless of scoreDiff. Do not turn a
     // persisted "+0" into a green progress state.
-    final routedDiff = InsightFeedDerivations.parseScoreDelta(args.frequency);
+    final routedDiff = ObservationInsightData.parseScoreDelta(args.frequency);
     final recordDiff = scoredSeries.length > 1 ? scoredSeries.last.round() - scoredSeries[scoredSeries.length - 2].round() : null;
     final diff = hasHistory ? (recordDiff ?? routedDiff ?? scoredSeries.last.round() - scoredSeries.first.round()) : 0;
     final isImproving = hasHistory && diff > 0;
@@ -182,8 +182,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     ? Text(
                         '$currentScore',
                         style: AppTextStyles.resolve(
-                              currentScore == 100 ? AppTextRole.callout : AppTextRole.title3,
-                              display: true,
+                              currentScore == 100 ? AppTextRole.bodySmall : AppTextRole.titleSmall,
                               weight: AppTextWeight.bold,
                             )
                             .copyWith(
@@ -197,10 +196,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 child: Text(
                   statusLabel,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.bold,
-                        letterSpacing: 0,
                       )
                       .copyWith(
                         color: accent,
@@ -213,10 +210,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 child: Text(
                   hasScore ? 'No trend yet' : 'Ready to log',
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.bold,
-                        letterSpacing: 0,
                       )
                       .copyWith(
                         color: accent,
@@ -229,11 +224,9 @@ extension HighlightHealingSections on HighlightDetailScreen {
           Text(
             headline,
             style: AppTextStyles.resolve(
-                  AppTextRole.title2,
-                  display: true,
+                  AppTextRole.titleMedium,
                   weight: AppTextWeight.bold,
                   height: 1.05,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: theme.textPrimary,
@@ -244,7 +237,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
             body,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   height: 1.4,
                 )
                 .copyWith(
@@ -271,10 +263,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                       Text(
                         'Baseline status',
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption2,
-                              display: false,
+                              AppTextRole.caption,
                               weight: AppTextWeight.bold,
-                              letterSpacing: 0,
                             )
                             .copyWith(
                               color: accent,
@@ -285,7 +275,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
                         statusDetail,
                         style: AppTextStyles.resolve(
                               AppTextRole.caption,
-                              display: false,
                               weight: AppTextWeight.bold,
                             )
                             .copyWith(
@@ -296,8 +285,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                       Text(
                         statusNote,
                         style: AppTextStyles.resolve(
-                              AppTextRole.caption2,
-                              display: false,
+                              AppTextRole.caption,
                               height: 1.3,
                             )
                             .copyWith(
@@ -376,10 +364,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       statusLabel,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.bold,
-                            letterSpacing: 0,
                           )
                           .copyWith(
                             color: accent,
@@ -392,8 +378,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
               Text(
                 deltaText,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption2,
-                      display: false,
+                      AppTextRole.caption,
                       weight: AppTextWeight.bold,
                     )
                     .copyWith(
@@ -406,11 +391,9 @@ extension HighlightHealingSections on HighlightDetailScreen {
           Text(
             headline,
             style: AppTextStyles.resolve(
-                  AppTextRole.title3,
-                  display: true,
+                  AppTextRole.titleSmall,
                   weight: AppTextWeight.bold,
                   height: 1.05,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: theme.textPrimary,
@@ -421,7 +404,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
             body,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   height: 1.35,
                 )
                 .copyWith(
@@ -442,8 +424,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       scoreText,
                       style: AppTextStyles.resolve(
-                            AppTextRole.metric40,
-                            display: true,
+                            AppTextRole.metricLarge,
                             height: 0.9,
                           )
                           .copyWith(
@@ -454,8 +435,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       scoreDetail,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.semibold,
                           )
                           .copyWith(
@@ -475,10 +455,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                         Text(
                           '7-day score',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption2,
-                                display: false,
+                                AppTextRole.caption,
                                 weight: AppTextWeight.bold,
-                                letterSpacing: 0,
                               )
                               .copyWith(
                                 color: theme.textTertiary,
@@ -488,8 +466,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                         Text(
                           hasHistory ? 'Trend' : 'Starting point',
                           style: AppTextStyles.resolve(
-                                AppTextRole.caption2,
-                                display: false,
+                                AppTextRole.caption,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -601,10 +578,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       isBaseline ? 'What we\'re learning' : 'Evidence snapshot',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.bold,
-                            letterSpacing: 0,
                           )
                           .copyWith(
                             color: accent,
@@ -615,8 +590,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                       title,
                       softWrap: true,
                       style: AppTextStyles.resolve(
-                            AppTextRole.compactLabel,
-                            display: false,
+                            AppTextRole.label,
                             weight: AppTextWeight.bold,
                             height: 1.15,
                           )
@@ -634,7 +608,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
             description,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   height: 1.35,
                 )
                 .copyWith(
@@ -735,10 +708,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'Progress highlights',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.bold,
-                            letterSpacing: 0,
                           )
                           .copyWith(
                             color: theme.success,
@@ -748,8 +719,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'Signals from your recent logs',
                       style: AppTextStyles.resolve(
-                            AppTextRole.compactLabel,
-                            display: false,
+                            AppTextRole.label,
                             weight: AppTextWeight.bold,
                             height: 1.15,
                           )
@@ -775,7 +745,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     items[index],
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           height: 1.35,
                         )
                         .copyWith(
@@ -825,10 +794,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'Your next best step',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.bold,
-                            letterSpacing: 0,
                           )
                           .copyWith(
                             color: accent,
@@ -838,8 +805,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Text(
                       'One small log makes the next comparison stronger.',
                       style: AppTextStyles.resolve(
-                            AppTextRole.compactLabel,
-                            display: false,
+                            AppTextRole.label,
                             weight: AppTextWeight.bold,
                             height: 1.15,
                           )
@@ -866,8 +832,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   child: Text(
                     '${index + 1}',
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption2,
-                          display: false,
+                          AppTextRole.caption,
                           weight: AppTextWeight.bold,
                         )
                         .copyWith(
@@ -881,7 +846,6 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     items[index],
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           height: 1.35,
                         )
                         .copyWith(
@@ -976,10 +940,8 @@ class _BaselineMetric extends StatelessWidget {
               softWrap: true,
               textAlign: TextAlign.center,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     weight: AppTextWeight.bold,
-                    letterSpacing: 0,
                   )
                   .copyWith(
                     color: theme.textTertiary,
@@ -991,8 +953,7 @@ class _BaselineMetric extends StatelessWidget {
               softWrap: true,
               textAlign: TextAlign.center,
               style: AppTextStyles.resolve(
-                    AppTextRole.compactLabel,
-                    display: false,
+                    AppTextRole.label,
                     weight: AppTextWeight.bold,
                   )
                   .copyWith(
@@ -1004,9 +965,8 @@ class _BaselineMetric extends StatelessWidget {
               softWrap: true,
               textAlign: TextAlign.center,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
-                  )
+                    AppTextRole.caption,
+                    )
                   .copyWith(
                     color: theme.textSecondary,
                   ),
@@ -1038,8 +998,7 @@ class _EvidencePill extends StatelessWidget {
         Text(
           label,
           style: AppTextStyles.resolve(
-                AppTextRole.caption2,
-                display: false,
+                AppTextRole.caption,
                 weight: AppTextWeight.semibold,
               )
               .copyWith(
@@ -1081,8 +1040,7 @@ class _BaselineSectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: AppTextStyles.resolve(
-                      AppTextRole.compactSubheadline,
-                      display: false,
+                      AppTextRole.bodySmall,
                       weight: AppTextWeight.bold,
                     )
                     .copyWith(
@@ -1094,8 +1052,7 @@ class _BaselineSectionHeader extends StatelessWidget {
                 subtitle,
                 style: AppTextStyles.resolve(
                       AppTextRole.caption,
-                      display: false,
-                    )
+                      )
                     .copyWith(
                       color: theme.textSecondary,
                     ),

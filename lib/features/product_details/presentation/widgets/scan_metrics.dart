@@ -186,7 +186,7 @@ class _MetricCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCupertino = AppVisualStyle.useCupertinoLook;
     final isNumber = RegExp(r'^\d+$').hasMatch(value);
-    final valueRole = isNumber ? AppTextRole.callout : AppTextRole.caption;
+    final valueRole = isNumber ? AppTextRole.bodySmall : AppTextRole.caption;
 
     final bgStart = color.withValues(alpha: isDark ? 0.22 : 0.12);
     final bgEnd = color.withValues(alpha: isDark ? 0.12 : 0.04);
@@ -226,7 +226,6 @@ class _MetricCard extends StatelessWidget {
                 value,
                 style: AppTextStyles.resolve(
                       valueRole,
-                      display: false,
                       weight: AppTextWeight.bold,
                       height: 1.1,
                     )
@@ -242,10 +241,8 @@ class _MetricCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption2,
-                  display: false,
+                  AppTextRole.caption,
                   weight: AppTextWeight.bold,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: t.textSecondary,
@@ -298,8 +295,7 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
               item.title.capitalizeFirst(),
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.footnoteComfortable,
-                    display: false,
+                    AppTextRole.bodySmall,
                     weight: AppTextWeight.semibold,
                     height: 1.2,
                   )
@@ -312,7 +308,6 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
               item.subtitle.capitalizeFirst(),
               style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.regular,
                     height: 1.3,
                   )
@@ -333,7 +328,6 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
             item.valueText!,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.bold,
                 )
                 .copyWith(

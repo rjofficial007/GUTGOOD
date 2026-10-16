@@ -5,34 +5,34 @@ import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 
 void main() {
-  test('light and dark themes share the native semantic text scale', () {
+  test('light and dark themes share the Poppins semantic scale', () {
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
 
     for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
-      expect(theme.textTheme.displayLarge?.fontSize, 28);
-      expect(theme.textTheme.headlineMedium?.fontSize, 15);
-      expect(theme.textTheme.bodyLarge?.fontSize, 15);
-      expect(theme.textTheme.bodySmall?.fontSize, 13);
-      expect(theme.textTheme.labelSmall?.fontSize, 11);
-      expect(theme.textTheme.displayLarge?.fontFamily, AppTextStyles.systemDisplayFont);
-      expect(theme.textTheme.bodyLarge?.fontFamily, AppTextStyles.systemTextFont);
+      expect(theme.textTheme.displayLarge?.fontSize, 34);
+      expect(theme.textTheme.headlineMedium?.fontSize, 16);
+      expect(theme.textTheme.bodyLarge?.fontSize, 16);
+      expect(theme.textTheme.bodySmall?.fontSize, 14);
+      expect(theme.textTheme.labelSmall?.fontSize, 12);
+      expect(theme.textTheme.displayLarge?.fontFamily, AppTextStyles.fontFamily);
+      expect(theme.textTheme.bodyLarge?.fontFamily, AppTextStyles.fontFamily);
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
-      expect(theme.snackBarTheme.contentTextStyle?.fontFamily, AppTextStyles.systemTextFont);
+      expect(theme.snackBarTheme.contentTextStyle?.fontFamily, AppTextStyles.fontFamily);
       expect(theme.snackBarTheme.shape, isA<RoundedRectangleBorder>());
     }
   });
 
-  test('button and input styles use semantic system typography', () {
+  test('button and input styles use semantic app typography', () {
     final light = AppTheme.lightTheme;
     final dark = AppTheme.darkTheme;
 
     for (final theme in [light, dark]) {
-      expect(theme.elevatedButtonTheme.style?.textStyle?.resolve({})?.fontSize, 15);
-      expect(theme.textButtonTheme.style?.textStyle?.resolve({})?.fontSize, 13);
-      expect(theme.inputDecorationTheme.hintStyle?.fontSize, 13);
-      expect(theme.inputDecorationTheme.hintStyle?.fontFamily, AppTextStyles.systemTextFont);
+      expect(theme.elevatedButtonTheme.style?.textStyle?.resolve({})?.fontSize, 16);
+      expect(theme.textButtonTheme.style?.textStyle?.resolve({})?.fontSize, 14);
+      expect(theme.inputDecorationTheme.hintStyle?.fontSize, 16);
+      expect(theme.inputDecorationTheme.hintStyle?.fontFamily, AppTextStyles.fontFamily);
     }
   });
 

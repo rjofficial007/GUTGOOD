@@ -127,8 +127,7 @@ class AdditiveDetailScreen extends StatelessWidget {
                         concern.name,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.callout,
-                              display: false,
+                              AppTextRole.bodySmall,
                               weight: AppTextWeight.semibold,
                               height: 1.3,
                             )
@@ -148,7 +147,6 @@ class AdditiveDetailScreen extends StatelessWidget {
                               softWrap: true,
                               style: AppTextStyles.resolve(
                                     AppTextRole.caption,
-                                    display: false,
                                     weight: AppTextWeight.medium,
                                   )
                                   .copyWith(
@@ -168,8 +166,7 @@ class AdditiveDetailScreen extends StatelessWidget {
           Text(
             description,
             style: AppTextStyles.resolve(
-                  width < 380 ? AppTextRole.footnote : AppTextRole.footnoteComfortable,
-                  display: false,
+                  width < 380 ? AppTextRole.footnote : AppTextRole.bodySmall,
                   weight: AppTextWeight.regular,
                   height: 1.35,
                 )
@@ -231,11 +228,9 @@ class AdditiveDetailScreen extends StatelessWidget {
           Text(
             title,
             style: AppTextStyles.resolve(
-                  AppTextRole.compactLabel,
-                  display: false,
+                  AppTextRole.label,
                   weight: AppTextWeight.bold,
                   height: 1.1,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: scheme.textPrimary,
@@ -246,7 +241,6 @@ class AdditiveDetailScreen extends StatelessWidget {
             text,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.regular,
                   height: 1.3,
                 )
@@ -282,11 +276,9 @@ class AdditiveDetailScreen extends StatelessWidget {
           Text(
             AppStrings.impactOnYourScore,
             style: AppTextStyles.resolve(
-                  AppTextRole.compactLabel,
-                  display: false,
+                  AppTextRole.label,
                   weight: AppTextWeight.bold,
                   height: 1.1,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: scheme.textPrimary,
@@ -297,7 +289,6 @@ class AdditiveDetailScreen extends StatelessWidget {
             _impactBody(concern.level),
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   height: 1.3,
                 )
                 .copyWith(
@@ -336,8 +327,7 @@ class AdditiveDetailScreen extends StatelessWidget {
                   Text(
                     AppStrings.tipTitle,
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -349,7 +339,6 @@ class AdditiveDetailScreen extends StatelessWidget {
                     _tip(concern),
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(
@@ -382,7 +371,6 @@ class AdditiveDetailScreen extends StatelessWidget {
                   softWrap: true,
                   style: AppTextStyles.resolve(
                         AppTextRole.footnote,
-                        display: false,
                         weight: AppTextWeight.semibold,
                         height: 1.3,
                       )
@@ -415,7 +403,6 @@ class AdditiveDetailScreen extends StatelessWidget {
                               AppStrings.seeAll,
                               style: AppTextStyles.resolve(
                                 AppTextRole.footnote,
-                                display: false,
                                 weight: AppTextWeight.semibold,
                               ).copyWith(color: context.bentoTheme.positive),
                             ),
@@ -469,8 +456,7 @@ class AdditiveDetailScreen extends StatelessWidget {
                         additive.displayTitle,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.subheadline,
-                              display: false,
+                              AppTextRole.bodySmall,
                               weight: AppTextWeight.semibold,
                             )
                             .copyWith(
@@ -482,7 +468,6 @@ class AdditiveDetailScreen extends StatelessWidget {
                         additive.whyFlagged.isNotEmpty ? additive.whyFlagged : additive.whatItIs,
                         style: AppTextStyles.resolve(
                               AppTextRole.caption,
-                              display: false,
                               weight: AppTextWeight.regular,
                             )
                             .copyWith(
@@ -537,8 +522,7 @@ class _BentoRiskPill extends StatelessWidget {
         label,
         softWrap: true,
         style: AppTextStyles.resolve(
-              AppTextRole.caption2,
-              display: false,
+              AppTextRole.caption,
               weight: AppTextWeight.semibold,
             )
             .copyWith(

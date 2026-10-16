@@ -42,7 +42,6 @@ class _SymptomDetailsCard extends StatelessWidget {
             label,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.medium,
                 )
                 .copyWith(
@@ -55,7 +54,6 @@ class _SymptomDetailsCard extends StatelessWidget {
               textAlign: TextAlign.end,
               style: AppTextStyles.resolve(
                     AppTextRole.caption,
-                    display: false,
                     weight: AppTextWeight.semibold,
                   )
                   .copyWith(

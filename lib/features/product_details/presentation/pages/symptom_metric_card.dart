@@ -15,7 +15,7 @@ class _MetricCard extends StatelessWidget {
     final t = context.bentoTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isNumber = RegExp(r'^\d+').hasMatch(value);
-    final valueRole = isNumber ? AppTextRole.subheadline : AppTextRole.caption;
+    final valueRole = isNumber ? AppTextRole.bodySmall : AppTextRole.caption;
 
     final bgStart = color.withValues(alpha: isDark ? 0.22 : 0.12);
     final bgEnd = color.withValues(alpha: isDark ? 0.12 : 0.04);
@@ -50,7 +50,6 @@ class _MetricCard extends StatelessWidget {
               value,
               style: AppTextStyles.resolve(
                     valueRole,
-                    display: false,
                     weight: AppTextWeight.semibold,
                     height: 1.25,
                   )
@@ -65,8 +64,7 @@ class _MetricCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption2,
-                  display: false,
+                  AppTextRole.caption,
                   weight: AppTextWeight.semibold,
                   height: 1.25,
                 )

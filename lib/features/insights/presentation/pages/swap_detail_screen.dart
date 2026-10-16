@@ -271,8 +271,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                   Text(
                     alternative.name,
                     style: AppTextStyles.resolve(
-                          AppTextRole.metric23,
-                          display: true,
+                          AppTextRole.metricSmall,
                           weight: AppTextWeight.bold,
                           height: 1.15,
                         )
@@ -287,7 +286,6 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                         : 'Suggested alternative to $sourceFoodName',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.medium,
                         )
                         .copyWith(
@@ -377,7 +375,6 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 'Why this may be a better option',
                                 style: AppTextStyles.resolve(
                                       AppTextRole.footnote,
-                                      display: false,
                                       weight: AppTextWeight.bold,
                                     )
                                     .copyWith(
@@ -389,7 +386,6 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 whyBetter,
                                 style: AppTextStyles.resolve(
                                       AppTextRole.caption,
-                                      display: false,
                                       weight: AppTextWeight.regular,
                                       height: 1.35,
                                     )
@@ -421,7 +417,6 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                             'Nutrition Highlights',
                             style: AppTextStyles.resolve(
                                   AppTextRole.footnote,
-                                  display: false,
                                   weight: AppTextWeight.bold,
                                 )
                                 .copyWith(
@@ -434,9 +429,8 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 ? 'Serving size and nutrition basis not supplied.'
                                 : nutritionBasis,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption2,
-                                  display: false,
-                                )
+                                  AppTextRole.caption,
+                                  )
                                 .copyWith(
                                   color: theme.textSecondary,
                                 ),
@@ -533,8 +527,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                                 ? 'Tap to retry check'
                                 : 'Log This Meal',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.footnoteComfortable,
-                                  display: false,
+                                  AppTextRole.bodySmall,
                                   weight: AppTextWeight.bold,
                                 ),
                           ),
@@ -549,8 +542,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                           ? 'Saved to History. Log how you feel later to inform Food Impact.'
                           : 'Only log if you actually eat it.',
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.medium,
                           )
                           .copyWith(
@@ -667,7 +659,6 @@ class _SwapBenefitCard extends StatelessWidget {
             softWrap: true,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.bold,
                   height: 1.12,
                 )
@@ -682,8 +673,7 @@ class _SwapBenefitCard extends StatelessWidget {
               textAlign: TextAlign.center,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     weight: AppTextWeight.regular,
                     height: 1.2,
                   )
@@ -714,8 +704,7 @@ class _SwapDetailTag extends StatelessWidget {
     child: Text(
       label,
       style: AppTextStyles.resolve(
-            AppTextRole.caption2,
-            display: false,
+            AppTextRole.caption,
             weight: AppTextWeight.semibold,
           )
           .copyWith(
@@ -736,8 +725,7 @@ Widget _nutritionItem(
     Text(
       value,
       style: AppTextStyles.resolve(
-            AppTextRole.subheadline,
-            display: false,
+            AppTextRole.bodySmall,
             weight: AppTextWeight.bold,
           )
           .copyWith(
@@ -748,8 +736,7 @@ Widget _nutritionItem(
     Text(
       label,
       style: AppTextStyles.resolve(
-            AppTextRole.caption2,
-            display: false,
+            AppTextRole.caption,
             weight: AppTextWeight.medium,
           )
           .copyWith(

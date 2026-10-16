@@ -177,7 +177,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                                   ? Center(
                                       child: Text(
                                         _getInitials(widget.name),
-                                        style: context.displaySm.copyWith(color: AppPalette.white, fontSize: AppTextRole.metric32.fontSize, fontWeight: AppTextWeight.semibold.fontWeight),
+                                        style: context.displaySm.copyWith(color: AppPalette.white, fontSize: AppTextRole.metricMedium.fontSize, fontWeight: AppTextWeight.semibold.fontWeight),
                                       ),
                                     )
                                   : null,

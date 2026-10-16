@@ -9,11 +9,14 @@ import 'package:gutgood/core/utils/network_error_classifier.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_ai_interpretation_usecase.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
+import 'package:gutgood/features/insights/application/usecases/get_better_food_swaps_usecase.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:rxdart/rxdart.dart';
+
+part '../../old_insight/presentation/providers/legacy_insights_notifier.dart';
 
 class InsightsNotifier with ChangeNotifier {
   InsightsNotifier(
@@ -24,6 +27,7 @@ class InsightsNotifier with ChangeNotifier {
     this._generateInsightUseCase,
     this._generateInsightAiInterpretationUseCase, [
     this._gutScoreFirestoreService,
+    this._getBetterFoodSwapsUseCase,
   ]) {
     _initDashboardStream();
     // Client-owned refresh: chat, manual journal, scanner, or profile writes
@@ -32,7 +36,6 @@ class InsightsNotifier with ChangeNotifier {
     _appStateService.chatUpdated.addListener(_onDataUpdated);
     _appStateService.profileUpdated.addListener(_onDataUpdated);
     _appStateService.sessionReset.addListener(_onSessionReset);
-    _scheduleInterpretationDayReset();
 
     // 🟢 Reactive Data Loading: Restart stream whenever auth state changes
     _authSub = _authRepository.authStateChanges.listen((user) {
@@ -56,11 +59,16 @@ class InsightsNotifier with ChangeNotifier {
   final GenerateInsightUseCase _generateInsightUseCase;
   final GenerateInsightAiInterpretationUseCase _generateInsightAiInterpretationUseCase;
   final GutScoreFirestoreService? _gutScoreFirestoreService;
+  final GetBetterFoodSwapsUseCase? _getBetterFoodSwapsUseCase;
 
   InsightsDashboardState _state = const InsightsDashboardState();
   List<AIInsight> _insightHistory = [];
+  // Backing state used only by the legacy notifier extension in old_insight/.
   GutExperiment? _activeExperiment;
   GutScoreRecord? _latestScoreRecord;
+  List<FoodSwap> _betterFoodSwaps = const [];
+  bool _isLoadingBetterFoodSwaps = false;
+  String? _betterFoodSwapsRequestKey;
 
   GutScoreRecord? get latestScoreRecord => _latestScoreRecord;
 
@@ -71,9 +79,6 @@ class InsightsNotifier with ChangeNotifier {
 
   int get recentMeals => _recentMeals;
   int get recentSymptoms => _recentSymptoms;
-
-  Future<Map<String, dynamic>?> getPatternGenerationDebugReport() async =>
-      _generateInsightUseCase.getLastPatternGenerationDebugReport(_activeUid ?? _state.latestInsight?.uid);
 
   Future<void> _savePatternGenerationSkip(String stage, String reason) =>
       _generateInsightUseCase.savePatternGenerationDebugReport(
@@ -133,7 +138,6 @@ class InsightsNotifier with ChangeNotifier {
   void _initDashboardStream() {
     final requestEpoch = _sessionEpoch;
     _dashboardSub?.cancel();
-    _experimentSub?.cancel();
     _scoreSub?.cancel();
     _isLoading = true;
     _loadError = null;
@@ -141,8 +145,6 @@ class InsightsNotifier with ChangeNotifier {
 
     _fetchHistory();
     _fetchReadinessCounts();
-    _fetchActiveExperiment();
-    _initExperimentStream();
     _initScoreStream();
 
     _dashboardSub = _repository
@@ -155,6 +157,10 @@ class InsightsNotifier with ChangeNotifier {
             final hasNewJournalCounts =
                 _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms || newState.totalScans != _state.totalScans);
             _state = newState;
+            if (oldInsight != newState.latestInsight) {
+              _betterFoodSwaps = const [];
+              _isLoadingBetterFoodSwaps = false;
+            }
             _hasSeenDashboardState = true;
             _loadError = null;
             if (hasNewJournalCounts) _scheduleGeneration();
@@ -210,43 +216,6 @@ class InsightsNotifier with ChangeNotifier {
     }
   }
 
-  Future<void> _fetchActiveExperiment() async {
-    final requestEpoch = _sessionEpoch;
-    try {
-      final experiment = await _repository.getActiveExperiment();
-      if (requestEpoch != _sessionEpoch) return;
-      _activeExperiment = experiment;
-      notifyListeners();
-    } catch (e) {
-      if (requestEpoch != _sessionEpoch) return;
-      if (e.toString().contains('permission-denied')) {
-        AppLogger.debug('InsightsNotifier: Fetch active experiment skipped (permission-denied)');
-      } else {
-        AppLogger.error('InsightsNotifier: Failed to fetch active experiment', error: e);
-      }
-    }
-  }
-
-  void _initExperimentStream() {
-    final requestEpoch = _sessionEpoch;
-    _experimentSub?.cancel();
-    _experimentSub = _repository.getActiveExperimentStream().listen(
-      (experiment) {
-        if (requestEpoch != _sessionEpoch) return;
-        _activeExperiment = experiment;
-        notifyListeners();
-      },
-      onError: (e) {
-        if (requestEpoch != _sessionEpoch) return;
-        if (e.toString().contains('permission-denied')) {
-          AppLogger.debug('InsightsNotifier: Experiment stream permission denied');
-        } else {
-          AppLogger.error('InsightsNotifier: Experiment stream error', error: e);
-        }
-      },
-    );
-  }
-
   void _initScoreStream() {
     final requestEpoch = _sessionEpoch;
     _scoreSub?.cancel();
@@ -267,9 +236,59 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   AIInsight? get latestInsight => _state.latestInsight ?? (_insightHistory.isNotEmpty ? _insightHistory.first : null);
-  List<AIInsight> get insightHistory => _insightHistory.where((insight) => insight.status == AIInsight.statusReady).toList();
-  GutExperiment? get activeExperiment => _activeExperiment;
+  List<FoodSwap> get betterFoodSwaps => _betterFoodSwaps;
+  bool get isLoadingBetterFoodSwaps => _isLoadingBetterFoodSwaps;
+  bool get shouldGetBetterFoodSwaps {
+    final insight = latestInsight;
+    return insight != null &&
+        _getBetterFoodSwapsUseCase != null &&
+        !_isLoadingBetterFoodSwaps &&
+        _betterFoodSwapsRequestKey != _betterFoodSwapsKey(insight);
+  }
 
+  Future<void> getBetterFoodSwaps() async {
+    final insight = latestInsight;
+    final useCase = _getBetterFoodSwapsUseCase;
+    if (insight == null || useCase == null || !shouldGetBetterFoodSwaps) return;
+
+    final requestKey = _betterFoodSwapsKey(insight);
+    final requestEpoch = _sessionEpoch;
+    _betterFoodSwapsRequestKey = requestKey;
+    _betterFoodSwaps = const [];
+    _isLoadingBetterFoodSwaps = true;
+    notifyListeners();
+    try {
+      final swaps = await useCase.execute(
+        insight,
+        patterns: prioritizedPatterns,
+      );
+      if (!_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) return;
+      _betterFoodSwaps = swaps;
+    } catch (error, stackTrace) {
+      if (!_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) return;
+      AppLogger.ai(
+        'Insights: Could not load better food swaps',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      if (_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) {
+        _isLoadingBetterFoodSwaps = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  String _betterFoodSwapsKey(AIInsight insight) =>
+      '${insight.uid ?? ''}:${insight.firestoreId ?? insight.id ?? ''}:${insight.updatedAt.toIso8601String()}';
+
+  bool _isCurrentBetterFoodSwapRequest(int requestEpoch, String requestKey) =>
+      requestEpoch == _sessionEpoch &&
+      _betterFoodSwapsRequestKey == requestKey &&
+      latestInsight != null &&
+      _betterFoodSwapsKey(latestInsight!) == requestKey;
+
+  List<AIInsight> get insightHistory => _insightHistory.where((insight) => insight.status == AIInsight.statusReady).toList();
   /// Returns up to five observations prioritized by repeated log count and recency.
   /// 🟢 NEW: Deduplicates patterns by trigger and type before returning.
   List<BodyPattern> get prioritizedPatterns {
@@ -350,28 +369,6 @@ class InsightsNotifier with ChangeNotifier {
 
   bool get isLoading => _isLoading || !_readinessCountsLoaded;
   bool get isGenerating => _isGenerating;
-  bool get isGeneratingAiInterpretation => _isGeneratingAiInterpretation;
-  String? get aiInterpretationError => _aiInterpretationError;
-
-  InsightAiInterpretation? aiInterpretationFor(AIInsight insight) {
-    final now = DateTime.now();
-    final persisted = insight.aiInterpretation;
-    if (persisted?.wasGeneratedOn(now) == true) return persisted;
-
-    final local = _lastAiInterpretation;
-    if (local == null || !local.wasGeneratedOn(now) || _lastAiInterpretationUid != insight.uid) return null;
-    return local;
-  }
-
-  void _scheduleInterpretationDayReset() {
-    final now = DateTime.now();
-    final nextLocalDay = DateTime(now.year, now.month, now.day + 1);
-    _interpretationDayReset = Timer(nextLocalDay.difference(now), () {
-      notifyListeners();
-      if (!_disposed) _scheduleInterpretationDayReset();
-    });
-  }
-
   Future<void> markAllAlertsAsRead() async {
     final unreadIds = _state.alerts.where((a) => !a.isRead).map((a) => a.id).toList();
     if (unreadIds.isEmpty) return;
@@ -388,92 +385,6 @@ class InsightsNotifier with ChangeNotifier {
     }
   }
 
-  Future<void> startExperiment(InsightAction action, {int targetDays = 7, String? triggerFood}) async {
-    final now = DateTime.now();
-    final experiment = GutExperiment(
-      id: 'exp_${now.millisecondsSinceEpoch}',
-      actionId: action.id,
-      title: action.title,
-      hypothesis: action.description,
-      targetDays: targetDays,
-      startDate: now,
-      endDate: now.add(Duration(days: targetDays)),
-      status: 'active',
-      triggerFood: triggerFood ?? (action.relatedFoodIds.isNotEmpty ? action.relatedFoodIds.first : null),
-      baselineSymptomRate: action.impactLevel,
-    );
-
-    _activeExperiment = experiment;
-    notifyListeners();
-
-    try {
-      await _repository.saveActiveExperiment(experiment);
-      await _analyticsService.logEvent(name: 'gut_experiment_started', parameters: {'title': action.title, 'target_days': targetDays});
-    } catch (e) {
-      AppLogger.error('InsightsNotifier: Failed to save active experiment', error: e);
-    }
-  }
-
-  Future<void> recordDailyCheckIn({required bool adhered, required bool hadSymptoms, String? notes}) async {
-    final experiment = _activeExperiment;
-    if (experiment == null) return;
-
-    final now = DateTime.now();
-    final dateKey = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-    final checkIn = ExperimentDailyCheckIn(date: dateKey, adhered: adhered, hadSymptoms: hadSymptoms, notes: notes);
-    final updatedCheckIns = Map<String, ExperimentDailyCheckIn>.from(experiment.checkIns)..[dateKey] = checkIn;
-    final updatedExperiment = experiment.copyWith(checkIns: updatedCheckIns);
-
-    _activeExperiment = updatedExperiment;
-    notifyListeners();
-
-    try {
-      await _repository.updateExperimentCheckIn(experiment.id, dateKey, adhered, hadSymptoms);
-      await _analyticsService.logEvent(name: 'gut_experiment_check_in', parameters: {'experiment_id': experiment.id, 'adhered': adhered, 'had_symptoms': hadSymptoms});
-
-      if (updatedExperiment.completedCheckInsCount >= updatedExperiment.targetDays) {
-        final adheredDays = updatedExperiment.adheredCount;
-        final freeDays = updatedExperiment.symptomFreeCount;
-        final outcome = 'Completed $adheredDays of ${updatedExperiment.targetDays} test days successfully. Enjoyed $freeDays symptom-free days!';
-        await completeActiveExperiment(outcomeSummary: outcome);
-      }
-    } catch (e) {
-      AppLogger.error('InsightsNotifier: Failed to record experiment check-in', error: e);
-    }
-  }
-
-  Future<void> completeActiveExperiment({String? outcomeSummary}) async {
-    final experiment = _activeExperiment;
-    if (experiment == null) return;
-
-    final outcome = outcomeSummary ?? 'Test successfully completed!';
-    _activeExperiment = experiment.copyWith(status: 'completed', completedOutcome: outcome);
-    notifyListeners();
-
-    try {
-      await _repository.completeExperiment(experiment.id, outcome);
-      await _analyticsService.logEvent(name: 'gut_experiment_completed', parameters: {'experiment_id': experiment.id});
-    } catch (e) {
-      AppLogger.error('InsightsNotifier: Failed to complete experiment', error: e);
-    }
-  }
-
-  Future<void> cancelActiveExperiment() async {
-    final experiment = _activeExperiment;
-    if (experiment == null) return;
-
-    _activeExperiment = null;
-    notifyListeners();
-
-    try {
-      await _repository.completeExperiment(experiment.id, 'Cancelled');
-      await _analyticsService.logEvent(name: 'gut_experiment_cancelled', parameters: {'experiment_id': experiment.id});
-    } catch (e) {
-      AppLogger.error('InsightsNotifier: Failed to cancel experiment', error: e);
-    }
-  }
-
   @override
   void dispose() {
     _disposed = true;
@@ -481,6 +392,7 @@ class InsightsNotifier with ChangeNotifier {
     _generationDebounce?.cancel();
     _readinessCountsDebounce?.cancel();
     _interpretationDayReset?.cancel();
+    _interpretationDayReset = null;
     _dashboardSub?.cancel();
     _experimentSub?.cancel();
     _scoreSub?.cancel();
@@ -488,57 +400,6 @@ class InsightsNotifier with ChangeNotifier {
     _appStateService.profileUpdated.removeListener(_onDataUpdated);
     _appStateService.sessionReset.removeListener(_onSessionReset);
     super.dispose();
-  }
-
-  /// Runs one user-requested AI synthesis over existing deterministic findings.
-  /// This is intentionally separate from [generateNewInsight] and is never
-  /// called during background or lifecycle refreshes.
-  Future<void> generateAiInterpretation(AIInsight insight) async {
-    if (_isGeneratingAiInterpretation || aiInterpretationFor(insight) != null) return;
-    final requestUid = insight.uid;
-    if (requestUid == null || requestUid.isEmpty || (_activeUid != null && _activeUid != requestUid)) {
-      _aiInterpretationError = 'Refresh Insights and try again with the current saved findings.';
-      notifyListeners();
-      return;
-    }
-    final requestEpoch = _sessionEpoch;
-    if (_isGenerating) {
-      _aiInterpretationError = 'Wait for the current Insight refresh to finish, then try again.';
-      notifyListeners();
-      return;
-    }
-
-    _isGeneratingAiInterpretation = true;
-    _aiInterpretationError = null;
-    notifyListeners();
-
-    try {
-      final patternCount = GenerateInsightAiInterpretationUseCase.eligiblePatterns(insight).length;
-      await _analyticsService.logEvent(name: 'insight_ai_interpretation_requested', parameters: {'pattern_count': patternCount});
-      final interpretation = await _generateInsightAiInterpretationUseCase.execute(insight);
-      if (requestEpoch == _sessionEpoch) {
-        _lastAiInterpretation = interpretation;
-        _lastAiInterpretationUid = insight.uid;
-      }
-    } catch (error) {
-      if (requestEpoch == _sessionEpoch) {
-        if (error is AiQuotaExceededException) {
-          _aiInterpretationError = 'The pattern summary limit was reached. Your findings are unchanged.';
-        } else if (error is AiAuthException) {
-          _aiInterpretationError = 'Please sign in to request a pattern summary.';
-        } else if (error is StateError && error.message.toString().contains('changed before')) {
-          _aiInterpretationError = 'Your Insight refreshed while this was running. Review the latest findings and try again.';
-        } else {
-          _aiInterpretationError = 'The pattern summary could not be generated. Your findings are unchanged.';
-        }
-      }
-      AppLogger.insights('Optional AI Insight explanation failed; deterministic Insight remains available.');
-    } finally {
-      if (requestEpoch == _sessionEpoch) {
-        _isGeneratingAiInterpretation = false;
-        notifyListeners();
-      }
-    }
   }
 
   /// Runs the on-device deterministic pipeline. Called after journal/profile
@@ -563,7 +424,6 @@ class InsightsNotifier with ChangeNotifier {
     _isGenerating = true;
     final requestEpoch = _sessionEpoch;
     _generationError = null;
-    _aiInterpretationError = null;
     notifyListeners();
 
     AppLogger.insights('InsightsNotifier: generation started');
@@ -632,6 +492,8 @@ class InsightsNotifier with ChangeNotifier {
     _sessionEpoch++;
     _generationDebounce?.cancel();
     _readinessCountsDebounce?.cancel();
+    _interpretationDayReset?.cancel();
+    _interpretationDayReset = null;
     _bootstrapAttempted = false;
     _hasSeenDashboardState = false;
     _recentMeals = 0;
@@ -650,6 +512,9 @@ class InsightsNotifier with ChangeNotifier {
     _insightHistory = [];
     _activeExperiment = null;
     _latestScoreRecord = null;
+    _betterFoodSwaps = const [];
+    _isLoadingBetterFoodSwaps = false;
+    _betterFoodSwapsRequestKey = null;
     _dashboardSub?.cancel();
     _experimentSub?.cancel();
     _scoreSub?.cancel();

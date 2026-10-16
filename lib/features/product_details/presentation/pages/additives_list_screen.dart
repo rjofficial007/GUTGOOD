@@ -62,7 +62,6 @@ class AdditivesListScreen extends StatelessWidget {
                             AppStrings.noAdditivesFound,
                             style: AppTextStyles.resolve(
                                   AppTextRole.footnote,
-                                  display: false,
                                   weight: AppTextWeight.regular,
                                 )
                                 .copyWith(
@@ -114,11 +113,9 @@ class _ListHeader extends StatelessWidget {
               Text(
                 title,
                 style: AppTextStyles.resolve(
-                      AppTextRole.title2,
-                      display: true,
+                      AppTextRole.titleMedium,
                       weight: AppTextWeight.bold,
                       height: 1.1,
-                      letterSpacing: 0,
                     )
                     .copyWith(
                       color: scheme.textPrimary,
@@ -130,7 +127,6 @@ class _ListHeader extends StatelessWidget {
                   subtitle,
                   style: AppTextStyles.resolve(
                         AppTextRole.caption,
-                        display: false,
                         weight: AppTextWeight.medium,
                       )
                       .copyWith(
@@ -151,10 +147,8 @@ class _ListHeader extends StatelessWidget {
               Text(
                 '$count',
                 style: AppTextStyles.resolve(
-                      AppTextRole.title2,
-                      display: true,
+                      AppTextRole.titleMedium,
                       weight: AppTextWeight.bold,
-                      letterSpacing: 0,
                     )
                     .copyWith(
                       color: scheme.textPrimary,
@@ -164,11 +158,9 @@ class _ListHeader extends StatelessWidget {
                 'TOTAL\nADDITIVES',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.resolve(
-                      AppTextRole.caption2,
-                      display: false,
+                      AppTextRole.caption,
                       weight: AppTextWeight.bold,
                       height: 1.1,
-                      letterSpacing: 0,
                     )
                     .copyWith(
                       color: scheme.textSecondary,
@@ -219,8 +211,7 @@ class _AdditiveCard extends StatelessWidget {
                     title,
                     softWrap: true,
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                           height: 1.3,
                         )
@@ -240,7 +231,6 @@ class _AdditiveCard extends StatelessWidget {
                           softWrap: true,
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
-                                display: false,
                                 weight: AppTextWeight.medium,
                               )
                               .copyWith(
@@ -255,7 +245,6 @@ class _AdditiveCard extends StatelessWidget {
                     softWrap: true,
                     style: AppTextStyles.resolve(
                           AppTextRole.footnote,
-                          display: false,
                           weight: AppTextWeight.regular,
                           height: 1.4,
                         )
@@ -298,8 +287,7 @@ class _ListRiskBadge extends StatelessWidget {
         label,
         softWrap: true,
         style: AppTextStyles.resolve(
-              AppTextRole.caption2,
-              display: false,
+              AppTextRole.caption,
               weight: AppTextWeight.semibold,
             )
             .copyWith(
@@ -333,10 +321,8 @@ class _WhyItMattersCard extends StatelessWidget {
           Text(
             AppStrings.whyDoesThisMatter,
             style: AppTextStyles.resolve(
-                  AppTextRole.callout,
-                  display: false,
+                  AppTextRole.bodySmall,
                   weight: AppTextWeight.bold,
-                  letterSpacing: 0,
                 )
                 .copyWith(
                   color: scheme.textPrimary,
@@ -347,7 +333,6 @@ class _WhyItMattersCard extends StatelessWidget {
             AppStrings.whyAdditivesMatterBody,
             style: AppTextStyles.resolve(
                   AppTextRole.footnote,
-                  display: false,
                   weight: AppTextWeight.regular,
                   height: 1.35,
                 )

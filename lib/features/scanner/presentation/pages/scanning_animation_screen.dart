@@ -286,7 +286,7 @@ class _PercentageCounter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     '${(value * 100).toInt()}%',
-    style: context.headingLg.copyWith(fontSize: AppTextRole.metric40.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, color: context.appColorScheme.textPrimary),
+    style: context.headingLg.copyWith(fontSize: AppTextRole.metricLarge.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, color: context.appColorScheme.textPrimary),
   );
 }
 

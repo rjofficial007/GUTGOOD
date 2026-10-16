@@ -26,8 +26,7 @@ class CycleInsightSection extends StatelessWidget {
               insight.phase,
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.callout,
-                    display: false,
+                    AppTextRole.bodySmall,
                     weight: AppTextWeight.semibold,
                     height: 1.3,
                   )
@@ -41,7 +40,6 @@ class CycleInsightSection extends StatelessWidget {
               insight.description,
               style: AppTextStyles.resolve(
                     AppTextRole.footnote,
-                    display: false,
                     weight: AppTextWeight.medium,
                     height: 1.5,
                   )
@@ -68,8 +66,7 @@ class CycleInsightSection extends StatelessWidget {
                             tag.text,
                             softWrap: true,
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption2,
-                                  display: false,
+                                  AppTextRole.caption,
                                   weight: AppTextWeight.semibold,
                                   height: 1.2,
                                 )

@@ -30,11 +30,11 @@ class ScanDetailsCard extends StatelessWidget {
                 children: [
                   Text(
                     'Scan details',
-                    style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                   ),
                   Text(
                     'Details about this scan.',
-                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
                   ),
                 ],
               ),
@@ -74,7 +74,7 @@ class ScanDetailsCard extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.medium).copyWith(color: t.textSecondary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary),
                   ),
                 ),
                 Gap.w8,
@@ -85,7 +85,7 @@ class ScanDetailsCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                   ),
                 ),
               ],

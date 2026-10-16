@@ -44,8 +44,7 @@ class ViewAllButton extends StatelessWidget {
                       AppStrings.viewAll,
                       maxLines: 1,
                       style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.semibold,
                       ).copyWith(color: theme.textSecondary),
                     ),

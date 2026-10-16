@@ -62,7 +62,6 @@ class ScanListDetailScreen extends StatelessWidget {
                                 AppStrings.allergenCaution,
                                 style: AppTextStyles.resolve(
                                       AppTextRole.caption,
-                                      display: false,
                                       weight: AppTextWeight.regular,
                                       height: 1.4,
                                     )
@@ -144,10 +143,8 @@ class _IngredientRow extends StatelessWidget {
                 Text(
                   name,
                   style: AppTextStyles.resolve(
-                        AppTextRole.compactLabel,
-                        display: false,
+                        AppTextRole.label,
                         weight: AppTextWeight.semibold,
-                        letterSpacing: 0,
                       )
                       .copyWith(
                         color: t.textPrimary,
@@ -159,7 +156,6 @@ class _IngredientRow extends StatelessWidget {
                     impact,
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                           height: 1.3,
                         )
@@ -205,10 +201,8 @@ class _AllergenRow extends StatelessWidget {
             child: Text(
               name,
               style: AppTextStyles.resolve(
-                    AppTextRole.compactLabel,
-                    display: false,
+                    AppTextRole.label,
                     weight: AppTextWeight.semibold,
-                    letterSpacing: 0,
                   )
                   .copyWith(
                     color: t.textPrimary,
@@ -224,8 +218,7 @@ class _AllergenRow extends StatelessWidget {
             child: Text(
               'Allergen',
               style: AppTextStyles.resolve(
-                    AppTextRole.caption2,
-                    display: false,
+                    AppTextRole.caption,
                     weight: AppTextWeight.semibold,
                   )
                   .copyWith(
@@ -280,8 +273,7 @@ class _ConcernRow extends StatelessWidget {
                         concern.displayTitle,
                         softWrap: true,
                         style: AppTextStyles.resolve(
-                              AppTextRole.footnoteComfortable,
-                              display: false,
+                              AppTextRole.bodySmall,
                               weight: AppTextWeight.semibold,
                               height: 1.3,
                             )
@@ -295,7 +287,6 @@ class _ConcernRow extends StatelessWidget {
                         softWrap: true,
                         style: AppTextStyles.resolve(
                               AppTextRole.caption,
-                              display: false,
                               weight: AppTextWeight.regular,
                               height: 1.35,
                             )
@@ -316,8 +307,7 @@ class _ConcernRow extends StatelessWidget {
                   child: Text(
                     concern.level.label,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption2,
-                          display: false,
+                          AppTextRole.caption,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(

@@ -137,8 +137,7 @@ class ScanWatchSection extends StatelessWidget {
                   Text(
                     'What to Watch',
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -149,7 +148,6 @@ class ScanWatchSection extends StatelessWidget {
                     scanData.nutritionBasisLabel.capitalizeFirst(),
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

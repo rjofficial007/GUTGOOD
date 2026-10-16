@@ -39,7 +39,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                 Gap.h10,
 
                 // 3. Pattern context
-                if (pattern != null) ...[PatternCard(pattern: pattern!, interactive: false, occurrenceContext: true), Gap.h10],
+                if (pattern != null) ...[PatternCard(pattern: pattern!, occurrenceContext: true), Gap.h10],
 
                 // 4. YOUR NOTE CARD
                 if (occurrence.notes != null && occurrence.notes!.isNotEmpty) ...[_buildNoteCard(context), Gap.h10],
@@ -142,7 +142,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                     mealTitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.resolve(AppTextRole.callout, display: false, weight: AppTextWeight.bold, height: 1.2).copyWith(color: primaryText),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold, height: 1.2).copyWith(color: primaryText),
                   ),
                   if (mealDetails != null) ...[
                     Gap.h3,
@@ -150,7 +150,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                       mealDetails,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.medium, height: 1.25).copyWith(color: secondaryText),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.25).copyWith(color: secondaryText),
                     ),
                   ],
                   if (dateTimeText.isNotEmpty) ...[
@@ -164,7 +164,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                             dateTimeText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.medium).copyWith(color: secondaryText),
+                            style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: secondaryText),
                           ),
                         ),
                       ],
@@ -225,14 +225,14 @@ class MealSymptomDetailScreen extends StatelessWidget {
                   headline,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.bold).copyWith(color: accentColor),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: accentColor),
                 ),
                 Gap.h2,
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.resolve(AppTextRole.caption2, display: false, weight: AppTextWeight.medium).copyWith(color: const Color(0xFF667085)),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: const Color(0xFF667085)),
                 ),
               ],
             ),
@@ -285,7 +285,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
                   symptom,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.resolve(AppTextRole.callout, display: false, weight: AppTextWeight.bold).copyWith(color: primaryText),
+                  style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: primaryText),
                 ),
               ],
             ),
@@ -306,7 +306,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
         Gap.w5,
         Text(
           label,
-          style: AppTextStyles.resolve(AppTextRole.caption2, display: false, weight: AppTextWeight.semibold).copyWith(color: color),
+          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: color),
         ),
       ],
     ),
@@ -329,7 +329,7 @@ class MealSymptomDetailScreen extends StatelessWidget {
             'Severity $value',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.resolve(AppTextRole.caption2, display: false, weight: AppTextWeight.bold).copyWith(color: accentColor),
+            style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: accentColor),
           ),
           Gap.h5,
           Row(
@@ -347,8 +347,8 @@ class MealSymptomDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Mild', style: AppTextStyles.resolve(AppTextRole.caption2, display: false).copyWith(color: secondaryText)),
-              Text('Severe', style: AppTextStyles.resolve(AppTextRole.caption2, display: false).copyWith(color: secondaryText)),
+              Text('Mild', style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: secondaryText)),
+              Text('Severe', style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: secondaryText)),
             ],
           ),
         ],
@@ -413,14 +413,14 @@ class MealSymptomDetailScreen extends StatelessWidget {
               Gap.w6,
               Text(
                 'Your Note',
-                style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
+                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
               ),
             ],
           ),
           Gap.h6,
           Text(
             '"${occurrence.notes}"',
-            style: AppTextStyles.resolve(AppTextRole.caption, display: false, height: 1.3).copyWith(fontStyle: FontStyle.italic, color: theme.textPrimary),
+            style: AppTextStyles.resolve(AppTextRole.caption, height: 1.3).copyWith(fontStyle: FontStyle.italic, color: theme.textPrimary),
           ),
         ],
       ),

@@ -169,7 +169,7 @@ class GutPaywallScreen extends StatelessWidget {
                           Gap.h12,
                           Text(AppStrings.paywallEyebrow, style: context.eyebrow.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
                           Gap.h4,
-                          Text(AppStrings.startHealingGut, style: context.displayMd.copyWith(fontSize: AppTextRole.title1.fontSize, height: 1.15)),
+                          Text(AppStrings.startHealingGut, style: context.displayMd.copyWith(fontSize: AppTextRole.titleLarge.fontSize, height: 1.15)),
                           Gap.h4,
                           Text(AppStrings.knowWhatHelps, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted)),
                           Gap.h12,
@@ -385,7 +385,7 @@ class _PaywallHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(AppStrings.gutgoodTitle, style: context.headingLg.copyWith(fontSize: AppTextRole.body18.fontSize)),
+        Text(AppStrings.gutgoodTitle, style: context.headingLg.copyWith(fontSize: AppTextRole.body.fontSize)),
         Semantics(
           button: true,
           label: AppStrings.close,
@@ -539,7 +539,7 @@ class _PaywallPlanCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(isAnnual ? AppStrings.yearly : AppStrings.monthly, style: context.bodyBold.copyWith(fontSize: AppTextRole.subheadline.fontSize)),
+                        Text(isAnnual ? AppStrings.yearly : AppStrings.monthly, style: context.bodyBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize)),
                         if (isAnnual) ...[
                           const SizedBox(width: 6),
                           Container(
@@ -571,7 +571,7 @@ class _PaywallPlanCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(storeProduct.priceString, style: context.bodyBold.copyWith(fontSize: AppTextRole.callout.fontSize)),
+                  Text(storeProduct.priceString, style: context.bodyBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize)),
                   Text(periodString.trim(), style: context.caption.copyWith(color: scheme.textMuted)),
                   if (originalPriceText != null)
                     Text(
@@ -636,7 +636,7 @@ class _SubscribeButton extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: context.bodyBold.copyWith(fontSize: AppTextRole.callout.fontSize, color: colorScheme.cardBackground),
+                      style: context.bodyBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize, color: colorScheme.cardBackground),
                     ),
                     Gap.w8,
                     Icon(AppIcons.arrowRight, size: AppSizes.icon18, color: colorScheme.cardBackground),

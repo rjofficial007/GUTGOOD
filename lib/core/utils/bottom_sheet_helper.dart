@@ -137,7 +137,7 @@ class BottomSheetHelper {
           child: cupertino.CupertinoTheme(
             data: cupertino.CupertinoThemeData(
               textTheme: cupertino.CupertinoTextThemeData(
-                dateTimePickerTextStyle: context.bodyBold.copyWith(fontSize: AppTextRole.title2.fontSize, color: context.appColorScheme.textPrimary),
+                dateTimePickerTextStyle: context.bodyBold.copyWith(fontSize: AppTextRole.titleMedium.fontSize, color: context.appColorScheme.textPrimary),
               ),
             ),
             child: cupertino.CupertinoDatePicker(

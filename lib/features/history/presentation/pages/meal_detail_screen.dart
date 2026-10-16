@@ -48,8 +48,7 @@ class MealDetailScreen extends StatelessWidget {
                   Gap.h16,
                 ],
                 Text(title, softWrap: true, style: AppTextStyles.resolve(
-                      AppTextRole.title2,
-                      display: true,
+                      AppTextRole.titleMedium,
                       weight: AppTextWeight.semibold,
                       height: 1.3,
                     )
@@ -63,7 +62,6 @@ class MealDetailScreen extends StatelessWidget {
                     Gap.w5,
                     Text('Meal logged', style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.bold,
                         )
                         .copyWith(
@@ -77,8 +75,7 @@ class MealDetailScreen extends StatelessWidget {
                     Gap.w8,
                     Flexible(child: Text(DateFormatter.formatFull(meal.eventTime), style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
-                        )
+                          )
                         .copyWith(
                           color: theme.textSecondary,
                         ))),
@@ -111,7 +108,6 @@ class MealDetailScreen extends StatelessWidget {
                     icon: LucideIcons.notebookPen,
                     children: [Text(meal.notes!, style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           height: 1.4,
                         )
                         .copyWith(
@@ -134,8 +130,7 @@ class MealDetailScreen extends StatelessWidget {
                               padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
                               decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(20.w)),
                               child: Text(_titleCase(tag.replaceAll('_', ' ')), style: AppTextStyles.resolve(
-                                    AppTextRole.caption2,
-                                    display: false,
+                                    AppTextRole.caption,
                                     weight: AppTextWeight.semibold,
                                   )
                                   .copyWith(
@@ -192,7 +187,6 @@ class _MealDetailCard extends StatelessWidget {
               Gap.w8,
               Text(title, style: AppTextStyles.resolve(
                     AppTextRole.footnote,
-                    display: false,
                     weight: AppTextWeight.semibold,
                   )
                   .copyWith(
@@ -227,8 +221,7 @@ class _DetailRow extends StatelessWidget {
           if (label.isNotEmpty) ...[
             SizedBox(width: 74.w, child: Text(label, style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
-                )
+                  )
                 .copyWith(
                   color: theme.textSecondary,
                 ))),
@@ -236,7 +229,6 @@ class _DetailRow extends StatelessWidget {
           ],
           Expanded(child: Text(value, style: AppTextStyles.resolve(
                 AppTextRole.caption,
-                display: false,
                 weight: AppTextWeight.semibold,
               )
               .copyWith(

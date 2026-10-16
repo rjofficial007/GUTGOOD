@@ -172,7 +172,7 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
         _statusMessages[_statusIndex],
         key: ValueKey<int>(_statusIndex),
         textAlign: TextAlign.center,
-        style: context.displayLg.copyWith(fontSize: AppTextRole.metric50.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, height: 1.15, color: context.appColorScheme.textPrimary),
+        style: context.displayLg.copyWith(fontSize: AppTextRole.metricXL.fontSize, fontWeight: AppTextWeight.semibold.fontWeight, height: 1.15, color: context.appColorScheme.textPrimary),
       ),
     ),
   );

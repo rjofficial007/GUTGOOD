@@ -14,6 +14,8 @@ class AppRoutes {
 
   // Insights Sub-routes
   static const String insightDetail = '/insight-detail';
+  static const String insightDetails = '/insight-details';
+  static const String scoreBreakdown = '/insight-score-breakdown';
   static const String highlightDetail = '/highlight-detail';
   static const String insightHistory = '/insight-history';
   static const String patternDetail = '/pattern-detail';

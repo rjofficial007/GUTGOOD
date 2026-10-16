@@ -31,8 +31,7 @@ class ScanFooterCard extends StatelessWidget {
                   Text(
                     AppStrings.scanFooterTitle,
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -44,7 +43,6 @@ class ScanFooterCard extends StatelessWidget {
                     AppStrings.scanFooterBody,
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

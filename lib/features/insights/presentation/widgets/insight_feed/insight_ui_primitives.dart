@@ -59,7 +59,6 @@ abstract final class InsightUiKit {
     if (role != null) {
       style = AppTextStyles.resolve(
         role,
-        display: false,
         weight: weight,
         height: height,
       );
@@ -70,7 +69,6 @@ abstract final class InsightUiKit {
     } else {
       style = AppTextStyles.fromSize(
         size.readableSp,
-        display: false,
         weight: weight ?? AppTextWeight.regular,
         height: height,
       );
@@ -124,8 +122,8 @@ class InsightBadge extends StatelessWidget {
             style: InsightUiKit.text(
               context,
               size: size,
-              role: size <= AppTextRole.caption2.fontSize
-                  ? AppTextRole.caption2
+              role: size <= AppTextRole.caption.fontSize
+                  ? AppTextRole.caption
                   : size <= AppTextRole.caption.fontSize
                   ? AppTextRole.caption
                   : null,

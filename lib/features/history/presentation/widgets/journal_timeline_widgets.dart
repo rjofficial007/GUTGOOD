@@ -213,7 +213,7 @@ class JournalTimelineEntry extends StatelessWidget {
                   width: imageSize,
                   height: imageSize,
                   decoration: BoxDecoration(color: context.appColorScheme.errorSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
-                  child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: AppTextStyles.resolve(AppTextRole.metric24))),
+                  child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: AppTextStyles.resolve(AppTextRole.metricSmall))),
                 )
               else if (imageUrl != null)
                 ClipRRect(
@@ -249,14 +249,20 @@ class JournalTimelineEntry extends StatelessWidget {
                       title.capitalizeFirst(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: context.bodyBold.copyWith(fontWeight: AppTextWeight.bold.fontWeight),
+                      style: AppTextStyles.resolve(
+                        AppTextRole.body,
+                        weight: AppTextWeight.semibold,
+                      ),
                       softWrap: true,
                     ),
                     Text(
                       type,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.captionTiny.copyWith(color: typeColor, fontWeight: AppTextWeight.bold.fontWeight),
+                      style: AppTextStyles.resolve(
+                        AppTextRole.label,
+                        weight: AppTextWeight.medium,
+                      ).copyWith(color: typeColor),
                     ),
                   ],
                 ),

@@ -26,7 +26,6 @@ class _SymptomFactorRow extends StatelessWidget {
               factor.label,
               style: AppTextStyles.resolve(
                     AppTextRole.footnote,
-                    display: false,
                     weight: AppTextWeight.semibold,
                   )
                   .copyWith(
@@ -38,7 +37,6 @@ class _SymptomFactorRow extends StatelessWidget {
             factor.phrase,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.medium,
                 )
                 .copyWith(

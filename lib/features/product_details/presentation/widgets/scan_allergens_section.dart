@@ -37,8 +37,7 @@ class ScanAllergensSection extends StatelessWidget {
                         child: Text(
                           AppStrings.allergensLabel,
                           style: AppTextStyles.resolve(
-                                AppTextRole.subheadline,
-                                display: false,
+                                AppTextRole.bodySmall,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -59,7 +58,6 @@ class ScanAllergensSection extends StatelessWidget {
                     hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

@@ -39,8 +39,7 @@ class ProductDetailHeaderTag extends StatelessWidget {
           uppercaseLabel ? label.toUpperCase() : label,
           softWrap: true,
           style: AppTextStyles.resolve(
-                prominent ? AppTextRole.footnote : AppTextRole.caption2,
-                display: false,
+                prominent ? AppTextRole.footnote : AppTextRole.caption,
                 weight: AppTextWeight.semibold,
                 height: 1.2,
               )

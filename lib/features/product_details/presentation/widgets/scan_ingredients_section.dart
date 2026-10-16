@@ -36,8 +36,7 @@ class ScanIngredientsSection extends StatelessWidget {
                         child: Text(
                           AppStrings.ingredientsTitle,
                           style: AppTextStyles.resolve(
-                                AppTextRole.subheadline,
-                                display: false,
+                                AppTextRole.bodySmall,
                                 weight: AppTextWeight.semibold,
                               )
                               .copyWith(
@@ -58,7 +57,6 @@ class ScanIngredientsSection extends StatelessWidget {
                     'Tap an ingredient to see details.',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(

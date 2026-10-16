@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
@@ -155,12 +153,12 @@ class PatternCard extends StatelessWidget {
   const PatternCard({
     super.key,
     required this.pattern,
-    this.interactive = true,
+    this.onTap,
     this.occurrenceContext = false,
   });
 
   final BodyPattern pattern;
-  final bool interactive;
+  final VoidCallback? onTap;
   final bool occurrenceContext;
 
   @override
@@ -180,7 +178,7 @@ class PatternCard extends StatelessWidget {
     }
 
     return Semantics(
-      button: interactive,
+      button: onTap != null,
       label: '${style.label} pattern. $trigger may be linked to $reaction.',
       child: Container(
         width: double.infinity,
@@ -193,7 +191,7 @@ class PatternCard extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            onTap: interactive ? () => context.push(AppRoutes.patternDetail, extra: pattern) : null,
+            onTap: onTap,
             borderRadius: BorderRadius.circular(20.w),
             child: Stack(
               children: [
@@ -236,8 +234,7 @@ class PatternCard extends StatelessWidget {
                                     '${style.label} pattern',
                                     softWrap: true,
                                     style: AppTextStyles.resolve(
-                                          AppTextRole.caption2,
-                                          display: false,
+                                          AppTextRole.caption,
                                           weight: AppTextWeight.semibold,
                                           height: 1.25,
                                         )
@@ -253,11 +250,9 @@ class PatternCard extends StatelessWidget {
                               trigger,
                               softWrap: true,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.body18,
-                                    display: false,
+                                    AppTextRole.body,
                                     weight: AppTextWeight.bold,
                                     height: 1.12,
-                                    letterSpacing: 0,
                                   )
                                   .copyWith(
                                     color: Colors.white,
@@ -269,7 +264,6 @@ class PatternCard extends StatelessWidget {
                               softWrap: true,
                               style: AppTextStyles.resolve(
                                     AppTextRole.caption,
-                                    display: false,
                                     weight: AppTextWeight.semibold,
                                   )
                                   .copyWith(
@@ -282,8 +276,7 @@ class PatternCard extends StatelessWidget {
                                 description,
                                 softWrap: true,
                                 style: AppTextStyles.resolve(
-                                      AppTextRole.caption2,
-                                      display: false,
+                                      AppTextRole.caption,
                                       weight: AppTextWeight.regular,
                                       height: 1.25,
                                     )
@@ -296,8 +289,7 @@ class PatternCard extends StatelessWidget {
                             Text(
                               metaText,
                               style: AppTextStyles.resolve(
-                                    AppTextRole.caption2,
-                                    display: false,
+                                    AppTextRole.caption,
                                     weight: AppTextWeight.semibold,
                                   )
                                   .copyWith(
@@ -338,8 +330,7 @@ class PatternCard extends StatelessWidget {
                                             'Explore pattern',
                                             softWrap: true,
                                             style: AppTextStyles.resolve(
-                                                  AppTextRole.caption2,
-                                                  display: false,
+                                                  AppTextRole.caption,
                                                   weight: AppTextWeight.semibold,
                                                   height: 1.2,
                                                 )
@@ -426,8 +417,7 @@ class PatternCard extends StatelessWidget {
                   Text(
                     'Pattern context',
                     style: AppTextStyles.resolve(
-                      AppTextRole.caption2,
-                      display: false,
+                      AppTextRole.caption,
                       weight: AppTextWeight.semibold,
                     ).copyWith(color: style.accentColor),
                   ),
@@ -435,8 +425,7 @@ class PatternCard extends StatelessWidget {
                   Text(
                     countText,
                     style: AppTextStyles.resolve(
-                      AppTextRole.compactLabel,
-                      display: false,
+                      AppTextRole.label,
                       weight: AppTextWeight.bold,
                     ).copyWith(color: isDark ? Colors.white : const Color(0xFF17171B)),
                   ),
@@ -445,8 +434,7 @@ class PatternCard extends StatelessWidget {
                     Text(
                       'Across $timeframeText',
                       style: AppTextStyles.resolve(
-                        AppTextRole.caption2,
-                        display: false,
+                        AppTextRole.caption,
                         weight: AppTextWeight.medium,
                       ).copyWith(color: isDark ? Colors.white70 : const Color(0xFF667085)),
                     ),
@@ -456,7 +444,6 @@ class PatternCard extends StatelessWidget {
                     'This is an observed association, not proof of cause.',
                     style: AppTextStyles.resolve(
                       AppTextRole.caption,
-                      display: false,
                       weight: AppTextWeight.medium,
                       height: 1.3,
                     ).copyWith(color: isDark ? Colors.white70 : const Color(0xFF667085)),
@@ -471,26 +458,4 @@ class PatternCard extends StatelessWidget {
   }
 }
 
-/// Pattern identity helpers — shared by [PatternCard] and other pattern surfaces.
-Color patternAccent(String type) => PatternCardStyle.forType(type).accentColor;
-Color patternTone(String type) => PatternCardStyle.forType(type).cardBg;
-IconData patternIcon(String type) => PatternCardStyle.forType(type).icon;
 String patternName(String type) => PatternCardStyle.forType(type).label;
-
-List<double> patternSeries(BodyPattern pattern) {
-  final dates = <DateTime>[];
-  for (final o in pattern.occurrences) {
-    final d = DateTime.tryParse(o.date);
-    if (d != null) dates.add(DateTime(d.year, d.month, d.day));
-  }
-  if (dates.length < 2) return const [];
-  dates.sort();
-  final end = dates.last;
-  final start = end.subtract(const Duration(days: 6));
-  final buckets = List<double>.filled(7, 0);
-  for (final d in dates) {
-    final idx = d.difference(start).inDays;
-    if (idx >= 0 && idx < 7) buckets[idx] += 1;
-  }
-  return buckets;
-}

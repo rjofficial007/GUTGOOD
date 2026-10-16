@@ -22,8 +22,7 @@ class _ScannerTopBar extends StatelessWidget {
             textAlign: TextAlign.center,
             softWrap: true,
             style: AppTextStyles.resolve(
-              AppTextRole.body18,
-              display: false,
+              AppTextRole.body,
               weight: AppTextWeight.semibold,
             ).copyWith(color: AppPalette.white),
           ),

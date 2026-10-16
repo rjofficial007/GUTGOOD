@@ -264,8 +264,7 @@ class ChatSuggestionChip extends StatelessWidget {
             child: Text(
               label,
               style: AppTextStyles.resolve(
-                AppTextRole.compactLabel,
-                display: false,
+                AppTextRole.label,
                 weight: AppTextWeight.semibold,
               ).copyWith(color: inactiveTextColor),
             ),

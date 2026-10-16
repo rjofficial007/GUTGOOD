@@ -59,11 +59,9 @@ class GuidedEmptyState extends StatelessWidget {
             Text(
               headline,
               style: AppTextStyles.resolve(
-                AppTextRole.metric30,
-                display: true,
+                AppTextRole.metricMedium,
                 weight: AppTextWeight.bold,
                 height: 1.12,
-                letterSpacing: 0,
               ).copyWith(color: foreground),
               textAlign: TextAlign.center,
             ),
@@ -72,7 +70,6 @@ class GuidedEmptyState extends StatelessWidget {
               description,
               style: AppTextStyles.resolve(
                 AppTextRole.footnote,
-                display: false,
                 weight: AppTextWeight.regular,
                 height: 1.4,
               ).copyWith(color: foreground),
@@ -163,8 +160,7 @@ class GuidedEmptyState extends StatelessWidget {
                   Text(
                     footerTitle!,
                     style: AppTextStyles.resolve(
-                      AppTextRole.subheadline,
-                      display: false,
+                      AppTextRole.bodySmall,
                       weight: AppTextWeight.semibold,
                     ).copyWith(color: foreground),
                   ),
@@ -174,7 +170,6 @@ class GuidedEmptyState extends StatelessWidget {
                     footerDescription!,
                     style: AppTextStyles.resolve(
                       AppTextRole.footnote,
-                      display: false,
                       height: 1.3,
                     ).copyWith(color: muted),
                   ),
@@ -228,7 +223,6 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
                 item.label,
                 style: AppTextStyles.resolve(
                   AppTextRole.footnote,
-                  display: false,
                   weight: AppTextWeight.medium,
                 ).copyWith(color: scheme.textSecondary),
               ),
@@ -261,7 +255,6 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
                       '$currentCount/$target',
                       style: AppTextStyles.resolve(
                         AppTextRole.caption,
-                        display: false,
                         weight: AppTextWeight.semibold,
                       ).copyWith(color: scheme.textPrimary),
                     ),

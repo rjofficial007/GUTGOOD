@@ -277,7 +277,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
               : AppStrings.welcomeBack,
           style: context.headingMd.copyWith(
             fontWeight: AppTextWeight.semibold.fontWeight,
-            fontSize: AppTextRole.metric24.fontSize,
+            fontSize: AppTextRole.metricSmall.fontSize,
           ),
         ),
         Gap.h8,

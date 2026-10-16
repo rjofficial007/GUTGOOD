@@ -38,10 +38,10 @@ class ScoreGauge extends StatelessWidget {
                     Text(
                       '${value.round()}',
                       style: AppTextStyles.fromSize(
-                            fontSize ?? (size * 0.28).clamp(AppTextRole.metric24.fontSize, AppTextRole.display42.fontSize).readableSp,
-                            display: true,
+                            fontSize ?? (size * 0.28).clamp(AppTextRole.metricSmall.fontSize, AppTextRole.displayLarge.fontSize).readableSp,
                             weight: AppTextWeight.semibold,
-                            height: 0.9,
+                            height: 1.1,
+                            tabularFigures: true,
                           )
                           .copyWith(
                             color: textColor,
@@ -50,8 +50,7 @@ class ScoreGauge extends StatelessWidget {
                     Text(
                       label,
                       style: AppTextStyles.resolve(
-                            AppTextRole.caption2,
-                            display: false,
+                            AppTextRole.caption,
                             weight: AppTextWeight.semibold,
                           )
                           .copyWith(

@@ -7,7 +7,7 @@ import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insights_feed.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
 import 'package:provider/provider.dart';
 
 class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
@@ -36,13 +36,19 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   Future<void> retry() async {}
 
   @override
-  Future<Map<String, dynamic>?> getPatternGenerationDebugReport() async => null;
-
-  @override
   AIInsight? get latestInsight => fakeLatestInsight;
 
   @override
   GutScoreRecord? get latestScoreRecord => null;
+
+  @override
+  List<FoodSwap> get betterFoodSwaps => const [];
+
+  @override
+  bool get isLoadingBetterFoodSwaps => false;
+
+  @override
+  bool get shouldGetBetterFoodSwaps => false;
 
   @override
   bool get isSufficient => fakeIsSufficient;
@@ -52,15 +58,6 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
 
   @override
   bool get isGenerating => fakeIsGenerating;
-
-  @override
-  bool get isGeneratingAiInterpretation => false;
-
-  @override
-  String? get aiInterpretationError => null;
-
-  @override
-  InsightAiInterpretation? aiInterpretationFor(AIInsight insight) => insight.aiInterpretation;
 
   @override
   int get totalMeals => fakeTotalMeals;
@@ -90,28 +87,14 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   List<HealthAlert> get healthAlerts => [];
 
   @override
-  GutExperiment? get activeExperiment => null;
-
-  @override
   Future<void> generateNewInsight({bool force = false}) async {}
 
   @override
-  Future<void> generateAiInterpretation(AIInsight insight) async {}
+  Future<void> getBetterFoodSwaps() async {}
 
   @override
   Future<void> markAllAlertsAsRead() async {}
 
-  @override
-  Future<void> startExperiment(InsightAction action, {int targetDays = 7, String? triggerFood}) async {}
-
-  @override
-  Future<void> recordDailyCheckIn({required bool adhered, required bool hadSymptoms, String? notes}) async {}
-
-  @override
-  Future<void> completeActiveExperiment({String? outcomeSummary}) async {}
-
-  @override
-  Future<void> cancelActiveExperiment() async {}
 }
 
 void main() {
@@ -140,7 +123,7 @@ void main() {
     expect(find.textContaining('Fried Foods → Bloating'), findsNothing);
   });
 
-  testWidgets('Existing user with real insight shows InsightsFeed with real score', (WidgetTester tester) async {
+  testWidgets('Existing user with real insight shows the current Insights feed with real score', (WidgetTester tester) async {
     final realInsight = AIInsight(gutScore: 85, scoreDiff: '+5', updatedAt: DateTime.now());
 
     final notifier = FakeInsightsNotifier(fakeLatestInsight: realInsight, fakeIsSufficient: true);
@@ -150,7 +133,7 @@ void main() {
 
     // Existing users with data use the feed, not the first-use empty state.
     expect(find.byType(GuidedEmptyState), findsNothing);
-    expect(find.byType(InsightsFeed), findsOneWidget);
+    expect(find.byType(InsightsHomeFeed), findsOneWidget);
 
     // Should display real score 85
     expect(find.text('85'), findsAtLeastNWidgets(1));

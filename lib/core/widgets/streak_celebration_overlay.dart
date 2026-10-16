@@ -156,17 +156,31 @@ class _StreakCelebrationOverlayState extends State<StreakCelebrationOverlay> wit
                                       Gap.h20,
                                       Text(
                                         'YOUR MOMENTUM',
-                                        style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 1.6),
+                                        style: AppTextStyles.resolve(
+                                          AppTextRole.label,
+                                          weight: AppTextWeight.semibold,
+                                          letterSpacing: 0.65,
+                                        ).copyWith(color: colorScheme.textMuted),
                                       ),
                                       Gap.h8,
                                       Text(
                                         '${widget.streak}',
-                                        style: AppTextStyles.displayLg.copyWith(color: colorScheme.textPrimary, fontSize: compact ? 64 : 80, height: 1),
+                                        style: AppTextStyles.fromSize(
+                                          compact
+                                              ? AppTextRole.metricDisplay.fontSize
+                                              : AppTextRole.metricHero.fontSize,
+                                          weight: AppTextWeight.bold,
+                                          tabularFigures: true,
+                                        ).copyWith(color: colorScheme.textPrimary),
                                       ).animateRespectingAccessibility(context).scale(delay: 250.ms, duration: 500.ms, curve: Curves.elasticOut),
                                       Gap.h4,
                                       Text(
                                         widget.streak == 1 ? 'DAY IN A ROW' : 'DAYS IN A ROW',
-                                        style: context.bodyBold.copyWith(color: colorScheme.textPrimary, fontSize: AppSizes.s15, letterSpacing: 1.1),
+                                        style: AppTextStyles.resolve(
+                                          AppTextRole.label,
+                                          weight: AppTextWeight.semibold,
+                                          letterSpacing: 0.65,
+                                        ).copyWith(color: colorScheme.textPrimary),
                                       ),
                                       Gap.h12,
                                       Padding(
@@ -192,7 +206,11 @@ class _StreakCelebrationOverlayState extends State<StreakCelebrationOverlay> wit
                                             Expanded(
                                               child: Text(
                                                 'LONGEST STREAK',
-                                                style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                                                style: AppTextStyles.resolve(
+                                                  AppTextRole.label,
+                                                  weight: AppTextWeight.semibold,
+                                                  letterSpacing: 0.65,
+                                                ).copyWith(color: colorScheme.textMuted),
                                               ),
                                             ),
                                             Text('$bestStreak ${bestStreak == 1 ? 'day' : 'days'}', style: context.bodyBold.copyWith(color: colorScheme.textPrimary)),
@@ -257,7 +275,11 @@ class _StreakWeekProgress extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'THIS WEEK',
-                    style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s11, fontWeight: FontWeight.w700, letterSpacing: 1.0),
+                    style: AppTextStyles.resolve(
+                      AppTextRole.label,
+                      weight: AppTextWeight.semibold,
+                      letterSpacing: 0.65,
+                    ).copyWith(color: colorScheme.textMuted),
                   ),
                 ),
                 Gap.h16,
@@ -268,7 +290,10 @@ class _StreakWeekProgress extends StatelessWidget {
                         child: Text(
                           day,
                           textAlign: TextAlign.center,
-                          style: context.caption.copyWith(color: colorScheme.textMuted, fontSize: AppSizes.s12, fontWeight: FontWeight.w600),
+                          style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            weight: AppTextWeight.semibold,
+                          ).copyWith(color: colorScheme.textMuted),
                         ),
                       ),
                   ],

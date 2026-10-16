@@ -57,7 +57,6 @@ class _ContributingCard extends StatelessWidget {
             title,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  display: false,
                   weight: AppTextWeight.semibold,
                 )
                 .copyWith(
@@ -68,9 +67,8 @@ class _ContributingCard extends StatelessWidget {
           Text(
             subtitle,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption2,
-                  display: false,
-                )
+                  AppTextRole.caption,
+                  )
                 .copyWith(
                   color: theme.textSecondary,
                 ),
@@ -90,8 +88,7 @@ class _ContributingCard extends StatelessWidget {
                     badgeText,
                     softWrap: true,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption2,
-                          display: false,
+                          AppTextRole.caption,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(

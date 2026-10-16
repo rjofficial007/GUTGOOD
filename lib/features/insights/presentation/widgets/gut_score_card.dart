@@ -8,7 +8,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
-import 'package:gutgood/features/insights/presentation/widgets/bento/pattern_style.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_style.dart';
 
 /// Style variants for displaying the Gut Score widget.
 enum GutScoreCardStyle {
@@ -180,8 +180,7 @@ class GutScoreCard extends StatelessWidget {
                                   effectiveTitle,
                                   softWrap: true,
                                   style: AppTextStyles.resolve(
-                                        AppTextRole.compactLabel,
-                                        display: false,
+                                        AppTextRole.label,
                                         weight: AppTextWeight.semibold,
                                         height: 1.25,
                                       )
@@ -199,10 +198,8 @@ class GutScoreCard extends StatelessWidget {
                                     Text(
                                       '$clampedScore',
                                       style: AppTextStyles.resolve(
-                                            AppTextRole.title2,
-                                            display: true,
+                                            AppTextRole.titleMedium,
                                             weight: AppTextWeight.regular,
-                                            letterSpacing: 0,
                                           )
                                           .copyWith(
                                             color: scoreValueColor,
@@ -211,8 +208,7 @@ class GutScoreCard extends StatelessWidget {
                                     Text(
                                       '/100',
                                       style: AppTextStyles.resolve(
-                                            AppTextRole.compactLabel,
-                                            display: false,
+                                            AppTextRole.label,
                                             weight: AppTextWeight.regular,
                                           )
                                           .copyWith(
@@ -230,7 +226,6 @@ class GutScoreCard extends StatelessWidget {
                                     softWrap: true,
                                     style: AppTextStyles.resolve(
                                           AppTextRole.caption,
-                                          display: false,
                                           weight: AppTextWeight.regular,
                                           height: 1.4,
                                         )
@@ -261,7 +256,6 @@ class GutScoreCard extends StatelessWidget {
                                           softWrap: true,
                                           style: AppTextStyles.resolve(
                                                 AppTextRole.caption,
-                                                display: false,
                                                 weight: AppTextWeight.semibold,
                                               )
                                               .copyWith(
@@ -297,12 +291,21 @@ class GutScoreCard extends StatelessWidget {
 
 /// Thin, compact 7-day capsule bar chart designed for gradient banners.
 class CompactSeriesBars extends StatelessWidget {
-  const CompactSeriesBars({super.key, required this.values, required this.color, this.labels = const [], this.height = 52, this.scoredDayIndices});
+  const CompactSeriesBars({
+    super.key,
+    required this.values,
+    required this.color,
+    this.labels = const [],
+    this.height = 52,
+    this.width = 110,
+    this.scoredDayIndices,
+  });
 
   final List<double> values;
   final Color color;
   final List<String> labels;
   final double height;
+  final double width;
   final List<int>? scoredDayIndices;
 
   static List<double> padSlots(List<double> values) {
@@ -339,7 +342,7 @@ class CompactSeriesBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final displayLabels = labels.length >= 7 ? labels.sublist(labels.length - 7) : const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    final displayLabels = labels.length >= 7 ? labels.sublist(labels.length - 7) : MaterialLocalizations.of(context).narrowWeekdays;
 
     final data = padSlots(values);
 
@@ -351,9 +354,9 @@ class CompactSeriesBars extends StatelessWidget {
         ];
     final activeIdx = indices.isEmpty ? -1 : indices.last;
 
-    final chartWidth = 110.w;
-    final activeLabelColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveLabelColor = isDark ? Colors.white.withValues(alpha: 0.65) : const Color(0xFF94A3B8);
+    final chartWidth = width.w;
+    final activeLabelColor = isDark ? Colors.white : const Color(0xFF26352B);
+    final inactiveLabelColor = isDark ? Colors.white.withValues(alpha: 0.72) : const Color(0xFF728078);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -377,8 +380,7 @@ class CompactSeriesBars extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption2,
-                          display: false,
+                          AppTextRole.caption,
                           weight: i == activeIdx ? AppTextWeight.bold : AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -410,7 +412,7 @@ class _CompactBarsPainter extends CustomPainter {
     const topPad = 2.0;
     final h = size.height - topPad;
     final cell = size.width / totalSlots;
-    final barW = math.min(6.0, cell * 0.42);
+    final barW = math.min(9.0.w, cell * 0.54);
 
     final data = CompactSeriesBars.padSlots(values);
 
@@ -428,7 +430,7 @@ class _CompactBarsPainter extends CustomPainter {
     final activeIdx = indices.isEmpty ? -1 : indices.last;
 
     final trackPaint = Paint()
-      ..color = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFF1F5F9)
+      ..color = isDark ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFDCE6DE)
       ..style = PaintingStyle.fill;
 
     for (var i = 0; i < totalSlots; i++) {
@@ -447,20 +449,14 @@ class _CompactBarsPainter extends CustomPainter {
 
       final isMax = i == activeIdx;
 
-      final activeGradient = isDark ? const [Color(0xFFFFFFFF), Color(0xFFD9FF30)] : const [Color(0xFF84CC16), Color(0xFF4D7C0F)];
-
-      final inactiveGradient = isDark
-          ? [const Color(0xFFD9FF30).withValues(alpha: 0.85), const Color(0xFF84CC16).withValues(alpha: 0.40)]
-          : [const Color(0xFF84CC16).withValues(alpha: 0.75), const Color(0xFF65A30D).withValues(alpha: 0.35)];
-
       final barPaint = Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: isMax ? activeGradient : inactiveGradient).createShader(barRect)
+        ..color = isMax ? color : color.withValues(alpha: isDark ? 0.82 : 0.68)
         ..style = PaintingStyle.fill;
 
       canvas.drawRRect(barRRect, barPaint);
 
       if (isMax) {
-        final glowColor = isDark ? const Color(0xFFD9FF30).withValues(alpha: 0.6) : const Color(0xFF65A30D).withValues(alpha: 0.5);
+        final glowColor = color.withValues(alpha: 0.5);
         final glowPaint = Paint()
           ..color = glowColor
           ..style = PaintingStyle.stroke
@@ -512,8 +508,7 @@ class _CompactGutScoreCard extends GutScoreCard {
                 Text(
                   '$clampedScore',
                   style: AppTextStyles.resolve(
-                        AppTextRole.callout,
-                        display: false,
+                        AppTextRole.bodySmall,
                         weight: AppTextWeight.bold,
                       )
                       .copyWith(
@@ -524,7 +519,6 @@ class _CompactGutScoreCard extends GutScoreCard {
                   '/100',
                   style: AppTextStyles.resolve(
                         AppTextRole.caption,
-                        display: false,
                         weight: AppTextWeight.semibold,
                       )
                       .copyWith(
@@ -538,8 +532,7 @@ class _CompactGutScoreCard extends GutScoreCard {
                   child: Text(
                     band.label,
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption2,
-                          display: false,
+                          AppTextRole.caption,
                           weight: AppTextWeight.bold,
                         )
                         .copyWith(
@@ -553,7 +546,6 @@ class _CompactGutScoreCard extends GutScoreCard {
                     '${d > 0 ? '↑' : '↓'}${d.abs()}',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -619,8 +611,7 @@ class _GaugeGutScoreCard extends GutScoreCard {
                           Text(
                             '$clampedScore',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.metric24,
-                                  display: true,
+                                  AppTextRole.metricSmall,
                                   weight: AppTextWeight.bold,
                                 )
                                 .copyWith(
@@ -630,10 +621,8 @@ class _GaugeGutScoreCard extends GutScoreCard {
                           Text(
                             'Score',
                             style: AppTextStyles.resolve(
-                                  AppTextRole.caption2,
-                                  display: false,
+                                  AppTextRole.caption,
                                   weight: AppTextWeight.semibold,
-                                  letterSpacing: 0,
                                 )
                                 .copyWith(
                                   color: PatternSurface.faint(context),
@@ -649,7 +638,6 @@ class _GaugeGutScoreCard extends GutScoreCard {
                   band.label,
                   style: AppTextStyles.resolve(
                         AppTextRole.footnote,
-                        display: false,
                         weight: AppTextWeight.semibold,
                       )
                       .copyWith(

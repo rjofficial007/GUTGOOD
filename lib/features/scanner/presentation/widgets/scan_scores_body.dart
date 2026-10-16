@@ -34,7 +34,7 @@ class _ScoresBody extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Text(
                       entry.key.toUpperCase(),
-                      style: context.title.copyWith(fontSize: AppTextRole.subheadline.fontSize, fontWeight: AppTextWeight.bold.fontWeight, color: grade == entry.key ? Colors.white : entry.value),
+                      style: context.title.copyWith(fontSize: AppTextRole.bodySmall.fontSize, fontWeight: AppTextWeight.bold.fontWeight, color: grade == entry.key ? Colors.white : entry.value),
                     ),
                   ),
                 ),

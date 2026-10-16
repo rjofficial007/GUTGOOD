@@ -41,8 +41,7 @@ class _SymptomTriggerSection extends StatelessWidget {
                   Text(
                     'Meal Context',
                     style: AppTextStyles.resolve(
-                          AppTextRole.subheadline,
-                          display: false,
+                          AppTextRole.bodySmall,
                           weight: AppTextWeight.semibold,
                         )
                         .copyWith(
@@ -53,7 +52,6 @@ class _SymptomTriggerSection extends StatelessWidget {
                     'Nearby meal logs can help you review timing patterns.',
                     style: AppTextStyles.resolve(
                           AppTextRole.caption,
-                          display: false,
                           weight: AppTextWeight.regular,
                         )
                         .copyWith(
@@ -96,8 +94,7 @@ class _SymptomTriggerSection extends StatelessWidget {
                   item.title,
                   softWrap: true,
                   style: AppTextStyles.resolve(
-                        AppTextRole.footnoteComfortable,
-                        display: false,
+                        AppTextRole.bodySmall,
                         weight: AppTextWeight.semibold,
                         height: 1.2,
                       )
@@ -110,7 +107,6 @@ class _SymptomTriggerSection extends StatelessWidget {
                   item.subtitle,
                   style: AppTextStyles.resolve(
                         AppTextRole.caption,
-                        display: false,
                         weight: AppTextWeight.regular,
                         height: 1.3,
                       )

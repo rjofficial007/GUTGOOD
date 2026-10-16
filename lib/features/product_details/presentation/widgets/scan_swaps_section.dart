@@ -28,11 +28,11 @@ class ScanSwapsSection extends StatelessWidget {
                 children: [
                   Text(
                     AppStrings.betterSwapsLabel,
-                    style: AppTextStyles.resolve(AppTextRole.subheadline, display: false, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                   ),
                   Text(
                     'Options based on the available food data.',
-                    style: AppTextStyles.resolve(AppTextRole.caption, display: false, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
                   ),
                 ],
               ),
