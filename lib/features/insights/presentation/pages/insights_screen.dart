@@ -6,9 +6,9 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
-import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_genz_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
 import 'package:provider/provider.dart';
 
@@ -84,31 +84,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
               });
             }
 
+            final showEmptyState = latestInsight == null ||
+                (!notifier.isSufficient &&
+                    (latestInsight.status == AIInsight.statusInsufficientData ||
+                        (!latestInsight.hasGutScore && latestInsight.detectedPatterns.isEmpty)));
+
             return CustomScrollView(
               slivers: [
                 GutSliverAppBar(
-                  titleWidget: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppStrings.insightsTab.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.headingMd.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        'Your food. Your patterns. A healthier you.',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.resolve(
-                          AppTextRole.footnote,
-                          weight: AppTextWeight.regular,
-                        ).copyWith(color: context.appColorScheme.textSecondary),
-                      ),
-                    ],
-                  ),
+                  title: AppStrings.insightsTab,
                   actions: [
                     IconButton(
                       tooltip: 'Insight History',
@@ -121,14 +105,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                   ],
                 ),
-                InsightsHomeFeed(
-                  data: feedData,
-                  patterns: prioritizedPatterns,
-                  series: scoreSeries,
-                  isLoading: isLoading,
-                  swapRecommendations: notifier.betterFoodSwaps,
-                  isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
-                ),
+                if (showEmptyState)
+                  SliverToBoxAdapter(
+                    child: InsightsGenzEmptyState(
+                      recentMeals: notifier.recentMeals,
+                      recentSymptoms: notifier.recentSymptoms,
+                      isLoading: notifier.isLoading,
+                    ),
+                  )
+                else
+                  InsightsHomeFeed(
+                    data: feedData,
+                    patterns: prioritizedPatterns,
+                    series: scoreSeries,
+                    isLoading: isLoading,
+                    swapRecommendations: notifier.betterFoodSwaps,
+                    isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
+                  ),
               ],
             );
           },

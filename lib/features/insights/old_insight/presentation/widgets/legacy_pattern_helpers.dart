@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/pattern_grid.dart';
 
 /// Pattern presentation helpers used only by the archived Arc and Bento cards.
 Color patternAccent(String type) => PatternCardStyle.forType(type).accentColor;

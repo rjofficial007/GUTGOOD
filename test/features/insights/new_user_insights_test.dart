@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/responsive.dart';
-import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_genz_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
 import 'package:provider/provider.dart';
 
@@ -114,9 +114,9 @@ void main() {
     await tester.pumpWidget(buildTestableWidget(notifier));
     await tester.pumpAndSettle();
 
-    expect(find.byType(GuidedEmptyState), findsOneWidget);
-    expect(find.textContaining('Your food'), findsWidgets);
-    expect(find.text('0/3'), findsOneWidget);
+    expect(find.byType(InsightsGenzEmptyState), findsOneWidget);
+    expect(find.textContaining('YOUR FOOD'), findsWidgets);
+    expect(find.textContaining('0/3'), findsOneWidget);
 
     // Should NOT show mock gut score 78 or mock trigger texts
     expect(find.text('78'), findsNothing);
@@ -132,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Existing users with data use the feed, not the first-use empty state.
-    expect(find.byType(GuidedEmptyState), findsNothing);
+    expect(find.byType(InsightsGenzEmptyState), findsNothing);
     expect(find.byType(InsightsHomeFeed), findsOneWidget);
 
     // Should display real score 85

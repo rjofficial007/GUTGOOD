@@ -3,8 +3,8 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
-import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/widgets/insight_feed/insights_feed.dart';
+import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:provider/provider.dart';
 
 /// Historical insight detail — the Insights feed applied to a past snapshot.

@@ -155,11 +155,13 @@ class PatternCard extends StatelessWidget {
     required this.pattern,
     this.onTap,
     this.occurrenceContext = false,
+    this.interactive = true,
   });
 
   final BodyPattern pattern;
   final VoidCallback? onTap;
   final bool occurrenceContext;
+  final bool interactive;
 
   @override
   Widget build(BuildContext context) {

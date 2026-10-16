@@ -364,6 +364,7 @@ class DebugToolsSection extends StatelessWidget {
             ),
           if (kDebugMode) const _ResetInsightRefreshLimitTile(),
           if (kDebugMode) const _GenerateMockDataTile(),
+          if (kDebugMode) const _OpenGenzInsightTile(),
         ],
       ),
     );
@@ -459,8 +460,21 @@ class _GenerateMockDataTileState extends State<_GenerateMockDataTile> {
           )
         : Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
     onTap: _generate,
-    showBottomBorder: false,
   );
+}
+
+class _OpenGenzInsightTile extends StatelessWidget {
+  const _OpenGenzInsightTile();
+
+  @override
+  Widget build(BuildContext context) => AppTile(
+        icon: Icons.auto_awesome_rounded,
+        title: 'View GenZ Insights UI/UX',
+        subtitle: 'Compare the standalone GenZ Insights screen and states',
+        trailing: Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
+        onTap: () => context.push(AppRoutes.genzInsight),
+        showBottomBorder: false,
+      );
 }
 
 class AppVersionInfo extends StatelessWidget {

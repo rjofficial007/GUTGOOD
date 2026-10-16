@@ -9,7 +9,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/widgets/bento/pattern_style.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/widgets/legacy_pattern_helpers.dart';
-import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/pattern_grid.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 /// A visual card for a rule-based pattern observation.

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:genz_insights/genz_insights.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -23,9 +24,9 @@ import 'package:gutgood/features/history/presentation/pages/saved_foods_screen.d
 import 'package:gutgood/features/history/presentation/pages/scan_history_screen.dart';
 import 'package:gutgood/features/home/presentation/pages/main_shell.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
+import 'package:gutgood/features/insights/presentation/pages/insight_details_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_history_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/insight_details_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/score_breakdown_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/onboarding/presentation/pages/onboarding_screen.dart';
@@ -146,12 +147,6 @@ class AppRouter {
       GoRoute(path: AppRoutes.welcome, builder: (context, state) => const WelcomeScreen()),
       GoRoute(path: AppRoutes.onboarding, builder: (context, state) => const OnboardingScreen()),
       GoRoute(path: AppRoutes.login, builder: (context, state) => const EmailLoginScreen()),
-      GoRoute(
-        path: AppRoutes.scoreBreakdown,
-        builder: (context, state) => ScoreBreakdownScreen(
-          insight: state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight,
-        ),
-      ),
 
       // Main Application Shell
       StatefulShellRoute.indexedStack(
@@ -165,6 +160,12 @@ class AppRouter {
             navigatorKey: _shellNavigatorInsightsKey,
             routes: [
               GoRoute(path: AppRoutes.insights, builder: (context, state) => const InsightsScreen()),
+              GoRoute(
+                path: AppRoutes.scoreBreakdown,
+                builder: (context, state) => ScoreBreakdownScreen(
+                  insight: state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight,
+                ),
+              ),
               GoRoute(
                 path: AppRoutes.insightDetails,
                 builder: (context, state) {
@@ -186,6 +187,10 @@ class AppRouter {
               ),
               GoRoute(path: AppRoutes.insightHistory, builder: (context, state) => const InsightsHistoryScreen()),
               GoRoute(path: AppRoutes.notificationArchive, builder: (context, state) => const NotificationArchiveScreen()),
+              GoRoute(
+                path: AppRoutes.genzInsight,
+                builder: (context, state) => InsightGenzScreen(onBack: () => context.pop()),
+              ),
             ],
           ),
           StatefulShellBranch(

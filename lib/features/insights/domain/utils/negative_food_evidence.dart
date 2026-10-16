@@ -63,8 +63,8 @@ abstract final class NegativeFoodEvidence {
       if (name.isEmpty) continue;
       final signal = signalFor(name);
       signal.impactCount++;
-      signal.addContext(impact.effect);
-      signal.imageUrl ??= impact.userImageUrl ?? impact.imageUrl;
+      signal..addContext(impact.effect)
+      ..imageUrl ??= impact.userImageUrl ?? impact.imageUrl;
     }
 
     final patterns = <BodyPattern>[];
@@ -91,9 +91,9 @@ abstract final class NegativeFoodEvidence {
         signal.patternCount = signal.patternCount < mealCounts[key]!
             ? mealCounts[key]!
             : signal.patternCount;
-        signal.addContext(occurrence.reaction);
-        signal.addContext(pattern.reaction);
-        signal.imageUrl ??= occurrence.imageUrl;
+        signal..addContext(occurrence.reaction)
+        ..addContext(pattern.reaction)
+        ..imageUrl ??= occurrence.imageUrl;
       }
 
       if (mealCounts.isNotEmpty) continue;
@@ -113,17 +113,17 @@ abstract final class NegativeFoodEvidence {
         signal.patternCount = signal.patternCount < pattern.frequency
             ? pattern.frequency
             : signal.patternCount;
-        signal.addContext(pattern.reaction);
-        signal.addContext(pattern.description);
+        signal..addContext(pattern.reaction)
+        ..addContext(pattern.description);
       }
     }
 
     for (final food in insight.triggerFoods) {
       final name = food.name.trim();
       if (name.isEmpty) continue;
-      final signal = signalFor(name);
-      signal.addContext(food.effect);
-      signal.imageUrl ??= food.userImageUrl ?? food.imageUrl;
+      final _ = signalFor(name)
+      ..addContext(food.effect)
+      ..imageUrl ??= food.userImageUrl ?? food.imageUrl;
     }
 
     final topTrigger = insight.validTopTrigger;
@@ -131,9 +131,9 @@ abstract final class NegativeFoodEvidence {
       final key = normalize(topTrigger.food);
       final existingSignal = signals[key];
       if (existingSignal != null || _hasNegativeSignal(topTrigger.effects)) {
-        final signal = existingSignal ?? signalFor(topTrigger.food);
-        signal.addContext(topTrigger.effects);
-        signal.imageUrl ??= topTrigger.userImageUrl ?? topTrigger.imageUrl;
+        final _ = existingSignal ?? signalFor(topTrigger.food)
+        ..addContext(topTrigger.effects)
+        ..imageUrl ??= topTrigger.userImageUrl ?? topTrigger.imageUrl;
       }
     }
 

@@ -6,7 +6,7 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/widgets/arc_pattern_card.dart';
-import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/pattern_grid.dart';
 
 void main() {
   setUp(() => usePexelsFoodImages.value = false);

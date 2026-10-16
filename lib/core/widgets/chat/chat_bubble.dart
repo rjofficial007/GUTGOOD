@@ -380,7 +380,7 @@ class ChatBubble extends StatelessWidget {
                     children: [
                       SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: colors.cardBackground)),
                       Gap.w10,
-                      Text(AppStrings.loggingMeal, style: actionTextStyle),
+                      const Text(AppStrings.loggingMeal, style: actionTextStyle),
                     ],
                   )
                 : Row(
@@ -394,7 +394,7 @@ class ChatBubble extends StatelessWidget {
                         child: Icon(AppIcons.check, size: 15, color: colors.textPrimary),
                       ),
                       Gap.w12,
-                      Text(AppStrings.yesIAteIt, style: actionTextStyle),
+                      const Text(AppStrings.yesIAteIt, style: actionTextStyle),
                     ],
                   ),
           ),
@@ -415,7 +415,7 @@ class ChatBubble extends StatelessWidget {
               children: [
                 Icon(AppIcons.eye, size: 20, color: colors.textPrimary),
                 Gap.w12,
-                Text(AppStrings.justChecking, style: actionTextStyle),
+                const Text(AppStrings.justChecking, style: actionTextStyle),
               ],
             ),
           ),

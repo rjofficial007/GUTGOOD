@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
-import 'package:gutgood/features/insights/presentation/pages/meal_symptom_detail_screen.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/pages/meal_symptom_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 

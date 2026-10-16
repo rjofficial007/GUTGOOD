@@ -8,12 +8,12 @@ import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/insight_presentation.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/insight_feed/insights_copy.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/occurrence_tile.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/pattern_grid.dart';
+import 'package:gutgood/features/insights/old_insight/presentation/widgets/top_insight_card.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
-import 'package:gutgood/features/insights/old_insight/presentation/widgets/insight_feed/insights_copy.dart';
-import 'package:gutgood/features/insights/presentation/widgets/occurrence_tile.dart';
-import 'package:gutgood/features/insights/presentation/widgets/pattern_grid.dart';
-import 'package:gutgood/features/insights/old_insight/presentation/widgets/top_insight_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
