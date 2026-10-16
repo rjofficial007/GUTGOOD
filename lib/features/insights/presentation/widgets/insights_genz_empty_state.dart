@@ -27,8 +27,8 @@ class InsightsGenzEmptyState extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = context.appColorScheme;
 
-    final mealTarget = InsightsNotifier.initialMealLogTarget; // 3
-    final symptomTarget = InsightsNotifier.initialSymptomLogTarget; // 1
+    const mealTarget = InsightsNotifier.initialMealLogTarget; // 3
+    const symptomTarget = InsightsNotifier.initialSymptomLogTarget; // 1
 
     final mealsDone = recentMeals >= mealTarget;
     final symptomsDone = recentSymptoms >= symptomTarget;
@@ -56,14 +56,7 @@ class InsightsGenzEmptyState extends StatelessWidget {
           // 2. Rotated Title Sticker ("let's build your baseline")
           RichText(
             text: TextSpan(
-              style: TextStyle(
-                fontFamily: 'SF Pro Rounded',
-                fontSize: 32.sp,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1.4,
-                height: 1.05,
-                color: scheme.textPrimary,
-              ),
+              style: AppTextStyles.genzHeroTitle.copyWith(color: scheme.textPrimary),
               children: [
                 const TextSpan(text: "let's build your\n"),
                 WidgetSpan(
@@ -78,13 +71,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                       ),
                       child: Text(
                         'baseline',
-                        style: TextStyle(
+                        style: AppTextStyles.genzHeroTitle.copyWith(
                           color: const Color(0xFF0B0B12),
-                          fontFamily: 'SF Pro Rounded',
-                          fontSize: 32.sp,
-                          fontWeight: FontWeight.w900,
                           height: 1.0,
-                          letterSpacing: -1.4,
                         ),
                       ),
                     ),
@@ -122,7 +111,7 @@ class InsightsGenzEmptyState extends StatelessWidget {
                   width: 140.w,
                   height: 140.w,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     width: 110.w,
                     height: 110.w,
                     decoration: const BoxDecoration(
@@ -138,13 +127,10 @@ class InsightsGenzEmptyState extends StatelessWidget {
                 // Card Title
                 Text(
                   'unlock your insights',
-                  style: TextStyle(
-                    fontSize: 32.sp,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1.2,
-                    height: 1.0,
+                  style: AppTextStyles.genzHeroTitle.copyWith(
                     color: isDark ? Colors.white : const Color(0xFF0B0B12),
-                    fontFamily: 'SF Pro Rounded',
+                    height: 1.0,
+                    letterSpacing: -1.2,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -155,12 +141,8 @@ class InsightsGenzEmptyState extends StatelessWidget {
                   width: 280.w,
                   child: Text(
                     'log 3 meals and 1 symptom to unlock your gut score and tailored health patterns.',
-                    style: TextStyle(
+                    style: AppTextStyles.genzCardDescription.copyWith(
                       color: isDark ? Colors.white70 : const Color(0xFF0B0B12).withValues(alpha: 0.72),
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                      fontFamily: 'SF Pro Rounded',
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -182,11 +164,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                       children: [
                         Text(
                           'scan a meal',
-                          style: TextStyle(
+                          style: AppTextStyles.genzButtonLabel.copyWith(
                             color: isDark ? const Color(0xFF0B0B12) : Colors.white,
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'SF Pro Rounded',
+                            fontSize: 14,
                           ),
                         ),
                         Gap.w8,
@@ -222,11 +202,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                       children: [
                         Text(
                           'log a symptom or meal',
-                          style: TextStyle(
+                          style: AppTextStyles.genzButtonLabel.copyWith(
                             color: isDark ? Colors.white : const Color(0xFF0B0B12),
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'SF Pro Rounded',
+                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -257,12 +235,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                       children: [
                         Text(
                           'baseline quest',
-                          style: TextStyle(
+                          style: AppTextStyles.genzSubheading.copyWith(
                             color: scheme.textPrimary,
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                            fontFamily: 'SF Pro Rounded',
+                            fontSize: 17,
                           ),
                         ),
                         Gap.h2,
@@ -285,11 +260,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                       ),
                       child: Text(
                         '${completedCount * 10} XP',
-                        style: TextStyle(
+                        style: AppTextStyles.genzSticker.copyWith(
                           color: const Color(0xFFC9FF3B),
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w900,
-                          fontFamily: 'SF Pro Rounded',
+                          fontSize: 11,
                         ),
                       ),
                     ),
@@ -334,12 +307,10 @@ class InsightsGenzEmptyState extends StatelessWidget {
           Center(
             child: Text(
               'just vibes from your logs. not medical advice.',
-              style: TextStyle(
-                color: scheme.textMuted,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'SF Pro Rounded',
-              ),
+              style: AppTextStyles.resolve(
+                AppTextRole.caption,
+                weight: AppTextWeight.bold,
+              ).copyWith(color: scheme.textMuted),
             ),
           ),
         ],
@@ -375,22 +346,18 @@ class InsightsGenzEmptyState extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
+                style: AppTextStyles.genzCardDescription.copyWith(
                   color: done ? scheme.textMuted : scheme.textPrimary,
-                  fontSize: 14.sp,
                   fontWeight: FontWeight.w800,
                   decoration: done ? TextDecoration.lineThrough : null,
-                  fontFamily: 'SF Pro Rounded',
                 ),
               ),
             ),
             Text(
               '+10 XP',
-              style: TextStyle(
+              style: AppTextStyles.genzSticker.copyWith(
                 color: done ? const Color(0xFF15803D) : scheme.textMuted,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'SF Pro Rounded',
+                fontSize: 11,
               ),
             ),
           ],

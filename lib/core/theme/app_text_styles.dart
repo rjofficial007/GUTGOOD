@@ -53,24 +53,24 @@ extension AppTextRoleValue on AppTextRole {
   /// Metric roles share a small set of display steps so dashboards keep
   /// hierarchy without one-off sizes.
   double get fontSize => switch (this) {
-    AppTextRole.caption => 12,
-    AppTextRole.footnote || AppTextRole.label => 13,
-    AppTextRole.bodySmall => 14,
-    AppTextRole.body || AppTextRole.bodyEmphasis => 16,
-    AppTextRole.titleSmall => 18,
-    AppTextRole.titleMedium => 22,
-    AppTextRole.titleLarge => 28,
-    AppTextRole.display => 34,
-    AppTextRole.displayLarge => 40,
-    AppTextRole.displayXL => 48,
-    AppTextRole.metricSmall => 24,
-    AppTextRole.metricMedium => 28,
-    AppTextRole.metricLarge => 32,
-    AppTextRole.metricXL => 40,
-    AppTextRole.metricXXL => 48,
-    AppTextRole.metricDisplay => 64,
-    AppTextRole.metricHero => 80,
-    AppTextRole.metricMax => 96,
+    AppTextRole.caption => 11,
+    AppTextRole.footnote || AppTextRole.label => 12,
+    AppTextRole.bodySmall => 13,
+    AppTextRole.body || AppTextRole.bodyEmphasis => 15,
+    AppTextRole.titleSmall => 17,
+    AppTextRole.titleMedium => 21,
+    AppTextRole.titleLarge => 27,
+    AppTextRole.display => 33,
+    AppTextRole.displayLarge => 39,
+    AppTextRole.displayXL => 47,
+    AppTextRole.metricSmall => 23,
+    AppTextRole.metricMedium => 27,
+    AppTextRole.metricLarge => 31,
+    AppTextRole.metricXL => 39,
+    AppTextRole.metricXXL => 47,
+    AppTextRole.metricDisplay => 63,
+    AppTextRole.metricHero => 79,
+    AppTextRole.metricMax => 95,
   };
 
   AppTextWeight get defaultWeight => switch (this) {
@@ -95,8 +95,8 @@ extension AppTextRoleValue on AppTextRole {
   double get lineHeight => switch (this) {
     AppTextRole.caption || AppTextRole.footnote || AppTextRole.label => 1.4,
     AppTextRole.bodySmall || AppTextRole.body || AppTextRole.bodyEmphasis => 1.5,
-    AppTextRole.titleSmall => 1.3,
-    AppTextRole.titleMedium => 1.25,
+    AppTextRole.titleSmall => 1.2,
+    AppTextRole.titleMedium => 1.2,
     AppTextRole.titleLarge => 1.2,
     AppTextRole.display ||
     AppTextRole.displayLarge ||
@@ -124,13 +124,13 @@ extension AppTextRoleValue on AppTextRole {
   };
 }
 
-/// GutGood's shared typography. Poppins is bundled with regular through
+/// GutGood's shared typography. Plus Jakarta Sans is bundled with regular through
 /// extra-bold faces; semantic roles centralize size, weight, and leading while
 /// Flutter's ambient text scaler remains active.
 class AppTextStyles {
   const AppTextStyles._();
 
-  static const String fontFamily = 'Poppins';
+  static const String fontFamily = 'Plus Jakarta Sans';
   static const TextStyle inheritedStyle = TextStyle();
   static const TextStyle textFamily = TextStyle(fontFamily: fontFamily);
 
@@ -175,53 +175,53 @@ class AppTextStyles {
 
   static const TextStyle largeTitle = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 34,
+    fontSize: 33,
     fontWeight: FontWeight.w700,
     height: 1.1,
     letterSpacing: -0.51,
   );
   static const TextStyle title1 = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 28,
+    fontSize: 27,
     fontWeight: FontWeight.w700,
     height: 1.2,
     letterSpacing: -0.42,
   );
   static const TextStyle title2 = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
   static const TextStyle title3 = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
   static const TextStyle headline = title3;
   static const TextStyle bodyText = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.55,
   );
   static const TextStyle callout = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.5,
   );
   static const TextStyle subheadline = callout;
   static const TextStyle footnote = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
   static const TextStyle caption1 = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
@@ -229,21 +229,21 @@ class AppTextStyles {
 
   static const TextStyle displayHero = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 80,
+    fontSize: 79,
     fontWeight: FontWeight.w800,
     height: 1.1,
     letterSpacing: -1.2,
   );
   static const TextStyle displayLg = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 48,
+    fontSize: 47,
     fontWeight: FontWeight.w700,
     height: 1.1,
     letterSpacing: -0.72,
   );
   static const TextStyle displayMd = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 40,
+    fontSize: 39,
     fontWeight: FontWeight.w700,
     height: 1.1,
     letterSpacing: -0.6,
@@ -259,14 +259,14 @@ class AppTextStyles {
   static const TextStyle label = footnote;
   static const TextStyle labelBold = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w600,
     height: 1.4,
   );
   static const TextStyle caption = caption1;
   static const TextStyle captionBold = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.4,
   );
@@ -274,7 +274,7 @@ class AppTextStyles {
   static const TextStyle captionMicro = caption1;
   static const TextStyle overline = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.4,
     letterSpacing: 0.6,
@@ -282,37 +282,117 @@ class AppTextStyles {
   static const TextStyle eyebrow = overline;
   static const TextStyle bodyBold = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.5,
   );
   static const TextStyle button = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
   static const TextStyle buttonSmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
   static const TextStyle tabLabel = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w500,
     height: 1.3,
   );
   static const TextStyle tabLabelSelected = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.3,
   );
   static const TextStyle underline = TextStyle(
     fontFamily: fontFamily,
     decoration: TextDecoration.underline,
+  );
+
+  // GenZ & Insight Specialized Styles
+  static const TextStyle genzHeroTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 31,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -1.4,
+    height: 1.05,
+  );
+
+  static const TextStyle genzCardTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 25,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -1.2,
+    height: 1.05,
+  );
+
+  static const TextStyle genzSectionTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 21,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.8,
+  );
+
+  static const TextStyle genzSubheading = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.4,
+  );
+
+  static const TextStyle genzCardDescription = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+  );
+
+  static const TextStyle genzSticker = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.1,
+  );
+
+  static const TextStyle genzMetricScore = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 103,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -6,
+    height: 0.82,
+  );
+
+  static const TextStyle genzMetricScoreSecondary = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 97,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -5,
+    height: 0.85,
+  );
+
+  static const TextStyle genzMetricDenominator = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 23,
+    fontWeight: FontWeight.w900,
+  );
+
+  static const TextStyle genzButtonLabel = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.3,
+  );
+
+  static const TextStyle genzButtonLabelSmall = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w800,
   );
 
   static TextTheme materialTextTheme({
@@ -331,7 +411,7 @@ class AppTextStyles {
     titleSmall: bodyBold.copyWith(color: primary),
     bodyLarge: bodyText.copyWith(color: primary),
     bodyMedium: callout.copyWith(color: primary),
-    bodySmall: footnote.copyWith(color: secondary),
+    bodySmall: callout.copyWith(color: secondary),
     labelLarge: button.copyWith(color: primary),
     labelMedium: footnote.copyWith(color: secondary),
     labelSmall: caption1.copyWith(color: tertiary),

@@ -96,14 +96,7 @@ class ScoreBreakdownScreen extends StatelessWidget {
                   Gap.h6,
                   RichText(
                     text: TextSpan(
-                      style: TextStyle(
-                        fontFamily: 'SF Pro Rounded',
-                        fontSize: 32.sp,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.4,
-                        height: 1.05,
-                        color: context.appColorScheme.textPrimary,
-                      ),
+                      style: AppTextStyles.genzHeroTitle.copyWith(color: context.appColorScheme.textPrimary),
                       children: [
                         const TextSpan(text: "here's the "),
                         WidgetSpan(
@@ -118,13 +111,9 @@ class ScoreBreakdownScreen extends StatelessWidget {
                               ),
                               child: Text(
                                 'receipts',
-                                style: TextStyle(
+                                style: AppTextStyles.genzHeroTitle.copyWith(
                                   color: const Color(0xFF0B0B12),
-                                  fontFamily: 'SF Pro Rounded',
-                                  fontSize: 32.sp,
-                                  fontWeight: FontWeight.w900,
                                   height: 1.0,
-                                  letterSpacing: -1.4,
                                 ),
                               ),
                             ),
@@ -193,11 +182,11 @@ class ScoreBreakdownScreen extends StatelessWidget {
               child: Center(
                 child: Text(
                   'just vibes from your logs. not medical advice.',
-                  style: TextStyle(
+                  style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    weight: AppTextWeight.bold,
+                  ).copyWith(
                     color: isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6C6C7C),
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'SF Pro Rounded',
                   ),
                 ),
               ),
@@ -367,13 +356,7 @@ class _GenzSticker extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: TextStyle(
-            fontFamily: 'SF Pro Rounded',
-            color: fg,
-            fontSize: 12.5.sp,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.1,
-          ),
+          style: AppTextStyles.genzSticker.copyWith(color: fg),
         ),
       ),
     );
@@ -458,13 +441,11 @@ class _GenzHeroScoreCard extends StatelessWidget {
                 children: [
                   Text(
                     'GUTGOOD SCORE',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 11.5.sp,
-                      fontWeight: FontWeight.w800,
+                    style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      weight: AppTextWeight.bold,
                       letterSpacing: 1.2,
-                    ),
+                    ).copyWith(color: Colors.white.withValues(alpha: 0.78)),
                   ),
                   Gap.h10,
 
@@ -474,25 +455,15 @@ class _GenzHeroScoreCard extends StatelessWidget {
                     children: [
                       Text(
                         hasScore ? '$score' : '—',
-                        style: TextStyle(
-                          fontSize: 98.sp,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -5,
-                          height: 0.85,
-                          fontFamily: 'SF Pro Rounded',
-                          color: Colors.white,
-                        ),
+                        style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: Colors.white),
                       ),
                       Gap.w4,
                       Padding(
                         padding: EdgeInsets.only(bottom: 6.w),
                         child: Text(
                           '/100',
-                          style: TextStyle(
+                          style: AppTextStyles.genzMetricDenominator.copyWith(
                             color: Colors.white.withValues(alpha: 0.78),
-                            fontSize: 24.sp,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'SF Pro Rounded',
                           ),
                         ),
                       ),
@@ -511,12 +482,8 @@ class _GenzHeroScoreCard extends StatelessWidget {
                   // Subtitle Message
                   Text(
                     message,
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 13.5.sp,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.genzCardDescription.copyWith(
                       color: Colors.white.withValues(alpha: 0.88),
-                      height: 1.35,
                     ),
                   ),
                   if (scans > 0 || meals > 0 || symptoms > 0) ...[
@@ -563,11 +530,9 @@ class _GenzScoreCardChip extends StatelessWidget {
             Gap.w6,
             Text(
               label,
-              style: TextStyle(
+              style: AppTextStyles.genzButtonLabelSmall.copyWith(
                 color: Colors.white,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w800,
-                fontFamily: 'SF Pro Rounded',
+                fontSize: 11,
               ),
             ),
           ],
@@ -650,13 +615,12 @@ class _GenzFoodSignalSection extends StatelessWidget {
                   Gap.h10,
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w700,
+                    style: AppTextStyles.genzCardDescription.copyWith(
                       color: isPositive
                           ? Colors.white.withValues(alpha: 0.82)
                           : const Color(0xFF0B0B12).withValues(alpha: 0.7),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   Gap.h16,
@@ -669,11 +633,9 @@ class _GenzFoodSignalSection extends StatelessWidget {
                       ),
                       child: Text(
                         emptyCopy,
-                        style: TextStyle(
-                          fontFamily: 'SF Pro Rounded',
-                          fontSize: 13.5.sp,
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.genzCardDescription.copyWith(
                           color: isPositive ? Colors.white : const Color(0xFF0B0B12),
+                          fontSize: 12.5,
                         ),
                       ),
                     )
@@ -755,11 +717,7 @@ class _GenzFoodSignalRow extends StatelessWidget {
                   item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'SF Pro Rounded',
-                    fontSize: 17.sp,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.4,
+                  style: AppTextStyles.genzSubheading.copyWith(
                     color: fgColor,
                   ),
                 ),
@@ -770,11 +728,9 @@ class _GenzFoodSignalRow extends StatelessWidget {
                       : 'Logged in food records $count ${count == 1 ? 'time' : 'times'}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'SF Pro Rounded',
-                    fontSize: 12.5.sp,
-                    fontWeight: FontWeight.w600,
+                  style: AppTextStyles.genzCardDescription.copyWith(
                     color: fgColor.withValues(alpha: 0.8),
+                    fontSize: 11.5,
                   ),
                 ),
                 Gap.h8,
@@ -868,13 +824,9 @@ class _GenzCalculationCard extends StatelessWidget {
                   // Title
                   Text(
                     'the secret sauce',
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 31.sp,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.3,
-                      height: 1.0,
+                    style: AppTextStyles.genzHeroTitle.copyWith(
                       color: Colors.white,
+                      fontSize: 30,
                     ),
                   ),
                   Gap.h12,
@@ -882,12 +834,9 @@ class _GenzCalculationCard extends StatelessWidget {
                   // Description
                   Text(
                     'We analyze ingredients, additive risk, whole food ratios, fiber, protein, and symptom correlations over time to calculate your score.',
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 14.5.sp,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.genzCardDescription.copyWith(
                       color: Colors.white.withValues(alpha: 0.66),
-                      height: 1.35,
+                      fontSize: 13.5,
                     ),
                   ),
                   Gap.h20,
@@ -898,20 +847,16 @@ class _GenzCalculationCard extends StatelessWidget {
                     children: [
                       Text(
                         'algorithm breakdown',
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.w900,
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
                           color: Colors.white,
-                          fontFamily: 'SF Pro Rounded',
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
                         'AI + deterministic',
-                        style: TextStyle(
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
                           color: Colors.white.withValues(alpha: 0.66),
-                          fontSize: 13.sp,
                           fontWeight: FontWeight.w900,
-                          fontFamily: 'SF Pro Rounded',
                         ),
                       ),
                     ],

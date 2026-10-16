@@ -35,6 +35,7 @@ void main() {
     expect(Responsive.readableSp(16), 16);
     expect(Responsive.ensureReadableFontSize(9), 10);
     expect(Responsive.ensureReadableFontSize(12), 12);
+    debugDefaultTargetPlatformOverride = previousPlatform;
   });
 
   testWidgets('ambient iOS text scaling remains available for semantic text', (

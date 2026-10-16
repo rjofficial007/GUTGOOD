@@ -63,13 +63,23 @@ class GutScoreListTile extends StatelessWidget {
                     Text(
                       title,
                       softWrap: true,
-                      style: context.bodyBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.bodySmall,
+                        weight: AppTextWeight.semibold,
+                      ).copyWith(color: context.appColorScheme.textPrimary),
                     ),
-                    Gap.h4,
+                    Gap.h2,
                     Text(
                       subtitle,
                       softWrap: true,
-                      style: context.caption.copyWith(color: context.appColorScheme.textMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        weight: AppTextWeight.regular,
+                      ).copyWith(color: context.appColorScheme.textMuted),
                     ),
                   ],
                 ),

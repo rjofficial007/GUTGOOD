@@ -365,6 +365,7 @@ class DebugToolsSection extends StatelessWidget {
           if (kDebugMode) const _ResetInsightRefreshLimitTile(),
           if (kDebugMode) const _GenerateMockDataTile(),
           if (kDebugMode) const _OpenGenzInsightTile(),
+          if (kDebugMode) const _DebugTextScaleTile(),
         ],
       ),
     );
@@ -473,8 +474,116 @@ class _OpenGenzInsightTile extends StatelessWidget {
         subtitle: 'Compare the standalone GenZ Insights screen and states',
         trailing: Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
         onTap: () => context.push(AppRoutes.genzInsight),
-        showBottomBorder: false,
       );
+}
+
+class _DebugTextScaleTile extends StatelessWidget {
+  const _DebugTextScaleTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final themeNotifier = context.watch<ThemeNotifier>();
+    final currentScale = themeNotifier.customTextScaleFactor;
+    final subtitleText = currentScale == null
+        ? 'System Default (Clamped 0.85x–1.25x)'
+        : '${(currentScale * 100).toStringAsFixed(0)}% Scale (${currentScale}x)';
+
+    return AppTile(
+      icon: Icons.text_fields_rounded,
+      title: 'Debug Font / Text Scale',
+      subtitle: subtitleText,
+      trailing: Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
+      onTap: () => _showScalePickerSheet(context, themeNotifier, currentScale),
+      showBottomBorder: false,
+    );
+  }
+
+  void _showScalePickerSheet(
+    BuildContext context,
+    ThemeNotifier themeNotifier,
+    double? currentScale,
+  ) {
+    final scheme = context.appColorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: scheme.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.w)),
+      ),
+      builder: (sheetContext) {
+        final options = <({String label, double? value})>[
+          (label: 'System Default (Auto Clamped)', value: null),
+          (label: '85% (0.85x - Compact)', value: 0.85),
+          (label: '90% (0.90x - Small)', value: 0.90),
+          (label: '95% (0.95x - Comfortable)', value: 0.95),
+          (label: '100% (1.00x - Standard)', value: 1.00),
+          (label: '110% (1.10x - Medium)', value: 1.10),
+          (label: '120% (1.20x - Large)', value: 1.20),
+          (label: '125% (1.25x - Extra Large)', value: 1.25),
+          (label: '135% (1.35x - Maximum)', value: 1.35),
+        ];
+
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 20.w),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'DEBUG: TEST TEXT SCALE',
+                  style: AppTextStyles.resolve(
+                    AppTextRole.caption,
+                    weight: AppTextWeight.bold,
+                    letterSpacing: 1.2,
+                  ).copyWith(color: scheme.textMuted),
+                ),
+                Gap.h4,
+                Text(
+                  'Select a font scale to test UI fit on your device',
+                  style: AppTextStyles.resolve(
+                    AppTextRole.bodySmall,
+                    weight: AppTextWeight.regular,
+                  ).copyWith(color: scheme.textSecondary),
+                ),
+                Gap.h16,
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    separatorBuilder: (_, _) => Divider(height: 1.w, color: scheme.borderSubtle),
+                    itemBuilder: (ctx, index) {
+                      final opt = options[index];
+                      final isSelected = currentScale == opt.value;
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                          opt.label,
+                          style: AppTextStyles.resolve(
+                            AppTextRole.body,
+                            weight: isSelected ? AppTextWeight.bold : AppTextWeight.regular,
+                          ).copyWith(
+                            color: isSelected ? scheme.success : scheme.textPrimary,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? Icon(Icons.check_circle_rounded, color: scheme.success, size: 20.w)
+                            : null,
+                        onTap: () {
+                          themeNotifier.setTextScaleFactor(opt.value);
+                          Navigator.of(sheetContext).pop();
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class AppVersionInfo extends StatelessWidget {

@@ -250,17 +250,18 @@ class JournalTimelineEntry extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.resolve(
-                        AppTextRole.body,
+                        AppTextRole.bodySmall,
                         weight: AppTextWeight.semibold,
                       ),
                       softWrap: true,
                     ),
+                    Gap.h2,
                     Text(
                       type,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.resolve(
-                        AppTextRole.label,
+                        AppTextRole.caption,
                         weight: AppTextWeight.medium,
                       ).copyWith(color: typeColor),
                     ),

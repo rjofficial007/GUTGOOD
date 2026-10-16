@@ -296,9 +296,27 @@ class _InsightHistoryTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, softWrap: true, style: context.labelBold.copyWith(fontSize: AppTextRole.bodySmall.fontSize)),
-                    Gap.h4,
-                    Text(subtitle, softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
+                    Text(
+                      title,
+                      softWrap: true,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.bodySmall,
+                        weight: AppTextWeight.semibold,
+                      ).copyWith(color: context.appColorScheme.textPrimary),
+                    ),
+                    Gap.h2,
+                    Text(
+                      subtitle,
+                      softWrap: true,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        weight: AppTextWeight.regular,
+                      ).copyWith(color: context.appColorScheme.textMuted),
+                    ),
                   ],
                 ),
               ),

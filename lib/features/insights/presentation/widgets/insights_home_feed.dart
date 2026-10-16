@@ -71,14 +71,7 @@ class InsightsHomeFeed extends StatelessWidget {
                 Gap.h6,
                 RichText(
                   text: TextSpan(
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 32.sp,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.4,
-                      height: 1.05,
-                      color: context.appColorScheme.textPrimary,
-                    ),
+                    style: AppTextStyles.genzHeroTitle.copyWith(color: context.appColorScheme.textPrimary),
                     children: [
                       const TextSpan(text: "your gut's having a "),
                       WidgetSpan(
@@ -93,13 +86,9 @@ class InsightsHomeFeed extends StatelessWidget {
                             ),
                             child: Text(
                               'main character',
-                              style: TextStyle(
+                              style: AppTextStyles.genzHeroTitle.copyWith(
                                 color: const Color(0xFF0B0B12),
-                                fontFamily: 'SF Pro Rounded',
-                                fontSize: 32.sp,
-                                fontWeight: FontWeight.w900,
                                 height: 1.0,
-                                letterSpacing: -1.4,
                               ),
                             ),
                           ),
@@ -136,11 +125,7 @@ class InsightsHomeFeed extends StatelessWidget {
               children: [
                 Text(
                   'right now',
-                  style: TextStyle(
-                    fontFamily: 'SF Pro Rounded',
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.8,
+                  style: AppTextStyles.genzSectionTitle.copyWith(
                     color: context.appColorScheme.textPrimary,
                   ),
                 ),
@@ -163,11 +148,7 @@ class InsightsHomeFeed extends StatelessWidget {
               children: [
                 Text(
                   'quick hits',
-                  style: TextStyle(
-                    fontFamily: 'SF Pro Rounded',
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.8,
+                  style: AppTextStyles.genzSectionTitle.copyWith(
                     color: context.appColorScheme.textPrimary,
                   ),
                 ),
@@ -194,12 +175,10 @@ class InsightsHomeFeed extends StatelessWidget {
             child: Center(
               child: Text(
                 'just vibes from your logs. not medical advice.',
-                style: TextStyle(
-                  color: context.appColorScheme.textMuted,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'SF Pro Rounded',
-                ),
+                style: AppTextStyles.resolve(
+                  AppTextRole.caption,
+                  weight: AppTextWeight.bold,
+                ).copyWith(color: context.appColorScheme.textMuted),
               ),
             ),
           ),
@@ -214,12 +193,11 @@ class _GenzStaggeredEntrance extends StatefulWidget {
   const _GenzStaggeredEntrance({
     required this.index,
     required this.child,
-    this.delayMs = 80,
   });
 
   final int index;
   final Widget child;
-  final int delayMs;
+  static const int delayMs = 80;
 
   @override
   State<_GenzStaggeredEntrance> createState() => _GenzStaggeredEntranceState();
@@ -252,7 +230,7 @@ class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance>
       curve: Curves.easeOutCubic,
     ));
 
-    Future.delayed(Duration(milliseconds: widget.index * widget.delayMs), () {
+    Future.delayed(Duration(milliseconds: widget.index * _GenzStaggeredEntrance.delayMs), () {
       if (mounted) {
         _controller.forward();
       }
@@ -402,13 +380,7 @@ class _GenzSticker extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: TextStyle(
-            fontFamily: 'SF Pro Rounded',
-            color: fg,
-            fontSize: 12.5.sp,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.1,
-          ),
+          style: AppTextStyles.genzSticker.copyWith(color: fg),
         ),
       ),
     );
@@ -490,13 +462,11 @@ class _GenzGutScoreCard extends StatelessWidget {
                 children: [
                   Text(
                     'gut score',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 11.5.sp,
-                      fontWeight: FontWeight.w800,
+                    style: AppTextStyles.resolve(
+                      AppTextRole.caption,
+                      weight: AppTextWeight.bold,
                       letterSpacing: 1.2,
-                    ),
+                    ).copyWith(color: Colors.white.withValues(alpha: 0.78)),
                   ),
                   Gap.h10,
 
@@ -506,25 +476,15 @@ class _GenzGutScoreCard extends StatelessWidget {
                     children: [
                       Text(
                         hasScore ? '$score' : '—',
-                        style: TextStyle(
-                          fontSize: 104.sp,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -6,
-                          height: 0.82,
-                          fontFamily: 'SF Pro Rounded',
-                          color: Colors.white,
-                        ),
+                        style: AppTextStyles.genzMetricScore.copyWith(color: Colors.white),
                       ),
                       Gap.w4,
                       Padding(
                         padding: EdgeInsets.only(bottom: 6.w),
                         child: Text(
                           '/100',
-                          style: TextStyle(
+                          style: AppTextStyles.genzMetricDenominator.copyWith(
                             color: Colors.white.withValues(alpha: 0.78),
-                            fontSize: 24.sp,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'SF Pro Rounded',
                           ),
                         ),
                       ),
@@ -558,11 +518,8 @@ class _GenzGutScoreCard extends StatelessWidget {
                               Gap.w6,
                               Text(
                                 'why this score',
-                                style: TextStyle(
+                                style: AppTextStyles.genzButtonLabelSmall.copyWith(
                                   color: const Color(0xFF0B0B12),
-                                  fontSize: 13.sp,
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: 'SF Pro Rounded',
                                 ),
                               ),
                             ],
@@ -594,11 +551,8 @@ class _GenzGutScoreCard extends StatelessWidget {
                               Gap.w6,
                               Text(
                                 'share',
-                                style: TextStyle(
+                                style: AppTextStyles.genzButtonLabelSmall.copyWith(
                                   color: Colors.white,
-                                  fontSize: 13.sp,
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: 'SF Pro Rounded',
                                 ),
                               ),
                             ],
@@ -676,11 +630,12 @@ class _GenzGutScoreCard extends StatelessWidget {
                       child: Center(
                         child: Text(
                           days[index],
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w900,
+                          style: AppTextStyles.resolve(
+                            AppTextRole.caption,
+                            weight: AppTextWeight.bold,
+                          ).copyWith(
+                            fontSize: 10,
                             color: Colors.white.withValues(alpha: 0.75),
-                            fontFamily: 'SF Pro Rounded',
                           ),
                         ),
                       ),
@@ -786,12 +741,8 @@ class _GenzFocusCard extends StatelessWidget {
                   // Title
                   Text(
                     observation.title,
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 31.sp,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.3,
-                      height: 1.0,
+                    style: AppTextStyles.genzHeroTitle.copyWith(
+                      fontSize: 30,
                       color: Colors.white,
                     ),
                   ),
@@ -800,12 +751,9 @@ class _GenzFocusCard extends StatelessWidget {
                   // Description
                   Text(
                     observation.description,
-                    style: TextStyle(
-                      fontFamily: 'SF Pro Rounded',
-                      fontSize: 14.5.sp,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.genzCardDescription.copyWith(
+                      fontSize: 13.5,
                       color: Colors.white.withValues(alpha: 0.66),
-                      height: 1.35,
                     ),
                   ),
                   Gap.h20,
@@ -816,20 +764,16 @@ class _GenzFocusCard extends StatelessWidget {
                     children: [
                       Text(
                         tagLabel,
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.w900,
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
                           color: Colors.white,
-                          fontFamily: 'SF Pro Rounded',
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
                         confidenceLabel,
-                        style: TextStyle(
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
                           color: Colors.white.withValues(alpha: 0.66),
-                          fontSize: 13.sp,
                           fontWeight: FontWeight.w900,
-                          fontFamily: 'SF Pro Rounded',
                         ),
                       ),
                     ],
@@ -860,12 +804,8 @@ class _GenzFocusCard extends StatelessWidget {
                         children: [
                           Text(
                             'see the receipts',
-                            style: TextStyle(
+                            style: AppTextStyles.genzButtonLabel.copyWith(
                               color: const Color(0xFF0B0B12),
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.3,
-                              fontFamily: 'SF Pro Rounded',
                             ),
                           ),
                           Gap.w8,
@@ -1016,26 +956,20 @@ class _GenzQuickHitsRow extends StatelessWidget {
                     Gap.h12,
                     Text(
                       'PROGRESS',
-                      style: TextStyle(
-                        fontSize: 11.5.sp,
-                        fontWeight: FontWeight.w800,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        weight: AppTextWeight.bold,
                         letterSpacing: 1.2,
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontFamily: 'SF Pro Rounded',
-                      ),
+                      ).copyWith(color: Colors.white.withValues(alpha: 0.78)),
                     ),
                     Gap.h2,
                     Text(
                       healingName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 27.sp,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.2,
-                        height: 1.0,
+                      style: AppTextStyles.genzCardTitle.copyWith(
                         color: Colors.white,
-                        fontFamily: 'SF Pro Rounded',
+                        fontSize: 26,
                       ),
                     ),
                     Gap.h6,
@@ -1043,11 +977,9 @@ class _GenzQuickHitsRow extends StatelessWidget {
                       healingEffect,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.genzCardDescription.copyWith(
                         color: Colors.white,
-                        fontFamily: 'SF Pro Rounded',
+                        fontSize: 12,
                       ),
                     ),
                     const Spacer(),
@@ -1098,26 +1030,20 @@ class _GenzQuickHitsRow extends StatelessWidget {
                     Gap.h12,
                     Text(
                       'WATCH',
-                      style: TextStyle(
-                        fontSize: 11.5.sp,
-                        fontWeight: FontWeight.w800,
+                      style: AppTextStyles.resolve(
+                        AppTextRole.caption,
+                        weight: AppTextWeight.bold,
                         letterSpacing: 1.2,
-                        color: const Color(0xFF0B0B12).withValues(alpha: 0.62),
-                        fontFamily: 'SF Pro Rounded',
-                      ),
+                      ).copyWith(color: const Color(0xFF0B0B12).withValues(alpha: 0.62)),
                     ),
                     Gap.h2,
                     Text(
                       triggerName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 27.sp,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.2,
-                        height: 1.0,
+                      style: AppTextStyles.genzCardTitle.copyWith(
                         color: const Color(0xFF0B0B12),
-                        fontFamily: 'SF Pro Rounded',
+                        fontSize: 26,
                       ),
                     ),
                     Gap.h6,
@@ -1125,11 +1051,9 @@ class _GenzQuickHitsRow extends StatelessWidget {
                       triggerEffect,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.genzCardDescription.copyWith(
                         color: const Color(0xFF0B0B12),
-                        fontFamily: 'SF Pro Rounded',
+                        fontSize: 12,
                       ),
                     ),
                     const Spacer(),
@@ -1197,9 +1121,7 @@ class _BetterSwapsSection extends StatelessWidget {
             Gap.w12,
             Text(
               'finding better swaps for you…',
-              style: TextStyle(
-                fontFamily: 'SF Pro Rounded',
-                fontSize: 14.sp,
+              style: AppTextStyles.genzCardDescription.copyWith(
                 fontWeight: FontWeight.w700,
                 color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF0B0B12),
               ),
@@ -1218,11 +1140,7 @@ class _BetterSwapsSection extends StatelessWidget {
       children: [
         Text(
           'better food options',
-          style: TextStyle(
-            fontFamily: 'SF Pro Rounded',
-            fontSize: 22.sp,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.8,
+          style: AppTextStyles.genzSectionTitle.copyWith(
             color: context.appColorScheme.textPrimary,
           ),
         ),
@@ -1374,23 +1292,16 @@ class _FoodSwapPairCard extends StatelessWidget {
 
                     Text(
                       '$targetName for $sourceName',
-                      style: TextStyle(
-                        fontSize: 26.sp,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.2,
-                        height: 1.05,
+                      style: AppTextStyles.genzCardTitle.copyWith(
                         color: const Color(0xFF0B0B12),
-                        fontFamily: 'SF Pro Rounded',
                       ),
                     ),
                     Gap.h6,
                     Text(
                       reasonText,
-                      style: TextStyle(
+                      style: AppTextStyles.genzCardDescription.copyWith(
                         color: const Color(0xFF0B0B12).withValues(alpha: 0.75),
-                        fontSize: 13.5.sp,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'SF Pro Rounded',
+                        fontSize: 12.5,
                       ),
                     ),
                   ],
@@ -1513,13 +1424,9 @@ class _FoodSwapPairCard extends StatelessWidget {
           // Text Explanation
           Text(
             '$targetName instead of $sourceName',
-            style: TextStyle(
+            style: AppTextStyles.genzSubheading.copyWith(
               color: fgColor,
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.6,
-              height: 1.1,
-              fontFamily: 'SF Pro Rounded',
+              fontSize: 17,
             ),
           ),
           Gap.h4,
@@ -1527,12 +1434,9 @@ class _FoodSwapPairCard extends StatelessWidget {
             reasonText,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: AppTextStyles.genzCardDescription.copyWith(
               color: muColor,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
-              fontFamily: 'SF Pro Rounded',
+              fontSize: 12,
             ),
           ),
         ],

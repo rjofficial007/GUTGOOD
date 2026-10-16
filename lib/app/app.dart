@@ -100,17 +100,33 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
       themeMode: themeNotifier.themeMode,
       builder: (context, child) {
         Responsive.init(context);
+        final mediaQueryData = MediaQuery.of(context);
+        final customScale = themeNotifier.customTextScaleFactor;
+
+        final textScaler = customScale != null
+            ? TextScaler.linear(customScale)
+            : mediaQueryData.textScaler.clamp(
+                minScaleFactor: 0.85,
+                maxScaleFactor: 1.25,
+              );
+
+        final adjustedMediaQuery = mediaQueryData.copyWith(
+          textScaler: textScaler,
+        );
         final materialTheme = Theme.of(context);
-        final appContent = GestureDetector(
-          // This is only a background keyboard-dismiss gesture, not an app action.
-          excludeFromSemantics: true,
-          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: Stack(
-            children: [
-              child ?? const SizedBox.shrink(),
-              const Positioned(top: 0, left: 0, right: 0, child: OfflineBanner()),
-              const Positioned.fill(child: VerificationOverlay()),
-            ],
+        final appContent = MediaQuery(
+          data: adjustedMediaQuery,
+          child: GestureDetector(
+            // This is only a background keyboard-dismiss gesture, not an app action.
+            excludeFromSemantics: true,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                const Positioned(top: 0, left: 0, right: 0, child: OfflineBanner()),
+                const Positioned.fill(child: VerificationOverlay()),
+              ],
+            ),
           ),
         );
 
