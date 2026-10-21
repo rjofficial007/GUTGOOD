@@ -72,4 +72,37 @@ void main() {
       expect(fetchLog, ['0049000130443']);
     });
   });
+
+  group('OffProduct statesTags completeness checks', () {
+    test('correctly identifies incomplete product data from statesTags', () {
+      const product = OffProduct(
+        productName: 'Incomplete Chips',
+        statesTags: [
+          'en:ingredients-to-be-completed',
+          'en:photos-to-be-uploaded',
+          'en:nutrition-facts-completed',
+        ],
+      );
+
+      expect(product.isDataIncomplete, isTrue);
+      expect(product.missingDataTags, [
+        'en:ingredients-to-be-completed',
+        'en:photos-to-be-uploaded',
+      ]);
+    });
+
+    test('correctly identifies complete product data', () {
+      const product = OffProduct(
+        productName: 'Complete Chips',
+        statesTags: [
+          'en:ingredients-completed',
+          'en:nutrition-facts-completed',
+          'en:photos-validated',
+        ],
+      );
+
+      expect(product.isDataIncomplete, isFalse);
+      expect(product.missingDataTags, isEmpty);
+    });
+  });
 }

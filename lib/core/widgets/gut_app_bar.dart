@@ -54,7 +54,7 @@ class GutAppBar extends StatelessWidget implements PreferredSizeWidget {
             title!.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.headingMd.copyWith(fontWeight: FontWeight.w700),
+            style: AppTextStyles.appBarTitle.copyWith(color: context.appColorScheme.textPrimary),
           ),
         ),
       ],
@@ -114,9 +114,7 @@ class GutSliverAppBar extends StatelessWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       forceElevated: forceElevated,
-      backgroundColor: (backgroundColor ?? colors.cardBackground).withValues(
-        alpha: backgroundOpacity,
-      ),
+      backgroundColor: (backgroundColor ?? colors.cardBackground).withValues(alpha: backgroundOpacity),
       foregroundColor: foregroundColor ?? colors.textPrimary,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: automaticallyImplyLeading,
@@ -132,7 +130,12 @@ class GutSliverAppBar extends StatelessWidget {
         // Flexible so a long title ellipsises instead of overflowing the bar on
         // narrow devices; the streak badge keeps its own width.
         Flexible(
-          child: Text(title!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.headingMd.copyWith(fontWeight: FontWeight.w700)),
+          child: Text(
+            title!.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.appBarTitle.copyWith(color: foregroundColor ?? context.appColorScheme.textPrimary),
+          ),
         ),
         if (streak != null) ...[Gap.w12, _StreakBadge(streak: streak!)],
       ],

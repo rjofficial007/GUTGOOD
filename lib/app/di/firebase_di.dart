@@ -20,7 +20,7 @@ void initFirebaseDI({required NotificationNavigationPort notificationNavigation}
     ..registerLazySingleton<AnalyticsService>(AnalyticsServiceImpl.new)
     ..registerLazySingleton<CrashlyticsService>(CrashlyticsServiceImpl.new)
     ..registerLazySingleton<RemoteConfigService>(() => RemoteConfigServiceImpl(remoteConfig: sl()))
-    ..registerLazySingleton<FoodImageService>(() => FoodImageServiceImpl(auth: sl(), db: sl(), prefs: sl()))
+    ..registerLazySingleton<FoodImageService>(() => FoodImageServiceImpl(auth: sl(), db: sl()))
     ..registerLazySingleton<StorageService>(() => StorageServiceImpl(auth: sl(), storage: sl(), prefs: sl(), foodImages: sl()))
     ..registerLazySingleton<AuthFirestoreService>(() => AuthFirestoreServiceImpl(auth: sl(), db: sl(), storageService: sl()))
     ..registerLazySingleton<ChatFirestoreService>(() => ChatFirestoreServiceImpl(auth: sl(), db: sl()))

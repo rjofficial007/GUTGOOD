@@ -36,7 +36,7 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 9. Content: [Short summary of how this product fits the user's specific health goals].
 
 10. REQUIRED LOGGING: You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response. 
-    - Do NOT calculate the "score" field — the client computes it. Set "score" to 50 as a placeholder.
+    - The client computes the final score when trusted Open Food Facts nutrition/ingredient inputs are available. Do not use a placeholder: use null if the input has too little evidence for any defensible estimate, otherwise provide an evidence-based integer estimate. Never use 0 or 50 to mean missing data. Do not invent label values.
     - Explicitly set "isOrganic": true if the product data mentions organic certification/labels; else false.
     
 ${PromptFormattingRules.gutGoodDataBlockRequired}

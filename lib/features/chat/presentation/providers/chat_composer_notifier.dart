@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/classification/ai_classifier_service.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
+import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
+import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/image_hash.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -86,7 +88,9 @@ class ChatComposerNotifier with ChangeNotifier {
     _connectionChecker.isInternetAvailable.addListener(_onConnectivityChanged);
     _rehydrateOutbox();
     if (_connectivityWasOnline && _outbox.pending.isNotEmpty) {
-      AppLogger.ai('ChatComposer: flushing ${_outbox.pending.length} queued message(s) from a previous session');
+      AppLogger.ai(
+        'ChatComposer: flushing ${_outbox.pending.length} queued message(s) from a previous session',
+      );
       unawaited(flushOutbox());
     }
     if (_connectivityWasOnline) {
@@ -119,6 +123,8 @@ class ChatComposerNotifier with ChangeNotifier {
   final List<ChatAttachment> _attachments = [];
 
   String? _activeAiLocalId;
+  bool _activeTurnHasImages = false;
+  bool _activeTurnIsContextualFollowUp = false;
   String? _loadingSwapsMessageId;
   StreamSubscription<String>? _aiSubscription;
   String _chunkBuffer = '';
@@ -165,7 +171,8 @@ class ChatComposerNotifier with ChangeNotifier {
   List<Uint8List> _lastSentImages = const [];
   String? _lastSentImageUrl;
 
-  List<ChatAttachment> get pendingAttachments => List.unmodifiable(_attachments);
+  List<ChatAttachment> get pendingAttachments =>
+      List.unmodifiable(_attachments);
   bool get isLoading => _isLoading;
   bool get isStreaming => _isStreaming;
   String? get loadingSwapsMessageId => _loadingSwapsMessageId;
@@ -180,7 +187,9 @@ class ChatComposerNotifier with ChangeNotifier {
   void dispose() {
     _aiSubscription?.cancel();
     _appStateService.sessionReset.removeListener(_onSessionReset);
-    _connectionChecker.isInternetAvailable.removeListener(_onConnectivityChanged);
+    _connectionChecker.isInternetAvailable.removeListener(
+      _onConnectivityChanged,
+    );
     super.dispose();
   }
 

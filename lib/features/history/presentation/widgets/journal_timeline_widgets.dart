@@ -168,7 +168,10 @@ class JournalTimelineEntry extends StatelessWidget {
         } else {
           type = scan.source == 'barcode' ? AppStrings.barcodeScan : AppStrings.foodScan;
           typeColor = scan.source == 'barcode' ? AppPalette.purple : AppPalette.green500;
-          trailing = _ScoreBadge(score: scan.score);
+          trailing = _ScoreBadge(
+            score: scan.score,
+            scoreAvailable: scan.scoreAvailable,
+          );
           fallbackIcon = scan.source == 'barcode' ? AppIcons.barcode : AppIcons.scan;
         }
         break;
@@ -302,30 +305,32 @@ class JournalTimelineEntry extends StatelessWidget {
 }
 
 class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.score});
+  const _ScoreBadge({required this.score, required this.scoreAvailable});
   final int score;
+  final bool scoreAvailable;
 
   @override
   Widget build(BuildContext context) {
     final band = GutScoreBand.fromScore(score);
+    final color = scoreAvailable ? band.color : context.appColorScheme.textMuted;
 
     return Container(
       width: AppSizes.p64,
       height: AppSizes.p64,
       padding: EdgeInsets.symmetric(horizontal: AppSizes.p4, vertical: AppSizes.p6),
       decoration: BoxDecoration(
-        color: band.color.withAlpha(26),
+        color: color.withAlpha(26),
         borderRadius: BorderRadius.circular(AppSizes.r12),
-        border: Border.all(color: band.color.withAlpha(64)),
+        border: Border.all(color: color.withAlpha(64)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(score.toString(), style: context.bodyBold.copyWith(color: band.color)),
+          Text(scoreAvailable ? score.toString() : '—', style: context.bodyBold.copyWith(color: color)),
           Text(
-            band.label,
-            style: context.captionTiny.copyWith(color: band.color, fontWeight: AppTextWeight.semibold.fontWeight),
+            scoreAvailable ? band.label : 'Unavailable',
+            style: context.captionTiny.copyWith(color: color, fontWeight: AppTextWeight.semibold.fontWeight),
           ),
         ],
       ),

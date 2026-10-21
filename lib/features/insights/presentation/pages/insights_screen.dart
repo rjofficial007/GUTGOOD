@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:gutgood/core/constants/app_icons.dart';
-import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
@@ -54,78 +50,57 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.appColorScheme.cardBackground,
-      body: SafeArea(
-        child: Consumer<InsightsNotifier>(
-          builder: (context, notifier, _) {
-            final latestInsight = notifier.latestInsight;
-            final prioritizedPatterns = notifier.prioritizedPatterns.isNotEmpty ? notifier.prioritizedPatterns : (latestInsight?.detectedPatterns ?? []);
+    body: SafeArea(
+      child: Consumer<InsightsNotifier>(
+        builder: (context, notifier, _) {
+          final latestInsight = notifier.latestInsight;
+          final prioritizedPatterns = notifier.prioritizedPatterns.isNotEmpty ? notifier.prioritizedPatterns : (latestInsight?.detectedPatterns ?? []);
 
-            final scoreSeries = InsightsScreen.scoreWindowFor(notifier, latestInsight);
-            final isLoading = (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && (notifier.isLoading || notifier.isGenerating);
-            final feedData = latestInsight ??
-                AIInsight(
-                  gutScore: 0,
-                  hasGutScore: false,
-                  updatedAt: DateTime.now(),
-                  status: AIInsight.statusInsufficientData,
-                  origin: AIInsight.originRuleBased,
-                  type: 'Rule-based',
-                  confidenceLevel: 'Building baseline',
-                );
+          final scoreSeries = InsightsScreen.scoreWindowFor(notifier, latestInsight);
+          final isLoading = (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData) && (notifier.isLoading || notifier.isGenerating);
+          final feedData =
+              latestInsight ??
+              AIInsight(
+                gutScore: 0,
+                hasGutScore: false,
+                updatedAt: DateTime.now(),
+                status: AIInsight.statusInsufficientData,
+                origin: AIInsight.originRuleBased,
+                type: 'Rule-based',
+                confidenceLevel: 'Building baseline',
+              );
 
-            if (latestInsight != null &&
-                latestInsight.foodSwaps.isEmpty &&
-                !notifier.isLoading &&
-                notifier.shouldGetBetterFoodSwaps) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && notifier.shouldGetBetterFoodSwaps) {
-                  notifier.getBetterFoodSwaps();
-                }
-              });
-            }
+          if (latestInsight != null && latestInsight.foodSwaps.isEmpty && !notifier.isLoading && notifier.shouldGetBetterFoodSwaps) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && notifier.shouldGetBetterFoodSwaps) {
+                notifier.getBetterFoodSwaps();
+              }
+            });
+          }
 
-            final showEmptyState = latestInsight == null ||
-                (!notifier.isSufficient &&
-                    (latestInsight.status == AIInsight.statusInsufficientData ||
-                        (!latestInsight.hasGutScore && latestInsight.detectedPatterns.isEmpty)));
+          final showEmptyState =
+              !notifier.isSufficient && (latestInsight == null || latestInsight.status == AIInsight.statusInsufficientData || (!latestInsight.hasGutScore && latestInsight.detectedPatterns.isEmpty));
 
-            return CustomScrollView(
-              slivers: [
-                GutSliverAppBar(
-                  title: AppStrings.insightsTab,
-                  actions: [
-                    IconButton(
-                      tooltip: 'Insight History',
-                      icon: Icon(
-                        AppIcons.history,
-                        color: context.appColorScheme.textPrimary,
-                        size: AppSizes.icon20,
-                      ),
-                      onPressed: () => context.push(AppRoutes.insightHistory),
-                    ),
-                  ],
+          return CustomScrollView(
+            slivers: [
+              const GutSliverAppBar(title: AppStrings.insightsTab),
+              if (showEmptyState)
+                SliverToBoxAdapter(
+                  child: InsightsGenzEmptyState(recentMeals: notifier.recentMeals, isLoading: notifier.isLoading),
+                )
+              else
+                InsightsHomeFeed(
+                  data: feedData,
+                  patterns: prioritizedPatterns,
+                  series: scoreSeries,
+                  isLoading: isLoading,
+                  swapRecommendations: notifier.betterFoodSwaps,
+                  isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
                 ),
-                if (showEmptyState)
-                  SliverToBoxAdapter(
-                    child: InsightsGenzEmptyState(
-                      recentMeals: notifier.recentMeals,
-                      recentSymptoms: notifier.recentSymptoms,
-                      isLoading: notifier.isLoading,
-                    ),
-                  )
-                else
-                  InsightsHomeFeed(
-                    data: feedData,
-                    patterns: prioritizedPatterns,
-                    series: scoreSeries,
-                    isLoading: isLoading,
-                    swapRecommendations: notifier.betterFoodSwaps,
-                    isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
-                  ),
-              ],
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
+    ),
   );
 }

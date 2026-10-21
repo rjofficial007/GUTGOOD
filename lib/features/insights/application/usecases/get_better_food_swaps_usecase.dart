@@ -28,23 +28,15 @@ class GetBetterFoodSwapsUseCase {
   final AuthFirestoreService _authFirestoreService;
   final SwapRecommendationFirestoreService _swapCache;
 
-  Future<List<FoodSwap>> execute(
-    AIInsight insight, {
-    Iterable<BodyPattern> patterns = const [],
-  }) async {
-    final negativeSignals = NegativeFoodEvidence.collect(
-      insight,
-      additionalPatterns: patterns,
-    );
-    if (negativeSignals.isEmpty) return const [];
-
+  Future<List<FoodSwap>> execute(AIInsight insight, {Iterable<BodyPattern> patterns = const []}) async {
     final savedSwaps = insight.foodSwaps.where((swap) {
       final sourceName = swap.source.name;
-      final signal = negativeSignals[NegativeFoodEvidence.normalize(sourceName)];
-      return signal != null &&
-          _usableAlternatives(swap.alternatives, sourceName).isNotEmpty;
+      return _usableAlternatives(swap.alternatives, sourceName).isNotEmpty;
     }).toList();
     if (savedSwaps.isNotEmpty) return savedSwaps;
+
+    final negativeSignals = NegativeFoodEvidence.collect(insight, additionalPatterns: patterns);
+    if (negativeSignals.isEmpty) return const [];
 
     final now = DateTime.now();
     final recentStart = now.subtract(const Duration(days: 30));
@@ -57,25 +49,33 @@ class GetBetterFoodSwapsUseCase {
     ]);
     final meals = recentData[0] as List<MealLog>;
     final scans = recentData[1] as List<ScanResult>;
-    final candidates = _loggedFoods(meals, scans, now)
-        .where((food) => negativeSignals.containsKey(
-          NegativeFoodEvidence.normalize(food.name),
-        ))
-        .map((food) => food.withNegativeSignal(
-          negativeSignals[NegativeFoodEvidence.normalize(food.name)]!,
-        ))
-        .toList()
-      ..sort((a, b) {
-        final evidenceOrder = b.negativeImpactCount.compareTo(
-          a.negativeImpactCount,
-        );
-        if (evidenceOrder != 0) return evidenceOrder;
-        final frequencyOrder = b.count.compareTo(a.count);
-        return frequencyOrder != 0
-            ? frequencyOrder
-            : b.lastLoggedAt.compareTo(a.lastLoggedAt);
-      });
-    final prioritizedCandidates = candidates.take(2).toList();
+
+    final allLogged = _loggedFoods(meals, scans, now);
+    final candidates =
+        allLogged
+            .where((food) => negativeSignals.containsKey(NegativeFoodEvidence.normalize(food.name)))
+            .map((food) => food.withNegativeSignal(negativeSignals[NegativeFoodEvidence.normalize(food.name)]!))
+            .toList()
+          ..sort((a, b) {
+            final evidenceOrder = b.negativeImpactCount.compareTo(a.negativeImpactCount);
+            if (evidenceOrder != 0) return evidenceOrder;
+            final frequencyOrder = b.count.compareTo(a.count);
+            return frequencyOrder != 0 ? frequencyOrder : b.lastLoggedAt.compareTo(a.lastLoggedAt);
+          });
+
+    // Filter candidates so Candidate 1 and Candidate 2 represent 2 distinct base foods
+    final prioritizedCandidates = <_LoggedFood>[];
+    final seenBaseKeys = <String>{};
+
+    for (final candidate in candidates) {
+      final baseKey = _foodKey(candidate.name.split(',').first.split(' with ').first);
+      if (baseKey.isEmpty) continue;
+      if (seenBaseKeys.add(baseKey)) {
+        prioritizedCandidates.add(candidate);
+      }
+      if (prioritizedCandidates.length >= 2) break;
+    }
+
     if (prioritizedCandidates.isEmpty) return const [];
 
     UserProfile? profile;
@@ -86,61 +86,53 @@ class GetBetterFoodSwapsUseCase {
     }
 
     final swaps = <FoodSwap>[];
+    final usedTargetNames = <String>{};
+
     for (final candidate in prioritizedCandidates) {
       try {
         final alternatives = await _getAlternatives(candidate, profile);
-        if (alternatives.isEmpty) continue;
+        final filteredAlts = alternatives.where((alt) {
+          final targetKey = _foodKey(alt.name.split(',').first.split(' with ').first);
+          return targetKey.isNotEmpty && !usedTargetNames.contains(targetKey);
+        }).toList();
+
+        final chosenAlts = filteredAlts.isNotEmpty ? filteredAlts : alternatives;
+        if (chosenAlts.isEmpty) continue;
+
+        for (final alt in chosenAlts) {
+          final targetKey = _foodKey(alt.name.split(',').first.split(' with ').first);
+          if (targetKey.isNotEmpty) usedTargetNames.add(targetKey);
+        }
+
         swaps.add(
           FoodSwap(
             id: 'food_alt_insight_${_foodKey(candidate.name)}',
-            source: SwapSource(
-              foodId: candidate.name,
-              name: candidate.name,
-              imageUrl: candidate.imageUrl,
-            ),
-            alternatives: alternatives,
+            source: SwapSource(foodId: candidate.name, name: candidate.name, imageUrl: candidate.imageUrl),
+            alternatives: chosenAlts,
           ),
         );
       } catch (error, stackTrace) {
-        AppLogger.ai(
-          'Could not get a food swap for ${candidate.name}',
-          error: error,
-          stackTrace: stackTrace,
-        );
+        AppLogger.ai('Could not get a food swap for ${candidate.name}', error: error, stackTrace: stackTrace);
       }
     }
     return swaps;
   }
 
-  Future<List<SwapAlternative>> _getAlternatives(
-    _LoggedFood candidate,
-    UserProfile? profile,
-  ) async {
-    final sourceName = candidate.name;
-    final savedAlternatives = _usableAlternatives(
-      candidate.savedAlternatives,
-      sourceName,
-    );
+  Future<List<SwapAlternative>> _getAlternatives(_LoggedFood candidate, UserProfile? profile) async {
+    final sourceName = _cleanFoodName(candidate.name);
+    final savedAlternatives = _usableAlternatives(candidate.savedAlternatives, sourceName);
     if (savedAlternatives.isNotEmpty) return savedAlternatives;
 
     final requestContext = <String, Object?>{
       'food': sourceName,
       'source_name_parts': _sourceFoodItems(sourceName),
       if (profile?.goals.isNotEmpty == true) 'user_goals': profile!.goals,
-      if (profile?.sensitivities.isNotEmpty == true)
-        'user_sensitivities': profile!.sensitivities,
-      if (profile?.lifestyle.isNotEmpty == true)
-        'user_lifestyle': profile!.lifestyle,
-      if (candidate.negativeImpactContext.isNotEmpty)
-        'logged_negative_association': candidate.negativeImpactContext,
-      if (candidate.negativeImpactCount > 0)
-        'matching_observations': candidate.negativeImpactCount,
+      if (profile?.sensitivities.isNotEmpty == true) 'user_sensitivities': profile!.sensitivities,
+      if (profile?.lifestyle.isNotEmpty == true) 'user_lifestyle': profile!.lifestyle,
+      if (candidate.negativeImpactContext.isNotEmpty) 'logged_negative_association': candidate.negativeImpactContext,
+      if (candidate.negativeImpactCount > 0) 'matching_observations': candidate.negativeImpactCount,
     };
-    final cached = await _swapCache.getCachedSwaps(
-      sourceFoodName: sourceName,
-      requestContext: requestContext,
-      promptVersion: AiVersions.swapPromptVersion,
-    );
+    final cached = await _swapCache.getCachedSwaps(sourceFoodName: sourceName, requestContext: requestContext, promptVersion: AiVersions.swapPromptVersion);
     final cachedAlternatives = _usableAlternatives(cached ?? const [], sourceName);
     if (cachedAlternatives.isNotEmpty) return cachedAlternatives;
 
@@ -167,63 +159,64 @@ class GetBetterFoodSwapsUseCase {
       throw const FormatException('The food swap response was not a list.');
     }
     final alternatives = _usableAlternatives(
-      decoded
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .map(_normalizeAlternativePayload)
-          .where(_hasCompletePayload)
-          .map(SwapAlternative.fromMap),
+      decoded.whereType<Map>().map(Map<String, dynamic>.from).map(_normalizeAlternativePayload).where(_hasCompletePayload).map(SwapAlternative.fromMap),
       sourceName,
     );
     if (alternatives.isEmpty) {
       throw const FormatException('No complete food alternatives were returned.');
     }
 
-    await _swapCache.saveSwaps(
-      sourceFoodName: sourceName,
-      requestContext: requestContext,
-      promptVersion: AiVersions.swapPromptVersion,
-      alternatives: alternatives,
-    );
+    await _swapCache.saveSwaps(sourceFoodName: sourceName, requestContext: requestContext, promptVersion: AiVersions.swapPromptVersion, alternatives: alternatives);
     return alternatives;
   }
 
-  List<_LoggedFood> _loggedFoods(
-    List<MealLog> meals,
-    List<ScanResult> scans,
-    DateTime now,
-  ) {
+  List<_LoggedFood> _loggedFoods(List<MealLog> meals, List<ScanResult> scans, DateTime now) {
     final byName = <String, _LoggedFood>{};
+
+    // 1. Build lookup maps for scan_history entries by ID and by clean product name
+    final scanById = <String, ScanResult>{};
+    final scanByName = <String, ScanResult>{};
+    for (final scan in scans) {
+      if (scan.scanId != null && scan.scanId!.isNotEmpty) {
+        scanById[scan.scanId!] = scan;
+      }
+      if (scan.barcode != null && scan.barcode!.isNotEmpty) {
+        scanById[scan.barcode!] = scan;
+      }
+      final nameKey = _foodKey(_cleanFoodName(scan.productName));
+      if (nameKey.isNotEmpty && scan.effectiveFoodSwap?.alternatives.isNotEmpty == true) {
+        scanByName[nameKey] = scan;
+      }
+    }
+
+    // 2. Process meal logs, linking to scan_history entries by meal.scanId or by food name
     for (final meal in meals) {
-      if (meal.consumptionConfirmed == false ||
-          meal.createdAt.isAfter(now) ||
-          meal.eventTime.isAfter(now)) {
+      if (meal.consumptionConfirmed == false || meal.createdAt.isAfter(now) || meal.eventTime.isAfter(now)) {
         continue;
       }
-      final itemNames = meal.items
-          .map((item) => item.trim())
-          .where((item) => item.isNotEmpty)
-          .toList();
-      final sourceNames = <String>{
-        ...itemNames,
-        if (itemNames.length > 1) itemNames.join(', '),
-      };
+      final itemNames = meal.items.map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
+      final sourceNames = <String>{...itemNames, if (itemNames.length > 1) itemNames.join(', ')};
       for (final name in sourceNames) {
         final key = _foodKey(name);
+        final cleanKey = _foodKey(_cleanFoodName(name));
         if (!_isFoodName(key)) continue;
+
+        // Match scan by meal.scanId OR by food name in scan_history
+        final matchingScan = (meal.scanId != null ? scanById[meal.scanId] : null) ?? scanByName[cleanKey] ?? scanByName[key];
+        final scanAlts = matchingScan?.effectiveFoodSwap?.alternatives ?? const <SwapAlternative>[];
+
         final previous = byName[key];
         byName[key] = _LoggedFood(
           name: previous?.name ?? name,
           count: (previous?.count ?? 0) + 1,
-          lastLoggedAt: previous == null || meal.eventTime.isAfter(previous.lastLoggedAt)
-              ? meal.eventTime
-              : previous.lastLoggedAt,
-          imageUrl: meal.photoUrl?.trim().isNotEmpty == true
-              ? meal.photoUrl!.trim()
-              : previous?.imageUrl,
+          lastLoggedAt: previous == null || meal.eventTime.isAfter(previous.lastLoggedAt) ? meal.eventTime : previous.lastLoggedAt,
+          imageUrl: meal.photoUrl?.trim().isNotEmpty == true ? meal.photoUrl!.trim() : (matchingScan?.userImageUrl ?? matchingScan?.imageUrl ?? previous?.imageUrl),
+          savedAlternatives: [...?previous?.savedAlternatives, ...scanAlts],
         );
       }
     }
+
+    // 3. Process scan_history entries directly
     for (final scan in scans) {
       if (scan.consumed != true || scan.createdAt.isAfter(now)) continue;
       final name = scan.productName.trim();
@@ -233,18 +226,9 @@ class GetBetterFoodSwapsUseCase {
       byName[key] = _LoggedFood(
         name: previous?.name ?? name,
         count: (previous?.count ?? 0) + 1,
-        lastLoggedAt: previous == null || scan.createdAt.isAfter(previous.lastLoggedAt)
-            ? scan.createdAt
-            : previous.lastLoggedAt,
-        imageUrl: scan.userImageUrl?.trim().isNotEmpty == true
-            ? scan.userImageUrl!.trim()
-            : (scan.imageUrl?.trim().isNotEmpty == true
-                  ? scan.imageUrl!.trim()
-                  : previous?.imageUrl),
-        savedAlternatives: [
-          ...?previous?.savedAlternatives,
-          ...?scan.effectiveFoodSwap?.alternatives,
-        ],
+        lastLoggedAt: previous == null || scan.createdAt.isAfter(previous.lastLoggedAt) ? scan.createdAt : previous.lastLoggedAt,
+        imageUrl: scan.userImageUrl?.trim().isNotEmpty == true ? scan.userImageUrl!.trim() : (scan.imageUrl?.trim().isNotEmpty == true ? scan.imageUrl!.trim() : previous?.imageUrl),
+        savedAlternatives: [...?previous?.savedAlternatives, ...?scan.effectiveFoodSwap?.alternatives],
       );
     }
     final result = byName.values.toList()
@@ -255,131 +239,70 @@ class GetBetterFoodSwapsUseCase {
     return result;
   }
 
-  Map<String, dynamic> _normalizeAlternativePayload(
-    Map<String, dynamic> item,
-  ) {
+  String _cleanFoodName(String raw) {
+    if (raw.trim().isEmpty) return 'Food';
+    var name = raw.split(',').first.trim();
+    final withIdx = name.toLowerCase().indexOf(' with ');
+    if (withIdx > 0) {
+      name = name.substring(0, withIdx).trim();
+    }
+    return name.isEmpty ? raw.trim() : name;
+  }
+
+  Map<String, dynamic> _normalizeAlternativePayload(Map<String, dynamic> item) {
     final whyBetter = item['whyBetterOption']?.toString().trim();
     if (whyBetter?.isNotEmpty == true) return item;
 
     final legacyWhyBetter = item['whyBetter']?.toString().trim();
     final reason = item['reason']?.toString().trim();
-    final fallback = legacyWhyBetter?.isNotEmpty == true
-        ? legacyWhyBetter
-        : reason;
+    final fallback = legacyWhyBetter?.isNotEmpty == true ? legacyWhyBetter : reason;
     if (fallback?.isNotEmpty != true) return item;
 
     return {...item, 'whyBetterOption': fallback};
   }
 
-  List<SwapAlternative> _usableAlternatives(
-    Iterable<SwapAlternative> candidates,
-    String sourceName,
-  ) {
+  List<SwapAlternative> _usableAlternatives(Iterable<SwapAlternative> candidates, String sourceName) {
     final sourceKey = _foodKey(sourceName);
+    final cleanKey = _foodKey(_cleanFoodName(sourceName));
     final replacementTargets = _sourceFoodItems(sourceName).map(_foodKey).toSet()
-      ..add(sourceKey);
+      ..add(sourceKey)
+      ..add(cleanKey);
     final seen = <String>{};
-    return candidates.where((alternative) {
-      final nameKey = _foodKey(alternative.name);
-      final replacesKey = _foodKey(alternative.replaces ?? '');
-      return nameKey.isNotEmpty &&
-          nameKey != sourceKey &&
-          seen.add(nameKey) &&
-          alternative.reason?.trim().isNotEmpty == true &&
-          replacementTargets.contains(replacesKey) &&
-          alternative.imageKeyword?.trim().isNotEmpty == true &&
-          alternative.tag?.trim().isNotEmpty == true &&
-          alternative.category.trim().isNotEmpty;
-    }).take(4).toList();
+    return candidates
+        .where((alternative) {
+          final nameKey = _foodKey(alternative.name);
+          final replacesKey = _foodKey(alternative.replaces ?? '');
+          final matchesTarget = replacesKey.isEmpty || replacementTargets.contains(replacesKey) || replacesKey.contains(cleanKey) || cleanKey.contains(replacesKey);
+          return nameKey.isNotEmpty &&
+              nameKey != sourceKey &&
+              seen.add(nameKey) &&
+              alternative.reason?.trim().isNotEmpty == true &&
+              matchesTarget &&
+              alternative.imageKeyword?.trim().isNotEmpty == true;
+        })
+        .take(4)
+        .toList();
   }
 
   bool _hasCompletePayload(Map<String, dynamic> item) {
-    const requiredKeys = {
-      'foodId',
-      'name',
-      'replaces',
-      'reason',
-      'category',
-      'tag',
-      'imageKeyword',
-      'imageUrl',
-      'barcode',
-      'nutriscore',
-      'impactLevel',
-      'benefitTags',
-      'structuredBenefits',
-      'whyBetterOption',
-      'nutrition',
-    };
-    const nutritionKeys = {
-      'calories',
-      'protein',
-      'totalFat',
-      'carbohydrates',
-      'fiber',
-      'sugars',
-      'saturatedFat',
-      'sodium',
-      'servingSize',
-      'basis',
-    };
-    const requiredText = [
-      'foodId',
-      'name',
-      'replaces',
-      'reason',
-      'category',
-      'tag',
-      'imageKeyword',
-      'impactLevel',
-      'whyBetterOption',
-    ];
-    if (!item.keys.toSet().containsAll(requiredKeys) ||
-        requiredText.any((key) => item[key]?.toString().trim().isNotEmpty != true) ||
-        item['benefitTags'] is! List ||
-        (item['benefitTags'] as List).length < 3 ||
-        item['structuredBenefits'] is! List ||
-        (item['structuredBenefits'] as List).length < 3 ||
-        item['nutrition'] is! Map) {
+    const requiredText = ['foodId', 'name', 'replaces', 'reason', 'category', 'tag', 'imageKeyword', 'impactLevel', 'whyBetterOption'];
+    if (requiredText.any((key) => item[key]?.toString().trim().isNotEmpty != true)) {
       return false;
     }
-    final nutrition = Map<String, dynamic>.from(item['nutrition'] as Map);
-    if (!nutrition.keys.toSet().containsAll(nutritionKeys) ||
-        nutritionKeys.any((key) => nutrition[key] == null || nutrition[key].toString().trim().isEmpty)) {
+    if (item['benefitTags'] is List && (item['benefitTags'] as List).isEmpty) {
       return false;
     }
-    final benefits = item['structuredBenefits'] as List;
-    return benefits.take(3).every((benefit) =>
-        benefit is Map &&
-        ['title', 'description', 'icon'].every(
-          (key) => benefit[key]?.toString().trim().isNotEmpty == true,
-        ));
+    if (item['structuredBenefits'] is List && (item['structuredBenefits'] as List).isEmpty) {
+      return false;
+    }
+    return true;
   }
 
-  List<String> _sourceFoodItems(String sourceName) => sourceName
-      .split(',')
-      .map((food) => food.trim())
-      .where((food) => food.isNotEmpty)
-      .toList();
+  List<String> _sourceFoodItems(String sourceName) => sourceName.split(',').map((food) => food.trim()).where((food) => food.isNotEmpty).toList();
 
-  String _foodKey(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp('[^a-z0-9]+'), ' ')
-      .trim();
+  String _foodKey(String value) => value.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
 
-  bool _isFoodName(String key) => key.isNotEmpty &&
-      !const {
-        'food',
-        'meal',
-        'dish',
-        'breakfast',
-        'lunch',
-        'dinner',
-        'snack',
-        'string',
-        'null',
-        'undefined',
-      }.contains(key);
+  bool _isFoodName(String key) => key.isNotEmpty && !const {'food', 'meal', 'dish', 'breakfast', 'lunch', 'dinner', 'snack', 'string', 'null', 'undefined'}.contains(key);
 }
 
 class _LoggedFood {

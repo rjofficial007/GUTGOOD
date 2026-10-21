@@ -10,7 +10,6 @@ import 'package:gutgood/core/models/insights/food_swap.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
-import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
 /// Categorizes the directional impact of a product on gut health.
@@ -28,6 +27,7 @@ class ScanResult extends Equatable {
     this.category,
     this.imageUrl,
     required this.score,
+    this.scoreAvailable = true,
     required this.impactType,
     required this.impact,
     this.summary,
@@ -80,32 +80,24 @@ class ScanResult extends Equatable {
     // 🟢 FIXED: novaGroup is normalized to a plain "1".."4" string
     String? normalizedNova;
     final rawNova = map['novaGroup'];
-    final novaInt = rawNova is num ? rawNova.toInt() : int.tryParse(rawNova?.toString() ?? '');
+    final novaInt = rawNova is num
+        ? rawNova.toInt()
+        : int.tryParse(rawNova?.toString() ?? '');
     if (novaInt != null && novaInt >= 1 && novaInt <= 4) {
       normalizedNova = novaInt.toString();
     }
 
-    // 🟢 FIXED: score is now clamped 0-100 via ModelUtils.parseScore instead
-    // of trusting the AI's raw integer verbatim.
-    var score = ModelUtils.parseScore(map['score']);
+    // A real zero is valid. Missing, malformed, fractional, or out-of-range
+    // values are unavailable and must not be represented as a scored zero.
+    final parsedScore = ModelUtils.tryParseScore(map['score']);
+    final score = parsedScore ?? 0;
+    final scoreAvailable =
+        parsedScore != null &&
+        (map.containsKey('scoreAvailable')
+            ? ModelUtils.parseBool(map['scoreAvailable'])
+            : true);
 
-    // 🚀 Professional Fallback: If AI returns 0 for a meal/food/menu scan, calculate a heuristic score
-    // based on NOVA group, nutrient levels, and meal balance.
-    if (score == 0 && InsightValues.number(map['score']) == null && (category == 'meal' || category == 'food' || category == 'menu')) {
-      final mealBlock = map['meal'] is Map
-          ? Map<String, dynamic>.from(map['meal'] as Map)
-          : ((map['rawData'] as Map?)?['meal'] is Map ? Map<String, dynamic>.from((map['rawData'] as Map)['meal'] as Map) : null);
-
-      score = ModelUtils.computeMealScore(
-        novaGroup: novaInt,
-        balance: mealBlock?['balance'] is Map ? Map<String, dynamic>.from(mealBlock!['balance'] as Map) : null,
-        nutrientLevels: map['nutrientLevels'] is Map ? Map<String, dynamic>.from(map['nutrientLevels'] as Map) : null,
-        impactType: it,
-        isOrganic: map['isOrganic'] != null ? ModelUtils.parseBool(map['isOrganic']) : null,
-      );
-    }
-
-    if (map['impactType'] == null) {
+    if (map['impactType'] == null && scoreAvailable) {
       if (score > 70) {
         type = ImpactType.positive;
       } else if (score < 40) {
@@ -116,7 +108,8 @@ class ScanResult extends Equatable {
     // 🟢 FIXED: nutriscore is normalized to uppercase A-E
     String? normalizedNutriscore;
     final rawNutriscore = map['nutriscore']?.toString().trim().toUpperCase();
-    if (rawNutriscore != null && {'A', 'B', 'C', 'D', 'E'}.contains(rawNutriscore)) {
+    if (rawNutriscore != null &&
+        {'A', 'B', 'C', 'D', 'E'}.contains(rawNutriscore)) {
       normalizedNutriscore = rawNutriscore;
     }
 
@@ -135,55 +128,117 @@ class ScanResult extends Equatable {
       });
     }
 
-    final rawSwaps = map['swaps'] is List && (map['swaps'] as List).isNotEmpty ? map['swaps'] as List : (resolvedRaw['swaps'] is List ? resolvedRaw['swaps'] as List : null);
-    final legacySwaps = ModelUtils.parseModelList<ProductSwap>(rawSwaps, ProductSwap.fromMap);
-    final storedFoodSwap = ModelUtils.parseNestedModel<FoodSwap>(map['foodSwap'] ?? resolvedRaw['foodSwap'], FoodSwap.fromMap);
+    final rawSwaps = map['swaps'] is List && (map['swaps'] as List).isNotEmpty
+        ? map['swaps'] as List
+        : (resolvedRaw['swaps'] is List ? resolvedRaw['swaps'] as List : null);
+    final legacySwaps = ModelUtils.parseModelList<ProductSwap>(
+      rawSwaps,
+      ProductSwap.fromMap,
+    );
+    final storedFoodSwap = ModelUtils.parseNestedModel<FoodSwap>(
+      map['foodSwap'] ?? resolvedRaw['foodSwap'],
+      FoodSwap.fromMap,
+    );
     final foodSwap =
-        (storedFoodSwap?.alternatives.isNotEmpty == true ? storedFoodSwap : null) ??
+        (storedFoodSwap?.alternatives.isNotEmpty == true
+            ? storedFoodSwap
+            : null) ??
         _foodSwapFromProductSwaps(
           legacySwaps,
-          id: (map['scanId'] ?? map['barcode'] ?? map['productName'] ?? map['name'] ?? '').toString(),
-          sourceId: (map['barcode'] ?? map['scanId'] ?? map['productName'] ?? map['name'] ?? '').toString(),
+          id:
+              (map['scanId'] ??
+                      map['barcode'] ??
+                      map['productName'] ??
+                      map['name'] ??
+                      '')
+                  .toString(),
+          sourceId:
+              (map['barcode'] ??
+                      map['scanId'] ??
+                      map['productName'] ??
+                      map['name'] ??
+                      '')
+                  .toString(),
           sourceName: _extractProductName(map),
           sourceImageUrl: map['imageUrl']?.toString(),
         );
-    final scanSwaps = foodSwap?.alternatives.map((alternative) => ProductSwap.fromMap(alternative.toMap())).toList() ?? legacySwaps;
-    final mealTags = map['meal'] is Map ? (map['meal'] as Map)['foodTags'] : (resolvedRaw['meal'] as Map?)?['foodTags'];
+    final scanSwaps =
+        foodSwap?.alternatives
+            .map((alternative) => ProductSwap.fromMap(alternative.toMap()))
+            .toList() ??
+        legacySwaps;
+    final mealTags = map['meal'] is Map
+        ? (map['meal'] as Map)['foodTags']
+        : (resolvedRaw['meal'] as Map?)?['foodTags'];
 
     return ScanResult(
       productName: _extractProductName(map),
-      brand: map['brand']?.toString() ?? map['restaurantName']?.toString() ?? 'GutGood',
+      brand:
+          map['brand']?.toString() ??
+          map['restaurantName']?.toString() ??
+          'GutGood',
       category: category,
       imageUrl: map['imageUrl']?.toString(),
       score: score,
+      scoreAvailable: scoreAvailable,
       impactType: type,
-      impact: map['impact']?.toString() ?? (map['meal'] as Map?)?['summary']?.toString() ?? (resolvedRaw['meal'] as Map?)?['summary']?.toString() ?? '',
-      summary: (map['meal'] as Map?)?['summary']?.toString() ?? (resolvedRaw['meal'] as Map?)?['summary']?.toString(),
+      impact:
+          map['impact']?.toString() ??
+          (map['meal'] as Map?)?['summary']?.toString() ??
+          (resolvedRaw['meal'] as Map?)?['summary']?.toString() ??
+          '',
+      summary:
+          (map['meal'] as Map?)?['summary']?.toString() ??
+          (resolvedRaw['meal'] as Map?)?['summary']?.toString(),
       badge: map['badge']?.toString(),
       nutriscore: normalizedNutriscore,
       novaGroup: normalizedNova,
       nutriscoreScore: (map['nutriscoreScore'] as num?)?.toInt(),
       // Null-preserving: unknown organic status must survive the round-trip
-      isOrganic: map['isOrganic'] != null ? ModelUtils.parseBool(map['isOrganic']) : null,
+      isOrganic: map['isOrganic'] != null
+          ? ModelUtils.parseBool(map['isOrganic'])
+          : null,
       allergens: ModelUtils.parseString(map['allergens']),
       additives: ModelUtils.parseString(map['additives']),
       additiveItems: _additiveItemsFrom(map),
-      foodTags: ModelUtils.parseList<String>(map['foodTags']).isNotEmpty ? ModelUtils.parseList<String>(map['foodTags']) : ModelUtils.parseList<String>(mealTags),
-      ingredients: ModelUtils.parseModelList<Ingredient>(map['ingredients'] as List?, Ingredient.fromMap),
-      nutrients: ModelUtils.parseNestedModel<NutrientData>(map['nutrients'] as Map?, NutrientData.fromMap),
-      nutrientLevels: ModelUtils.parseNestedModel<NutrientLevels>(map['nutrientLevels'] as Map?, NutrientLevels.fromMap),
-      impacts: ModelUtils.parseModelList<ImpactDetail>(map['impacts'], ImpactDetail.fromMap),
+      foodTags: ModelUtils.parseList<String>(map['foodTags']).isNotEmpty
+          ? ModelUtils.parseList<String>(map['foodTags'])
+          : ModelUtils.parseList<String>(mealTags),
+      ingredients: ModelUtils.parseModelList<Ingredient>(
+        map['ingredients'] as List?,
+        Ingredient.fromMap,
+      ),
+      nutrients: ModelUtils.parseNestedModel<NutrientData>(
+        map['nutrients'] as Map?,
+        NutrientData.fromMap,
+      ),
+      nutrientLevels: ModelUtils.parseNestedModel<NutrientLevels>(
+        map['nutrientLevels'] as Map?,
+        NutrientLevels.fromMap,
+      ),
+      impacts: ModelUtils.parseModelList<ImpactDetail>(
+        map['impacts'],
+        ImpactDetail.fromMap,
+      ),
       // 🚀 Robust Recovery: Check primary field and rawData block for swaps.
       // We check for null or empty list to ensure old data with empty swaps is fixed.
       swaps: scanSwaps,
       foodSwap: foodSwap,
-      cycleInsight: ModelUtils.parseNestedModel<CycleInsight>(map['cycleInsight'], CycleInsight.fromMap),
+      cycleInsight: ModelUtils.parseNestedModel<CycleInsight>(
+        map['cycleInsight'],
+        CycleInsight.fromMap,
+      ),
       barcode: map['barcode']?.toString(),
       source: map['source']?.toString(),
       // 🚀 Professional Image Fallback: Handles multiple common field names from AI and Firestore
       userImageUrl:
-          ModelUtils.parseString(map['userImageUrl']) ?? ModelUtils.parseString(map['scanImage']) ?? ModelUtils.parseString(map['menuImage']) ?? ModelUtils.parseString(map['user_image_url']),
-      flaggedIngredients: ModelUtils.parseList<String>(map['flaggedIngredients']),
+          ModelUtils.parseString(map['userImageUrl']) ??
+          ModelUtils.parseString(map['scanImage']) ??
+          ModelUtils.parseString(map['menuImage']) ??
+          ModelUtils.parseString(map['user_image_url']),
+      flaggedIngredients: ModelUtils.parseList<String>(
+        map['flaggedIngredients'],
+      ),
       isSaved: ModelUtils.parseBool(map['isSaved']),
       // 🚀 Robust ID Parsing: Supports both 'scanId' and legacy 'id' keys
       scanId: (map['scanId'] ?? map['id'])?.toString(),
@@ -207,7 +262,9 @@ class ScanResult extends Equatable {
       // meal/food/menu categories even if the model omits the flag, since
       // those categories are estimated by prompt design; packaged/labeled
       // products default to `false` (label-sourced facts).
-      nutritionEstimated: map['nutritionEstimated'] != null ? ModelUtils.parseBool(map['nutritionEstimated']) : (category == 'meal' || category == 'food' || category == 'menu'),
+      nutritionEstimated: map['nutritionEstimated'] != null
+          ? ModelUtils.parseBool(map['nutritionEstimated'])
+          : (category == 'meal' || category == 'food' || category == 'menu'),
       schemaVersion: (map['v'] as num?)?.toInt() ?? AiVersions.schemaVersion,
       promptVersion: (map['promptVersion'] as num?)?.toInt(),
       model: map['model'] as String?,
@@ -228,6 +285,11 @@ class ScanResult extends Equatable {
 
   /// Calculated gut health score (0-100).
   final int score;
+
+  /// Whether [score] came from a valid score or a successful deterministic
+  /// calculation. This keeps a legitimate 0 distinct from missing/invalid AI
+  /// output while retaining the existing integer model contract.
+  final bool scoreAvailable;
 
   /// The general impact category (e.g., healing vs trigger).
   final ImpactType impactType;
@@ -271,7 +333,8 @@ class ScanResult extends Equatable {
   final List<String> foodTags;
 
   /// Resolved concern profiles for [additiveItems], de-duplicated.
-  List<AdditiveConcern> get additiveConcerns => AdditiveConcernDb.resolveAll(additiveItems);
+  List<AdditiveConcern> get additiveConcerns =>
+      AdditiveConcernDb.resolveAll(additiveItems);
 
   /// List of identified ingredients with their individual risk levels.
   final List<Ingredient> ingredients;
@@ -295,7 +358,14 @@ class ScanResult extends Equatable {
   /// Shared-model view of swaps, including legacy scan results built with
   /// the former flat card list.
   FoodSwap? get effectiveFoodSwap =>
-      foodSwap ?? _foodSwapFromProductSwaps(swaps, id: scanId ?? barcode ?? productName, sourceId: barcode ?? scanId ?? productName, sourceName: productName, sourceImageUrl: imageUrl ?? userImageUrl);
+      foodSwap ??
+      _foodSwapFromProductSwaps(
+        swaps,
+        id: scanId ?? barcode ?? productName,
+        sourceId: barcode ?? scanId ?? productName,
+        sourceName: productName,
+        sourceImageUrl: imageUrl ?? userImageUrl,
+      );
 
   /// Contextual advice based on the user's current hormonal phase.
   final CycleInsight? cycleInsight;
@@ -310,15 +380,21 @@ class ScanResult extends Equatable {
   final String? userImageUrl;
 
   /// Barcode scans use the product catalog image when available.
-  bool get isBarcodeScan => barcode?.trim().isNotEmpty == true || (source?.toUpperCase().contains('BARCODE') ?? false);
+  bool get isBarcodeScan =>
+      barcode?.trim().isNotEmpty == true ||
+      (source?.toUpperCase().contains('BARCODE') ?? false);
 
   /// Barcode scans prefer the catalog image; photo scans prefer the uploaded
   /// photo. Returns null when neither has a usable URL.
   String? get displayImageUrl {
     final productImage = imageUrl?.trim();
-    if (isBarcodeScan) return productImage?.isNotEmpty == true ? productImage : null;
+    if (isBarcodeScan) {
+      return productImage?.isNotEmpty == true ? productImage : null;
+    }
     final userImage = userImageUrl?.trim();
-    return userImage?.isNotEmpty == true ? userImage : (productImage?.isNotEmpty == true ? productImage : null);
+    return userImage?.isNotEmpty == true
+        ? userImage
+        : (productImage?.isNotEmpty == true ? productImage : null);
   }
 
   /// List of names for ingredients flagged as risky during analysis.
@@ -359,13 +435,17 @@ class ScanResult extends Equatable {
   final String? nutritionBasis;
 
   String get nutritionBasisLabel => switch (nutritionBasis) {
-    'per_serving' => nutritionEstimated
-        ? 'Estimated per ${servingSize?.replaceFirst('Estimated typical serving: ', '') ?? 'assumed serving'}'
-        : 'Per ${servingSize ?? 'serving'}',
+    'per_serving' =>
+      nutritionEstimated
+          ? 'Estimated per ${servingSize?.replaceFirst('Estimated typical serving: ', '') ?? 'assumed serving'}'
+          : 'Per ${servingSize ?? 'serving'}',
     'per_100g' => 'Per 100 g',
     'per_100ml' => 'Per 100 ml',
     'pictured_portion' => 'Estimated for pictured portion',
-    _ => nutritionEstimated ? 'Estimated for analyzed portion' : 'Nutrition basis not recorded',
+    _ =>
+      nutritionEstimated
+          ? 'Estimated for analyzed portion'
+          : 'Nutrition basis not recorded',
   };
 
   /// Record creation timestamp.
@@ -392,10 +472,13 @@ class ScanResult extends Equatable {
   final String? model;
 
   /// Returns the theme-appropriate color for the scan's score impact.
-  Color get impactColor => GutScoreUtils.getScoreColor(score);
+  Color get impactColor =>
+      scoreAvailable ? GutScoreUtils.getScoreColor(score) : Colors.grey;
 
   static double? _parseScanConfidence(Object? raw) {
-    final parsed = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+    final parsed = raw is num
+        ? raw.toDouble()
+        : double.tryParse(raw?.toString() ?? '');
     if (parsed == null || parsed.isNaN || parsed < 0 || parsed > 1) return null;
     return parsed;
   }
@@ -407,30 +490,49 @@ class ScanResult extends Equatable {
     for (final key in keys) {
       if (!raw.containsKey(key)) continue;
       final value = raw[key];
-      final score = value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
-      result[key] = score != null && score.isFinite && score >= 0 && score <= 1 ? score : null;
+      final score = value is num
+          ? value.toDouble()
+          : double.tryParse(value?.toString() ?? '');
+      result[key] = score != null && score.isFinite && score >= 0 && score <= 1
+          ? score
+          : null;
     }
     return result;
   }
 
   static String _extractProductName(Map<String, dynamic> map) {
-    final direct = map['productName']?.toString() ?? map['name']?.toString() ?? map['title']?.toString();
+    final direct =
+        map['productName']?.toString() ??
+        map['name']?.toString() ??
+        map['title']?.toString();
     if (direct != null && direct.trim().isNotEmpty) {
       final lower = direct.trim().toLowerCase();
-      if (lower != 'unknown' && lower != 'food' && lower != 'meal' && lower != 'meal scan' && lower != 'product' && lower != 'item' && lower != 'food item') {
+      if (lower != 'unknown' &&
+          lower != 'food' &&
+          lower != 'meal' &&
+          lower != 'meal scan' &&
+          lower != 'product' &&
+          lower != 'item' &&
+          lower != 'food item') {
         return direct.trim();
       }
     }
 
     final mealBlock = map['meal'] is Map
         ? Map<String, dynamic>.from(map['meal'] as Map)
-        : ((map['rawData'] as Map?)?['meal'] is Map ? Map<String, dynamic>.from((map['rawData'] as Map)['meal'] as Map) : null);
+        : ((map['rawData'] as Map?)?['meal'] is Map
+              ? Map<String, dynamic>.from(
+                  (map['rawData'] as Map)['meal'] as Map,
+                )
+              : null);
     if (mealBlock != null) {
       final items = mealBlock['items'];
       if (items is List && items.isNotEmpty) {
         final names = <String>[];
         for (final item in items) {
-          if (item is Map && item['name'] != null && item['name'].toString().trim().isNotEmpty) {
+          if (item is Map &&
+              item['name'] != null &&
+              item['name'].toString().trim().isNotEmpty) {
             names.add(item['name'].toString().trim());
           } else if (item is String && item.trim().isNotEmpty) {
             names.add(item.trim());
@@ -451,7 +553,11 @@ class ScanResult extends Equatable {
       }
     }
 
-    final restName = map['restaurantName']?.toString() ?? (map['menu'] as Map?)?['restaurantName']?.toString() ?? map['location']?.toString() ?? map['detectedText']?.toString();
+    final restName =
+        map['restaurantName']?.toString() ??
+        (map['menu'] as Map?)?['restaurantName']?.toString() ??
+        map['location']?.toString() ??
+        map['detectedText']?.toString();
     if (restName != null && restName.trim().isNotEmpty) {
       return restName.trim();
     }
@@ -477,19 +583,33 @@ class ScanResult extends Equatable {
     if (category != null) {
       final cat = category!.toLowerCase();
       // 'food', 'meal', 'product', 'packaging' are always loggable.
-      if (cat == 'food' || cat == 'meal' || cat == 'product' || cat == 'packaging') return true;
+      if (cat == 'food' ||
+          cat == 'meal' ||
+          cat == 'product' ||
+          cat == 'packaging') {
+        return true;
+      }
 
       // Explicitly non-loggable categories.
       if (cat == 'menu' || cat == 'non-food') return false;
     }
 
     // 3. Source-based check: photo/vision scans are often products
-    if (source == 'food' || source == 'meal' || source == 'vision' || source == 'chat') return true;
+    if (source == 'food' ||
+        source == 'meal' ||
+        source == 'vision' ||
+        source == 'chat') {
+      return true;
+    }
 
     // 4. Content check: has ingredients, nutrients, or meal items. The rawData
     // meal check only fires for legacy docs — new docs strip the blob at
     // persistence (see toPersistenceMap), so only pre-strip scans qualify here.
-    if (ingredients.isNotEmpty || nutrients != null || (rawData as Map?)?['meal'] != null) return true;
+    if (ingredients.isNotEmpty ||
+        nutrients != null ||
+        (rawData as Map?)?['meal'] != null) {
+      return true;
+    }
 
     // 5. Fallback Heuristics for older scans or missing category
     return !_isGenericName(productName);
@@ -515,11 +635,28 @@ class ScanResult extends Equatable {
 
   bool _isGenericName(String name) {
     final n = name.toLowerCase().trim();
-    if (n.isEmpty || n == 'unknown' || n == 'food' || n == 'product' || n == 'item' || n == 'meal') return true;
+    if (n.isEmpty ||
+        n == 'unknown' ||
+        n == 'food' ||
+        n == 'product' ||
+        n == 'item' ||
+        n == 'meal') {
+      return true;
+    }
 
-    final isMenu = n.contains('menu') && !n.contains('meal') && !n.contains('combo');
-    final isLabelOnly = n.contains('ingredients list') || n.contains('nutrition label') || n.contains('ingredients only');
-    final isGeneric = const {'menu', 'ingredients', 'label', 'nutrition', 'facts'}.contains(n);
+    final isMenu =
+        n.contains('menu') && !n.contains('meal') && !n.contains('combo');
+    final isLabelOnly =
+        n.contains('ingredients list') ||
+        n.contains('nutrition label') ||
+        n.contains('ingredients only');
+    final isGeneric = const {
+      'menu',
+      'ingredients',
+      'label',
+      'nutrition',
+      'facts',
+    }.contains(n);
 
     return isMenu || isLabelOnly || isGeneric;
   }
@@ -530,6 +667,7 @@ class ScanResult extends Equatable {
     String? category,
     String? imageUrl,
     int? score,
+    bool? scoreAvailable,
     ImpactType? impactType,
     String? impact,
     String? summary,
@@ -575,6 +713,8 @@ class ScanResult extends Equatable {
     category: category ?? this.category,
     imageUrl: imageUrl ?? this.imageUrl,
     score: score != null ? score.clamp(0, 100) : this.score,
+    scoreAvailable:
+        scoreAvailable ?? (score != null ? true : this.scoreAvailable),
     impactType: impactType ?? this.impactType,
     impact: impact ?? this.impact,
     summary: summary ?? this.summary,
@@ -591,14 +731,34 @@ class ScanResult extends Equatable {
     nutrients: nutrients ?? this.nutrients,
     nutrientLevels: nutrientLevels ?? this.nutrientLevels,
     impacts: impacts ?? this.impacts,
-    swaps: swaps ?? (foodSwap != null ? foodSwap.alternatives.map((alternative) => ProductSwap.fromMap(alternative.toMap())).toList() : this.swaps),
+    swaps:
+        swaps ??
+        (foodSwap != null
+            ? foodSwap.alternatives
+                  .map(
+                    (alternative) => ProductSwap.fromMap(alternative.toMap()),
+                  )
+                  .toList()
+            : this.swaps),
     foodSwap:
         foodSwap ??
         (swaps != null
             ? _foodSwapFromProductSwaps(
                 swaps,
-                id: scanId ?? this.scanId ?? barcode ?? this.barcode ?? productName ?? this.productName,
-                sourceId: barcode ?? this.barcode ?? scanId ?? this.scanId ?? productName ?? this.productName,
+                id:
+                    scanId ??
+                    this.scanId ??
+                    barcode ??
+                    this.barcode ??
+                    productName ??
+                    this.productName,
+                sourceId:
+                    barcode ??
+                    this.barcode ??
+                    scanId ??
+                    this.scanId ??
+                    productName ??
+                    this.productName,
                 sourceName: productName ?? this.productName,
                 sourceImageUrl: imageUrl ?? this.imageUrl,
               )
@@ -633,7 +793,8 @@ class ScanResult extends Equatable {
     'brand': brand,
     'category': category,
     'imageUrl': imageUrl,
-    'score': score,
+    'score': scoreAvailable ? score : null,
+    'scoreAvailable': scoreAvailable,
     'impactType': impactType.name,
     'impact': impact,
     'summary': summary,
@@ -698,7 +859,8 @@ class ScanResult extends Equatable {
   Map<String, dynamic> toAiMap() => {
     'productName': productName,
     'brand': brand,
-    'score': score,
+    'score': scoreAvailable ? score : null,
+    'scoreAvailable': scoreAvailable,
     'impact': impact,
     'nutriscore': nutriscore,
     'novaGroup': novaGroup,
@@ -715,6 +877,7 @@ class ScanResult extends Equatable {
     swaps,
     foodSwap,
     score,
+    scoreAvailable,
     impactType,
     impact,
     summary,
@@ -741,19 +904,38 @@ class ScanResult extends Equatable {
   static List<String> _additiveItemsFrom(Map<String, dynamic> map) {
     final stored = ModelUtils.parseList<String>(map['additiveItems']);
     if (stored.isNotEmpty) return stored;
-    return AdditiveConcernDb.parseItems(ModelUtils.parseString(map['additives']));
+    return AdditiveConcernDb.parseItems(
+      ModelUtils.parseString(map['additives']),
+    );
   }
 
   static String? _parseNutritionBasis(dynamic value) {
     final basis = value?.toString().toLowerCase();
-    return const {'per_serving', 'per_100g', 'per_100ml', 'pictured_portion'}.contains(basis) ? basis : null;
+    return const {
+          'per_serving',
+          'per_100g',
+          'per_100ml',
+          'pictured_portion',
+        }.contains(basis)
+        ? basis
+        : null;
   }
 
-  static FoodSwap? _foodSwapFromProductSwaps(List<ProductSwap> swaps, {required String id, required String sourceId, required String sourceName, String? sourceImageUrl}) {
+  static FoodSwap? _foodSwapFromProductSwaps(
+    List<ProductSwap> swaps, {
+    required String id,
+    required String sourceId,
+    required String sourceName,
+    String? sourceImageUrl,
+  }) {
     if (swaps.isEmpty) return null;
     return FoodSwap(
       id: id,
-      source: SwapSource(foodId: sourceId, name: sourceName, imageUrl: sourceImageUrl),
+      source: SwapSource(
+        foodId: sourceId,
+        name: sourceName,
+        imageUrl: sourceImageUrl,
+      ),
       alternatives: swaps.map((swap) => swap.toAlternative()).toList(),
     );
   }

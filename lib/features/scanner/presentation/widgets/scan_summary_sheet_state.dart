@@ -54,9 +54,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
         // summary only. Calculate its extent from the available sheet height
         // so it stays compact across device sizes; the remaining content stays
         // in the same scroll view and appears when the user drags the sheet up.
-        final availableHeight = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : MediaQuery.sizeOf(context).height;
+        final availableHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : MediaQuery.sizeOf(context).height;
         final compactHeight = 196.h;
         final compactExtent = (compactHeight / availableHeight).clamp(0.2, 0.5).toDouble();
 
@@ -160,7 +158,9 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
   Widget _buildHeader(BuildContext context) {
     final scheme = context.appColorScheme;
     final scanData = _headerScanData;
-    final band = GutScoreBand.fromScore(scanData.score);
+    final band = GutScoreBand.fromScore(
+      scanData.scoreAvailable ? scanData.score : 50,
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,11 +217,15 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${scanData.score}/100',
+                        scanData.scoreAvailable
+                            ? '${scanData.score}/100'
+                            : 'Score unavailable',
                         style: context.title.copyWith(fontSize: AppTextRole.titleSmall.fontSize, fontWeight: AppTextWeight.bold.fontWeight, height: 1.0),
                       ),
                       Text(
-                        band.label,
+                        scanData.scoreAvailable
+                            ? band.label
+                            : 'Not enough reliable evidence',
                         style: context.body.copyWith(color: scheme.textMuted, fontSize: AppTextRole.bodySmall.fontSize, fontWeight: AppTextWeight.medium.fontWeight, height: 1.3),
                       ),
                     ],
@@ -279,11 +283,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
               Icon(AppIcons.salad, color: scheme.info, size: 16.sp),
               Gap.w10,
               Expanded(
-                child: Text(
-                  'Health intelligence',
-                  softWrap: true,
-                  style: context.labelBold.copyWith(color: scheme.info),
-                ),
+                child: Text('Health intelligence', softWrap: true, style: context.labelBold.copyWith(color: scheme.info)),
               ),
             ],
           ),
@@ -465,22 +465,36 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
       items.add(_HealthFactor(label: 'Caution', value: 'Alert', description: _analyzedResult!.impact, color: scheme.error, icon: AppIcons.alertTriangle, isPositive: false));
     }
 
-    // 10. Risky Additives
-    final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
-    if (riskyAdditives.isNotEmpty) {
-      final names = riskyAdditives.map((a) => a.code.isNotEmpty ? a.code : a.name).join(', ');
-      final hasHigher = riskyAdditives.any((a) => a.level == AdditiveConcernLevel.higher);
+    // 10. Risky Additives or Information Unavailable
+    if (widget.product.areAdditivesUnreliable) {
       items.add(
         _HealthFactor(
           label: 'Additives',
-          value: widget.product.additivesCount?.toString() ?? riskyAdditives.length.toString(),
-          description: '${hasHigher ? 'Avoid' : 'Limit'}: $names',
-          color: hasHigher ? scheme.error : scheme.warning,
+          value: 'Unknown',
+          description: 'Information unavailable',
+          color: scheme.warning,
           icon: AppIcons.flaskConical,
-          details: widget.product.additives ?? [],
+          details: const [],
           isPositive: false,
         ),
       );
+    } else {
+      final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
+      if (riskyAdditives.isNotEmpty) {
+        final names = riskyAdditives.map((a) => a.code.isNotEmpty ? a.code : a.name).join(', ');
+        final hasHigher = riskyAdditives.any((a) => a.level == AdditiveConcernLevel.higher);
+        items.add(
+          _HealthFactor(
+            label: 'Additives',
+            value: widget.product.additivesCount?.toString() ?? riskyAdditives.length.toString(),
+            description: '${hasHigher ? 'Avoid' : 'Limit'}: $names',
+            color: hasHigher ? scheme.error : scheme.warning,
+            icon: AppIcons.flaskConical,
+            details: widget.product.additives ?? [],
+            isPositive: false,
+          ),
+        );
+      }
     }
 
     return items;
@@ -670,25 +684,26 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     }
 
     // 12. Additives (No Risky ones)
-    final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
-    if (riskyAdditives.isEmpty) {
-      final totalCount = widget.product.additivesCount ?? 0;
-      items.add(
-        _HealthFactor(
-          label: totalCount == 0 ? 'No additives' : 'Additives',
-          value: totalCount == 0 ? '' : totalCount.toString(),
-          description: totalCount == 0 ? 'Pure product with no industrial additives' : 'Safe additives only',
-          color: scheme.success,
-          icon: totalCount == 0 ? AppIcons.shieldCheck : AppIcons.flaskConical,
-          details: widget.product.additives ?? [],
-          isPositive: true,
-          useTick: totalCount == 0,
-          expandable: totalCount > 0,
-        ),
-      );
+    if (!widget.product.areAdditivesUnreliable) {
+      final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
+      if (riskyAdditives.isEmpty) {
+        final totalCount = widget.product.additivesCount ?? 0;
+        items.add(
+          _HealthFactor(
+            label: totalCount == 0 ? 'No additives' : 'Additives',
+            value: totalCount == 0 ? '' : totalCount.toString(),
+            description: totalCount == 0 ? 'Pure product with no industrial additives' : 'Safe additives only',
+            color: scheme.success,
+            icon: totalCount == 0 ? AppIcons.shieldCheck : AppIcons.flaskConical,
+            details: widget.product.additives ?? [],
+            isPositive: true,
+            useTick: totalCount == 0,
+            expandable: totalCount > 0,
+          ),
+        );
+      }
     }
 
     return items;
   }
 }
-

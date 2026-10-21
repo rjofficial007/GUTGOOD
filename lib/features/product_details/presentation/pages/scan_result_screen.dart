@@ -32,10 +32,21 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   void initState() {
     super.initState();
     _currentData = widget.scanData;
-    unawaited(sl<AnalyticsService>().logEvent(name: 'view_scan_result', parameters: {'product_name': _currentData.productName, 'score': _currentData.score}));
+    unawaited(
+      sl<AnalyticsService>().logEvent(
+        name: 'view_scan_result',
+        parameters: {
+          'product_name': _currentData.productName,
+          if (_currentData.scoreAvailable) 'score': _currentData.score,
+        },
+      ),
+    );
 
     if (_currentData.scanId != null) {
-      final hasDetails = _currentData.impacts.isNotEmpty || _currentData.nutrients != null || _currentData.swaps.isNotEmpty;
+      final hasDetails =
+          _currentData.impacts.isNotEmpty ||
+          _currentData.nutrients != null ||
+          _currentData.swaps.isNotEmpty;
       if (!hasDetails || _currentData.displayImageUrl == null) _refreshData();
     }
   }
@@ -43,7 +54,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   Future<void> _refreshData() async {
     if (_currentData.scanId == null) return;
     try {
-      final fullData = await sl<HistoryRepository>().getScanById(_currentData.scanId!);
+      final fullData = await sl<HistoryRepository>().getScanById(
+        _currentData.scanId!,
+      );
       if (fullData != null && mounted) {
         setState(() {
           _currentData = fullData.copyWith(
@@ -71,9 +84,14 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
     return Consumer<SavedFoodsProvider>(
       builder: (context, savedProvider, _) {
-        final isSaved = savedProvider.isSaved(_currentData.productName, barcode: _currentData.barcode);
+        final isSaved = savedProvider.isSaved(
+          _currentData.productName,
+          barcode: _currentData.barcode,
+        );
         return Scaffold(
-          backgroundColor: isDark ? scheme.cardBackground : const Color(0xFFFCFCFD),
+          backgroundColor: isDark
+              ? scheme.cardBackground
+              : const Color(0xFFFCFCFD),
           body: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
@@ -96,7 +114,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 ],
               ),
               SliverToBoxAdapter(
-                child: ScanResultView(scanData: _currentData, cycleSyncEnabled: cycleSyncEnabled),
+                child: ScanResultView(
+                  scanData: _currentData,
+                  cycleSyncEnabled: cycleSyncEnabled,
+                ),
               ),
             ],
           ),

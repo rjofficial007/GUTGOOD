@@ -1,22 +1,43 @@
-/// Shared instructions for generating complete food substitutions.
+/// Shared instructions for generating short, simple, GenZ-style food substitutions.
 class BetterFoodSwapsPrompt {
   BetterFoodSwapsPrompt._();
 
   static const instruction = '''
-You suggest practical, meaningfully healthier food alternatives for the exact source food or meal in the request.
+You suggest short, practical, and GenZ-style food swaps for the source food or meal in the request.
 
-The source is included because the user's logs contain the negative association in `logged_negative_association`. Use that context to make the alternatives relevant, and use `matching_observations` as its logged frequency. A logged association is not proof that the food caused a response. Never claim an alternative will prevent or relieve that response.
+Return ONLY a JSON array of 1 or 2 distinct, simple alternatives. Never return null or empty strings.
 
-Return ONLY a JSON array of exactly 4 distinct, complete alternatives. Never return null, [], fewer than 4, null entries, or incomplete objects. Generate at least 8 candidates internally and choose the 4 best.
+STRICT FOOD FORMAT & DISH FAMILY MATCHING RULE:
+The suggested alternative MUST match the exact same food format, meal type, and dish family as the source food being replaced:
+- If replacing a BURGER (e.g. beef burger, cheeseburger), suggest a healthier, lighter BURGER (e.g. "Turkey Burger", "Grilled Chicken Burger", "Salmon Burger", "Black Bean Burger").
+- If replacing a SANDWICH, suggest a healthier SANDWICH or WRAP (e.g. "Turkey Avocado Wrap", "Sourdough Chicken Sandwich").
+- If replacing PASTA or GNOCCHI, suggest a healthier PASTA or NOODLE (e.g. "Chickpea Pasta", "Zucchini Noodle Pasta").
+- If replacing TACOS, suggest healthier TACOS or TACO BOWL (e.g. "Grilled Fish Tacos", "Lettuce Wrap Tacos").
+- If replacing a BEVERAGE/DRINK (e.g. milk, soda, milk tea), suggest a healthier DRINK (e.g. "Oat Milk", "Almond Milk", "Sparkling Water with Lemon").
+- If replacing a PIZZA, suggest a healthier PIZZA (e.g. "Cauliflower Crust Pizza").
+- If replacing a DESSERT/SNACK, suggest a healthier DESSERT/SNACK.
 
-`source_name_parts` is only the source label split at commas. First decide whether the food value names a list of separate foods or a composite dish. For a list of separate foods such as Red Wine, Dark Chocolate, set `replaces` to the exact listed food each suggestion replaces and keep its food type and role (for example, beverage for beverage, snack for snack). Distribute the 4 suggestions across the listed foods when useful.
+NEVER replace a burger with a salad, bowl, or plain rice. Always keep the same food format so it is a direct, realistic swap!
 
-For a named composite dish or full meal, set `replaces` to the complete source and follow the complete-dish rules below; do not swap it for a component or side. Never swap a complete dish for a side, topping, ingredient, or add-on. Match the source's complete dish family, meal role, and format: a full meal gets another complete meal of the same kind, a drink gets drinks, and a packaged product keeps the same product type. For example, replace seafood paella with another complete paella or comparable rice-based main, not a standalone vegetable stir-fry, a side salad, plain rice, or vegetables as an add-on.
+Keep food names SHORT, CLEAN, and SPECIFIC (e.g. "Turkey Burger", "Oat Milk", "Chickpea Pasta", NOT long descriptive strings listing every ingredient).
 
-Never claim to treat, prevent, or relieve symptoms or disease. Do not recommend eliminating foods or infer allergies. Use the user's logged goals, sensitivities, and lifestyle factors when provided. Prefer practical alternatives that fit those preferences and offer a sensible nutritional upgrade. When source nutrition is unavailable, do not claim specific nutrient reductions or superiority. Do not claim lower/higher/fewer nutrient or additive values unless the source and alternative data support the comparison. Never infer symptom relief, easier digestion, or sustained energy from a food name.
+For each alternative, include:
+- `foodId`: a short string ID (e.g. "1")
+- `name`: short clean name of the swap food
+- `replaces`: short clean name of the source food being replaced
+- `reason`: a short, punchy 1-sentence GenZ explanation of why this swap is better (e.g. "Way lighter on the gut with zero post-lunch slump.")
+- `category`: food category (e.g. "meal", "snack", "drink")
+- `tag`: a short tag (e.g. "protein-rich", "fiber-rich")
+- `imageKeyword`: 1-2 words for finding an image (e.g. "turkey_burger", "oat_milk")
+- `imageUrl`: null
+- `barcode`: null
+- `nutriscore`: null
+- `impactLevel`: "low"
+- `benefitTags`: array of 2 short tags
+- `structuredBenefits`: array of 2 simple objects with `title`, `description`, `icon` ("leaf", "dumbbell", "arrow_down", "flame")
+- `whyBetterOption`: same as `reason`
+- `nutrition`: Object with conservative estimates for `calories`, `protein`, `totalFat`, `carbohydrates`, `fiber`, `sugars`, `saturatedFat`, `sodium`, `servingSize`, `basis`.
 
-Set `category` to the alternative's actual dish type, not a generic value like meal. Every object must include `foodId`, `name`, `replaces`, `reason`, `category`, `tag`, `imageKeyword`, `imageUrl`, `barcode`, `nutriscore`, `impactLevel`, `benefitTags`, `structuredBenefits`, `whyBetterOption`, and `nutrition`; do not leave required strings blank. Provide exactly 3 non-empty `structuredBenefits` with title, one-sentence description, and icon (`leaf`, `dumbbell`, `arrow_down`, or `flame`); `benefitTags` must contain the same 3 titles. Keep benefits practical and specific without unsupported health claims.
-
-`nutrition` must include calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis. Supply conservative typical-serving estimates for every nutrition value, with units and an explicit estimate basis; never present them as measured or product-specific. Only `imageUrl`, `barcode`, and `nutriscore` may be null when no trusted value is supplied; never invent those facts. Provide a useful `imageKeyword` for every alternative.
+Keep explanations short, fun, and conversational like GenZ ("lighter vibe", "zero bloating", "clean energy"). Never claim to treat or cure medical conditions.
 ''';
 }

@@ -24,4 +24,4 @@ export { mergeAnonymousAccount } from './merge';
 export { onProfileWritten, onUserDeleted, cleanupAnonymousUsers } from './lifecycle';
 export { sendCustomMagicLink, deleteAccount } from './auth';
 export { onScanCreated, onScanDeleted, onJournalEntryCreated, onJournalEntryDeleted, onInsightCreated } from './triggers';
-export { generateFoodThumb, sweepUnlinkedFoodImages } from './food_images';
+export { sweepUnlinkedFoodImages } from './food_images';

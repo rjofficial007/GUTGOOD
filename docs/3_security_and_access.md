@@ -190,9 +190,9 @@ service cloud.firestore {
 
       /**
        * Food-image registry (§E): one doc per uploaded photo, keyed by
-       * sha256_16. Clients create the record, add/remove links, and read
-       * thumb URLs; only server workers delete (30d sweep) — clients never
-       * need to, since unlinking (not deleting) is the lifecycle.
+       * sha256_16. Clients create the record and add/remove links; server
+       * workers delete unlinked image objects after the 30d grace period.
+       * Clients never delete records directly — unlinking controls the lifecycle.
        */
       match /food_images/{hash} {
         allow read: if isOwner(userId);

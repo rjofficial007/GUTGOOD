@@ -47,6 +47,7 @@ class OffProduct extends Equatable {
     this.comparedToCategory,
     this.nutriscoreComponents,
     this.nutriscoreExplanation,
+    this.statesTags,
   });
 
   factory OffProduct.fromMap(Map<String, dynamic> map) => OffProduct(
@@ -109,13 +110,9 @@ class OffProduct extends Equatable {
     additiveConcerns: additiveConcerns,
     isOrganic: isOrganic,
     novaGroup: novaGroup,
+    areAdditivesUnreliable: areAdditivesUnreliable,
     isBeverage: YukaScore.isBeverageCategory('$categoryTag $category'),
-    isWater: YukaScore.isPlainWater(
-      productName: productName,
-      category: '$categoryTag $category',
-      energyKcal: nutrients?.calories,
-      sugarG: nutrients?.sugars,
-    ),
+    isWater: YukaScore.isPlainWater(productName: productName, category: '$categoryTag $category', energyKcal: nutrients?.calories, sugarG: nutrients?.sugars),
   );
 
   /// Returns the deterministically calculated Gut Score (0-100) for this
@@ -219,6 +216,21 @@ class OffProduct extends Equatable {
 
   /// Plain-language Nutri-Score summary from the same knowledge panel.
   final String? nutriscoreExplanation;
+
+  /// Automated OFF quality status tags (`states_tags`).
+  ///
+  /// Indicates completion state for data points (e.g., `en:ingredients-to-be-completed`,
+  /// `en:nutrition-facts-to-be-completed`, `en:photos-to-be-uploaded`).
+  final List<String>? statesTags;
+
+  /// Returns `true` if Open Food Facts reports any data point as incomplete/to-be-completed.
+  bool get isDataIncomplete => statesTags?.any((tag) => tag.contains('-to-be-')) ?? false;
+
+  /// Returns `true` if ingredients have not been transcribed yet on Open Food Facts (`en:ingredients-to-be-completed`).
+  bool get areAdditivesUnreliable => statesTags?.contains('en:ingredients-to-be-completed') ?? false;
+
+  /// Specific missing data point tags identified by Open Food Facts.
+  List<String> get missingDataTags => statesTags?.where((tag) => tag.contains('-to-be-')).toList() ?? const [];
 
   Map<String, dynamic> toMap() => {
     'productName': productName,

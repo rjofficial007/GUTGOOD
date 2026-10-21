@@ -21,7 +21,7 @@ RULES:
 - Use evidence-aware language ("may", "could", "appears").
 - Focus on practical, educational interpretation.
 - Prefer addition/context over restriction.
-- Do NOT compute the numeric "score" field — set it to 50 as a placeholder.
+- Do not use a placeholder for the "score" field. The app calculates the final packaged-product score when trusted nutrition/ingredient inputs are available. If those inputs are incomplete, provide an evidence-based estimate from the supplied label data; use null only when a defensible estimate is not possible. Never use 0 or 50 as a missing-data/default value.
 - List EVERY additive from PRODUCT DATA as separate short labels in "additiveItems" (E-codes first, e.g. "E621", else names like "Palm Oil"); [] if none.
 - Explicitly set "isOrganic": true if the product data contains "organic" or "bio" labels/tags; else false.
 - Do not diagnose allergies or intolerances.

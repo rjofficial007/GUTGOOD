@@ -13,6 +13,7 @@ class GutScoreListTile extends StatelessWidget {
     required this.subtitle,
     required this.score,
     required this.onTap,
+    this.scoreAvailable = true,
     this.scoreColor,
     this.trackColor,
   });
@@ -22,6 +23,7 @@ class GutScoreListTile extends StatelessWidget {
   final String subtitle;
   final int score;
   final VoidCallback onTap;
+  final bool scoreAvailable;
   final Color? scoreColor;
   final Color? trackColor;
 
@@ -32,7 +34,10 @@ class GutScoreListTile extends StatelessWidget {
     final semanticLabel = [
       title,
       if (subtitle.trim().isNotEmpty) subtitle,
-      'Gut score $score out of 100',
+      if (scoreAvailable)
+        'Gut score $score out of 100'
+      else
+        'Gut score unavailable',
     ].join(', ');
 
     return Semantics(
@@ -93,13 +98,22 @@ class GutScoreListTile extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     CircularProgressIndicator(
-                      value: (score / 100).clamp(0.0, 1.0),
+                      value: scoreAvailable
+                          ? (score / 100).clamp(0.0, 1.0)
+                          : 0,
                       strokeWidth: 5,
                       strokeCap: StrokeCap.round,
                       backgroundColor: effectiveTrackColor,
-                      valueColor: AlwaysStoppedAnimation<Color>(effectiveScoreColor),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        scoreAvailable
+                            ? effectiveScoreColor
+                            : context.appColorScheme.textMuted,
+                      ),
                     ),
-                    Text('$score', style: context.labelBold),
+                    Text(
+                      scoreAvailable ? '$score' : '—',
+                      style: context.labelBold,
+                    ),
                   ],
                 ),
               ),

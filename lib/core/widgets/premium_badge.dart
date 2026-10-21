@@ -21,12 +21,16 @@ class PremiumBadge extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(AppIcons.crown, color: context.appColorScheme.textPrimary, size: 12.0.w),
+          Icon(AppIcons.crown, color: context.appColorScheme.textPrimary, size: 15.0.w),
           Gap.w4,
           Text(
             AppStrings.premium,
-            style: AppTextStyles.captionBold.copyWith(color: context.appColorScheme.textPrimary),
+            style: AppTextStyles.captionBold.copyWith(
+              color: context.appColorScheme.textPrimary,
+              height: 1.0, // Removes extra line height/padding causing vertical misalignment
+            ),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:gutgood/core/data/additive_concern_db.dart';
+import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
 /// GutGood packaged-food score, using 60% nutrition, 30% additive concern, and
@@ -363,7 +364,14 @@ class YukaScore {
     int? novaGroup,
     bool isBeverage = false,
     bool isWater = false,
+    bool areAdditivesUnreliable = false,
   }) {
+    if (areAdditivesUnreliable) {
+      AppLogger.warning(
+        "Additives are empty because ingredients haven't been transcribed yet.",
+      );
+    }
+
     final concerns = additiveConcerns ?? const <AdditiveConcern>[];
     final organic = isOrganic ?? false;
 
@@ -411,7 +419,7 @@ class YukaScore {
     }
 
     final nutrition = hasNutrition ? nutritionSubscore(grade, points) : 50; // no signal → neutral
-    final additive = additiveSubscore(concerns);
+    final additive = areAdditivesUnreliable ? 50 : additiveSubscore(concerns);
     final processing = processingSubscore(novaGroup, organic);
 
     final nutritionPts = (nutrition * nutritionWeight / 100).round();
@@ -429,12 +437,18 @@ class YukaScore {
             ? 'Nutrition · Nutri-Score ${grade.letter}${estimated ? ' (estimated: ${_nutrientPointSummary(componentPoints)})' : ''} · $nutritionPts/$nutritionWeight (${nutritionWeight - nutritionPts} lost)'
             : 'Nutrition · not enough data · neutral $nutritionPts/$nutritionWeight',
         delta: nutritionPts,
-        phrase: isWater ? 'plain water with zero calories and sugar' : hasNutrition ? 'a Nutri-Score of ${grade.letter}' : 'incomplete nutrition data',
+        phrase: isWater
+            ? 'plain water with zero calories and sugar'
+            : hasNutrition
+            ? 'a Nutri-Score of ${grade.letter}'
+            : 'incomplete nutrition data',
       ),
       ScoreFactor(
-        label: 'Additives · ${_additiveSummary(concerns)} · $additivePts/$additiveWeight (${additiveWeight - additivePts} lost)',
+        label: areAdditivesUnreliable
+            ? 'Additives · Ingredients not transcribed yet · neutral $additivePts/$additiveWeight'
+            : 'Additives · ${_additiveSummary(concerns)} · $additivePts/$additiveWeight (${additiveWeight - additivePts} lost)',
         delta: additivePts,
-        phrase: concerns.isEmpty ? 'no additives detected' : _additivePhrase(concerns),
+        phrase: areAdditivesUnreliable ? 'untranscribed ingredients (additives unknown)' : (concerns.isEmpty ? 'no additives detected' : _additivePhrase(concerns)),
       ),
       ScoreFactor(
         label: novaGroup == null && !organic
@@ -476,7 +490,8 @@ class YukaScore {
     return parts.join(' · ');
   }
 
-  static String _nutrientPointSummary(Map<String, int> points) => points.entries.where((entry) => entry.value != 0).map((entry) => '${entry.key} ${entry.value > 0 ? '+' : ''}${entry.value}').join(', ');
+  static String _nutrientPointSummary(Map<String, int> points) =>
+      points.entries.where((entry) => entry.value != 0).map((entry) => '${entry.key} ${entry.value > 0 ? '+' : ''}${entry.value}').join(', ');
 
   static String _processingPhrase(int? novaGroup, bool organic) {
     if (novaGroup == 1) {
@@ -495,6 +510,7 @@ class YukaScore {
       final names = items.take(3).map((c) => c.code.isNotEmpty ? c.code : c.name).join(', ');
       return names.isEmpty ? '' : ': $names${items.length > 3 ? ', +${items.length - 3} more' : ''}';
     }
+
     var low = 0;
     var moderate = 0;
     var high = 0;
@@ -524,17 +540,7 @@ class YukaScore {
     return '${concerns.length} flagged additives';
   }
 
-  static String _explain(
-    int score,
-    int nutritionPts,
-    int additivePts,
-    int processingPts,
-    NutriScoreGrade? grade,
-    bool estimated,
-    int? novaGroup,
-    bool organic,
-    bool isWater,
-  ) {
+  static String _explain(int score, int nutritionPts, int additivePts, int processingPts, NutriScoreGrade? grade, bool estimated, int? novaGroup, bool organic, bool isWater) {
     final buffer = StringBuffer('Score $score out of 100 — ')
       ..write(
         isWater

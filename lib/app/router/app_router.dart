@@ -25,7 +25,6 @@ import 'package:gutgood/features/history/presentation/pages/scan_history_screen.
 import 'package:gutgood/features/home/presentation/pages/main_shell.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insight_details_screen.dart';
-import 'package:gutgood/features/insights/presentation/pages/insights_history_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/score_breakdown_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
@@ -162,17 +161,14 @@ class AppRouter {
               GoRoute(path: AppRoutes.insights, builder: (context, state) => const InsightsScreen()),
               GoRoute(
                 path: AppRoutes.scoreBreakdown,
-                builder: (context, state) => ScoreBreakdownScreen(
-                  insight: state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight,
-                ),
+                builder: (context, state) => ScoreBreakdownScreen(insight: state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight),
               ),
               GoRoute(
                 path: AppRoutes.insightDetails,
                 builder: (context, state) {
                   final insight = state.extra is InsightSummary
                       ? state.extra as InsightSummary
-                      : (context.read<InsightsNotifier>().latestInsight?.topInsight ??
-                            const InsightSummary(title: 'Your food and symptom snapshot', description: '', type: 'Pattern'));
+                      : (context.read<InsightsNotifier>().latestInsight?.topInsight ?? const InsightSummary(title: 'Your food and symptom snapshot', description: '', type: 'Pattern'));
                   return InsightDetailsScreen(insight: insight);
                 },
               ),
@@ -185,7 +181,6 @@ class AppRouter {
                   return HighlightDetailScreen(args: args);
                 },
               ),
-              GoRoute(path: AppRoutes.insightHistory, builder: (context, state) => const InsightsHistoryScreen()),
               GoRoute(path: AppRoutes.notificationArchive, builder: (context, state) => const NotificationArchiveScreen()),
               GoRoute(
                 path: AppRoutes.genzInsight,
@@ -309,9 +304,7 @@ class AppRouter {
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/scanner',
-        builder: (context, state) => SuperScannerScreen(
-          resultRequestId: state.uri.queryParameters['requestId'],
-        ),
+        builder: (context, state) => SuperScannerScreen(resultRequestId: state.uri.queryParameters['requestId']),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -319,10 +312,7 @@ class AppRouter {
         builder: (context, state) {
           final modeName = state.pathParameters['mode'];
           final mode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
-          return SuperScannerScreen(
-            initialMode: mode,
-            resultRequestId: state.uri.queryParameters['requestId'],
-          );
+          return SuperScannerScreen(initialMode: mode, resultRequestId: state.uri.queryParameters['requestId']);
         },
       ),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.scanningAnimation, builder: (context, state) => const ScanningAnimationScreen()),

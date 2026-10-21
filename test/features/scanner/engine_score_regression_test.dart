@@ -7,9 +7,11 @@ import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/services/streak_service.dart';
+import 'package:gutgood/core/utils/yuka_score.dart';
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
 import 'package:gutgood/features/logs/data/services/domain_event_persister.dart';
 import 'package:gutgood/features/scanner/data/repositories/scanner_repository_impl.dart';
+import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
@@ -174,6 +176,61 @@ void main() {
       expect(ProcessChatTagUseCase.photoDetailIssues(result), isEmpty);
     });
 
+    test('food photo retries once when the initial score is missing', () async {
+      final repo = buildRepository(
+        ai: mockAiService,
+        classifier: mockClassifier,
+        tagUseCase: ProcessChatTagUseCase(),
+        analytics: mockAnalytics,
+      );
+      when(
+        () => mockClassifier.classifyImage(
+          imageBytes: any(named: 'imageBytes'),
+          userText: any(named: 'userText'),
+          modeHint: any(named: 'modeHint'),
+        ),
+      ).thenAnswer(
+        (_) async => const AiClassificationResult(
+          imageMode: 'FOOD',
+          intent: 'COMPLETE_ANALYSIS',
+          confidence: 1,
+        ),
+      );
+      var calls = 0;
+      String response(int? score) =>
+          '[GUTGOOD_DATA]${jsonEncode({
+            'image_mode': 'FOOD',
+            'scan': {
+              'productName': 'Chicken and rice bowl',
+              'category': 'meal',
+              'score': ?score,
+            },
+          })}[/GUTGOOD_DATA]';
+      when(
+        () => mockAiService.generateContent(
+          prompt: any(named: 'prompt'),
+          systemInstruction: any(named: 'systemInstruction'),
+          imageBytes: any(named: 'imageBytes'),
+          usageType: any(named: 'usageType'),
+          mode: any(named: 'mode'),
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).thenAnswer((_) async => response(calls++ == 0 ? null : 78));
+
+      final result = await repo.analyzeImageWithAi(
+        imageBytes: Uint8List.fromList([1, 2, 3]),
+        mode: 'FOOD',
+        goals: const [],
+        sensitivities: const [],
+        lifestyle: const [],
+        cyclePhase: 'none',
+      );
+
+      expect(calls, 2);
+      expect(result.scan!.scoreAvailable, isTrue);
+      expect(result.scan!.score, 78);
+    });
+
     test('a photo scan with no measurable nutrients keeps the model score instead of 50', () async {
       final scan = await runVision(bareScan(score: 82));
 
@@ -203,6 +260,39 @@ void main() {
       expect(scan.impact, contains('additives'));
       expect(scan.impact, contains('processing'));
       expect(scan.score, greaterThan(50));
+    });
+
+    test('an AI schema zero without supporting evidence is unavailable, not a food score of zero', () {
+      final parsed = ProcessChatTagUseCase()(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {'productName': 'Unclear plate', 'category': 'meal', 'score': 0, 'impact': 'Analysis'},
+        })}[/GUTGOOD_DATA]',
+        source: 'FOOD',
+      );
+      final scored = const ScannerScoreService().applyEngineScore(parsed.scan!);
+
+      expect(scored.score, 0);
+      expect(scored.scoreAvailable, isFalse);
+      expect(scored.toPersistenceMap()['score'], isNull);
+    });
+
+    test('a missing AI score is recovered from existing meal balance evidence', () {
+      final parsed = ProcessChatTagUseCase()(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {'productName': 'Lentil bowl', 'category': 'meal'},
+          'meal': {
+            'balance': {'protein': 'good', 'fiber': 'high'},
+          },
+        })}[/GUTGOOD_DATA]',
+        source: 'FOOD',
+      );
+      final scored = const ScannerScoreService().applyEngineScore(parsed.scan!);
+
+      expect(scored.scoreAvailable, isTrue);
+      expect(scored.score, 75);
+      expect(scored.impact, contains('available processing, balance, and nutrient signals'));
     });
   });
 
@@ -242,13 +332,24 @@ void main() {
       expect(scan!.score, lessThan(50), reason: 'Nutri-Score E / NOVA 4 must pull the score down regardless of what the model claimed.');
     });
 
-    test('an OFF product with no data still yields the neutral baseline (pre-existing behaviour)', () async {
+    test('an OFF product with no scoring facts keeps the valid model estimate', () async {
       final scan = await runBarcode(
         product: const OffProduct(productName: 'Unknown item'),
         modelScan: bareScan(score: 88),
       );
 
-      expect(scan!.score, 50, reason: 'Locking in baseline behaviour: no OFF data means no signal, so the engine stays neutral.');
+      expect(scan!.score, 88, reason: 'No engine inputs means there is no basis for replacing a valid model estimate with a neutral placeholder.');
+      expect(scan.scoreAvailable, isTrue);
+    });
+
+    test('when areAdditivesUnreliable is true, additives yield neutral subscore instead of 100', () {
+      final breakdownNormal = YukaScore.evaluate(nutriscore: 'b', additiveConcerns: const [], areAdditivesUnreliable: false);
+
+      final breakdownUnreliable = YukaScore.evaluate(nutriscore: 'b', additiveConcerns: const [], areAdditivesUnreliable: true);
+
+      expect(breakdownNormal.additiveSubscore, 100);
+      expect(breakdownUnreliable.additiveSubscore, 50);
+      expect(breakdownUnreliable.score, lessThan(breakdownNormal.score));
     });
   });
 

@@ -5,7 +5,6 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/health_assessment_prompt.da
 import 'package:gutgood/core/ai/prompts/mode_prompts/image_classification_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/informational_chat_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/ingredients_label_prompt.dart';
-import 'package:gutgood/core/ai/prompts/mode_prompts/insights_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/intent_detection_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/meal_planning_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/meal_rating_prompt.dart';
@@ -62,6 +61,7 @@ class Prompts {
     String communicationStyle = 'Friendly & Supportive',
     String? historySummary,
     String? pinnedEntities,
+    String? latestMealContext,
     String? currentTime,
     String? mode,
     String? intent,
@@ -73,6 +73,14 @@ class Prompts {
     final lifestyle = _formatList(userLifestyle, fallback: 'None specified');
 
     final timeContext = currentTime != null ? 'CURRENT TIME: $currentTime\n' : '';
+
+    final latestMealText = latestMealContext != null && latestMealContext.trim().isNotEmpty
+        ? '''
+
+LATEST MEAL / SCAN CONTEXT (active thread)
+$latestMealContext
+'''
+        : '';
 
     final summaryText = historySummary != null && historySummary.trim().isNotEmpty
         ? '''
@@ -102,15 +110,12 @@ $pinnedEntities
         normalizedIntent.contains('LABEL') ||
         normalizedIntent.contains('MENU') ||
         normalizedIntent.contains('INGREDIENT');
-    const informationalIntents = {
-      UserIntent.generalChat,
-      UserIntent.generalFoodQuestion,
-      UserIntent.nutritionAnalysis,
-      UserIntent.productIdentification,
-      UserIntent.generalImageAnalysis,
-    };
+    const informationalIntents = {UserIntent.generalChat, UserIntent.generalFoodQuestion, UserIntent.nutritionAnalysis, UserIntent.productIdentification, UserIntent.generalImageAnalysis};
     final isInformationalIntent = informationalIntents.contains(normalizedIntent);
-    final omitStructuredData = isLabelOrMenu || isInformationalIntent;
+    // Meal planning is a recommendation, not an analysis of food already
+    // consumed. Keep it conversational so the suggested dish is not parsed as
+    // a scan result or automatically recorded as a meal log.
+    final omitStructuredData = isLabelOrMenu || isInformationalIntent || normalizedIntent == UserIntent.mealPlanning;
 
     // The schema body is emitted ONCE (see the static block below). It used to
     // be interpolated a second time inside `formatInstruction`, which cost
@@ -183,7 +188,7 @@ $lifestyle
 Current Cycle Phase:
 $cyclePhase
 
-$summaryText$pinsText
+$latestMealText$summaryText$pinsText
 ''';
   }
 
@@ -211,9 +216,7 @@ $summaryText$pinsText
       return RestaurantMenuPrompt.instruction;
     } else if (normalized.contains('LABEL') || normalized.contains('INGREDIENT_ANALYSIS')) {
       return IngredientsLabelPrompt.instruction;
-    } else if (normalized == UserIntent.nutritionAnalysis ||
-        normalized == UserIntent.generalFoodQuestion ||
-        normalized == UserIntent.productIdentification) {
+    } else if (normalized == UserIntent.nutritionAnalysis || normalized == UserIntent.generalFoodQuestion || normalized == UserIntent.productIdentification) {
       return InformationalChatPrompt.foodQuestion;
     } else if (normalized == UserIntent.generalImageAnalysis) {
       return InformationalChatPrompt.generalImageAnalysis;
@@ -323,78 +326,6 @@ Sensitivities & Allergies: $sensitivities
 Lifestyle: $lifestyle
 Current Cycle Phase: $cyclePhase
 ''';
-  }
-
-  // ---------------------------------------------------------------------------
-  // INSIGHTS ANALYSIS
-  // ---------------------------------------------------------------------------
-
-  /// Prompt for analyzing history and generating personalized insights.
-  static String insightsAnalysisPrompt({
-    required List<String> userGoals,
-    required List<String> userSensitivities,
-    required List<String> userLifestyle,
-    required String cyclePhase,
-    required String historyJson,
-    String? historySummary,
-    String? recentJournalText,
-    String? historicalJournalSummary,
-    String? scoreHistory,
-    String? preComputedPatternCandidates,
-  }) {
-    final goals = _formatList(userGoals, fallback: 'General Health');
-    final sensitivities = _formatList(userSensitivities, fallback: 'None specified');
-    final lifestyle = _formatList(userLifestyle, fallback: 'None specified');
-
-    // 🟢 Defensive caps. `ai_proxy` slices `prompt` to MAX_TEXT_CHARS and keeps
-    // the HEAD — and the tail of this template is what carries the deterministic
-    // evidence (score history + pre-qualified pattern candidates) that the
-    // insights engine is built on. Trimming each stream here, predictably, keeps
-    // that evidence inside the request for heavy users instead of letting the
-    // server silently cut it off.
-    final cappedChat = _cap(historyJson, 8000, 'chat history');
-    final cappedHistorical = _cap(historicalJournalSummary, 2000, 'historical journal summary', fallback: '');
-    final cappedJournal = _cap(recentJournalText, 10000, 'recent journal', fallback: 'No recent journal data yet.');
-    final cappedScores = _cap(scoreHistory, 1500, 'score history', fallback: 'No historical scores yet.');
-    final cappedPatterns = _cap(preComputedPatternCandidates, 4000, 'pattern candidates', fallback: '');
-
-    return """
-${InsightsPrompt.instruction}
-
-YOUR JOB
-Analyze the user's logged food, symptoms, conversations, scans, and scores to
-identify meaningful repeated associations.
-
-OUTPUT RULE: Return ONLY the JSON object described above. No Markdown, no
-preamble — this applies even if the data sections below are truncated.
-
-USER PROFILE
-Health Goals: $goals
-Sensitivities: $sensitivities
-Lifestyle: $lifestyle
-Current Cycle Phase: $cyclePhase
-
-DATA STREAMS
-1. CHAT HISTORY
-${historySummary != null ? 'LONG-TERM CHAT SUMMARY:\n$historySummary\n' : ''}
-RECENT CHAT LOGS:
-$cappedChat
-
-2. BODY JOURNAL (Tiered Context)
-${cappedHistorical.isNotEmpty ? 'HISTORICAL TRENDS (Days 8-30):\n$cappedHistorical\n' : ''}
-HIGH-FIDELITY RECENT EVENTS (Last 7 Days):
-$cappedJournal
-
-5. PREVIOUS GUT SCORES
-$cappedScores
-${cappedPatterns.isNotEmpty ? '''
-
-6. PRE-QUALIFIED PATTERN CANDIDATES:
-$cappedPatterns
-''' : ''}
-
-The final response must contain ONLY the JSON object.
-""";
   }
 
   /// Specialized instruction for history summarization.

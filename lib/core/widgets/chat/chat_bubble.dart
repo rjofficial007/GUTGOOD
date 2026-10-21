@@ -20,7 +20,7 @@ import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/narrative_text.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
-import 'package:gutgood/core/widgets/chat/registry_thumb_image.dart';
+import 'package:gutgood/core/widgets/chat/registry_food_image.dart';
 import 'package:gutgood/core/widgets/chat/thinking_indicator.dart';
 import 'package:gutgood/core/widgets/gut_chip.dart';
 import 'package:gutgood/core/widgets/scan_result_inline_card.dart';
@@ -260,6 +260,7 @@ class ChatBubble extends StatelessWidget {
   Widget _buildAiMessage(BuildContext context, String formattedTime) {
     final colorScheme = context.appColorScheme;
     final displayText = _displayText;
+    final noMoreSwaps = displayText.toLowerCase().contains('no more swaps are available for this meal.');
     return Semantics(
       label: 'Message: $displayText',
       customSemanticsActions: displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
@@ -299,7 +300,7 @@ class ChatBubble extends StatelessWidget {
                                 Gap.h12,
                                 Divider(color: colorScheme.borderSubtle, height: 1),
                                 Gap.h16,
-                                SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: onSeeMoreSwaps, isLoading: isLoadingSwaps),
+                                SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: noMoreSwaps ? null : onSeeMoreSwaps, isLoading: isLoadingSwaps),
                               ],
                               if (scanData != null) ...[
                                 Gap.h12,
@@ -536,7 +537,11 @@ class ChatBubble extends StatelessWidget {
 
         final image = (local != null && local.isNotEmpty)
             ? Image.memory(local[i], height: size, width: size, fit: BoxFit.cover, gaplessPlayback: true)
-            : RegistryThumbImage(fullUrl: imageUrls[i], hash: i < imageHashes.length ? imageHashes[i] : null, size: size, dark: dark);
+            : RegistryFoodImage(
+                fullUrl: imageUrls[i],
+                size: size,
+                dark: dark,
+              );
 
         return Semantics(
           button: true,

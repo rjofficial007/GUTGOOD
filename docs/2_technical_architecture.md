@@ -80,7 +80,7 @@ gutgood_app/
 │   │   ├── auth.ts                  # Magic links & account deletion
 │   │   ├── config.ts                # Server-side quota rules & model config
 │   │   ├── counters.ts              # Atomic usage counter updates
-│   │   ├── food_images.ts           # Thumbnail generation & image cleanup
+│   │   ├── food_images.ts           # Unlinked image cleanup
 │   │   ├── lifecycle.ts             # User lifecycle triggers & cleanup crons
 │   │   ├── merge.ts                 # Anonymous to permanent user data migration
 │   │   ├── triggers.ts              # Firestore creation triggers

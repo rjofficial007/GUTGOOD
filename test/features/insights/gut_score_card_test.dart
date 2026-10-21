@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/gut_score_card.dart';
+import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 
 void main() {
   Widget createTestWidget(Widget child) => MaterialApp(
@@ -65,6 +66,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tapped, isTrue);
+    });
+  });
+
+  group('ScoreDataResolver.resolveTag Unit Tests', () {
+    test('returns starting baseline when hasScore is false', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: false);
+      expect(res.text, 'starting baseline');
+      expect(res.tone, GenzTone.lime);
+    });
+
+    test('returns starting baseline when only 1 day scored and no delta', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: true, series: [0, 0, 0, 0, 0, 0, 72]);
+      expect(res.text, 'starting baseline');
+    });
+
+    test('returns +4 vs yesterday when score increases on consecutive days', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: true, series: [0, 0, 0, 0, 0, 68, 72]);
+      expect(res.text, '+4 vs yesterday');
+      expect(res.tone, GenzTone.lime);
+    });
+
+    test('returns -3 vs yesterday when score decreases on consecutive days', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: true, series: [0, 0, 0, 0, 0, 75, 72]);
+      expect(res.text, '-3 vs yesterday');
+      expect(res.tone, GenzTone.pink);
+    });
+
+    test('returns same vs yesterday when score is unchanged on consecutive days', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: true, series: [0, 0, 0, 0, 0, 70, 70]);
+      expect(res.text, 'same vs yesterday');
+      expect(res.tone, GenzTone.blue);
+    });
+
+    test('returns +5 vs prev scored day when scored days have gap >1 day', () {
+      final res = ScoreDataResolver.resolveTag(hasScore: true, series: [0, 0, 65, 0, 0, 0, 70]);
+      expect(res.text, '+5 vs prev scored day');
+      expect(res.tone, GenzTone.lime);
     });
   });
 }

@@ -17,15 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The Insights page feed built with full GenZ UI/UX cards and smooth motion effects.
 class InsightsHomeFeed extends StatelessWidget {
-  const InsightsHomeFeed({
-    super.key,
-    required this.data,
-    required this.patterns,
-    required this.series,
-    this.isLoading = false,
-    this.swapRecommendations = const [],
-    this.isLoadingSwaps = false,
-  });
+  const InsightsHomeFeed({super.key, required this.data, required this.patterns, required this.series, this.isLoading = false, this.swapRecommendations = const [], this.isLoadingSwaps = false});
 
   final AIInsight data;
   final List<BodyPattern> patterns;
@@ -42,11 +34,7 @@ class InsightsHomeFeed extends StatelessWidget {
     final hasScoreRecordTrend = scoreRecord?.dailyScores.isNotEmpty == true;
     final scoredDayCount = hasScoreRecordTrend ? scoreRecord!.scoredDayCount : series.where((value) => value > 0).length;
     final observation = _resolveObservation(data, patterns);
-    final swapPairs = _resolveSwapPairs(
-      data,
-      patterns,
-      recommendations: swapRecommendations,
-    );
+    final swapPairs = _resolveSwapPairs(data, patterns, recommendations: swapRecommendations);
 
     final dateStr = DateFormat('EEE, MMM d').format(DateTime.now()).toUpperCase();
 
@@ -62,11 +50,7 @@ class InsightsHomeFeed extends StatelessWidget {
               children: [
                 Text(
                   'TODAY · $dateStr',
-                  style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.bold,
-                    letterSpacing: 1.2,
-                  ).copyWith(color: context.appColorScheme.textMuted),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: context.appColorScheme.textMuted),
                 ),
                 Gap.h6,
                 RichText(
@@ -84,13 +68,7 @@ class InsightsHomeFeed extends StatelessWidget {
                               color: const Color(0xFFC9FF3B), // GenZ Lime
                               borderRadius: BorderRadius.circular(10.w),
                             ),
-                            child: Text(
-                              'main character',
-                              style: AppTextStyles.genzHeroTitle.copyWith(
-                                color: const Color(0xFF0B0B12),
-                                height: 1.0,
-                              ),
-                            ),
+                            child: Text('main character', style: AppTextStyles.genzHeroTitle.copyWith(color: const Color(0xFF0B0B12), height: 1.0)),
                           ),
                         ),
                       ),
@@ -123,62 +101,28 @@ class InsightsHomeFeed extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'right now',
-                  style: AppTextStyles.genzSectionTitle.copyWith(
-                    color: context.appColorScheme.textPrimary,
-                  ),
-                ),
+                Text('right now', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary)),
                 Gap.h10,
-                _GenzFocusCard(
-                  observation: observation,
-                  isLoading: isLoading,
-                  onTap: observation.isPersonalized ? () => _openObservationDetails(context, observation) : null,
-                ),
+                _GenzFocusCard(observation: observation, isLoading: isLoading, onTap: observation.isPersonalized ? () => _openObservationDetails(context, observation) : null),
               ],
             ),
           ),
           Gap.h20,
 
-          // 4. Quick Hits Row Motion
+          // 4. Food Swaps Section Motion
           _GenzStaggeredEntrance(
             index: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'quick hits',
-                  style: AppTextStyles.genzSectionTitle.copyWith(
-                    color: context.appColorScheme.textPrimary,
-                  ),
-                ),
-                Gap.h10,
-                _GenzQuickHitsRow(data: data, patterns: patterns),
-              ],
-            ),
+            child: _BetterSwapsSection(pairs: swapPairs, isLoading: isLoading || isLoadingSwaps),
           ),
           Gap.h20,
 
-          // 5. Food Swaps Section Motion
+          // 5. Footnote Motion
           _GenzStaggeredEntrance(
             index: 4,
-            child: _BetterSwapsSection(
-              pairs: swapPairs,
-              isLoading: isLoading || isLoadingSwaps,
-            ),
-          ),
-          Gap.h20,
-
-          // 6. Footnote Motion
-          _GenzStaggeredEntrance(
-            index: 5,
             child: Center(
               child: Text(
                 'just vibes from your logs. not medical advice.',
-                style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  weight: AppTextWeight.bold,
-                ).copyWith(color: context.appColorScheme.textMuted),
+                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textMuted),
               ),
             ),
           ),
@@ -190,10 +134,7 @@ class InsightsHomeFeed extends StatelessWidget {
 
 /// Motion Helper: Smooth staggered entrance fade & upward slide
 class _GenzStaggeredEntrance extends StatefulWidget {
-  const _GenzStaggeredEntrance({
-    required this.index,
-    required this.child,
-  });
+  const _GenzStaggeredEntrance({required this.index, required this.child});
 
   final int index;
   final Widget child;
@@ -203,8 +144,7 @@ class _GenzStaggeredEntrance extends StatefulWidget {
   State<_GenzStaggeredEntrance> createState() => _GenzStaggeredEntranceState();
 }
 
-class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance>
-    with SingleTickerProviderStateMixin {
+class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
@@ -212,23 +152,11 @@ class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
 
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0.0, 0.08),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    _slideAnimation = Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     Future.delayed(Duration(milliseconds: widget.index * _GenzStaggeredEntrance.delayMs), () {
       if (mounted) {
@@ -245,20 +173,14 @@ class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance>
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-      opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: widget.child,
-      ),
-    );
+    opacity: _fadeAnimation,
+    child: SlideTransition(position: _slideAnimation, child: widget.child),
+  );
 }
 
 /// Motion Helper: Micro press scale effect for interactive cards
 class _GenzPressScale extends StatefulWidget {
-  const _GenzPressScale({
-    required this.child,
-    this.onTap,
-  });
+  const _GenzPressScale({required this.child, this.onTap});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -272,77 +194,54 @@ class _GenzPressScaleState extends State<_GenzPressScale> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-      onTapDown: widget.onTap != null ? (_) => setState(() => _isPressed = true) : null,
-      onTapUp: widget.onTap != null ? (_) => setState(() => _isPressed = false) : null,
-      onTapCancel: widget.onTap != null ? () => setState(() => _isPressed = false) : null,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _isPressed ? 0.98 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-        child: widget.child,
-      ),
-    );
+    onTapDown: widget.onTap != null ? (_) => setState(() => _isPressed = true) : null,
+    onTapUp: widget.onTap != null ? (_) => setState(() => _isPressed = false) : null,
+    onTapCancel: widget.onTap != null ? () => setState(() => _isPressed = false) : null,
+    onTap: widget.onTap,
+    child: AnimatedScale(scale: _isPressed ? 0.98 : 1.0, duration: const Duration(milliseconds: 120), curve: Curves.easeOutCubic, child: widget.child),
+  );
 }
 
-enum GenzTone { lime, ink, blue, pink }
-
 class _GenzArt extends StatelessWidget {
-  const _GenzArt({
-    required this.asset,
-    required this.width,
-    required this.height,
-  });
+  const _GenzArt({required this.asset, required this.width, required this.height});
 
   final String asset;
   final double width;
   final double height;
 
   Widget _tinted(Color color) => ColorFiltered(
-        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-      );
+    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+    child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
+  );
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: Transform.translate(
-                offset: const Offset(2, 12),
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: _tinted(Colors.black.withValues(alpha: 0.28)),
-                ),
-              ),
-            ),
-            for (final offset in const [
-              Offset(2, 0),
-              Offset(-2, 0),
-              Offset(0, 2),
-              Offset(0, -2)
-            ])
-              Positioned.fill(
-                child: Transform.translate(offset: offset, child: _tinted(Colors.white)),
-              ),
-            Positioned.fill(
-              child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-            ),
-          ],
+    width: width,
+    height: height,
+    child: Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: Transform.translate(
+            offset: const Offset(2, 12),
+            child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: _tinted(Colors.black.withValues(alpha: 0.28))),
+          ),
         ),
-      );
+        for (final offset in const [Offset(2, 0), Offset(-2, 0), Offset(0, 2), Offset(0, -2)])
+          Positioned.fill(
+            child: Transform.translate(offset: offset, child: _tinted(Colors.white)),
+          ),
+        Positioned.fill(
+          child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _GenzSticker extends StatelessWidget {
-  const _GenzSticker({
-    required this.text,
-    this.tone = GenzTone.lime,
-    this.angle = -0.05,
-  });
+  const _GenzSticker({required this.text, this.tone = GenzTone.lime, this.angle = -0.05});
 
   final String text;
   final GenzTone tone;
@@ -362,6 +261,10 @@ class _GenzSticker extends StatelessWidget {
       bg = Colors.white;
       fg = const Color(0xFF0B0B12);
       shadow = const Color(0xFF0B0B12);
+    } else if (tone == GenzTone.pink) {
+      bg = const Color(0xFFFF5E8C);
+      fg = Colors.white;
+      shadow = const Color(0xFF0B0B12);
     }
 
     return Transform.rotate(
@@ -371,31 +274,16 @@ class _GenzSticker extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(11.w),
-          boxShadow: [
-            BoxShadow(
-              color: shadow,
-              offset: Offset(0, 3.w),
-            ),
-          ],
+          boxShadow: [BoxShadow(color: shadow, offset: Offset(0, 3.w))],
         ),
-        child: Text(
-          text,
-          style: AppTextStyles.genzSticker.copyWith(color: fg),
-        ),
+        child: Text(text, style: AppTextStyles.genzSticker.copyWith(color: fg)),
       ),
     );
   }
 }
 
 class _GenzGutScoreCard extends StatelessWidget {
-  const _GenzGutScoreCard({
-    required this.score,
-    required this.hasScore,
-    required this.scoredDayCount,
-    required this.scoreRecord,
-    required this.series,
-    required this.onWhyTap,
-  });
+  const _GenzGutScoreCard({required this.score, required this.hasScore, required this.scoredDayCount, required this.scoreRecord, required this.series, required this.onWhyTap});
 
   final int score;
   final bool hasScore;
@@ -406,38 +294,21 @@ class _GenzGutScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chartValues = scoreRecord?.dailyScores.isNotEmpty == true
-        ? scoreRecord!.dailyScores.map((v) => v.toDouble()).toList()
-        : series;
+    final chartValues = scoreRecord?.dailyScores.isNotEmpty == true ? scoreRecord!.dailyScores.map((v) => v.toDouble()).toList() : series;
 
-    final badgeText = !hasScore
-        ? 'starting baseline'
-        : scoredDayCount <= 1
-            ? '1 day scored'
-            : '$scoredDayCount days scored';
+    final tagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, series: series);
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: const Color(0xFF4F6BFF), // GenZ Blue Tile (Recap Card Theme)
         borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18.w,
-            offset: Offset(0, 8.w),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 18.w, offset: Offset(0, 8.w))],
       ),
       clipBehavior: Clip.hardEdge,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.topRight,
-            radius: 1.2,
-            colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent],
-            stops: const [0.0, 0.58],
-          ),
+          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent], stops: const [0.0, 0.58]),
         ),
         child: Stack(
           clipBehavior: Clip.none,
@@ -448,11 +319,7 @@ class _GenzGutScoreCard extends StatelessWidget {
               top: 8.w,
               child: Transform.rotate(
                 angle: 0.14,
-                child: _GenzArt(
-                  asset: 'assets/images/a-calendar.webp',
-                  width: 120.w,
-                  height: 120.w,
-                ),
+                child: _GenzArt(asset: 'assets/images/a-calendar.webp', width: 120.w, height: 120.w),
               ),
             ),
             Padding(
@@ -461,12 +328,8 @@ class _GenzGutScoreCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'gut score',
-                    style: AppTextStyles.resolve(
-                      AppTextRole.caption,
-                      weight: AppTextWeight.bold,
-                      letterSpacing: 1.2,
-                    ).copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                    'GUTGOOD SCORE',
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: Colors.white.withValues(alpha: 0.78)),
                   ),
                   Gap.h10,
 
@@ -474,26 +337,18 @@ class _GenzGutScoreCard extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        hasScore ? '$score' : '—',
-                        style: AppTextStyles.genzMetricScore.copyWith(color: Colors.white),
-                      ),
+                      Text(hasScore ? '$score' : '0', style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: Colors.white)),
                       Gap.w4,
                       Padding(
                         padding: EdgeInsets.only(bottom: 6.w),
-                        child: Text(
-                          '/100',
-                          style: AppTextStyles.genzMetricDenominator.copyWith(
-                            color: Colors.white.withValues(alpha: 0.78),
-                          ),
-                        ),
+                        child: Text('/100', style: AppTextStyles.genzMetricDenominator.copyWith(color: Colors.white.withValues(alpha: 0.78))),
                       ),
                     ],
                   ),
                   Gap.h14,
 
                   // Sticker Badge with 3D drop shadow
-                  _GenzSticker(text: badgeText, tone: GenzTone.lime, angle: -0.05),
+                  _GenzSticker(text: tagResult.text, tone: tagResult.tone, angle: -0.05),
                   Gap.h20,
 
                   // Animated Equalizer 7-day Bar Chart
@@ -516,12 +371,7 @@ class _GenzGutScoreCard extends StatelessWidget {
                             children: [
                               Icon(LucideIcons.arrowUpRight, size: 16.w, color: const Color(0xFF0B0B12)),
                               Gap.w6,
-                              Text(
-                                'why this score',
-                                style: AppTextStyles.genzButtonLabelSmall.copyWith(
-                                  color: const Color(0xFF0B0B12),
-                                ),
-                              ),
+                              Text('why this score', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: const Color(0xFF0B0B12))),
                             ],
                           ),
                         ),
@@ -529,32 +379,20 @@ class _GenzGutScoreCard extends StatelessWidget {
                       Gap.w8,
                       _GenzPressScale(
                         onTap: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: 'Gut score $score/100 ($badgeText)'),
-                          );
+                          await Clipboard.setData(ClipboardData(text: 'Gut score $score/100 (${tagResult.text})'));
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Gut score copied to clipboard!')),
-                            );
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gut score copied to clipboard!')));
                           }
                         },
                         child: Container(
                           height: 36.w,
                           padding: EdgeInsets.symmetric(horizontal: 13.w),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(100.w),
-                          ),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(100.w)),
                           child: Row(
                             children: [
                               Icon(LucideIcons.upload, size: 16.w, color: Colors.white),
                               Gap.w6,
-                              Text(
-                                'share',
-                                style: AppTextStyles.genzButtonLabelSmall.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
+                              Text('share', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white)),
                             ],
                           ),
                         ),
@@ -612,14 +450,14 @@ class _GenzGutScoreCard extends StatelessWidget {
                         duration: Duration(milliseconds: 650 + (index * 70)),
                         curve: Curves.easeOutBack,
                         builder: (context, animatedHeight, _) => Container(
-                            height: animatedHeight,
-                            decoration: BoxDecoration(
-                              color: isHi
-                                  ? const Color(0xFFC9FF3B) // GenZ Lime peak
-                                  : Colors.white.withValues(alpha: 0.28),
-                              borderRadius: BorderRadius.circular(100.w),
-                            ),
+                          height: animatedHeight,
+                          decoration: BoxDecoration(
+                            color: isHi
+                                ? const Color(0xFFC9FF3B) // GenZ Lime peak
+                                : Colors.white.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(100.w),
                           ),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -630,13 +468,7 @@ class _GenzGutScoreCard extends StatelessWidget {
                       child: Center(
                         child: Text(
                           days[index],
-                          style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            weight: AppTextWeight.bold,
-                          ).copyWith(
-                            fontSize: 10,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
+                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(fontSize: 10, color: Colors.white.withValues(alpha: 0.75)),
                         ),
                       ),
                     ),
@@ -652,11 +484,7 @@ class _GenzGutScoreCard extends StatelessWidget {
 }
 
 class _GenzFocusCard extends StatelessWidget {
-  const _GenzFocusCard({
-    required this.observation,
-    required this.isLoading,
-    this.onTap,
-  });
+  const _GenzFocusCard({required this.observation, required this.isLoading, this.onTap});
 
   final _Observation observation;
   final bool isLoading;
@@ -686,32 +514,19 @@ class _GenzFocusCard extends StatelessWidget {
     }
 
     final focusSticker = observation.isPersonalized ? "today's focus" : 'getting started';
-    final tagLabel = observation.isPersonalized
-        ? '${observation.tag} · $frequency ${frequency == 1 ? 'log' : 'logs'}'
-        : 'new learner';
+    final tagLabel = observation.isPersonalized ? '${observation.tag} · $frequency ${frequency == 1 ? 'log' : 'logs'}' : 'new learner';
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 18.w,
-            offset: Offset(0, 8.w),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18.w, offset: Offset(0, 8.w))],
       ),
       clipBehavior: Clip.hardEdge,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.topRight,
-            radius: 1.2,
-            colors: [Colors.white.withValues(alpha: 0.2), Colors.transparent],
-            stops: const [0.0, 0.58],
-          ),
+          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.2), Colors.transparent], stops: const [0.0, 0.58]),
         ),
         child: Stack(
           clipBehavior: Clip.none,
@@ -722,11 +537,7 @@ class _GenzFocusCard extends StatelessWidget {
               top: 10.w,
               child: Transform.rotate(
                 angle: 0.17, // 10 deg
-                child: _GenzArt(
-                  asset: 'assets/images/a-bulb.webp',
-                  width: 112.w,
-                  height: 112.w,
-                ),
+                child: _GenzArt(asset: 'assets/images/a-bulb.webp', width: 112.w, height: 112.w),
               ),
             ),
             Padding(
@@ -739,23 +550,11 @@ class _GenzFocusCard extends StatelessWidget {
                   Gap.h16,
 
                   // Title
-                  Text(
-                    observation.title,
-                    style: AppTextStyles.genzHeroTitle.copyWith(
-                      fontSize: 30,
-                      color: Colors.white,
-                    ),
-                  ),
+                  Text(observation.title, style: AppTextStyles.genzHeroTitle.copyWith(fontSize: 30, color: Colors.white)),
                   Gap.h12,
 
                   // Description
-                  Text(
-                    observation.description,
-                    style: AppTextStyles.genzCardDescription.copyWith(
-                      fontSize: 13.5,
-                      color: Colors.white.withValues(alpha: 0.66),
-                    ),
-                  ),
+                  Text(observation.description, style: AppTextStyles.genzCardDescription.copyWith(fontSize: 13.5, color: Colors.white.withValues(alpha: 0.66))),
                   Gap.h20,
 
                   // Dynamic Status Row
@@ -764,60 +563,55 @@ class _GenzFocusCard extends StatelessWidget {
                     children: [
                       Text(
                         tagLabel,
-                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                        ),
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
                       ),
                       Text(
                         confidenceLabel,
-                        style: AppTextStyles.genzButtonLabelSmall.copyWith(
-                          color: Colors.white.withValues(alpha: 0.66),
-                          fontWeight: FontWeight.w900,
-                        ),
+                        style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white.withValues(alpha: 0.66), fontWeight: FontWeight.w900),
                       ),
                     ],
                   ),
                   Gap.h8,
 
                   // Dynamic 4-Dot Row
-                  Row(
-                    children: List.generate(
-                      4,
-                      (index) => _buildDot(index < activeDots, isLast: index == 3),
-                    ),
-                  ),
+                  Row(children: List.generate(4, (index) => _buildDot(index < activeDots, isLast: index == 3))),
                   Gap.h18,
 
                   // See The Receipts Action Button
-                  _GenzPressScale(
-                    onTap: onTap,
-                    child: Container(
-                      height: 54.w,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFC9FF3B), // GenZ Lime
-                        borderRadius: BorderRadius.circular(100.w),
+                  if (onTap != null)
+                    _GenzPressScale(
+                      onTap: onTap,
+                      child: Container(
+                        height: 54.w,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC9FF3B), // GenZ Lime
+                          borderRadius: BorderRadius.circular(100.w),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('see the receipts', style: AppTextStyles.genzButtonLabel.copyWith(color: const Color(0xFF0B0B12))),
+                            Gap.w8,
+                            Icon(LucideIcons.arrowRight, color: const Color(0xFF0B0B12), size: 20.w),
+                          ],
+                        ),
                       ),
+                    )
+                  else
+                    Container(
+                      height: 48.w,
+                      width: double.infinity,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(100.w)),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            'see the receipts',
-                            style: AppTextStyles.genzButtonLabel.copyWith(
-                              color: const Color(0xFF0B0B12),
-                            ),
-                          ),
+                          Icon(LucideIcons.lock, color: Colors.white.withValues(alpha: 0.44), size: 16.w),
                           Gap.w8,
-                          Icon(
-                            LucideIcons.arrowRight,
-                            color: const Color(0xFF0B0B12),
-                            size: 20.w,
-                          ),
+                          Text('keep logging to unlock receipts', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white.withValues(alpha: 0.50))),
                         ],
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -828,269 +622,52 @@ class _GenzFocusCard extends StatelessWidget {
   }
 
   Widget _buildDot(bool isOn, {bool isLast = false}) => Expanded(
-        child: Container(
-          height: 10.w,
-          margin: EdgeInsets.only(right: isLast ? 0 : 6.w),
-          decoration: BoxDecoration(
-            color: isOn ? const Color(0xFFC9FF3B) : Colors.white.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(100.w),
-          ),
-        ),
-      );
+    child: Container(
+      height: 10.w,
+      margin: EdgeInsets.only(right: isLast ? 0 : 6.w),
+      decoration: BoxDecoration(color: isOn ? const Color(0xFFC9FF3B) : Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(100.w)),
+    ),
+  );
 }
 
-class _GenzQuickHitsRow extends StatelessWidget {
-  const _GenzQuickHitsRow({
-    required this.data,
-    required this.patterns,
-  });
-
-  final AIInsight data;
-  final List<BodyPattern> patterns;
-
-  @override
-  Widget build(BuildContext context) {
-    // 1. Dynamic Progress / Healing Data
-    final topHealing = data.topHealing;
-    final healingFood = data.healingFoods.firstOrNull;
-    final positiveImpact = data.foodImpacts.where((f) => f.impactType == 'positive' || f.impactType == 'healing').firstOrNull;
-
-    final String healingName;
-    final String healingEffect;
-    final String healingSticker;
-
-    if (topHealing != null && _hasDynamicValue(topHealing.food)) {
-      healingName = topHealing.food.trim();
-      healingEffect = _hasDynamicValue(topHealing.effects)
-          ? topHealing.effects.trim()
-          : (_hasDynamicValue(topHealing.symptom) ? topHealing.symptom!.trim() : 'positive gut response');
-      final freq = InsightValues.integer(topHealing.frequency);
-      healingSticker = freq != null && freq > 0 ? '$freq receipts' : 'on track';
-    } else if (healingFood != null && _hasDynamicValue(healingFood.name)) {
-      healingName = healingFood.name.trim();
-      healingEffect = _hasDynamicValue(healingFood.effect) ? healingFood.effect.trim() : 'supportive food';
-      healingSticker = 'supportive';
-    } else if (positiveImpact != null && _hasDynamicValue(positiveImpact.food)) {
-      healingName = positiveImpact.food.trim();
-      healingEffect = _hasDynamicValue(positiveImpact.effect) ? positiveImpact.effect.trim() : 'positive response';
-      healingSticker = 'improving';
-    } else {
-      final diff = data.scoreDiff?.trim();
-      healingName = diff != null && diff.isNotEmpty ? '$diff pts' : 'Gut Health';
-      healingEffect = 'keep logging meals to uncover supportive foods';
-      healingSticker = 'on track';
-    }
-
-    // 2. Dynamic Watch / Trigger Data
-    final topTrigger = data.validTopTrigger ?? data.topTrigger;
-    final triggerFood = data.triggerFoods.firstOrNull;
-    final negativeImpact = data.foodImpacts.where((f) => f.impactType == 'negative' || f.impactType == 'trigger').firstOrNull;
-    final triggerPattern = patterns.where((p) => _hasDynamicValue(p.trigger)).firstOrNull;
-
-    final String triggerName;
-    final String triggerEffect;
-    final String triggerSticker;
-
-    if (topTrigger != null && _hasDynamicValue(topTrigger.food)) {
-      triggerName = topTrigger.food.trim();
-      triggerEffect = _hasDynamicValue(topTrigger.effects)
-          ? topTrigger.effects.trim()
-          : (_hasDynamicValue(topTrigger.symptom) ? topTrigger.symptom!.trim() : 'symptom observed after eating');
-      final freq = InsightValues.integer(topTrigger.frequency);
-      triggerSticker = freq != null && freq > 0 ? '$freq receipts' : 'pattern';
-    } else if (triggerFood != null && _hasDynamicValue(triggerFood.name)) {
-      triggerName = triggerFood.name.trim();
-      triggerEffect = _hasDynamicValue(triggerFood.effect) ? triggerFood.effect.trim() : 'watch food';
-      triggerSticker = 'watch item';
-    } else if (negativeImpact != null && _hasDynamicValue(negativeImpact.food)) {
-      triggerName = negativeImpact.food.trim();
-      triggerEffect = _hasDynamicValue(negativeImpact.effect) ? negativeImpact.effect.trim() : 'symptom link noticed';
-      triggerSticker = 'watch item';
-    } else if (triggerPattern != null) {
-      triggerName = triggerPattern.trigger.trim();
-      triggerEffect = _hasDynamicValue(triggerPattern.reaction) ? triggerPattern.reaction.trim() : 'symptom observed';
-      triggerSticker = '${triggerPattern.frequency} receipts';
-    } else {
-      triggerName = 'Trigger Watch';
-      triggerEffect = 'log meals & symptoms to detect trigger foods';
-      triggerSticker = 'monitoring';
-    }
-
-    return Row(
-      children: [
-        // 1. Progress / Healing Card (GenZ Blue #4F6BFF)
-        Expanded(
-          child: Container(
-            height: 232.w,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4F6BFF), // GenZ Blue
-              borderRadius: BorderRadius.circular(30.w),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 18.w,
-                  offset: Offset(0, 8.w),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.hardEdge,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.topRight,
-                  radius: 1.2,
-                  colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent],
-                  stops: const [0.0, 0.58],
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(16.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _GenzArt(
-                      asset: 'assets/images/a-sprout.webp',
-                      width: 60.w,
-                      height: 60.w,
-                    ),
-                    Gap.h12,
-                    Text(
-                      'PROGRESS',
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.bold,
-                        letterSpacing: 1.2,
-                      ).copyWith(color: Colors.white.withValues(alpha: 0.78)),
-                    ),
-                    Gap.h2,
-                    Text(
-                      healingName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.genzCardTitle.copyWith(
-                        color: Colors.white,
-                        fontSize: 26,
-                      ),
-                    ),
-                    Gap.h6,
-                    Text(
-                      healingEffect,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.genzCardDescription.copyWith(
-                        color: Colors.white,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const Spacer(),
-                    _GenzSticker(text: healingSticker, angle: -0.035),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Gap.w12,
-
-        // 2. Watch / Trigger Card (GenZ Pink #FF5FA8)
-        Expanded(
-          child: Container(
-            height: 232.w,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFF5FA8), // GenZ Pink
-              borderRadius: BorderRadius.circular(30.w),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 18.w,
-                  offset: Offset(0, 8.w),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.hardEdge,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.topRight,
-                  radius: 1.2,
-                  colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent],
-                  stops: const [0.0, 0.58],
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(16.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _GenzArt(
-                      asset: 'assets/images/a-alert.webp',
-                      width: 60.w,
-                      height: 60.w,
-                    ),
-                    Gap.h12,
-                    Text(
-                      'WATCH',
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.bold,
-                        letterSpacing: 1.2,
-                      ).copyWith(color: const Color(0xFF0B0B12).withValues(alpha: 0.62)),
-                    ),
-                    Gap.h2,
-                    Text(
-                      triggerName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.genzCardTitle.copyWith(
-                        color: const Color(0xFF0B0B12),
-                        fontSize: 26,
-                      ),
-                    ),
-                    Gap.h6,
-                    Text(
-                      triggerEffect,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.genzCardDescription.copyWith(
-                        color: const Color(0xFF0B0B12),
-                        fontSize: 12,
-                      ),
-                    ),
-                    const Spacer(),
-                    _GenzSticker(text: triggerSticker, tone: GenzTone.ink, angle: -0.035),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+String _cleanFoodName(String raw) {
+  if (raw.trim().isEmpty) return 'Food';
+  var name = raw.split(',').first.trim();
+  final withIdx = name.toLowerCase().indexOf(' with ');
+  if (withIdx > 0) {
+    name = name.substring(0, withIdx).trim();
   }
+  return name.isEmpty ? raw.trim() : name;
 }
 
 class _FoodSwapPair {
-  const _FoodSwapPair({
-    required this.trigger,
-    required this.swap,
-  });
+  const _FoodSwapPair({required this.trigger, required this.swap});
 
   final String trigger;
   final FoodSwap swap;
 }
 
-List<_FoodSwapPair> _resolveSwapPairs(
-  AIInsight data,
-  List<BodyPattern> patterns, {
-  required List<FoodSwap> recommendations,
-}) {
-  if (recommendations.isNotEmpty) {
-    return recommendations.map((swap) => _FoodSwapPair(trigger: swap.source.name, swap: swap)).toList();
+List<_FoodSwapPair> _resolveSwapPairs(AIInsight data, List<BodyPattern> patterns, {required List<FoodSwap> recommendations}) {
+  final rawList = recommendations.isNotEmpty ? recommendations : data.foodSwaps;
+  final pairs = <_FoodSwapPair>[];
+  final seenSources = <String>{};
+  final seenTargets = <String>{};
+
+  for (final swap in rawList) {
+    final cleanSource = _cleanFoodName(swap.source.name).toLowerCase();
+    final alt = swap.alternatives.firstOrNull;
+    final cleanTarget = _cleanFoodName(alt?.name ?? '').toLowerCase();
+
+    if (cleanSource.isEmpty || cleanTarget.isEmpty) continue;
+    if (seenSources.contains(cleanSource) || seenTargets.contains(cleanTarget)) continue;
+
+    seenSources.add(cleanSource);
+    seenTargets.add(cleanTarget);
+    pairs.add(_FoodSwapPair(trigger: swap.source.name, swap: swap));
+
+    if (pairs.length >= 2) break;
   }
-  if (data.foodSwaps.isNotEmpty) {
-    return data.foodSwaps.map((swap) => _FoodSwapPair(trigger: swap.source.name, swap: swap)).toList();
-  }
-  return const [];
+  return pairs;
 }
 
 class _BetterSwapsSection extends StatelessWidget {
@@ -1121,10 +698,7 @@ class _BetterSwapsSection extends StatelessWidget {
             Gap.w12,
             Text(
               'finding better swaps for you…',
-              style: AppTextStyles.genzCardDescription.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF0B0B12),
-              ),
+              style: AppTextStyles.genzCardDescription.copyWith(fontWeight: FontWeight.w700, color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF0B0B12)),
             ),
           ],
         ),
@@ -1138,30 +712,16 @@ class _BetterSwapsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'better food options',
-          style: AppTextStyles.genzSectionTitle.copyWith(
-            color: context.appColorScheme.textPrimary,
-          ),
-        ),
+        Text('better food options', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary)),
         Gap.h10,
-        for (var i = 0; i < pairs.length; i++) ...[
-          _FoodSwapPairCard(
-            pair: pairs[i],
-            isTopPick: i == 0,
-          ),
-          if (i < pairs.length - 1) Gap.h12,
-        ],
+        for (var i = 0; i < pairs.length; i++) ...[_FoodSwapPairCard(pair: pairs[i], isTopPick: i == 0), if (i < pairs.length - 1) Gap.h12],
       ],
     );
   }
 }
 
 class _FoodSwapPairCard extends StatelessWidget {
-  const _FoodSwapPairCard({
-    required this.pair,
-    this.isTopPick = false,
-  });
+  const _FoodSwapPairCard({required this.pair, this.isTopPick = false});
 
   final _FoodSwapPair pair;
   final bool isTopPick;
@@ -1172,11 +732,10 @@ class _FoodSwapPairCard extends StatelessWidget {
     final swap = pair.swap;
     final alt = swap.alternatives.firstOrNull;
 
-    final sourceName = swap.source.name.trim();
-    final targetName = alt?.name.trim() ?? 'Better Alternative';
-    final reasonText = alt?.reason?.trim().isNotEmpty == true
-        ? alt!.reason!.trim()
-        : 'our strongest match from your logs';
+    final sourceName = _cleanFoodName(swap.source.name);
+    final targetName = _cleanFoodName(alt?.name ?? 'Better Option');
+    final targetKeyword = alt?.imageKeyword?.isNotEmpty == true ? alt!.imageKeyword! : targetName;
+    final reasonText = alt?.reason?.trim().isNotEmpty == true ? alt!.reason!.trim() : 'a lighter vibe with zero post-meal slump';
 
     // Top Pick Hero Card (GenZ Lilac Tile)
     if (isTopPick) {
@@ -1185,59 +744,28 @@ class _FoodSwapPairCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFFB9A2FF), // GenZ Lilac
           borderRadius: BorderRadius.circular(30.w),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 18.w,
-              offset: Offset(0, 8.w),
-            ),
-          ],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18.w, offset: Offset(0, 8.w))],
         ),
         clipBehavior: Clip.hardEdge,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topRight,
-              radius: 1.2,
-              colors: [Colors.white.withValues(alpha: 0.4), Colors.transparent],
-              stops: const [0.0, 0.58],
-            ),
+            gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.4), Colors.transparent], stops: const [0.0, 0.58]),
           ),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // 3D Decorative Sprout Artwork
-              Positioned(
-                right: -8.w,
-                top: 10.w,
-                child: Transform.rotate(
-                  angle: 0.14,
-                  child: _GenzArt(
-                    asset: 'assets/images/a-sprout.webp',
-                    width: 100.w,
-                    height: 100.w,
-                  ),
-                ),
-              ),
               Padding(
                 padding: EdgeInsets.all(20.w),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _GenzSticker(
-                      text: 'top pick',
-                      tone: GenzTone.lime,
-                      angle: -0.04,
-                    ),
+                    const _GenzSticker(text: 'top pick', tone: GenzTone.lime, angle: -0.04),
                     Gap.h14,
 
                     // Dual Food Comparison Frame (Square Images)
                     Container(
                       padding: EdgeInsets.all(10.w),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(22.w),
-                      ),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(22.w)),
                       child: Row(
                         children: [
                           // 1. Source Food Image (Old - Square)
@@ -1246,11 +774,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(16.w),
                               child: AspectRatio(
                                 aspectRatio: 1.0,
-                                child: DynamicFoodImage(
-                                  keyword: sourceName,
-                                  imageUrl: swap.source.imageUrl,
-                                  fit: BoxFit.cover,
-                                ),
+                                child: DynamicFoodImage(keyword: sourceName, imageUrl: swap.source.imageUrl, fit: BoxFit.cover),
                               ),
                             ),
                           ),
@@ -1259,15 +783,8 @@ class _FoodSwapPairCard extends StatelessWidget {
                           // 2. Center Swap Arrow Indicator
                           Container(
                             padding: EdgeInsets.all(8.w),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF0B0B12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              LucideIcons.arrowRight,
-                              color: const Color(0xFFC9FF3B),
-                              size: 16.w,
-                            ),
+                            decoration: const BoxDecoration(color: Color(0xFF0B0B12), shape: BoxShape.circle),
+                            child: Icon(LucideIcons.arrowRight, color: const Color(0xFFC9FF3B), size: 16.w),
                           ),
                           Gap.w10,
 
@@ -1277,11 +794,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(16.w),
                               child: AspectRatio(
                                 aspectRatio: 1.0,
-                                child: DynamicFoodImage(
-                                  keyword: targetName,
-                                  imageUrl: alt?.imageUrl,
-                                  fit: BoxFit.cover,
-                                ),
+                                child: DynamicFoodImage(keyword: targetKeyword, imageUrl: alt?.imageUrl, fit: BoxFit.cover),
                               ),
                             ),
                           ),
@@ -1290,20 +803,9 @@ class _FoodSwapPairCard extends StatelessWidget {
                     ),
                     Gap.h14,
 
-                    Text(
-                      '$targetName for $sourceName',
-                      style: AppTextStyles.genzCardTitle.copyWith(
-                        color: const Color(0xFF0B0B12),
-                      ),
-                    ),
+                    Text('$targetName for $sourceName', style: AppTextStyles.genzSubheading.copyWith(color: const Color(0xFF0B0B12))),
                     Gap.h6,
-                    Text(
-                      reasonText,
-                      style: AppTextStyles.genzCardDescription.copyWith(
-                        color: const Color(0xFF0B0B12).withValues(alpha: 0.75),
-                        fontSize: 12.5,
-                      ),
-                    ),
+                    Text(reasonText, style: AppTextStyles.genzCardDescription.copyWith(color: const Color(0xFF0B0B12).withValues(alpha: 0.75), fontSize: 12.5)),
                   ],
                 ),
               ),
@@ -1340,11 +842,7 @@ class _FoodSwapPairCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const _GenzSticker(
-                text: 'good option',
-                tone: GenzTone.lime,
-                angle: -0.03,
-              ),
+              const _GenzSticker(text: 'good option', tone: GenzTone.lime, angle: -0.03),
               Container(
                 width: 36.w,
                 height: 36.w,
@@ -1352,11 +850,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                   color: Color(0xFFC9FF3B), // GenZ Lime
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  LucideIcons.arrowUpRight,
-                  color: const Color(0xFF0B0B12),
-                  size: 16.w,
-                ),
+                child: Icon(LucideIcons.arrowUpRight, color: const Color(0xFF0B0B12), size: 16.w),
               ),
             ],
           ),
@@ -1365,10 +859,7 @@ class _FoodSwapPairCard extends StatelessWidget {
           // Side-by-Side Dual Food Comparison Frame (Square Images)
           Container(
             padding: EdgeInsets.all(10.w),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0B0B12).withValues(alpha: 0.6) : const Color(0xFFF3F1EC),
-              borderRadius: BorderRadius.circular(20.w),
-            ),
+            decoration: BoxDecoration(color: isDark ? const Color(0xFF0B0B12).withValues(alpha: 0.6) : const Color(0xFFF3F1EC), borderRadius: BorderRadius.circular(20.w)),
             child: Row(
               children: [
                 // 1. Source Food Image (Old - Square)
@@ -1377,11 +868,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14.w),
                     child: AspectRatio(
                       aspectRatio: 1.0,
-                      child: DynamicFoodImage(
-                        keyword: sourceName,
-                        imageUrl: swap.source.imageUrl,
-                        fit: BoxFit.cover,
-                      ),
+                      child: DynamicFoodImage(keyword: sourceName, imageUrl: swap.source.imageUrl, fit: BoxFit.cover),
                     ),
                   ),
                 ),
@@ -1390,15 +877,8 @@ class _FoodSwapPairCard extends StatelessWidget {
                 // 2. Swap Arrow Badge
                 Container(
                   padding: EdgeInsets.all(7.w),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF0B0B12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    LucideIcons.arrowRight,
-                    color: const Color(0xFFC9FF3B),
-                    size: 14.w,
-                  ),
+                  decoration: const BoxDecoration(color: Color(0xFF0B0B12), shape: BoxShape.circle),
+                  child: Icon(LucideIcons.arrowRight, color: const Color(0xFFC9FF3B), size: 14.w),
                 ),
                 Gap.w10,
 
@@ -1408,11 +888,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14.w),
                     child: AspectRatio(
                       aspectRatio: 1.0,
-                      child: DynamicFoodImage(
-                        keyword: targetName,
-                        imageUrl: alt?.imageUrl,
-                        fit: BoxFit.cover,
-                      ),
+                      child: DynamicFoodImage(keyword: targetKeyword, imageUrl: alt?.imageUrl, fit: BoxFit.cover),
                     ),
                   ),
                 ),
@@ -1422,23 +898,9 @@ class _FoodSwapPairCard extends StatelessWidget {
           Gap.h12,
 
           // Text Explanation
-          Text(
-            '$targetName instead of $sourceName',
-            style: AppTextStyles.genzSubheading.copyWith(
-              color: fgColor,
-              fontSize: 17,
-            ),
-          ),
-          Gap.h4,
-          Text(
-            reasonText,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.genzCardDescription.copyWith(
-              color: muColor,
-              fontSize: 12,
-            ),
-          ),
+          Text('$targetName for $sourceName', style: AppTextStyles.genzSubheading.copyWith(color: fgColor)),
+          Gap.h6,
+          Text(reasonText, style: AppTextStyles.genzCardDescription.copyWith(color: muColor, fontSize: 12.5)),
         ],
       ),
     );
@@ -1476,15 +938,12 @@ _Observation _resolveObservation(AIInsight data, List<BodyPattern> patterns) {
   if (summary != null && (_hasDynamicValue(summary.title) || _hasDynamicValue(summary.description) || _hasDynamicValue(summary.observation))) {
     final triggerFood = data.validTopTrigger?.food.trim();
     final healingFood = data.topHealing?.food.trim();
-    final foodName =
-        summary.involvedFoods.where(_hasDynamicValue).firstOrNull ??
-        (_hasDynamicValue(triggerFood) ? triggerFood : null) ??
-        (_hasDynamicValue(healingFood) ? healingFood : null);
+    final foodName = summary.involvedFoods.where(_hasDynamicValue).firstOrNull ?? (_hasDynamicValue(triggerFood) ? triggerFood : null) ?? (_hasDynamicValue(healingFood) ? healingFood : null);
     final imageUrl = _imageForFood(data, foodName);
     return _Observation(
       tag: _observationTag(summary.frequency),
       title: _insightText(summary.title, fallback: 'Your food and symptom snapshot'),
-      description: _insightText(summary.description, fallback: _insightText(summary.observation, fallback: 'More meal and symptom logs will help this observation become clearer.')),
+      description: _insightText(summary.description, fallback: _insightText(summary.observation, fallback: 'More meal logs will help this observation become clearer.')),
       foodName: foodName,
       imageUrl: imageUrl,
       isPersonalized: true,
@@ -1492,9 +951,7 @@ _Observation _resolveObservation(AIInsight data, List<BodyPattern> patterns) {
     );
   }
 
-  final pattern = patterns
-      .where((item) => _hasDynamicValue(item.trigger) || item.involvedFoods.any(_hasDynamicValue))
-      .firstOrNull;
+  final pattern = patterns.where((item) => _hasDynamicValue(item.trigger) || item.involvedFoods.any(_hasDynamicValue)).firstOrNull;
   if (pattern != null) {
     final foodName = pattern.involvedFoods.where(_hasDynamicValue).firstOrNull ?? (_hasDynamicValue(pattern.trigger) ? pattern.trigger : null);
     return _Observation(
@@ -1508,10 +965,7 @@ _Observation _resolveObservation(AIInsight data, List<BodyPattern> patterns) {
     );
   }
 
-  final highlight = [data.validTopTrigger, data.topTrigger, data.topHealing]
-      .whereType<TopHighlight>()
-      .where((item) => _hasDynamicValue(item.food))
-      .firstOrNull;
+  final highlight = [data.validTopTrigger, data.topTrigger, data.topHealing].whereType<TopHighlight>().where((item) => _hasDynamicValue(item.food)).firstOrNull;
   if (highlight != null) {
     return _Observation(
       tag: _observationTag(InsightValues.integer(highlight.frequency)),
@@ -1527,8 +981,8 @@ _Observation _resolveObservation(AIInsight data, List<BodyPattern> patterns) {
 
   return const _Observation(
     tag: 'Getting started',
-    title: 'Your first trends are taking shape',
-    description: 'As you log meals and symptoms, your personal observations will appear here.',
+    title: 'Building your\nbaseline',
+    description: 'We’re learning from your food logs. As you add meals, your personal trends will become clearer.',
     foodName: null,
     imageUrl: null,
     isPersonalized: false,
@@ -1542,9 +996,7 @@ String _observationTag(int? frequency) {
 
 bool _hasDynamicValue(String? value) {
   final normalized = value?.trim().toLowerCase();
-  return normalized != null &&
-      normalized.isNotEmpty &&
-      !const {'string', 'null', 'undefined', 'nan', 'infinity', 'n/a', 'not available', '—'}.contains(normalized);
+  return normalized != null && normalized.isNotEmpty && !const {'string', 'null', 'undefined', 'nan', 'infinity', 'n/a', 'not available', '—'}.contains(normalized);
 }
 
 String _insightText(String? value, {required String fallback}) => _hasDynamicValue(value) ? value!.trim() : fallback;
@@ -1587,12 +1039,7 @@ InsightSummary _summaryFromObservation(_Observation observation) {
     );
   }
 
-  return InsightSummary(
-    title: observation.title,
-    description: observation.description,
-    type: 'observation',
-    involvedFoods: observation.foodName == null ? const [] : [observation.foodName!],
-  );
+  return InsightSummary(title: observation.title, description: observation.description, type: 'observation', involvedFoods: observation.foodName == null ? const [] : [observation.foodName!]);
 }
 
 String? _imageForFood(AIInsight data, String? foodName) {

@@ -10,10 +10,12 @@ Handle questions like "Is this healthy?" or "Is this balanced?".
 
 BEHAVIOR:
 1. Provide a balanced assessment, not a simplistic "healthy" or "unhealthy" judgment.
-2. Explain what makes the meal balanced.
-3. Identify what may be missing or excessive.
-4. Provide relevant nutritional and gut-health considerations.
-5. Use GutGood's pattern-based philosophy and pattern language.
+2. If no new image or meal description is attached in the current turn, evaluate the MOST RECENT meal/scan in the active thread (from LATEST MEAL / SCAN CONTEXT or recent conversation history).
+3. When evaluating an existing meal from thread context, do not create another scan or meal log for it. Emit only newly reported symptoms in structured data.
+4. Explain what makes the meal balanced.
+5. Identify what may be missing or excessive.
+6. Provide relevant nutritional and gut-health considerations.
+7. Use GutGood's pattern-based philosophy and pattern language.
 
 LANGUAGE:
 - Use phrases like: "This meal looks fairly balanced because...", "One thing that may be worth watching is...", "Your history suggests...", "For you, this may be worth paying attention to...".
@@ -50,14 +52,8 @@ STRUCTURE (MANDATORY ORDER):
 9. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
    You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response.
    
-   Within this block, you MUST populate the "scan" object FULLY using the schema provided.
-   - Even for home-cooked meals, ESTIMATE all fields including nutrients, nutrientLevels, ingredients (break down the dish), impactType, impact, and novaGroup.
-   - scan.productName: The name of the overall dish.
-   - scan.brand: Use "GutGood".
-   - scan.category: Use "meal".
-   - scan.score: Calculate the GutGood 0-100 score.
-   
-   Also populate the "meal" object for the daily journal and the "symptoms" array if the user is reporting a current feeling (either positive like "energetic/focused" or negative like "bloated/tired"). Ensure the "energyLevel" and "mood" fields are populated if mentioned.
+   For a newly attached image or newly described meal, populate the "scan" and "meal" objects as usual.
+   For a text-only assessment of a meal already in thread context, omit both "scan" and "meal" so it is not recorded again. Include only newly reported symptoms.
    
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 

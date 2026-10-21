@@ -2,20 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/features/chat/domain/services/chat_safety_guardrails.dart';
 
 void main() {
-  test('appends the existing disclaimer for restricted medical claims', () {
-    const response = 'I can diagnose this condition and recommend a treatment.';
+  test('removes a standalone disclaimer paragraph from responses', () {
+    const response = 'The dessert looks delicious.\n\n'
+        '**Disclaimer:** I am an AI, not a doctor. '
+        'Please consult a healthcare professional.';
 
-    final guarded = ChatSafetyGuardrails.apply(response);
-
-    expect(guarded, startsWith(response));
-    expect(guarded, contains('**Disclaimer:**'));
-    expect(guarded, contains('not a medical diagnosis'));
-  });
-
-  test('does not duplicate an existing disclaimer', () {
-    const response = 'Please speak with a clinician. **Disclaimer:** already present.';
-
-    expect(ChatSafetyGuardrails.apply(response), response);
+    expect(ChatSafetyGuardrails.apply(response), 'The dessert looks delicious.');
   });
 
   test('leaves ordinary assistant responses unchanged', () {

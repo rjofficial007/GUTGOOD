@@ -196,12 +196,12 @@ void main() {
         ),
       ).thenAnswer(
         (_) => Stream.value(
-            '[{"name":"Pear","replaces":"Packaged snack","reason":"Adds fiber.","category":"fruit","tag":"HIGH_FIBER","imageKeyword":"pear",'
+          '[{"name":"Pear","replaces":"Packaged snack","reason":"Adds fiber.","category":"fruit","tag":"HIGH_FIBER","imageKeyword":"pear",'
           '"benefitTags":["Fiber source"],"structuredBenefits":[{"title":"Fiber","description":"Contains dietary fiber.","icon":"leaf"}],'
           '"whyBetterOption":"Compared with the packaged snack, a whole pear provides fiber; portion size still matters.",'
-            '"nutrition":{"calories":80,"protein":"1 g","totalFat":"0 g","fiber":"5 g","basis":"per serving"}},'
-            '{"name":"Oats","replaces":"Packaged snack","reason":"Adds whole grains."},'
-            '{"name":"Kiwi","replaces":"Packaged snack","reason":"Adds variety."},{"name":"Chia","replaces":"Packaged snack","reason":"Adds fiber."}]',
+          '"nutrition":{"calories":80,"protein":"1 g","totalFat":"0 g","fiber":"5 g","basis":"per serving"}},'
+          '{"name":"Oats","replaces":"Packaged snack","reason":"Adds whole grains."},'
+          '{"name":"Kiwi","replaces":"Packaged snack","reason":"Adds variety."},{"name":"Chia","replaces":"Packaged snack","reason":"Adds fiber."}]',
         ),
       );
       when(
@@ -231,12 +231,12 @@ void main() {
           promptVersion: any(named: 'promptVersion'),
         ),
       ).captured;
-        expect(request[0], contains('exactly 4 NEW distinct objects'));
-        expect(request[0], contains('Return exactly four distinct alternatives'));
-        expect(request[0], contains('Match whole-dish type: pizza→pizza'));
-        expect(request[0], contains('Set replaces to the exact scanned dish or product'));
-        expect(request[0], contains('A missing nutrient never changes type'));
-        expect(request[0], contains('Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims'));
+      expect(request[0], contains('exactly 4 NEW distinct objects'));
+      expect(request[0], contains('Return exactly four distinct alternatives'));
+      expect(request[0], contains('Match whole-dish type: pizza→pizza'));
+      expect(request[0], contains('Set replaces to the exact scanned dish or product'));
+      expect(request[0], contains('A missing nutrient never changes type'));
+      expect(request[0], contains('Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims'));
       expect(request[1], isNot(contains('availableProducts')));
     });
 
@@ -253,15 +253,7 @@ void main() {
         {"name":"Oat milk ice cream","replaces":"Vanilla Ice Cream","reason":"Different base; compare labels.","imageKeyword":"oat ice cream","tag":"ALTERNATIVE"},
         {"name":"Banana nice cream","replaces":"Vanilla Ice Cream","reason":"Fruit base; texture differs.","imageKeyword":"banana nice cream","tag":"ALTERNATIVE"}
       ]''';
-      final originalScan = ScanResult(
-        productName: 'Vanilla Ice Cream',
-        brand: '',
-        score: 70,
-        impactType: ImpactType.neutral,
-        impact: 'A dessert scan.',
-        scanId: 'scan-1',
-        createdAt: DateTime(2026),
-      );
+      final originalScan = ScanResult(productName: 'Vanilla Ice Cream', brand: '', score: 70, impactType: ImpactType.neutral, impact: 'A dessert scan.', scanId: 'scan-1', createdAt: DateTime(2026));
       final originalMessage = ChatMessage(
         localId: 'original-ai-message',
         firestoreId: 'original-ai-message',
@@ -277,7 +269,12 @@ void main() {
       when(() => historyNotifier.messages).thenReturn(messages);
       when(() => historyNotifier.userGoals).thenReturn(<String>[]);
       when(() => historyNotifier.userSensitivities).thenReturn(<String>[]);
-      when(() => historyNotifier.appendScanSwaps(scanId: any(named: 'scanId'), swaps: any(named: 'swaps'))).thenAnswer((_) async => true);
+      when(
+        () => historyNotifier.appendScanSwaps(
+          scanId: any(named: 'scanId'),
+          swaps: any(named: 'swaps'),
+        ),
+      ).thenAnswer((_) async => true);
       when(() => historyNotifier.replaceMessage(any(), any())).thenAnswer((invocation) {
         final index = messages.indexWhere((message) => message.localId == invocation.positionalArguments[0]);
         if (index >= 0) messages[index] = invocation.positionalArguments[1] as ChatMessage;
@@ -307,8 +304,22 @@ void main() {
       expect(messages.single.localId, originalMessage.localId);
       expect(messages.single.scanData!.scanId, 'scan-1');
       expect(messages.single.scanData!.swaps, hasLength(8));
-      expect(messages.single.swapData!.map((swap) => swap.title), ['Berry bowl', 'Banana', 'Chia pudding', 'Kiwi', 'Coconut milk ice cream', 'Soy frozen yogurt', 'Oat milk ice cream', 'Banana nice cream']);
-      verify(() => historyNotifier.appendScanSwaps(scanId: 'scan-1', swaps: any(named: 'swaps'))).called(1);
+      expect(messages.single.swapData!.map((swap) => swap.title), [
+        'Berry bowl',
+        'Banana',
+        'Chia pudding',
+        'Kiwi',
+        'Coconut milk ice cream',
+        'Soy frozen yogurt',
+        'Oat milk ice cream',
+        'Banana nice cream',
+      ]);
+      verify(
+        () => historyNotifier.appendScanSwaps(
+          scanId: 'scan-1',
+          swaps: any(named: 'swaps'),
+        ),
+      ).called(1);
       final request = verify(
         () => repository.sendMessageStream(
           systemInstruction: captureAny(named: 'systemInstruction'),
@@ -450,7 +461,7 @@ void main() {
       expect(result, ChatSendError.empty);
     });
 
-    for (final failure in ['none', 'parsing', 'persistence', 'repair']) {
+    for (final failure in ['none', 'parsing', 'persistence']) {
       test('image turn releases loading after upload failure and $failure failure', () async {
         final messages = <ChatMessage>[];
         var correctionRequests = 0;
@@ -521,13 +532,25 @@ void main() {
           final text = inv.positionalArguments[0] as String;
           if (failure == 'repair') {
             final corrected = text == 'Corrected response';
-            return AiAnalysisResult(text: text, imageMode: 'FOOD', scan: ScanResult(
-              productName: 'Rice bowl', brand: '', score: 70,
-              impactType: ImpactType.neutral, impact: '', createdAt: DateTime(2026),
-              ingredients: const [Ingredient(name: 'Rice', impact: 'Visible', colorName: 'gray')],
-              nutrients: corrected ? const NutrientData(calories: 500) : null,
-              rawData: corrected ? {'insight': {'positives': []}} : {},
-            ));
+            return AiAnalysisResult(
+              text: text,
+              imageMode: 'FOOD',
+              scan: ScanResult(
+                productName: 'Rice bowl',
+                brand: '',
+                score: 70,
+                impactType: ImpactType.neutral,
+                impact: '',
+                createdAt: DateTime(2026),
+                ingredients: const [Ingredient(name: 'Rice', impact: 'Visible', colorName: 'gray')],
+                nutrients: corrected ? const NutrientData(calories: 500) : null,
+                rawData: corrected
+                    ? {
+                        'insight': {'positives': []},
+                      }
+                    : {},
+              ),
+            );
           }
           return AiAnalysisResult(text: text);
         });

@@ -334,9 +334,16 @@ class AppTextStyles {
 
   static const TextStyle genzSectionTitle = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: FontWeight.w900,
     letterSpacing: -0.8,
+  );
+
+  static const TextStyle appBarTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 26,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -1,
   );
 
   static const TextStyle genzSubheading = TextStyle(

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -5,362 +7,141 @@ import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
-import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/scanner/presentation/utils/scanner_route_handler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// The exact GenZ-styled Insights Empty State Card View for [InsightsScreen].
+/// Baseline state shown while Insights is waiting for useful food data.
 class InsightsGenzEmptyState extends StatelessWidget {
-  const InsightsGenzEmptyState({
-    super.key,
-    required this.recentMeals,
-    required this.recentSymptoms,
-    this.isLoading = false,
-  });
+  const InsightsGenzEmptyState({super.key, required this.recentMeals, this.isLoading = false});
 
   final int recentMeals;
-  final int recentSymptoms;
   final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = context.appColorScheme;
+    final hasMeal = recentMeals > 0;
+    final ink = isDark ? Colors.white : const Color(0xFF0B0B12);
+    final mutedInk = isDark ? Colors.white70 : ink.withValues(alpha: 0.72);
 
-    const mealTarget = InsightsNotifier.initialMealLogTarget; // 3
-    const symptomTarget = InsightsNotifier.initialSymptomLogTarget; // 1
-
-    final mealsDone = recentMeals >= mealTarget;
-    final symptomsDone = recentSymptoms >= symptomTarget;
-    final completedCount = (mealsDone ? 1 : 0) + (symptomsDone ? 1 : 0);
-
-    final mealCountClamped = recentMeals.clamp(0, mealTarget);
-    final symptomCountClamped = recentSymptoms.clamp(0, symptomTarget);
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16.w, 6.w, 16.w, 32.w),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18.w, 6.w, 18.w, 28.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Header Eyebrow
           Text(
-            'YOUR FOOD · YOUR SYMPTOMS',
-            style: AppTextStyles.resolve(
-              AppTextRole.caption,
-              weight: AppTextWeight.bold,
-              letterSpacing: 1.2,
-            ).copyWith(color: scheme.textMuted),
+            'let’s build your',
+            maxLines: 1,
+            style: AppTextStyles.genzHeroTitle.copyWith(color: scheme.textPrimary, fontSize: 42.w, height: 1, letterSpacing: -2.0),
           ),
-          Gap.h6,
-
-          // 2. Rotated Title Sticker ("let's build your baseline")
-          RichText(
-            text: TextSpan(
-              style: AppTextStyles.genzHeroTitle.copyWith(color: scheme.textPrimary),
-              children: [
-                const TextSpan(text: "let's build your\n"),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Transform.rotate(
-                    angle: -0.026,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.w),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFC9FF3B), // GenZ Lime
-                        borderRadius: BorderRadius.circular(10.w),
-                      ),
-                      child: Text(
-                        'baseline',
-                        style: AppTextStyles.genzHeroTitle.copyWith(
-                          color: const Color(0xFF0B0B12),
-                          height: 1.0,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          Container(
+            margin: EdgeInsets.only(top: 2.w),
+            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 1.w),
+            decoration: BoxDecoration(color: const Color(0xFFC9FF3B), borderRadius: BorderRadius.circular(10.w)),
+            child: Text(
+              'baseline',
+              style: AppTextStyles.genzHeroTitle.copyWith(color: const Color(0xFF0B0B12), fontSize: 42.w, height: 1, letterSpacing: -2.0),
             ),
           ),
-          Gap.h16,
-
-          // 3. Main Hero Card (GenZ Lilac Tile)
+          Gap.h18,
           Container(
-            padding: EdgeInsets.fromLTRB(20.w, 24.w, 20.w, 24.w),
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(20.w, 24.w, 20.w, 28.w),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E182A) : const Color(0xFFB9A2FF), // GenZ Lilac
-              borderRadius: BorderRadius.circular(28.w),
-              border: Border.all(
-                color: isDark ? const Color(0xFF322749) : const Color(0xFFA58BFC),
-              ),
-              boxShadow: [
-                if (!isDark)
-                  BoxShadow(
-                    color: const Color(0xFFB9A2FF).withValues(alpha: 0.35),
-                    blurRadius: 18.w,
-                    offset: Offset(0, 8.w),
-                  ),
-              ],
+              color: isDark ? const Color(0xFF211A31) : const Color(0xFFC3A8FF),
+              borderRadius: BorderRadius.circular(30.w),
+              border: isDark ? Border.all(color: const Color(0xFF3B2D55)) : null,
             ),
             child: Column(
               children: [
-                // Asset Art (Bulb)
-                Image.asset(
-                  'assets/images/a-bulb.webp',
-                  package: 'genz_insights',
-                  width: 140.w,
-                  height: 140.w,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 110.w,
-                    height: 110.w,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFC9FF3B),
-                      shape: BoxShape.circle,
+                ExcludeSemantics(
+                  child: SizedBox(
+                    width: 120.w,
+                    height: 150.w,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
+                      children: [
+                        Transform.translate(
+                          offset: Offset(1.w, 12.w),
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(sigmaX: 12.w, sigmaY: 12.w),
+                            child: ColorFiltered(
+                              colorFilter: const ColorFilter.mode(Color(0x8064528E), BlendMode.srcIn),
+                              child: Image.asset('assets/images/a-bulb.webp', package: 'genz_insights', fit: BoxFit.contain),
+                            ),
+                          ),
+                        ),
+                        Image.asset('assets/images/a-bulb.webp', package: 'genz_insights', fit: BoxFit.contain),
+                      ],
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(Icons.auto_awesome_rounded, size: 48.w, color: const Color(0xFF0B0B12)),
                   ),
                 ),
-                Gap.h12,
-
-                // Card Title
+                Gap.h10,
                 Text(
-                  'unlock your insights',
-                  style: AppTextStyles.genzHeroTitle.copyWith(
-                    color: isDark ? Colors.white : const Color(0xFF0B0B12),
-                    height: 1.0,
-                    letterSpacing: -1.2,
-                  ),
+                  'unlock your\ninsights',
+                  style: AppTextStyles.genzCardTitle.copyWith(color: ink, fontSize: 34.w, height: 0.98, letterSpacing: -1.5),
                   textAlign: TextAlign.center,
                 ),
-                Gap.h10,
-
-                // Card Description
-                SizedBox(
-                  width: 280.w,
-                  child: Text(
-                    'log 3 meals and 1 symptom to unlock your gut score and tailored health patterns.',
-                    style: AppTextStyles.genzCardDescription.copyWith(
-                      color: isDark ? Colors.white70 : const Color(0xFF0B0B12).withValues(alpha: 0.72),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
+                Gap.h16,
+                Text(
+                  isLoading
+                      ? 'Checking your recent food logs…'
+                      : hasMeal
+                      ? 'Your food baseline is underway. Keep logging meals; you can share how you feel in chat for extra context.'
+                      : 'Scan a meal to build your baseline. Log a symptom in chat to spot patterns.',
+                  style: AppTextStyles.genzCardDescription.copyWith(color: mutedInk, fontSize: 16, height: 1.45, fontWeight: FontWeight.w500),
+                  textAlign: TextAlign.center,
                 ),
                 Gap.h20,
-
-                // Primary CTA: Scan a Meal
-                GestureDetector(
-                  onTap: () => openScannerAndProcessResult(context, 'food'),
-                  child: Container(
-                    height: 52.w,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white : const Color(0xFF0B0B12),
-                      borderRadius: BorderRadius.circular(100.w),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'scan a meal',
-                          style: AppTextStyles.genzButtonLabel.copyWith(
-                            color: isDark ? const Color(0xFF0B0B12) : Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Gap.w8,
-                        Icon(
-                          LucideIcons.arrowRight,
-                          color: isDark ? const Color(0xFF0B0B12) : Colors.white,
-                          size: 18.w,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _EmptyStateActionButton(label: 'scan a meal', isPrimary: true, isDark: isDark, onTap: () => openScannerAndProcessResult(context, 'food')),
                 Gap.h10,
-
-                // Secondary CTA: Log a Symptom
-                GestureDetector(
-                  onTap: () => context.go(AppRoutes.chat),
-                  child: Container(
-                    height: 50.w,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(100.w),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white38
-                            : const Color(0xFF0B0B12).withValues(alpha: 0.35),
-                        width: 2.w,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'log a symptom or meal',
-                          style: AppTextStyles.genzButtonLabel.copyWith(
-                            color: isDark ? Colors.white : const Color(0xFF0B0B12),
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _EmptyStateActionButton(label: 'log a symptom', isPrimary: false, isDark: isDark, onTap: () => context.go(AppRoutes.chat)),
               ],
-            ),
-          ),
-          Gap.h14,
-
-          // 4. Quests Card (Progress Checklist)
-          Container(
-            padding: EdgeInsets.all(16.w),
-            decoration: BoxDecoration(
-              color: scheme.cardBackground,
-              borderRadius: BorderRadius.circular(28.w),
-              border: Border.all(color: scheme.borderSubtle),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'baseline quest',
-                          style: AppTextStyles.genzSubheading.copyWith(
-                            color: scheme.textPrimary,
-                            fontSize: 17,
-                          ),
-                        ),
-                        Gap.h2,
-                        Text(
-                          '$completedCount of 2 done',
-                          style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            weight: AppTextWeight.semibold,
-                          ).copyWith(color: scheme.textMuted),
-                        ),
-                      ],
-                    ),
-
-                    // XP Badge
-                    Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.w),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0B0B12),
-                        borderRadius: BorderRadius.circular(100.w),
-                      ),
-                      child: Text(
-                        '${completedCount * 10} XP',
-                        style: AppTextStyles.genzSticker.copyWith(
-                          color: const Color(0xFFC9FF3B),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Gap.h14,
-
-                // Progress Bar
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100.w),
-                  child: LinearProgressIndicator(
-                    value: completedCount / 2,
-                    minHeight: 10.w,
-                    backgroundColor: scheme.surfaceSubtle,
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFC9FF3B)),
-                  ),
-                ),
-                Gap.h10,
-
-                // Quest Item 1: Meal Logs
-                _buildQuestRow(
-                  context: context,
-                  title: 'scan or log 3 food meals ($mealCountClamped/$mealTarget)',
-                  done: mealsDone,
-                  onTap: () => openScannerAndProcessResult(context, 'food'),
-                ),
-                Divider(height: 1.w, color: scheme.borderSubtle),
-
-                // Quest Item 2: Symptom Check-in
-                _buildQuestRow(
-                  context: context,
-                  title: 'log 1 symptom check-in ($symptomCountClamped/$symptomTarget)',
-                  done: symptomsDone,
-                  onTap: () => context.go(AppRoutes.chat),
-                ),
-              ],
-            ),
-          ),
-          Gap.h20,
-
-          // 5. Footnote
-          Center(
-            child: Text(
-              'just vibes from your logs. not medical advice.',
-              style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                weight: AppTextWeight.bold,
-              ).copyWith(color: scheme.textMuted),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildQuestRow({
-    required BuildContext context,
-    required String title,
-    required bool done,
-    required VoidCallback onTap,
-  }) {
-    final scheme = context.appColorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12.w),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 12.w, horizontal: 4.w),
-        child: Row(
-          children: [
-            Container(
-              width: 28.w,
-              height: 28.w,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10.w),
-                color: done ? const Color(0xFFC9FF3B) : Colors.transparent,
-                border: done ? null : Border.all(color: scheme.textMuted, width: 2.w),
+class _EmptyStateActionButton extends StatelessWidget {
+  const _EmptyStateActionButton({required this.label, required this.isPrimary, required this.isDark, required this.onTap});
+
+  final String label;
+  final bool isPrimary;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF0B0B12);
+    final foreground = isPrimary ? (isDark ? ink : Colors.white) : (isDark ? Colors.white : ink);
+    final background = isPrimary ? (isDark ? Colors.white : ink) : Colors.transparent;
+
+    return SizedBox(
+      width: double.infinity,
+      height: 58.w,
+      child: Material(
+        color: background,
+        shape: StadiumBorder(
+          side: isPrimary ? BorderSide.none : BorderSide(color: isDark ? const Color(0xFF756694) : const Color(0xFF8E79BD), width: 2.w),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: AppTextStyles.genzButtonLabel.copyWith(color: foreground, fontSize: 16, fontWeight: FontWeight.w900),
               ),
-              child: done ? Icon(LucideIcons.check, size: 16.w, color: const Color(0xFF0B0B12)) : null,
-            ),
-            Gap.w12,
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.genzCardDescription.copyWith(
-                  color: done ? scheme.textMuted : scheme.textPrimary,
-                  fontWeight: FontWeight.w800,
-                  decoration: done ? TextDecoration.lineThrough : null,
-                ),
-              ),
-            ),
-            Text(
-              '+10 XP',
-              style: AppTextStyles.genzSticker.copyWith(
-                color: done ? const Color(0xFF15803D) : scheme.textMuted,
-                fontSize: 11,
-              ),
-            ),
-          ],
+              if (isPrimary) ...[Gap.w8, Icon(LucideIcons.arrowRight, color: foreground, size: 18.w)],
+            ],
+          ),
         ),
       ),
     );

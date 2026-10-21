@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 /// Flutter cannot represent CSS generic families directly, so Android's
 /// `sans-serif-rounded` is inserted as the platform equivalent of `ui-rounded`.
 class GenzFonts {
-  static const String primary = 'Plus Jakarta Sans';
+  static const String primary = 'SF Pro Rounded';
   static const List<String> fallback = <String>[
-    'Poppins',
-    'SF Pro Rounded',
     'ui-rounded',
     'sans-serif-rounded',
     'Inter',

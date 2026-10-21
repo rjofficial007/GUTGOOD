@@ -17,7 +17,7 @@ class AppRoutes {
   static const String insightDetails = '/insight-details';
   static const String scoreBreakdown = '/insight-score-breakdown';
   static const String highlightDetail = '/highlight-detail';
-  static const String insightHistory = '/insight-history';
+
   static const String patternDetail = '/pattern-detail';
   static const String smartInsightDetail = '/smart-insight-detail';
   static const String fiberSynergyDetail = '/fiber-synergy-detail';

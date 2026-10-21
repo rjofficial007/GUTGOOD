@@ -14,12 +14,17 @@ import 'package:gutgood/infrastructure/open_food_facts/off_service.dart';
 import 'package:uuid/uuid.dart';
 
 class ScannerNotifier with ChangeNotifier {
-  ScannerNotifier({required ScannerRepository repository, required AuthFirestoreService authFirestoreService, required OffService offService, required StorageService storageService, VoidCallback? onScanCompleted})
-    : _repository = repository,
-      _authFirestoreService = authFirestoreService,
-      _offService = offService,
-      _storageService = storageService,
-      _onScanCompleted = onScanCompleted;
+  ScannerNotifier({
+    required ScannerRepository repository,
+    required AuthFirestoreService authFirestoreService,
+    required OffService offService,
+    required StorageService storageService,
+    VoidCallback? onScanCompleted,
+  }) : _repository = repository,
+       _authFirestoreService = authFirestoreService,
+       _offService = offService,
+       _storageService = storageService,
+       _onScanCompleted = onScanCompleted;
   final ScannerRepository _repository;
   final AuthFirestoreService _authFirestoreService;
   final OffService _offService;
@@ -42,11 +47,7 @@ class ScannerNotifier with ChangeNotifier {
 
   void _recordFailure(Object error, StackTrace stackTrace) {
     final isNetworkFailure = isOfflineError(error);
-    _lastFailure = AppFailure.fromError(
-      error,
-      stackTrace: stackTrace,
-      type: isNetworkFailure ? FailureType.network : FailureType.unknown,
-    );
+    _lastFailure = AppFailure.fromError(error, stackTrace: stackTrace, type: isNetworkFailure ? FailureType.network : FailureType.unknown);
     _lastErrorWasOffline = isNetworkFailure;
   }
 
@@ -57,7 +58,21 @@ class ScannerNotifier with ChangeNotifier {
     _lastFailure = null;
     notifyListeners();
     try {
+      AppLogger.scanner('Scanning barcode via API: $barcode');
       final product = await _repository.getProductByBarcode(barcode);
+      if (product != null) {
+        AppLogger.scanner('API Barcode scan result: ${product.productName} (Brand: ${product.brand})');
+        AppLogger.data('BARCODE_API_PRODUCT_RESULT', product.toMap());
+
+        final areAdditivesUnreliable = product.statesTags?.contains('en:ingredients-to-be-completed') ?? false;
+        if (areAdditivesUnreliable) {
+          AppLogger.warning(
+            "Additives are empty because ingredients haven't been transcribed yet.",
+          );
+        }
+      } else {
+        AppLogger.warning('API Barcode scan result for $barcode: Not found');
+      }
       return product;
     } catch (e, st) {
       _recordFailure(e, st);
@@ -81,14 +96,7 @@ class ScannerNotifier with ChangeNotifier {
 
     try {
       final requestSaved = await _repository.savePersonalizedInsightRequest(
-        ChatMessage(
-          localId: '${scanId}_request',
-          role: 'user',
-          text: 'Get personalized insight for ${product.productName}.',
-          imageUrl: product.imageUrl,
-          source: 'barcode',
-          createdAt: DateTime.now(),
-        ),
+        ChatMessage(localId: '${scanId}_request', role: 'user', text: 'Get personalized insight for ${product.productName}.', imageUrl: product.imageUrl, source: 'barcode', createdAt: DateTime.now()),
       );
       if (!requestSaved) throw StateError('Could not save the personalized insight request.');
 
@@ -107,7 +115,8 @@ class ScannerNotifier with ChangeNotifier {
 
       String? userImageUrl;
       if (capturedImage != null) {
-        userImageUrl = await _storageService.uploadFoodImage(capturedImage);
+        final storageBytes = await _storageService.compressForAi(capturedImage);
+        userImageUrl = await _storageService.uploadFoodImage(storageBytes);
       }
 
       List<OffProduct>? alternatives;
@@ -124,7 +133,8 @@ class ScannerNotifier with ChangeNotifier {
         final finalScan = scan.copyWith(source: 'barcode', userImageUrl: userImageUrl, scanId: scanId);
         final finalResult = result.copyWith(scan: finalScan);
 
-        AppLogger.info('ScannerNotifier: Saving barcode scan result for ${finalScan.productName} (ID: $scanId)');
+        AppLogger.info('ScannerNotifier: Saving barcode scan result for ${finalScan.productName} (Score: ${finalScan.score}, ID: $scanId)');
+        AppLogger.data('BARCODE_SCAN_ANALYSIS_RESULT', finalScan.toMap());
         await _repository.saveScanResult(finalResult, userImageUrl: userImageUrl, scanId: scanId);
 
         // 🟢 Trigger streak celebration if one is pending (Scan finished)
@@ -152,13 +162,14 @@ class ScannerNotifier with ChangeNotifier {
     final scanId = const Uuid().v4();
 
     try {
-      final userImageUrl = await _storageService.uploadFoodImage(bytes);
-
       // Compress ONCE for the vision pipeline and reuse these bytes for both
       // the classifier and the analysis call. Previously the raw camera/gallery
       // bytes (1.5-5 MB) were sent twice: the proxy silently dropped images
       // above ~1.2 MB, so the model analysed nothing and the scan still failed.
       final aiBytes = await _storageService.compressForAi(bytes);
+      // Use the same normalized bytes for Storage hashing as chat attachments,
+      // so a photo shared between chat and scanner reuses one object path.
+      final userImageUrl = await _storageService.uploadFoodImage(aiBytes);
 
       final profile = await _authFirestoreService.getUserMetadata();
       final cyclePhase = (profile?.cycleSyncEnabled == true) ? (profile?.cyclePhase ?? 'Luteal Phase') : 'Not specified';
@@ -172,7 +183,6 @@ class ScannerNotifier with ChangeNotifier {
         cyclePhase: cyclePhase,
         userText: userText,
       );
-
       final scan = result.scan;
       if (scan != null) {
         final finalScan = scan.copyWith(source: result.imageMode ?? mode ?? 'unknown', userImageUrl: userImageUrl, scanId: scanId);

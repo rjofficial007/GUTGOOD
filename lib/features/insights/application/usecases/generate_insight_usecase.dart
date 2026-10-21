@@ -43,22 +43,15 @@ class GenerateInsightUseCase {
   final RuleBasedInsightBuilder _insightBuilder;
   final GutScoreFirestoreService? _gutScoreFirestoreService;
 
-  /// Confirmed food logs needed before the first personalized Insight can run.
-  static const int minimumMealsForInitialInsight = 3;
+  /// One confirmed meal is enough to start a personal food baseline.
+  static const int minimumMealsForInitialInsight = 1;
 
-  /// User-reported symptom check-ins needed before the first personalized Insight.
-  static const int minimumSymptomsForInitialInsight = 1;
+  /// Symptoms add context to food-response patterns but are always optional.
+  static const int minimumSymptomsForInitialInsight = 0;
 
-  /// Logs can accumulate across days; they do not all need to be entered today.
-  static const int initialInsightWindowDays = 7;
-
-  /// The cooldown is local to the signed-in user and device. Keeping it in
-  /// preferences avoids a Firestore read just to decide whether to refresh.
-  bool hasGeneratedToday(String uid, {DateTime? at, bool personalized = true}) =>
-      _prefs.getString(personalized ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid') == _localDayKey(at ?? DateTime.now());
-
-  Future<void> clearDailyRefreshCooldown(String uid, {bool personalized = true}) =>
-      _prefs.remove(personalized ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid');
+  /// Keep the baseline window aligned with the pattern analysis window so
+  /// previously logged meals continue to contribute to Insights.
+  static const int initialInsightWindowDays = 30;
 
   static const _patternGenerationReportPrefix = 'last_pattern_generation_debug_';
 
@@ -132,8 +125,6 @@ class GenerateInsightUseCase {
       return;
     }
 
-    final localDayKey = _localDayKey(nowLocal);
-
     const window = Duration(days: 30);
     final periodFrom = nowLocal.subtract(window);
 
@@ -152,8 +143,9 @@ class GenerateInsightUseCase {
     final allSymptoms = fetchedSymptoms.where((symptom) => !symptom.createdAt.isAfter(nowLocal) && !symptom.eventTime.isAfter(nowLocal)).toList();
     final symptoms = allSymptoms.where(isEligibleInsightSymptom).toList();
 
-    // Readiness is based on recent accumulated logs, not today's activity.
-    // The refresh itself remains capped at once per local day above.
+    // Readiness is based on recent accumulated food logs, not today's
+    // activity. A single confirmed meal starts the baseline; symptoms are
+    // optional context for the meal-response pattern detectors.
     final readinessStart = nowLocal.subtract(const Duration(days: initialInsightWindowDays));
     final readinessMeals = candidateMeals
         .where((meal) => !meal.createdAt.isBefore(readinessStart) && !meal.eventTime.isBefore(readinessStart))
@@ -163,32 +155,7 @@ class GenerateInsightUseCase {
     final readinessScanMeals = standaloneScanRecords(meals: readinessMeals, scans: readinessScans).length;
     final readinessMealCount = confirmedReadinessMeals.length + readinessScanMeals;
     final readinessSymptoms = symptoms.where((symptom) => !symptom.createdAt.isBefore(readinessStart) && !symptom.eventTime.isBefore(readinessStart)).length;
-    final personalizedReady = readinessMealCount >= minimumMealsForInitialInsight &&
-        readinessSymptoms >= minimumSymptomsForInitialInsight;
-    final generationPreferenceKey = uid == null || uid.isEmpty
-        ? null
-        : personalizedReady ? _generationDayPreferenceKey(uid) : 'last_weekly_recap_generation_$uid';
-    if (generationPreferenceKey != null && _prefs.getString(generationPreferenceKey) == localDayKey) {
-      AppLogger.insights('Refresh skipped: this refresh path already ran today.');
-      await savePatternGenerationDebugReport(
-        uid: uid,
-        report: {
-          'status': 'skipped',
-          'stage': 'daily_refresh_guard',
-          'reason': 'This Insight refresh path already ran today. The pattern detector was not called again.',
-          'attemptedAt': nowLocal.toIso8601String(),
-          'readiness': {
-            'mealCount': readinessMealCount,
-            'mealTarget': minimumMealsForInitialInsight,
-            'eligibleSymptomCount': readinessSymptoms,
-            'symptomTarget': minimumSymptomsForInitialInsight,
-            'windowDays': initialInsightWindowDays,
-            'personalizedReady': personalizedReady,
-          },
-        },
-      );
-      return;
-    }
+    final personalizedReady = readinessMealCount > 0;
     final previousPatterns = await _insightRepository.getLatestPatterns();
 
     // A user can scan a product before the 30-day insight window and confirm
@@ -225,7 +192,7 @@ class GenerateInsightUseCase {
         'stage': personalizedReady ? 'pattern_detector' : 'readiness_gate',
         'reason': personalizedReady
             ? (engineDiagnostics?['reason'] as String?) ?? (patterns.isEmpty ? 'The detector returned no patterns.' : 'The detector returned patterns.')
-            : 'The initial personalization threshold was not met, so the pattern detector did not run.',
+            : 'No confirmed meal has been logged yet; food pattern detection will start with the first meal.',
         'attemptedAt': nowLocal.toIso8601String(),
         'analysisWindowDays': 30,
         'readiness': {
@@ -354,16 +321,6 @@ class GenerateInsightUseCase {
     // The repository uses the stable `rule_based_latest` document ID, so
     // refreshes update one current snapshot instead of growing AI history.
     await _insightRepository.saveInsight(insight);
-    if (generationPreferenceKey != null) {
-      try {
-        await _prefs.setString(generationPreferenceKey, localDayKey);
-        if (personalizedReady && uid != null) {
-          await _prefs.setString('last_weekly_recap_generation_$uid', localDayKey);
-        }
-      } catch (error) {
-        AppLogger.warning('Could not persist the local daily Insight refresh limit: $error');
-      }
-    }
     if (personalizedReady) await _notifyForNewPatterns(profile, previousPatterns, patterns, nowLocal);
     await _notifyForWeeklySummary(profile, weeklyRecap, recapWeekStart, nowLocal);
 
@@ -372,8 +329,6 @@ class GenerateInsightUseCase {
       'Rule-based Insights refreshed: meals=${meals.length}, symptoms=${symptoms.length}, patterns=${patterns.length}, score=$scoreText, forced=$force, elapsed=${stopwatch.elapsedMilliseconds}ms.',
     );
   }
-
-  String _generationDayPreferenceKey(String uid) => 'last_rule_based_insight_generation_$uid';
 
   String _localDayKey(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

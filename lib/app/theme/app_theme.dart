@@ -57,9 +57,8 @@ class AppTheme {
       scrolledUnderElevation: 0,
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.title.copyWith(
+      titleTextStyle: AppTextStyles.appBarTitle.copyWith(
         color: AppPalette.black,
-        fontWeight: FontWeight.w700,
       ),
       toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
         color: AppPalette.black,
@@ -162,9 +161,8 @@ class AppTheme {
       scrolledUnderElevation: 0,
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.title.copyWith(
+      titleTextStyle: AppTextStyles.appBarTitle.copyWith(
         color: AppPalette.darkTextPrimary,
-        fontWeight: FontWeight.w700,
       ),
       toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
         color: AppPalette.darkTextPrimary,

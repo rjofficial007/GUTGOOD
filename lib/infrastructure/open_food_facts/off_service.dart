@@ -95,7 +95,7 @@ class OffServiceImpl implements OffService {
   /// old raw `fields` list (≈90% payload saving vs [off.ProductField.ALL]).
   ///
   /// Dropped vs the raw-JSON era (verified unreachable through the SDK's
-  /// [off.Product] model, 3.30.2):
+  /// [off.Product] model, 3.31.1):
   ///  - `nutriscore_score` / `nutriscore_data` (exact FSA points): the engine
   ///    falls back to grade-representative points; see [_mapPackageProduct].
   ///  - `product_name_en`, `ingredients_text_en`, `categories_en`: the
@@ -115,6 +115,8 @@ class OffServiceImpl implements OffService {
     off.ProductField.IMAGE_NUTRITION_URL,
     off.ProductField.NUTRISCORE, // legacy `nutrition_grade_fr` — still served (grade)
     off.ProductField.NOVA_GROUP,
+    off.ProductField.NOVA_GROUP_ERROR,
+    off.ProductField.NOVA_GROUPS_MARKERS,
     off.ProductField.ECOSCORE_GRADE, // SDK field maps environmental_score_grade on API v3.1+
     off.ProductField.ECOSCORE_SCORE,
     off.ProductField.INGREDIENTS_TEXT,
@@ -135,6 +137,7 @@ class OffServiceImpl implements OffService {
     off.ProductField.ATTRIBUTE_GROUPS,
     off.ProductField.KNOWLEDGE_PANELS, // Nutri-Score components table (details page)
     off.ProductField.MISC_TAGS,
+    off.ProductField.STATES_TAGS,
   ];
 
   /// Session memo for OFF lookups (P0-3): label facts don't change mid-session,
@@ -153,18 +156,23 @@ class OffServiceImpl implements OffService {
     if (barcode == null) return null;
     final hit = _productCache[barcode];
     if (hit != null) {
-      if (DateTime.now().difference(hit.fetchedAt) < _productTtl) return hit.product;
+      if (DateTime.now().difference(hit.fetchedAt) < _productTtl) {
+        AppLogger.scanner('API Barcode scan result [$barcode] (cached): ${hit.product.productName}');
+        AppLogger.data('OFF_BARCODE_API_RESULT_CACHED', hit.product.toMap());
+        return hit.product;
+      }
       _productCache.remove(barcode);
     }
     try {
       final mappedProduct = await _productFetcher(barcode);
       if (mappedProduct != null) {
-        AppLogger.data('OFF_MAPPED_PRODUCT', mappedProduct.toMap());
         _rememberProduct(barcode, mappedProduct);
         return mappedProduct;
+      } else {
+        AppLogger.warning('API Barcode scan result [$barcode]: Product Not Found');
       }
     } catch (e) {
-      AppLogger.error('OffService: Error fetching product: $e');
+      AppLogger.error('OffService: Error fetching product for barcode $barcode: $e');
     }
     return null;
   }
@@ -198,7 +206,18 @@ class OffServiceImpl implements OffService {
       if (result.result?.id == off.ProductResultV3.resultProductNotFound) return null;
       final product = result.product;
       if (product == null) return null;
-      return _mapPackageProduct(product);
+
+      // 1️⃣ First result: Raw Open Food Facts SDK Product
+      AppLogger.scanner('1️⃣ RAW openfoodfacts SDK Product Result for barcode [$barcode]:');
+      AppLogger.data('OFF_SDK_RAW_PRODUCT', product.toJson());
+
+      final mappedProduct = _mapPackageProduct(product);
+
+      // 2️⃣ Second result: Actual mapped model data used in our app
+      AppLogger.scanner('2️⃣ Actual App Model Data for barcode [$barcode]:');
+      AppLogger.data('GUTGOOD_APP_PRODUCT_MODEL', mappedProduct.toMap());
+
+      return mappedProduct;
     } finally {
       _setUserAgentComment(null);
     }
@@ -260,19 +279,22 @@ class OffServiceImpl implements OffService {
     // API v3.5 nutrition is represented as input sets; prefer as-sold packaging
     // facts, then other as-sold facts, and only then the first available set.
     final inputSets = off.NutritionHelper().getInputSets(product) ?? const <off.NutritionSet>[];
-    int nutritionSetPriority(off.NutritionSet set) =>
-        (set.key.preparation == off.NutritionSetKey.preparationAsSold ? 2 : 0) +
-        (set.key.source == off.NutritionSetKey.sourcePackaging ? 1 : 0);
+    int nutritionSetPriority(off.NutritionSet set) => (set.key.preparation == off.NutritionSetKey.preparationAsSold ? 2 : 0) + (set.key.source == off.NutritionSetKey.sourcePackaging ? 1 : 0);
     off.NutritionSet? setFor(off.PerSize perSize) {
-      final candidates = inputSets.where((set) => set.key.perSize == perSize).toList()
-        ..sort((a, b) => nutritionSetPriority(b).compareTo(nutritionSetPriority(a)));
+      final candidates = inputSets.where((set) => set.key.perSize == perSize).toList()..sort((a, b) => nutritionSetPriority(b).compareTo(nutritionSetPriority(a)));
       return candidates.isEmpty ? null : candidates.first;
     }
+
     final primaryNutritionSet = setFor(off.PerSize.oneHundredGrams) ?? setFor(off.PerSize.oneHundredMilliliters);
+    final primaryPerSize = primaryNutritionSet?.key.perSize ?? off.PerSize.oneHundredGrams;
     double? nutrient(off.Nutrient n) {
       final value = primaryNutritionSet?.nutritionValues?[n];
-      return (value?.valueComputed ?? value?.value)?.toDouble();
+      final computed = (value?.valueComputed ?? value?.value)?.toDouble();
+      if (computed != null) return computed;
+      // ignore: deprecated_member_use
+      return product.nutriments?.getValue(n, primaryPerSize);
     }
+
     final nutrients = NutrientData(
       calories: nutrient(off.Nutrient.energyKCal),
       fat: nutrient(off.Nutrient.fat),
@@ -312,12 +334,7 @@ class OffServiceImpl implements OffService {
       isOrganic: YukaScore.detectOrganic(labels),
       novaGroup: int.tryParse(novaGroup?.toString() ?? ''),
       isBeverage: YukaScore.isBeverageCategory('$categoryTag $category'),
-      isWater: YukaScore.isPlainWater(
-        productName: name,
-        category: '$categoryTag $category',
-        energyKcal: nutrients.calories,
-        sugarG: nutrients.sugars,
-      ),
+      isWater: YukaScore.isPlainWater(productName: name, category: '$categoryTag $category', energyKcal: nutrients.calories, sugarG: nutrients.sugars),
     );
     final score = breakdown.hasData ? breakdown.score : null;
 
@@ -359,8 +376,12 @@ class OffServiceImpl implements OffService {
     // Per-serving nutrients (for the 100g ↔ serving toggle on the details page).
     double? servingValue(off.Nutrient n) {
       final value = setFor(off.PerSize.serving)?.nutritionValues?[n];
-      return (value?.valueComputed ?? value?.value)?.toDouble();
+      final computed = (value?.valueComputed ?? value?.value)?.toDouble();
+      if (computed != null) return computed;
+      // ignore: deprecated_member_use
+      return product.nutriments?.getValue(n, off.PerSize.serving);
     }
+
     final servingNutrients = NutrientData(
       calories: servingValue(off.Nutrient.energyKCal),
       fat: servingValue(off.Nutrient.fat),
@@ -417,6 +438,7 @@ class OffServiceImpl implements OffService {
       nutriscoreExplanation: nutriscoreExplanation,
       impacts: _generateImpacts(nutriscore, novaGroup, ingredientsText ?? ''),
       miscTags: product.miscTags,
+      statesTags: product.statesTags,
     );
   }
 
@@ -573,6 +595,10 @@ class OffServiceImpl implements OffService {
           ),
         );
         final products = result.products ?? const <off.Product>[];
+        if (products.isNotEmpty) {
+          AppLogger.scanner('RAW openfoodfacts SDK Search Alternatives Result:');
+          AppLogger.data('OFF_SDK_RAW_ALTERNATIVES', products.map((p) => p.toJson()).toList());
+        }
         return products.take(5).map(_mapAlternativeProduct).toList();
       } catch (e2) {
         AppLogger.scanner('SDK fallback also failed: $e2');

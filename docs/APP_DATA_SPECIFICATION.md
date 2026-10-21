@@ -493,7 +493,7 @@ remain absent.
 | **Food Swap Screen** | Original Product Name vs Swap Product Name, Score Delta (+59) | Original Additives vs Swap Benefits | Category, Detailed Swap Reasoning |
 | **Scan Result Screen** | Product Title, Brand, Gut Score (0-100), NOVA Group (1-4) | Additives Risk Summary, AI Verdict Narrative | Full Additive Concern List (E-numbers), Ingredient List |
 | **Menu Survival Screen** | Ranked Dishes List (Grouped by Safe/Caution/Avoid) | Custom Ordering Modification Request | Rejection Reasons, Ingredients to Avoid |
-| **Meal/Symptom Journal** | Date/Time, Meal Type / Symptom Name, Severity Rating (1-10) | Photo Thumbnail, Onset Delay | User Personal Notes, Associated Scans |
+| **Meal/Symptom Journal** | Date/Time, Meal Type / Symptom Name, Severity Rating (1-10) | Food Photo, Onset Delay | User Personal Notes, Associated Scans |
 | **AI Companion Chat** | Message Markdown Content, Sender Role, Extracted Tag Chips | Image Attachment, Timestamp | Raw Tag Payload details |
 
 ---

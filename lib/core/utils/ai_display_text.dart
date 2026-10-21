@@ -1,6 +1,9 @@
-/// Removes structured AI data and legacy tags from text shown to users.
+/// Removes structured AI data and context blocks from text shown to users.
 String stripAiStructuredDataForDisplay(String text) {
-  final match = RegExp(r'\[(GUTGOOD_DATA|INTENT|SYMPTOM|MEAL|SCAN|SWAPS|SCAN_CONTEXT)\]', caseSensitive: false).firstMatch(text);
+  final match = RegExp(
+    r'\[(GUTGOOD_DATA|INTENT|SYMPTOM|MEAL|SCAN|SWAPS)(?:_CONTEXT)?\]',
+    caseSensitive: false,
+  ).firstMatch(text);
   if (match == null) return text;
 
   var startIndex = match.start;

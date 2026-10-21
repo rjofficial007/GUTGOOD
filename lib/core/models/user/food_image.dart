@@ -73,8 +73,8 @@ class FoodImageLinks extends Equatable {
 ///
 /// Lives at `user_profiles/{uid}/food_images/{sha256_16}`. The doc — not the
 /// bare URL strings copied into chat/journal docs — is the source of truth
-/// for the image lifecycle: dedup, thumbnails, link tracking, and orphan
-/// sweeping all key off it.
+/// for the image lifecycle: dedup, link tracking, and orphan sweeping all key
+/// off it. Thumbnail fields below are retained only for legacy records.
 class FoodImage extends Equatable {
   const FoodImage({
     required this.hash,
@@ -119,11 +119,11 @@ class FoodImage extends Equatable {
   /// Cached full-size download URL (tokens don't expire; refreshed on re-register).
   final String? downloadUrl;
 
-  /// Server-generated 320px thumbnail (`.../thumbs/{hash}.jpg`), backfilled by function.
+  /// Legacy server-generated thumbnail path and URL, if present on old records.
   final String? thumbPath;
   final String? thumbUrl;
 
-  /// Pixel dimensions + stored bytes, backfilled by the thumbnail function.
+  /// Legacy pixel dimensions and stored byte count metadata.
   final int? width;
   final int? height;
   final int? bytes;

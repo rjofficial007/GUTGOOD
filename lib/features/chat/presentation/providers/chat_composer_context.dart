@@ -18,6 +18,9 @@ extension ChatComposerContext on ChatComposerNotifier {
       if (m.sendFailed) return false;
       if (m.role == 'ai' && m.text.isEmpty && m.scanData == null) return false;
       if (m.role == 'ai' && m.errorKind == ChatErrorKind.quota) return false;
+      if (ChatPromptContext.isPreviouslyGeneratedFollowUpRecord(m) && m.text.trim().isEmpty) {
+        return false;
+      }
       return m.text.isNotEmpty || m.scanData != null;
     }).toList();
   }
@@ -31,6 +34,14 @@ extension ChatComposerContext on ChatComposerNotifier {
           .replaceAll(RegExp(r'\[SWAPS\].*?\[/SWAPS\]', dotAll: true), '')
           .trim();
 
+      if (ChatPromptContext.isPreviouslyGeneratedFollowUpRecord(m)) {
+        return m.copyWith(
+          text: cleanText,
+          clearScanData: true,
+          mealLogs: const [],
+          foodMentions: const [],
+        );
+      }
       if (cleanText.isEmpty && m.scanData != null) {
         return m.copyWith(text: 'I scanned ${m.scanData!.productName}.');
       }

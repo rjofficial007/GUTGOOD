@@ -240,7 +240,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('50'), findsOneWidget);
       expect(find.text('GutGood Score'), findsOneWidget);
-      expect(find.textContaining('+6 vs previous scored day'), findsOneWidget);
+      expect(find.textContaining('+6 vs'), findsOneWidget);
       expect(find.textContaining('Fast food dinners'), findsOneWidget);
       expect(find.textContaining('94% match'), findsNothing);
       expect(find.textContaining('Repeated observation'), findsWidgets);

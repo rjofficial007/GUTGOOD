@@ -10,7 +10,9 @@ class ScanScoreHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
     final imageUrl = scanData.displayImageUrl;
-    final band = GutScoreBand.fromScore(scanData.score);
+    final band = GutScoreBand.fromScore(
+      scanData.scoreAvailable ? scanData.score : 50,
+    );
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final source = scanData.source?.toUpperCase();
     final category = scanData.category?.toLowerCase();
@@ -20,8 +22,8 @@ class ScanScoreHeader extends StatelessWidget {
     final brandLabel = isFoodScan
         ? AppStrings.appName.toUpperCase()
         : scanData.brand.trim().isNotEmpty
-            ? scanData.brand.capitalizeFirst()
-            : null;
+        ? scanData.brand.capitalizeFirst()
+        : null;
     final size = 104.w;
 
     return Row(
@@ -33,10 +35,18 @@ class ScanScoreHeader extends StatelessWidget {
           decoration: BoxDecoration(
             color: t.cardBackground,
             borderRadius: BorderRadius.circular(BentoMetrics.radius.w * 0.75),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4))],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular((BentoMetrics.radius.w * 0.75) - 1.2),
+            borderRadius: BorderRadius.circular(
+              (BentoMetrics.radius.w * 0.75) - 1.2,
+            ),
             child: hasImage
                 ? CachedNetworkImage(
                     imageUrl: imageUrl,
@@ -49,7 +59,10 @@ class ScanScoreHeader extends StatelessWidget {
                         child: SizedBox(
                           width: 20.w,
                           height: 20.w,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: band.color),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: band.color,
+                          ),
                         ),
                       ),
                     ),
@@ -67,13 +80,10 @@ class ScanScoreHeader extends StatelessWidget {
                 Text(
                   brandLabel,
                   style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.semibold,
-                        height: 1.3,
-                      )
-                      .copyWith(
-                        color: t.textSecondary,
-                      ),
+                    AppTextRole.caption,
+                    weight: AppTextWeight.semibold,
+                    height: 1.3,
+                  ).copyWith(color: t.textSecondary),
                 ),
                 Gap.h6,
               ],
@@ -81,13 +91,10 @@ class ScanScoreHeader extends StatelessWidget {
                 scanData.productName.capitalizeFirst(),
                 softWrap: true,
                 style: AppTextStyles.resolve(
-                      AppTextRole.titleSmall,
-                      weight: AppTextWeight.semibold,
-                      height: 1.2,
-                    )
-                    .copyWith(
-                      color: t.textPrimary,
-                    ),
+                  AppTextRole.titleSmall,
+                  weight: AppTextWeight.semibold,
+                  height: 1.2,
+                ).copyWith(color: t.textPrimary),
               ),
               Gap.h10,
               Wrap(
@@ -100,12 +107,35 @@ class ScanScoreHeader extends StatelessWidget {
                       color: t.textSecondary,
                       icon: AppIcons.scan,
                     ),
-                  if (scanData.nutriscore != null) ProductDetailHeaderTag(label: _nutriLabel(scanData.nutriscore!), color: _nutriColor(scanData.nutriscore!)),
-                  if (scanData.novaGroup != null) ProductDetailHeaderTag(label: _novaLabel(scanData.novaGroup!), color: _novaColor(context, scanData.novaGroup!)),
-                  if (scanData.isOrganic == true) ProductDetailHeaderTag(label: 'Organic', color: t.positive, icon: AppIcons.leaf),
-                  if (hasServingSize) ProductDetailHeaderTag(label: _formatServingSize(scanData.servingSize!), color: t.textSecondary),
-                  if (scanData.category != null && scanData.category!.isNotEmpty && scanData.category != 'food' && scanData.category != 'meal')
-                    ProductDetailHeaderTag(label: _formatCategory(scanData.category!), color: t.textSecondary),
+                  if (scanData.nutriscore != null)
+                    ProductDetailHeaderTag(
+                      label: _nutriLabel(scanData.nutriscore!),
+                      color: _nutriColor(scanData.nutriscore!),
+                    ),
+                  if (scanData.novaGroup != null)
+                    ProductDetailHeaderTag(
+                      label: _novaLabel(scanData.novaGroup!),
+                      color: _novaColor(context, scanData.novaGroup!),
+                    ),
+                  if (scanData.isOrganic == true)
+                    ProductDetailHeaderTag(
+                      label: 'Organic',
+                      color: t.positive,
+                      icon: AppIcons.leaf,
+                    ),
+                  if (hasServingSize)
+                    ProductDetailHeaderTag(
+                      label: _formatServingSize(scanData.servingSize!),
+                      color: t.textSecondary,
+                    ),
+                  if (scanData.category != null &&
+                      scanData.category!.isNotEmpty &&
+                      scanData.category != 'food' &&
+                      scanData.category != 'meal')
+                    ProductDetailHeaderTag(
+                      label: _formatCategory(scanData.category!),
+                      color: t.textSecondary,
+                    ),
                 ],
               ),
             ],
@@ -155,7 +185,9 @@ class ScanScoreHeader extends StatelessWidget {
           '',
         )
         .trim();
-    if (s.toLowerCase().contains('serving') && s.contains('(') && s.contains(')')) {
+    if (s.toLowerCase().contains('serving') &&
+        s.contains('(') &&
+        s.contains(')')) {
       final match = RegExp(r'\(([^)]+)\)').firstMatch(s);
       if (match != null) {
         return 'Serving: ${_capitalizeWords(match.group(1)!)}';

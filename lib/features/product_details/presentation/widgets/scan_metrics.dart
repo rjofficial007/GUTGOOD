@@ -11,7 +11,9 @@ class ScanMetricsRow extends StatelessWidget {
     final nova = NovaGroup.fromGroup(scanData.novaGroup);
     final isCupertino = AppVisualStyle.useCupertinoLook;
     final row = Row(
-      crossAxisAlignment: isCupertino ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+      crossAxisAlignment: isCupertino
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.center,
       children: [
         Expanded(
           child: _MetricCard(
@@ -122,6 +124,7 @@ class ScanMetricsRow extends StatelessWidget {
   }
 
   String get _barrierWord {
+    if (!scanData.scoreAvailable) return 'Unavailable';
     final s = scanData.score;
     if (s >= 70) return 'Gut Support';
     if (s >= 50) return 'Steady';
@@ -131,6 +134,7 @@ class ScanMetricsRow extends StatelessWidget {
 
   Color _barrierColor(BuildContext context) {
     final t = context.bentoTheme;
+    if (!scanData.scoreAvailable) return t.textTertiary;
     final s = scanData.score;
     if (s >= 70) return t.positive;
     if (s >= 50) return const Color(0xFF2563EB);
@@ -173,7 +177,12 @@ class ScanMetricsRow extends StatelessWidget {
 }
 
 class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.icon, required this.color, required this.value, required this.label});
+  const _MetricCard({
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
 
   final IconData icon;
   final Color color;
@@ -194,7 +203,11 @@ class _MetricCard extends StatelessWidget {
     return Container(
       height: isCupertino ? null : 100.h,
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bgStart, bgEnd]),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [bgStart, bgEnd],
+        ),
         borderRadius: BorderRadius.circular(14.r),
         boxShadow: [
           BoxShadow(
@@ -225,13 +238,10 @@ class _MetricCard extends StatelessWidget {
               child: Text(
                 value,
                 style: AppTextStyles.resolve(
-                      valueRole,
-                      weight: AppTextWeight.bold,
-                      height: 1.1,
-                    )
-                    .copyWith(
-                      color: color,
-                    ),
+                  valueRole,
+                  weight: AppTextWeight.bold,
+                  height: 1.1,
+                ).copyWith(color: color),
                 textAlign: TextAlign.center,
                 softWrap: true,
               ),
@@ -241,12 +251,9 @@ class _MetricCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  weight: AppTextWeight.bold,
-                )
-                .copyWith(
-                  color: t.textSecondary,
-                ),
+              AppTextRole.caption,
+              weight: AppTextWeight.bold,
+            ).copyWith(color: t.textSecondary),
             textAlign: TextAlign.center,
             softWrap: true,
           ),
@@ -257,7 +264,16 @@ class _MetricCard extends StatelessWidget {
 }
 
 class _ScanFactor {
-  _ScanFactor({required this.icon, required this.iconColor, required this.title, required this.subtitle, this.valueText, this.badgeColor, this.trailing, this.onTap});
+  _ScanFactor({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    this.valueText,
+    this.badgeColor,
+    this.trailing,
+    this.onTap,
+  });
 
   final IconData icon;
   final Color iconColor;
@@ -269,7 +285,11 @@ class _ScanFactor {
   final VoidCallback? onTap;
 }
 
-Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required bool isPositive}) {
+Widget _buildModernFactorCard(
+  BuildContext context,
+  _ScanFactor item, {
+  required bool isPositive,
+}) {
   final t = context.bentoTheme;
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final isCupertino = AppVisualStyle.useCupertinoLook;
@@ -295,25 +315,19 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
               item.title.capitalizeFirst(),
               softWrap: true,
               style: AppTextStyles.resolve(
-                    AppTextRole.bodySmall,
-                    weight: AppTextWeight.semibold,
-                    height: 1.2,
-                  )
-                  .copyWith(
-                    color: t.textPrimary,
-                  ),
+                AppTextRole.bodySmall,
+                weight: AppTextWeight.semibold,
+                height: 1.2,
+              ).copyWith(color: t.textPrimary),
             ),
             Gap.h2,
             Text(
               item.subtitle.capitalizeFirst(),
               style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.regular,
-                    height: 1.3,
-                  )
-                  .copyWith(
-                    color: t.textSecondary,
-                  ),
+                AppTextRole.caption,
+                weight: AppTextWeight.regular,
+                height: 1.3,
+              ).copyWith(color: t.textSecondary),
               softWrap: true,
             ),
           ],
@@ -323,16 +337,16 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
         Gap.w8,
         Container(
           padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-          decoration: BoxDecoration(color: valueBgColor, borderRadius: BorderRadius.circular(8.r)),
+          decoration: BoxDecoration(
+            color: valueBgColor,
+            borderRadius: BorderRadius.circular(8.r),
+          ),
           child: Text(
             item.valueText!,
             style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  weight: AppTextWeight.bold,
-                )
-                .copyWith(
-                  color: accentColor,
-                ),
+              AppTextRole.caption,
+              weight: AppTextWeight.bold,
+            ).copyWith(color: accentColor),
           ),
         ),
       ],
@@ -345,7 +359,11 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
                 color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(AppIcons.chevronRight, size: 14.sp, color: accentColor),
+              child: Icon(
+                AppIcons.chevronRight,
+                size: 14.sp,
+                color: accentColor,
+              ),
             ),
       ],
     ],
@@ -363,7 +381,10 @@ Widget _buildModernFactorCard(BuildContext context, _ScanFactor item, {required 
             minHeight: isCupertino && item.onTap != null ? 44 : 0,
           ),
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 11.h),
-          decoration: BoxDecoration(color: cardShade, borderRadius: BorderRadius.circular(14.r)),
+          decoration: BoxDecoration(
+            color: cardShade,
+            borderRadius: BorderRadius.circular(14.r),
+          ),
           child: content,
         ),
       ),

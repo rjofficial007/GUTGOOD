@@ -51,6 +51,7 @@ class ScanHistoryTile extends StatelessWidget {
       title: scanResult.productName.capitalizeFirst(),
       subtitle: '${scanResult.brand} • ${createdAt != null ? DateFormatter.formatTime(createdAt!) : AppStrings.labelSavedItem}',
       score: scanResult.score,
+      scoreAvailable: scanResult.scoreAvailable,
       onTap: onTap,
     );
   }

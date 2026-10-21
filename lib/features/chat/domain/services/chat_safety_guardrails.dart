@@ -1,33 +1,21 @@
-/// Applies the chat assistant's existing medical-safety disclaimer rule.
+/// Removes standalone disclaimer paragraphs from assistant responses.
 ///
-/// Kept outside the presentation notifier so the policy is deterministic,
-/// independently testable, and reusable by other chat response paths without
-/// introducing Flutter or SDK dependencies.
+/// Medical safety guidance remains in the prompt; this keeps the repetitive
+/// AI-not-a-doctor footer out of the user-facing chat response.
 abstract final class ChatSafetyGuardrails {
   const ChatSafetyGuardrails._();
 
-  static const List<String> _forbiddenWords = [
-    'diagnose',
-    'cure',
-    'treat',
-    'prescription',
-    'medical condition',
-    'disease',
-  ];
+  static final RegExp _disclaimerHeading = RegExp(
+    r'^\s*\*{0,2}Disclaimer:\*{0,2}',
+    caseSensitive: false,
+  );
 
-  static const String _disclaimer =
-      '**Disclaimer:** I am an AI, not a doctor. This analysis identifies patterns in your reports for educational purposes and is not a medical diagnosis. Always consult a healthcare professional for medical advice.';
-
-  /// Returns [text] unchanged when it already contains a disclaimer or does
-  /// not contain a restricted medical claim; otherwise appends the existing
-  /// user-facing disclaimer.
+  /// Returns [text] without paragraphs that start with "Disclaimer:".
   static String apply(String text) {
-    if (text.contains('Disclaimer:') || text.contains('**Disclaimer:**')) return text;
-
-    final lowerText = text.toLowerCase();
-    final containsForbiddenWord = _forbiddenWords.any(lowerText.contains);
-    if (!containsForbiddenWord) return text;
-
-    return '$text\n\n$_disclaimer';
+    final paragraphs = text.split(RegExp(r'\n\s*\n'));
+    final kept = paragraphs
+        .where((paragraph) => !_disclaimerHeading.hasMatch(paragraph))
+        .toList();
+    return kept.join('\n\n');
   }
 }

@@ -136,6 +136,8 @@ extension ChatComposerOutbox on ChatComposerNotifier {
     _isLoading = false;
     _isStreaming = false;
     _activeAiLocalId = null;
+    _activeTurnHasImages = false;
+    _activeTurnIsContextualFollowUp = false;
     _notifyStateChanged();
 
     _onTurnCompleted?.call();

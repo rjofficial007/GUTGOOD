@@ -23,6 +23,10 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 class SchemaDefinitions {
   SchemaDefinitions._();
 
+  static const String scoreRetryInstruction = '''
+The previous analysis did not provide a supported GutGood score. Re-check the detected food and all available portion/nutrition evidence. Return the same complete response format and required [GUTGOOD_DATA] block. For an identifiable food, provide an evidence-based integer score from 0 to 100; do not use 0 or any fixed number as a missing-data placeholder. Use null only if the evidence cannot support a defensible estimate. Do not invent ingredients or nutrition facts, and keep the explanation consistent with the score.
+''';
+
   /// Canonical ingredient shape. `colorName` MUST always be present so the
   /// UI can key off it consistently regardless of which mode produced it.
   /// `quantity` is optional but important: dose is what separates a meaningful
@@ -51,7 +55,7 @@ class SchemaDefinitions {
     "category": "food|meal|menu|label|packaging|non-food",
     "servingSize": "string|null",
     "badge": "string|null",
-    "score": 0,
+    "score": null,
     "time": "ISO8601 string",
     "impactType": "positive|neutral|negative",
     "nutriscore": "A|B|C|D|E|null",
@@ -209,17 +213,21 @@ SCHEMA TYPE RULES (apply to [GUTGOOD_DATA] JSON block)
 - verdict: "food" when the analyzed content is food/drink/supplement, "non_food" when it is definitively something else (cosmetics, medicine packaging, random objects), "uncertain" when you cannot tell. non_food/uncertain turns are shown in chat but never saved to history — answer honestly.
 - category: "food", "meal", "menu", "label", "packaging", or "non-food".
 - novaGroup: integer 1-4, or JSON null.
-- score: integer 0-100. Never null. For meals or unidentified products, you MUST ESTIMATE a score based on metabolic balance, processing levels, and ingredients.
+- score: integer 0-100 when a score is required and supported by the available food evidence; otherwise JSON null. Never use 0 as a missing-value/default marker.
+- GUTGOOD SCORE CONTRACT: For an identified food, meal, or packaged food being analyzed for GutGood Score, inspect the visible ingredients, portion, and available nutrition before scoring. Use the same GutGood criteria across camera, gallery, and chat images. Prefer a cautious, evidence-based estimate when the dish and portion are identifiable; mark the score null only when even a reasonable estimate would require inventing key facts. Incomplete nutrition, unknown ingredients, or uncertainty alone are never reasons to return 0.
+- INTENT SCOPE: Do not force a score in general chat, informational answers, menu/label-only analysis, or any mode whose instructions explicitly prohibit a numeric GutGood Rating. In those cases use null if a scan object is otherwise required. A score is required for an applicable food-analysis intent when the evidence supports one.
+- EXISTING SCORING CRITERIA: The packaged-food engine uses 60% nutrition (Nutri-Score), 30% additive concern, and 10% processing/ingredient quality (NOVA and verified organic status). When trusted product data is supplied, populate it accurately so the app can calculate the final score. Unknown additive or processing evidence is uncertainty, not proof of either safety or harm. For meal photos, follow the existing meal-estimate signals from identified foods, available nutrition levels, processing, and balance; do not apply packaged-label facts that cannot be seen.
+- ZERO SCORE: A score of 0 is valid only when the applicable GutGood scoring rules genuinely support it. Do not copy a schema example, use 0 for an omitted/null/malformed score, or choose an arbitrary number to satisfy the field. The explanation and any prose rating must match the structured score and the detected food.
 - nutriscore: "A","B","C","D","E", or JSON null.
 - time: ALWAYS ISO 8601 format string.
 - symptoms: ALWAYS an array of OBJECTS (not strings). Each object MUST have at minimum a "symptom" field.
 - swaps[].imageKeyword: provide a real food name/search phrase matching swaps[].title; never output the placeholder word "string".
-- SWAP ARRAY COUNT: For MEAL_SWAPS or any direct request for swaps, `swaps` MUST be a JSON array containing exactly 4 distinct, complete swap objects. Never return `null`, `[]`, fewer than 4, null entries, or empty objects. For other intents, if you recommend or mention swaps, return exactly 4; if no swaps are appropriate, omit the `swaps` key entirely. Never emit `"swaps": null` or `"swaps": []`.
+- SWAP ARRAY COUNT: For MEAL_SWAPS or any direct request, `swaps` is a JSON array of up to 4 distinct, complete alternatives not already shown for the same meal. Return fewer than 4 when fewer unseen options remain; return `[]` only when no unseen alternatives remain, and say so briefly in the response. Never return `null`, null entries, or empty objects. For other intents, if you recommend or mention swaps, return up to 4; if no swaps are appropriate, omit the `swaps` key entirely. Never emit `"swaps": null`.
 - SWAP OBJECT COMPLETENESS: Every swap must include non-empty `foodId`, `name`, `title`, `replaces`, `reason`, `subtitle`, `category`, `tag`, `imageKeyword`, `impactLevel`, `whyBetterOption`, and all nutrition fields. `name` and `title` must match; `reason` and `subtitle` must match. `benefitTags` and `structuredBenefits` must each contain exactly 3 non-empty, matching benefits. No required text value may be blank or the placeholder `"string"`.
 - SWAP NUTRITION: Fill every nutrition value using a conservative typical single-serving estimate for an identifiable dish; set `basis` to an explicit phrase such as `Estimated typical serving, approximately 300 g`. Do not use null nutrition values. Keep estimates rounded and clearly labeled as estimates; do not present them as measured or product-specific facts.
 - SWAP VERIFIED METADATA: `imageUrl`, `barcode`, and `nutriscore` may be JSON null only when no trusted value is supplied. Never invent these identifiers or URLs. Use a useful `imageKeyword` so the app can resolve an image.
 - swaps[] must be a true substitution for the whole source item. For a complete meal, recommend another complete meal with the same role, format, and recognizable dish family; do not substitute a side, topping, ingredient, or add-on. Example: seafood paella may be replaced by another complete paella or comparable rice-based main, but not a standalone vegetable stir-fry, a side salad, plain rice, or vegetables on their own. For packaged foods, keep the same product type. A missing nutrient may guide the ingredients inside a complete replacement; it must not change the replacement into a side or different meal.
-- Generate and evaluate at least 8 candidates internally, then return the best 4 distinct, complete alternatives. Keep all 4 within the source's meal role and recognizable dish family by varying complete recipes, preparation, or bases. Do not count ingredient-only changes, sides, toppings, or add-ons as separate swaps. If the source is a packaged food, keep the same product type and use generic alternatives unless verified product data is supplied. The single swap object shown in this schema is only a field example, not a one-swap limit. Keep the prose recommendation consistent with an item in the `swaps` array.
+- Generate and evaluate candidates internally, then return the best up to 4 distinct, complete alternatives that have not already been shown for this meal. Keep them within the source's meal role and recognizable dish family by varying complete recipes, preparation, or bases. Do not count ingredient-only changes, sides, toppings, or add-ons as separate swaps. If the source is a packaged food, keep the same product type and use generic alternatives unless verified product data is supplied. The single swap object shown in this schema is only a field example, not a one-swap limit. Keep the prose recommendation consistent with an item in the `swaps` array; when no unseen alternatives remain, return `swaps: []` and state that no more swaps are available.
 - swaps[].category must name the alternative's actual dish or food type (for example, "Paella" or "Rice Dishes"), not a generic value such as "meal".
 - For fields without a more specific rule, use JSON null (or [] for arrays) when the value is genuinely unavailable. Swap objects follow the stricter rules above: required text and nutrition values must be populated; only unverified imageUrl, barcode, and nutriscore may be null, and swap benefit arrays must not be empty.
 - To prevent response truncation, limit ingredients to top 10 items.

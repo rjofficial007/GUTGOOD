@@ -95,9 +95,9 @@ async function seedCounters(uid: string): Promise<void> {
     for (const doc of scans.docs) {
       const data = doc.data();
       if (!isLoggableForAverage(data)) continue;
-      const score = Number(data.score);
-      if (!Number.isFinite(score)) continue;
-      foodScoreSum += Math.round(score);
+      const score = scanScore(data);
+      if (score === null) continue;
+      foodScoreSum += score;
       foodScoreCount += 1;
     }
 
@@ -201,8 +201,17 @@ function journalType(data: Record<string, unknown> | undefined): string {
 
 function scanScore(data: Record<string, unknown> | undefined): number | null {
   if (!data || !isLoggableForAverage(data)) return null;
-  const score = Number(data.score);
-  return Number.isFinite(score) ? Math.round(score) : null;
+  if (
+    data.scoreAvailable === false ||
+    data.score === null ||
+    data.score === undefined ||
+    (typeof data.score === 'string' && data.score.trim() === '') ||
+    (typeof data.score !== 'number' && typeof data.score !== 'string')
+  ) {
+    return null;
+  }
+  const score = typeof data.score === 'number' ? data.score : Number(data.score);
+  return Number.isInteger(score) && score >= 0 && score <= 100 ? score : null;
 }
 
 /** Called from onScanCreated (after the streak update); failures are retried by the trigger. */

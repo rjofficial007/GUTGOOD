@@ -11,11 +11,13 @@ import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_s
 import 'package:shared_preferences/shared_preferences.dart';
 
 abstract class StorageService {
-  /// Thumbnail profile (~320 px) for Storage uploads and history tiles.
+  /// Compact food-image profile for Storage and history display.
   Future<Uint8List> compressImage(Uint8List bytes);
 
   /// Vision profile (~1280 px short edge) for anything sent to the AI proxy.
   Future<Uint8List> compressForAi(Uint8List bytes);
+  /// Uploads the canonical vision-compressed bytes shared by chat and scanner.
+  /// Callers should pass [compressForAi] output so identical inputs hash alike.
   Future<String?> uploadFoodImage(Uint8List bytes);
   Future<String?> uploadProfilePicture(Uint8List bytes);
 }
@@ -104,7 +106,7 @@ class StorageServiceImpl implements StorageService {
 
   /// Short-edge target for images sent to the vision model.
   ///
-  /// 320 px (the thumbnail profile above) is unreadable for the two features
+  /// The compact Storage image profile is too small for the two features
   /// that depend on OCR-like reading — ingredient labels and restaurant menus.
   static const int _aiMinEdge = 1280;
 

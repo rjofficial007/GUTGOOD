@@ -10,13 +10,23 @@ class ModePrompts {
   ModePrompts._();
 
   /// Shared safety and evidence rules used by all vision modes.
-  static String get _sharedRules => '${VisionSafetyPrompt.instruction}\n${GeneralRulesPrompt.analysisDiscipline}';
+  static String get _sharedRules =>
+      '${VisionSafetyPrompt.instruction}\n${GeneralRulesPrompt.analysisDiscipline}';
 
   /// 📸 MEAL SNAP MODE
-  static String mealSnapInstruction({required List<String> goals, required List<String> sensitivities, required List<String> lifestyle, required String phase}) {
+  static String mealSnapInstruction({
+    required List<String> goals,
+    required List<String> sensitivities,
+    required List<String> lifestyle,
+    required String phase,
+  }) {
     final goalList = goals.isEmpty ? 'None specified' : goals.join(', ');
-    final sensitivityList = sensitivities.isEmpty ? 'None specified' : sensitivities.join(', ');
-    final lifestyleList = lifestyle.isEmpty ? 'None specified' : lifestyle.join(', ');
+    final sensitivityList = sensitivities.isEmpty
+        ? 'None specified'
+        : sensitivities.join(', ');
+    final lifestyleList = lifestyle.isEmpty
+        ? 'None specified'
+        : lifestyle.join(', ');
 
     return '''
 $_sharedRules
@@ -36,8 +46,15 @@ ${SchemaDefinitions.unifiedDataSchema}
   }
 
   /// 🔍 INGREDIENT LABEL MODE
-  static String ingredientLabelInstruction({required List<String> goals, required List<String> sensitivities, required List<String> lifestyle, required String phase}) {
-    final sensitivityList = sensitivities.isEmpty ? 'None specified' : sensitivities.join(', ');
+  static String ingredientLabelInstruction({
+    required List<String> goals,
+    required List<String> sensitivities,
+    required List<String> lifestyle,
+    required String phase,
+  }) {
+    final sensitivityList = sensitivities.isEmpty
+        ? 'None specified'
+        : sensitivities.join(', ');
 
     return '''
 $_sharedRules
@@ -54,9 +71,16 @@ ${SchemaDefinitions.unifiedDataSchema}
   }
 
   /// 🍽️ RESTAURANT MENU MODE
-  static String restaurantMenuInstruction({required List<String> goals, required List<String> sensitivities, required List<String> lifestyle, required String phase}) {
+  static String restaurantMenuInstruction({
+    required List<String> goals,
+    required List<String> sensitivities,
+    required List<String> lifestyle,
+    required String phase,
+  }) {
     final goalList = goals.isEmpty ? 'None specified' : goals.join(', ');
-    final sensitivityList = sensitivities.isEmpty ? 'None specified' : sensitivities.join(', ');
+    final sensitivityList = sensitivities.isEmpty
+        ? 'None specified'
+        : sensitivities.join(', ');
 
     return '''
 $_sharedRules
@@ -79,5 +103,6 @@ ${SchemaDefinitions.unifiedDataSchema}
 ${BarcodeAnalysisPrompt.instruction}
 
 ${SchemaDefinitions.unifiedDataSchema}
+${SchemaDefinitions.typeRules}
 ''';
 }

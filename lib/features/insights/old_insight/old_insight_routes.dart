@@ -10,7 +10,6 @@ import 'package:gutgood/features/insights/old_insight/presentation/pages/pattern
 import 'package:gutgood/features/insights/old_insight/presentation/pages/smart_insight_detail_screen.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/pages/synergy_detail_screen.dart';
 import 'package:gutgood/features/insights/old_insight/presentation/widgets/bento/insight_bento_screens.dart';
-import 'package:gutgood/features/insights/presentation/pages/insights_history_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:provider/provider.dart';
 
@@ -24,8 +23,19 @@ abstract final class OldInsightRoutes {
       path: AppRoutes.insightDetail,
       builder: (context, state) {
         final insight = state.extra is AIInsight ? state.extra as AIInsight : context.read<InsightsNotifier>().latestInsight;
-        if (insight == null) return const InsightsHistoryScreen();
-        return InsightDetailScreen(insight: insight);
+        return InsightDetailScreen(
+          insight:
+              insight ??
+              AIInsight(
+                gutScore: 0,
+                hasGutScore: false,
+                updatedAt: DateTime.now(),
+                status: AIInsight.statusInsufficientData,
+                origin: AIInsight.originRuleBased,
+                type: 'Rule-based',
+                confidenceLevel: 'Building baseline',
+              ),
+        );
       },
     ),
     GoRoute(
@@ -34,15 +44,7 @@ abstract final class OldInsightRoutes {
         final pattern = state.extra is BodyPattern
             ? state.extra as BodyPattern
             : (context.read<InsightsNotifier>().prioritizedPatterns.firstOrNull ??
-                  BodyPattern(
-                    type: 'Pattern',
-                    trigger: 'Meal',
-                    reaction: 'Symptom',
-                    frequency: 1,
-                    confidence: 'Medium',
-                    description: 'Pattern details',
-                    updatedAt: DateTime.now().toIso8601String(),
-                  ));
+                  BodyPattern(type: 'Pattern', trigger: 'Meal', reaction: 'Symptom', frequency: 1, confidence: 'Medium', description: 'Pattern details', updatedAt: DateTime.now().toIso8601String()));
         return PatternDetailScreen(pattern: pattern);
       },
     ),

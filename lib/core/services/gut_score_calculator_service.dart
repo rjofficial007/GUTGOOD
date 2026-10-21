@@ -28,12 +28,25 @@ class GutScoreCalculatorService {
   }
 
   static String _weeklyRecordId(DateTime weekStart) {
-    final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+    final weekEnd = DateTime(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day + 6,
+    );
     final weekYear = weekEnd.year;
     final firstWeekStart = startOfLocalWeek(DateTime(weekYear));
-    final weekStartDay = DateTime.utc(weekStart.year, weekStart.month, weekStart.day);
-    final firstWeekStartDay = DateTime.utc(firstWeekStart.year, firstWeekStart.month, firstWeekStart.day);
-    final weekNumber = weekStartDay.difference(firstWeekStartDay).inDays ~/ 7 + 1;
+    final weekStartDay = DateTime.utc(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day,
+    );
+    final firstWeekStartDay = DateTime.utc(
+      firstWeekStart.year,
+      firstWeekStart.month,
+      firstWeekStart.day,
+    );
+    final weekNumber =
+        weekStartDay.difference(firstWeekStartDay).inDays ~/ 7 + 1;
     return 'weekly_${weekYear}_W${weekNumber.toString().padLeft(2, '0')}';
   }
 
@@ -48,11 +61,32 @@ class GutScoreCalculatorService {
   }) {
     final start = startOfLocalWeek(asOf);
     final logCutoff = recordedThrough ?? asOf;
-    bool inWindow(DateTime time) => !time.isBefore(start) && !time.isAfter(asOf);
-    final weekScans = confirmedFoodScans(meals: meals, scans: scans).where((scan) => inWindow(scan.createdAt)).toList();
-    final weekMeals = confirmedFoodMeals(meals: meals, scans: scans).where((meal) => !meal.createdAt.isAfter(logCutoff) && inWindow(meal.eventTime)).toList();
-    final weekSymptoms = symptoms.where((symptom) => !symptom.createdAt.isAfter(logCutoff) && inWindow(symptom.eventTime)).toList();
-    final scoredIndices = weekScans.map((scan) => scan.createdAt.toLocal().weekday % 7).toSet().toList()..sort();
+    bool inWindow(DateTime time) =>
+        !time.isBefore(start) && !time.isAfter(asOf);
+    final weekScans = confirmedFoodScans(
+      meals: meals,
+      scans: scans,
+    ).where((scan) => inWindow(scan.createdAt)).toList();
+    final weekMeals = confirmedFoodMeals(meals: meals, scans: scans)
+        .where(
+          (meal) =>
+              !meal.createdAt.isAfter(logCutoff) && inWindow(meal.eventTime),
+        )
+        .toList();
+    final weekSymptoms = symptoms
+        .where(
+          (symptom) =>
+              !symptom.createdAt.isAfter(logCutoff) &&
+              inWindow(symptom.eventTime),
+        )
+        .toList();
+    final scoredIndices =
+        weekScans
+            .where((scan) => scan.scoreAvailable)
+            .map((scan) => scan.createdAt.toLocal().weekday % 7)
+            .toSet()
+            .toList()
+          ..sort();
     return GutScoreRecord(
       id: _weeklyRecordId(start),
       uid: uid,
@@ -60,10 +94,20 @@ class GutScoreCalculatorService {
       scansCount: weekScans.length,
       mealsCount: weekMeals.length,
       symptomsCount: weekSymptoms.length,
-      dailyScores: calculateWeeklyTrend(scans: weekScans, symptoms: weekSymptoms, meals: weekMeals, endDate: asOf, recordedThrough: logCutoff),
+      dailyScores: calculateWeeklyTrend(
+        scans: weekScans,
+        symptoms: weekSymptoms,
+        meals: weekMeals,
+        endDate: asOf,
+        recordedThrough: logCutoff,
+      ),
       scoredDayIndices: scoredIndices,
       periodFrom: start.toUtc(),
-      periodTo: DateTime(start.year, start.month, start.day + 7).subtract(const Duration(microseconds: 1)).toUtc(),
+      periodTo: DateTime(
+        start.year,
+        start.month,
+        start.day + 7,
+      ).subtract(const Duration(microseconds: 1)).toUtc(),
       createdAt: logCutoff.toUtc(),
     );
   }
@@ -71,11 +115,18 @@ class GutScoreCalculatorService {
   /// Calculates an exact Gut Score based on scan history, symptom severity, and logging consistency.
   ///
   /// When [scans] is empty the result is **0** — never a fabricated baseline.
-  int calculateGutScore({required List<ScanResult> scans, required List<SymptomLog> symptoms, required List<MealLog> meals}) {
+  int calculateGutScore({
+    required List<ScanResult> scans,
+    required List<SymptomLog> symptoms,
+    required List<MealLog> meals,
+  }) {
     final consumedScans = confirmedFoodScans(meals: meals, scans: scans);
-    if (consumedScans.isEmpty) return 0;
+    final scoredScans = consumedScans
+        .where((scan) => scan.scoreAvailable)
+        .toList();
+    if (scoredScans.isEmpty) return 0;
 
-    final scanAvg = calculateAvgScanScore(consumedScans);
+    final scanAvg = calculateAvgScanScore(scoredScans);
     final penalty = calculateSymptomPenalty(symptoms);
     final bonus = calculateConsistencyBonus(meals: meals, scans: consumedScans);
 
@@ -88,15 +139,24 @@ class GutScoreCalculatorService {
   /// Returns 0 when there are no scans — never invent a neutral baseline.
   /// Empty days in [calculateWeeklyTrend] must stay 0 in `dailyScores`.
   int calculateAvgScanScore(List<ScanResult> scans) {
-    if (scans.isEmpty) return 0;
-    final sum = scans.fold<int>(0, (acc, scan) => acc + scan.score.clamp(0, 100));
-    return (sum / scans.length).round().clamp(0, 100);
+    final scored = scans.where((scan) => scan.scoreAvailable).toList();
+    if (scored.isEmpty) return 0;
+    final sum = scored.fold<int>(
+      0,
+      (acc, scan) => acc + scan.score.clamp(0, 100),
+    );
+    return (sum / scored.length).round().clamp(0, 100);
   }
 
   /// Mean of measured days only. Explicit activity includes genuine zeros;
   /// legacy series without activity infer measured days from positive values.
-  int averageOfScoredDays(List<int> dailyScores, {List<int>? scoredDayIndices}) {
-    final scored = scoredDayIndices == null ? dailyScores.where((s) => s > 0).toList() : [for (final index in scoredDayIndices) dailyScores[index]];
+  int averageOfScoredDays(
+    List<int> dailyScores, {
+    List<int>? scoredDayIndices,
+  }) {
+    final scored = scoredDayIndices == null
+        ? dailyScores.where((s) => s > 0).toList()
+        : [for (final index in scoredDayIndices) dailyScores[index]];
     if (scored.isEmpty) return 0;
     final sum = scored.fold<int>(0, (a, b) => a + b);
     return (sum / scored.length).round().clamp(0, 100);
@@ -121,7 +181,10 @@ class GutScoreCalculatorService {
   }
 
   /// Calculates logging consistency bonus based on unique days logged (0 to 10 points bonus).
-  int calculateConsistencyBonus({required List<MealLog> meals, required List<ScanResult> scans}) {
+  int calculateConsistencyBonus({
+    required List<MealLog> meals,
+    required List<ScanResult> scans,
+  }) {
     final uniqueDays = <String>{};
     for (final meal in confirmedFoodMeals(meals: meals, scans: scans)) {
       uniqueDays.add(dayKey(meal.eventTime));
@@ -140,7 +203,13 @@ class GutScoreCalculatorService {
   /// Day windows use the **local** calendar of [endDate] so charts line up with
   /// weekday labels on device. Meals/symptoms bucket by [MealLog.eventTime] /
   /// [SymptomLog.eventTime] (occurredAt when known).
-  List<int> calculateWeeklyTrend({required List<ScanResult> scans, required List<SymptomLog> symptoms, required List<MealLog> meals, required DateTime endDate, DateTime? recordedThrough}) {
+  List<int> calculateWeeklyTrend({
+    required List<ScanResult> scans,
+    required List<SymptomLog> symptoms,
+    required List<MealLog> meals,
+    required DateTime endDate,
+    DateTime? recordedThrough,
+  }) {
     final scores = <int>[];
     final sunday = startOfLocalWeek(endDate);
     final consumedScans = confirmedFoodScans(meals: meals, scans: scans);
@@ -152,15 +221,25 @@ class GutScoreCalculatorService {
 
       final dayScans = consumedScans.where((s) {
         final t = s.createdAt.toLocal();
-        return s.isLoggableProduct && !t.isAfter(endDate) && !t.isBefore(dayStart) && t.isBefore(dayEnd);
+        return s.isLoggableProduct &&
+            s.scoreAvailable &&
+            !t.isAfter(endDate) &&
+            !t.isBefore(dayStart) &&
+            t.isBefore(dayEnd);
       }).toList();
       final daySymptoms = symptoms.where((s) {
         final t = s.eventTime.toLocal();
-        return !s.createdAt.isAfter(recordedThrough ?? endDate) && !t.isAfter(endDate) && !t.isBefore(dayStart) && t.isBefore(dayEnd);
+        return !s.createdAt.isAfter(recordedThrough ?? endDate) &&
+            !t.isAfter(endDate) &&
+            !t.isBefore(dayStart) &&
+            t.isBefore(dayEnd);
       }).toList();
       final dayMeals = consumedMeals.where((m) {
         final t = m.eventTime.toLocal();
-        return !m.createdAt.isAfter(recordedThrough ?? endDate) && !t.isAfter(endDate) && !t.isBefore(dayStart) && t.isBefore(dayEnd);
+        return !m.createdAt.isAfter(recordedThrough ?? endDate) &&
+            !t.isAfter(endDate) &&
+            !t.isBefore(dayStart) &&
+            t.isBefore(dayEnd);
       }).toList();
 
       // No scan activity that day → no score available → 0 (do not fabricate).
@@ -169,14 +248,31 @@ class GutScoreCalculatorService {
         continue;
       }
 
-      final score = calculateGutScore(scans: dayScans, symptoms: daySymptoms, meals: dayMeals);
+      final score = calculateGutScore(
+        scans: dayScans,
+        symptoms: daySymptoms,
+        meals: dayMeals,
+      );
       scores.add(score);
     }
     return scores;
   }
 
   static String _formatDateRange(DateTime from, DateTime to) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     final start = from.toLocal();
     final end = to.toLocal();
     if (start.year == end.year && start.month == end.month) {
@@ -200,7 +296,10 @@ class GutScoreCalculatorService {
   }) {
     // Count confirmed food events once. Scan-only records are eligible only
     // when their explicit consumption status is true.
-    final totalLogs = uniqueFoodEventCount(meals: recentMeals, scans: recentScans);
+    final totalLogs = uniqueFoodEventCount(
+      meals: recentMeals,
+      scans: recentScans,
+    );
     final totalSymptoms = recentSymptoms.length;
 
     // Best day = highest real score only. 0 means "no score that day".
@@ -225,15 +324,23 @@ class GutScoreCalculatorService {
       bestDayName = dayNames[bestDayIndex];
     }
 
-    final trendAvg = averageOfScoredDays(weeklyTrend, scoredDayIndices: scoredIndices);
+    final trendAvg = averageOfScoredDays(
+      weeklyTrend,
+      scoredDayIndices: scoredIndices,
+    );
     final displayAvg = scoredIndices.isNotEmpty ? trendAvg : 0;
 
     final scoredDays = scoredIndices.length;
-    final scoreSub = scoredDays == 0 ? 'No scored days yet' : '$scoredDays of 7 days scored';
+    final scoreSub = scoredDays == 0
+        ? 'No scored days yet'
+        : '$scoredDays of 7 days scored';
 
     final foodLabel = totalLogs == 1 ? 'food' : 'foods';
     final symptomLabel = totalSymptoms == 1 ? 'symptom' : 'symptoms';
-    final standaloneScans = standaloneScanRecords(meals: recentMeals, scans: recentScans);
+    final standaloneScans = standaloneScanRecords(
+      meals: recentMeals,
+      scans: recentScans,
+    );
     final loggedLabel = totalLogs == 0
         ? 'foods'
         : recentMeals.isNotEmpty && standaloneScans.isNotEmpty
@@ -243,18 +350,22 @@ class GutScoreCalculatorService {
         : recentMeals.length == 1
         ? 'meal'
         : 'meals';
-    var summary = 'You logged $totalLogs $foodLabel and $totalSymptoms $symptomLabel this week.';
+    var summary =
+        'You logged $totalLogs $foodLabel and $totalSymptoms $symptomLabel this week.';
     if (highestScore > 80) {
       summary += ' Great job maintaining a high gut score!';
     } else if (highestScore > 0) {
-      summary += ' Keep logging to discover more patterns and improve your score.';
+      summary +=
+          ' Keep logging to discover more patterns and improve your score.';
     } else {
       summary += ' Log more foods to see your score!';
     }
 
     final resolvedPeriodFrom = periodFrom?.toLocal();
     final resolvedPeriodTo = periodTo?.toLocal();
-    final dateRange = resolvedPeriodFrom != null && resolvedPeriodTo != null ? _formatDateRange(resolvedPeriodFrom, resolvedPeriodTo) : 'This Week';
+    final dateRange = resolvedPeriodFrom != null && resolvedPeriodTo != null
+        ? _formatDateRange(resolvedPeriodFrom, resolvedPeriodTo)
+        : 'This Week';
 
     return WeeklyRecap(
       dateRange: dateRange,
@@ -269,8 +380,18 @@ class GutScoreCalculatorService {
       periodFrom: resolvedPeriodFrom,
       periodTo: resolvedPeriodTo,
       highlights: [
-        if (totalLogs > 5) const RecapHighlight(icon: 'sparkles', text: 'Great logging consistency!', color: 'green'),
-        if (totalSymptoms > 0) const RecapHighlight(icon: 'alertCircle', text: 'Symptom logged. Keep tracking to find triggers.', color: 'purple'),
+        if (totalLogs > 5)
+          const RecapHighlight(
+            icon: 'sparkles',
+            text: 'Great logging consistency!',
+            color: 'green',
+          ),
+        if (totalSymptoms > 0)
+          const RecapHighlight(
+            icon: 'alertCircle',
+            text: 'Symptom logged. Keep tracking to find triggers.',
+            color: 'purple',
+          ),
       ],
     );
   }
