@@ -50,7 +50,6 @@ class _SplashScreenState extends State<SplashScreen> {
       await notificationService.markAppOpened();
 
       // 3. Connectivity
-      await connectionChecker.checkConnection();
       connectionChecker.startListening();
 
       // 4. Background Data

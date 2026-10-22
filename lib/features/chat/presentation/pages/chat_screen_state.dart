@@ -50,6 +50,13 @@ class ChatScreenState extends State<ChatScreen> {
   bool _hasScrolledToBottomInitially = false;
   bool _initialScrollScheduled = false;
   bool _initialScrollCancelled = false;
+  bool _isLoadingOlderMessages = false;
+  bool _jumpButtonSyncScheduled = false;
+  bool _isUserScrollingChat = false;
+  double _userScrollOffsetDelta = 0;
+  Completer<void>? _userScrollIdleCompleter;
+  String? _paginationAnchorId;
+  final GlobalKey _paginationAnchorKey = GlobalKey();
 
   ChatHistoryNotifier? _historyNotifier;
 
@@ -82,6 +89,11 @@ class ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _historyNotifier?.removeListener(_handleHistoryLoaded);
 
+    final idleCompleter = _userScrollIdleCompleter;
+    if (idleCompleter != null && !idleCompleter.isCompleted) {
+      idleCompleter.complete();
+    }
+
     _draftDebounce?.cancel();
 
     _scroll.removeListener(_onScroll);
@@ -113,6 +125,19 @@ class ChatScreenState extends State<ChatScreen> {
       _initialScrollScheduled = true;
       unawaited(_scrollToBottomInitially());
     }
+
+    if (_hasScrolledToBottomInitially) {
+      _scheduleJumpButtonSync();
+    }
+  }
+
+  void _scheduleJumpButtonSync() {
+    if (_jumpButtonSyncScheduled) return;
+    _jumpButtonSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _jumpButtonSyncScheduled = false;
+      if (mounted) _syncJumpButtonVisibility();
+    });
   }
 
   // ===========================================================================
@@ -127,6 +152,16 @@ class ChatScreenState extends State<ChatScreen> {
   }
 
   bool _handleUserScroll(UserScrollNotification notification) {
+    _isUserScrollingChat = notification.direction != ScrollDirection.idle;
+    if (_isUserScrollingChat) {
+      _userScrollIdleCompleter ??= Completer<void>();
+    } else {
+      final idleCompleter = _userScrollIdleCompleter;
+      _userScrollIdleCompleter = null;
+      if (idleCompleter != null && !idleCompleter.isCompleted) {
+        idleCompleter.complete();
+      }
+    }
     if (notification.direction != ScrollDirection.idle) {
       _sendScrollCancelled = true;
       if (!_hasScrolledToBottomInitially) _initialScrollCancelled = true;
@@ -134,23 +169,57 @@ class ChatScreenState extends State<ChatScreen> {
     return false;
   }
 
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+
+    if (notification is UserScrollNotification) {
+      _handleUserScroll(notification);
+    } else if (notification is ScrollUpdateNotification && (_isUserScrollingChat || notification.dragDetails != null)) {
+      // UserScrollNotification only fires when direction changes; retain the
+      // full user delta so pagination can compensate without undoing a drag.
+      _userScrollOffsetDelta += notification.scrollDelta ?? 0.0;
+    }
+    return false;
+  }
+
   void _onScroll() {
     if (!_scroll.hasClients) return;
 
-    /*
-     * Existing pagination behavior.
-     *
-     * Kept exactly as the original implementation:
-     * reaching the top loads older messages.
-     *
-     * NOTE: besides pagination, this listener only re-evaluates the manual
-     * jump control's visibility. Automatic positioning happens only on send.
-     */
-    if (_scroll.position.pixels <= 50) {
-      context.read<ChatHistoryNotifier>().loadMore();
+    // Trigger pagination when within 250px of the current top edge (minScrollExtent).
+    // Works seamlessly across negative scroll offsets as the upward sliver grows.
+    if (_scroll.position.hasContentDimensions && _scroll.position.extentBefore <= 250) {
+      unawaited(_loadMorePreservingViewport());
     }
 
     _syncJumpButtonVisibility();
+  }
+
+  Future<void> _loadMorePreservingViewport() async {
+    if (_isLoadingOlderMessages || !_scroll.hasClients) return;
+
+    final historyNotifier = context.read<ChatHistoryNotifier>();
+    if (!historyNotifier.hasMoreMessages || historyNotifier.isPaginationLoading) {
+      return;
+    }
+
+    _isLoadingOlderMessages = true;
+    try {
+      await historyNotifier.loadMore();
+    } finally {
+      _isLoadingOlderMessages = false;
+    }
+  }
+
+  double? _paginationAnchorGlobalY() {
+    final renderObject = _paginationAnchorKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    return renderObject.localToGlobal(Offset.zero).dy;
+  }
+
+  Future<void> _waitForUserScrollToFinish() async {
+    if (!_isUserScrollingChat) return;
+    final idleCompleter = _userScrollIdleCompleter ??= Completer<void>();
+    await idleCompleter.future;
   }
 
   /// Positions the conversation at the newest content after the initial
@@ -189,9 +258,9 @@ class ChatScreenState extends State<ChatScreen> {
   //
   // ChatGPT-style: when the user has intentionally scrolled away from the
   // newest content, a small floating arrow offers to take them back. It is
-  // purely manual — it NEVER fires on its own, and no AI update (thinking,
-  // streaming, growth) ever triggers scrolling OR summons the button. Only
-  // actual scrolling (the user's, or the one-time send scroll) updates it.
+  // purely manual — it NEVER fires on its own. Content updates may reveal the
+  // control if newer content moved below the viewport, but only a user tap
+  // moves the viewport.
 
   /// Shows the jump control once the viewport sits more than
   /// [_showJumpToLatestThreshold] above the newest content; hides it again
@@ -236,14 +305,7 @@ class ChatScreenState extends State<ChatScreen> {
   Future<void> _jumpToLatest() async {
     if (!_scroll.hasClients) return;
 
-    await _scroll.animateTo(
-      _effectiveMaxScrollExtent,
-      duration: AccessibilityMotion.duration(
-        context,
-        const Duration(milliseconds: 250),
-      ),
-      curve: Curves.easeOutCubic,
-    );
+    await _scroll.animateTo(_effectiveMaxScrollExtent, duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 250)), curve: Curves.easeOutCubic);
 
     if (!mounted) return;
 
@@ -280,10 +342,7 @@ class ChatScreenState extends State<ChatScreen> {
       await Scrollable.ensureVisible(
         messageContext,
         alignment: 0,
-        duration: AccessibilityMotion.duration(
-          context,
-          Duration(milliseconds: pass == 0 ? 350 : 120),
-        ),
+        duration: AccessibilityMotion.duration(context, Duration(milliseconds: pass == 0 ? 350 : 120)),
         curve: Curves.easeOutCubic,
       );
     }
@@ -533,9 +592,7 @@ class ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) => UpgradeAlert(
-    dialogStyle: AppVisualStyle.useCupertinoLook
-        ? UpgradeDialogStyle.cupertino
-        : UpgradeDialogStyle.material,
+    dialogStyle: AppVisualStyle.useCupertinoLook ? UpgradeDialogStyle.cupertino : UpgradeDialogStyle.material,
     barrierDismissible: !RemoteConfigService.instance.isForceUpdateApp,
     showReleaseNotes: !kReleaseMode,
     showIgnore: !RemoteConfigService.instance.isForceUpdateApp,
@@ -562,7 +619,7 @@ class ChatScreenState extends State<ChatScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  NotificationListener<UserScrollNotification>(onNotification: _handleUserScroll, child: const _MessageListView()),
+                  NotificationListener<ScrollNotification>(onNotification: _handleScrollNotification, child: _MessageListView()),
                   if (_showJumpToLatest)
                     Positioned(
                       right: AppSizes.p16,

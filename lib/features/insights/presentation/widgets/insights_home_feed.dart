@@ -1,7 +1,4 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -11,6 +8,8 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/features/insights/presentation/widgets/genz_gut_score_card.dart';
+import 'package:gutgood/features/insights/presentation/widgets/gutgood_score_instagram_share.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -31,8 +30,8 @@ class InsightsHomeFeed extends StatelessWidget {
     final scoreRecord = ScoreDataResolver.resolveRecord(context);
     final score = ScoreDataResolver.resolveScore(context, data);
     final hasScore = ScoreDataResolver.hasScore(context, data);
-    final hasScoreRecordTrend = scoreRecord?.dailyScores.isNotEmpty == true;
-    final scoredDayCount = hasScoreRecordTrend ? scoreRecord!.scoredDayCount : series.where((value) => value > 0).length;
+    final chartValues = scoreRecord?.dailyScores.isNotEmpty == true ? scoreRecord!.dailyScores.map((value) => value.toDouble()).toList() : series;
+    final tagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, series: series);
     final observation = _resolveObservation(data, patterns);
     final swapPairs = _resolveSwapPairs(data, patterns, recommendations: swapRecommendations);
 
@@ -84,13 +83,17 @@ class InsightsHomeFeed extends StatelessWidget {
           // 2. GenZ Gut Score Card Motion
           _GenzStaggeredEntrance(
             index: 1,
-            child: _GenzGutScoreCard(
+            child: GenzGutScoreCard(
               score: score,
               hasScore: hasScore,
-              scoredDayCount: scoredDayCount,
-              scoreRecord: scoreRecord,
-              series: series,
-              onWhyTap: () => context.push(AppRoutes.scoreBreakdown, extra: data),
+              tagResult: tagResult,
+              content: _GenzScoreTrendAndActions(
+                chartValues: chartValues,
+                score: score,
+                hasScore: hasScore,
+                tagResult: tagResult,
+                onWhyTap: () => context.push(AppRoutes.scoreBreakdown, extra: data),
+              ),
             ),
           ),
           Gap.h20,
@@ -202,214 +205,62 @@ class _GenzPressScaleState extends State<_GenzPressScale> {
   );
 }
 
-class _GenzArt extends StatelessWidget {
-  const _GenzArt({required this.asset, required this.width, required this.height});
+class _GenzScoreTrendAndActions extends StatelessWidget {
+  const _GenzScoreTrendAndActions({required this.chartValues, required this.score, required this.hasScore, required this.tagResult, required this.onWhyTap});
 
-  final String asset;
-  final double width;
-  final double height;
-
-  Widget _tinted(Color color) => ColorFiltered(
-    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-  );
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: height,
-    child: Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: Transform.translate(
-            offset: const Offset(2, 12),
-            child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: _tinted(Colors.black.withValues(alpha: 0.28))),
-          ),
-        ),
-        for (final offset in const [Offset(2, 0), Offset(-2, 0), Offset(0, 2), Offset(0, -2)])
-          Positioned.fill(
-            child: Transform.translate(offset: offset, child: _tinted(Colors.white)),
-          ),
-        Positioned.fill(
-          child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _GenzSticker extends StatelessWidget {
-  const _GenzSticker({required this.text, this.tone = GenzTone.lime, this.angle = -0.05});
-
-  final String text;
-  final GenzTone tone;
-  final double angle;
-
-  @override
-  Widget build(BuildContext context) {
-    var bg = const Color(0xFFC9FF3B); // GenZ Lime
-    var fg = const Color(0xFF0B0B12);
-    var shadow = const Color(0xFF0B0B12);
-
-    if (tone == GenzTone.ink) {
-      bg = const Color(0xFF0B0B12);
-      fg = const Color(0xFFC9FF3B);
-      shadow = Colors.white.withValues(alpha: 0.25);
-    } else if (tone == GenzTone.blue) {
-      bg = Colors.white;
-      fg = const Color(0xFF0B0B12);
-      shadow = const Color(0xFF0B0B12);
-    } else if (tone == GenzTone.pink) {
-      bg = const Color(0xFFFF5E8C);
-      fg = Colors.white;
-      shadow = const Color(0xFF0B0B12);
-    }
-
-    return Transform.rotate(
-      angle: angle,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 6.w),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(11.w),
-          boxShadow: [BoxShadow(color: shadow, offset: Offset(0, 3.w))],
-        ),
-        child: Text(text, style: AppTextStyles.genzSticker.copyWith(color: fg)),
-      ),
-    );
-  }
-}
-
-class _GenzGutScoreCard extends StatelessWidget {
-  const _GenzGutScoreCard({required this.score, required this.hasScore, required this.scoredDayCount, required this.scoreRecord, required this.series, required this.onWhyTap});
-
+  final List<double> chartValues;
   final int score;
   final bool hasScore;
-  final int scoredDayCount;
-  final GutScoreRecord? scoreRecord;
-  final List<double> series;
+  final GutScoreTagResult tagResult;
   final VoidCallback onWhyTap;
 
   @override
-  Widget build(BuildContext context) {
-    final chartValues = scoreRecord?.dailyScores.isNotEmpty == true ? scoreRecord!.dailyScores.map((v) => v.toDouble()).toList() : series;
-
-    final tagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, series: series);
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF4F6BFF), // GenZ Blue Tile (Recap Card Theme)
-        borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 18.w, offset: Offset(0, 8.w))],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent], stops: const [0.0, 0.58]),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Calendar Art with 3D White Outline & Blur Shadow
-            Positioned(
-              right: -8.w,
-              top: 8.w,
-              child: Transform.rotate(
-                angle: 0.14,
-                child: _GenzArt(asset: 'assets/images/a-calendar.webp', width: 120.w, height: 120.w),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.all(20.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _buildEqualizer(chartValues),
+      Gap.h16,
+      Row(
+        children: [
+          _GenzPressScale(
+            onTap: onWhyTap,
+            child: Container(
+              height: 36.w,
+              padding: EdgeInsets.symmetric(horizontal: 13.w),
+              decoration: BoxDecoration(color: const Color(0xFFC9FF3B), borderRadius: BorderRadius.circular(100.w)),
+              child: Row(
                 children: [
-                  Text(
-                    'GUTGOOD SCORE',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: Colors.white.withValues(alpha: 0.78)),
-                  ),
-                  Gap.h10,
-
-                  // Big Score Number
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(hasScore ? '$score' : '0', style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: Colors.white)),
-                      Gap.w4,
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 6.w),
-                        child: Text('/100', style: AppTextStyles.genzMetricDenominator.copyWith(color: Colors.white.withValues(alpha: 0.78))),
-                      ),
-                    ],
-                  ),
-                  Gap.h14,
-
-                  // Sticker Badge with 3D drop shadow
-                  _GenzSticker(text: tagResult.text, tone: tagResult.tone, angle: -0.05),
-                  Gap.h20,
-
-                  // Animated Equalizer 7-day Bar Chart
-                  _buildEqualizer(chartValues),
-                  Gap.h16,
-
-                  // Action Buttons Row (Why this score + Share)
-                  Row(
-                    children: [
-                      _GenzPressScale(
-                        onTap: onWhyTap,
-                        child: Container(
-                          height: 36.w,
-                          padding: EdgeInsets.symmetric(horizontal: 13.w),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFC9FF3B), // Lime button
-                            borderRadius: BorderRadius.circular(100.w),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(LucideIcons.arrowUpRight, size: 16.w, color: const Color(0xFF0B0B12)),
-                              Gap.w6,
-                              Text('why this score', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: const Color(0xFF0B0B12))),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Gap.w8,
-                      _GenzPressScale(
-                        onTap: () async {
-                          await Clipboard.setData(ClipboardData(text: 'Gut score $score/100 (${tagResult.text})'));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gut score copied to clipboard!')));
-                          }
-                        },
-                        child: Container(
-                          height: 36.w,
-                          padding: EdgeInsets.symmetric(horizontal: 13.w),
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(100.w)),
-                          child: Row(
-                            children: [
-                              Icon(LucideIcons.upload, size: 16.w, color: Colors.white),
-                              Gap.w6,
-                              Text('share', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  Icon(LucideIcons.arrowUpRight, size: 16.w, color: const Color(0xFF0B0B12)),
+                  Gap.w6,
+                  Text('why this score', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: const Color(0xFF0B0B12))),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          Gap.w8,
+          _GenzPressScale(
+            onTap: () => shareGutGoodScoreImage(context, score: score, hasScore: hasScore, tagResult: tagResult, weeklyScores: chartValues),
+            child: Container(
+              height: 36.w,
+              padding: EdgeInsets.symmetric(horizontal: 13.w),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(100.w)),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.upload, size: 16.w, color: Colors.white),
+                  Gap.w6,
+                  Text('share', style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
+    ],
+  );
 
   Widget _buildEqualizer(List<double> values) {
     const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    final todayIndex = DateTime.now().weekday % 7;
     final normalized = List.generate(7, (i) {
       if (i < values.length && values[i] > 0) {
         return (values[i] / 100 * 75).clamp(14.0, 76.0);
@@ -417,22 +268,13 @@ class _GenzGutScoreCard extends StatelessWidget {
       return 10.0;
     });
 
-    double maxVal = 0;
-    var maxIdx = -1;
-    for (var i = 0; i < normalized.length; i++) {
-      if (normalized[i] > maxVal) {
-        maxVal = normalized[i];
-        maxIdx = i;
-      }
-    }
-
     return SizedBox(
       height: 98.w,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: List.generate(7, (index) {
           final h = normalized[index];
-          final isHi = index == maxIdx && maxVal > 10.0;
+          final isToday = index == todayIndex;
           return Expanded(
             child: Padding(
               padding: EdgeInsets.only(right: index == 6 ? 0 : 7.w),
@@ -452,8 +294,8 @@ class _GenzGutScoreCard extends StatelessWidget {
                         builder: (context, animatedHeight, _) => Container(
                           height: animatedHeight,
                           decoration: BoxDecoration(
-                            color: isHi
-                                ? const Color(0xFFC9FF3B) // GenZ Lime peak
+                            color: isToday
+                                ? const Color(0xFFC9FF3B) // Highlight today's bar
                                 : Colors.white.withValues(alpha: 0.28),
                             borderRadius: BorderRadius.circular(100.w),
                           ),
@@ -468,7 +310,10 @@ class _GenzGutScoreCard extends StatelessWidget {
                       child: Center(
                         child: Text(
                           days[index],
-                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(fontSize: 10, color: Colors.white.withValues(alpha: 0.75)),
+                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(
+                            fontSize: 10,
+                            color: isToday ? const Color(0xFFC9FF3B) : Colors.white.withValues(alpha: 0.75),
+                          ),
                         ),
                       ),
                     ),
@@ -537,7 +382,7 @@ class _GenzFocusCard extends StatelessWidget {
               top: 10.w,
               child: Transform.rotate(
                 angle: 0.17, // 10 deg
-                child: _GenzArt(asset: 'assets/images/a-bulb.webp', width: 112.w, height: 112.w),
+                child: GenzScoreCardArt(asset: 'assets/images/a-bulb.webp', width: 112.w, height: 112.w),
               ),
             ),
             Padding(
@@ -546,7 +391,7 @@ class _GenzFocusCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Sticker Badge
-                  _GenzSticker(text: focusSticker, tone: GenzTone.lime, angle: -0.05),
+                  GenzScoreCardSticker(text: focusSticker, tone: GenzTone.lime, angle: -0.05),
                   Gap.h16,
 
                   // Title
@@ -735,7 +580,7 @@ class _FoodSwapPairCard extends StatelessWidget {
     final sourceName = _cleanFoodName(swap.source.name);
     final targetName = _cleanFoodName(alt?.name ?? 'Better Option');
     final targetKeyword = alt?.imageKeyword?.isNotEmpty == true ? alt!.imageKeyword! : targetName;
-    final reasonText = alt?.reason?.trim().isNotEmpty == true ? alt!.reason!.trim() : 'a lighter vibe with zero post-meal slump';
+    final reasonText = alt?.reason?.trim().isNotEmpty == true ? alt!.reason!.trim() : 'A practical alternative in the same food style.';
 
     // Top Pick Hero Card (GenZ Lilac Tile)
     if (isTopPick) {
@@ -759,7 +604,7 @@ class _FoodSwapPairCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _GenzSticker(text: 'top pick', tone: GenzTone.lime, angle: -0.04),
+                    const GenzScoreCardSticker(text: 'top pick', tone: GenzTone.lime, angle: -0.04),
                     Gap.h14,
 
                     // Dual Food Comparison Frame (Square Images)
@@ -842,7 +687,7 @@ class _FoodSwapPairCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const _GenzSticker(text: 'good option', tone: GenzTone.lime, angle: -0.03),
+              const GenzScoreCardSticker(text: 'good option', tone: GenzTone.lime, angle: -0.03),
               Container(
                 width: 36.w,
                 height: 36.w,

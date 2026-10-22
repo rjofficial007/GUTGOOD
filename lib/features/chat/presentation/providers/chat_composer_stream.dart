@@ -10,6 +10,59 @@ extension ChatComposerStream on ChatComposerNotifier {
         : scan.displayImageUrl ?? fallback;
   }
 
+  void _stopStreamRendering() {
+    _streamRenderTimer?.cancel();
+    _streamRenderTimer = null;
+  }
+
+  String _streamDisplayText(String rawText) {
+    final displayText = stripAiStructuredDataForDisplay(rawText);
+    final openTag = rawText.lastIndexOf('[');
+    if (openTag < 0) return displayText;
+
+    final suffix = rawText.substring(openTag + 1).toUpperCase();
+    const structuredTags = [
+      'GUTGOOD_DATA',
+      'INTENT',
+      'INTENT_CONTEXT',
+      'SYMPTOM',
+      'SYMPTOM_CONTEXT',
+      'MEAL',
+      'MEAL_CONTEXT',
+      'SCAN',
+      'SCAN_CONTEXT',
+      'SWAPS',
+      'SWAPS_CONTEXT',
+    ];
+    if (suffix.isEmpty ||
+        suffix.contains(']') ||
+        !structuredTags.any((tag) => tag.startsWith(suffix))) {
+      return displayText;
+    }
+    return stripAiStructuredDataForDisplay(rawText.substring(0, openTag));
+  }
+
+  void _startStreamRendering(String aiLocalId) {
+    if (_streamRenderTimer != null) return;
+    _streamRenderTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (_generationCancelled || _activeAiLocalId != aiLocalId) {
+        _stopStreamRendering();
+        return;
+      }
+
+      final visibleText = _streamDisplayText(_chunkBuffer);
+      if (visibleText.isEmpty) return;
+
+      final messages = _historyNotifier.messages;
+      final index = messages.indexWhere((message) => message.localId == aiLocalId);
+      if (index < 0) return;
+      final current = messages[index];
+      if (current.text != visibleText) {
+        _historyNotifier.replaceMessage(aiLocalId, current.copyWith(text: visibleText));
+      }
+    });
+  }
+
   Future<void> _streamReply({
     required String userText,
     List<Uint8List>? images,
@@ -24,22 +77,40 @@ extension ChatComposerStream on ChatComposerNotifier {
       return;
     }
 
+    _stopStreamRendering();
     _chunkBuffer = '';
     _fullAiText = '';
     _persistedTags.clear();
     _persistTagsForActiveTurn = !isRegenerate;
 
     // 🚀 PRD §10: Unified AI-driven routing.
-    final intent = detectedIntent ?? source ?? 'full_analysis';
+    var intent = detectedIntent ?? source ?? 'full_analysis';
     _activeTurnHasImages = images?.isNotEmpty == true;
+    final isSwapRequest = ChatPromptContext.isSwapRequest(
+      intent: intent,
+      text: userText,
+    );
+    if (isSwapRequest && !ChatPromptContext.isSwapIntent(intent)) {
+      intent = UserIntent.swapRequest;
+    }
+    _activeTurnIsSwapRequest = isSwapRequest && !_activeTurnHasImages;
     _activeTurnIsContextualFollowUp =
         !_activeTurnHasImages &&
-        ChatPromptContext.isContextualFollowUpIntent(intent);
+        (ChatPromptContext.isContextualFollowUpIntent(intent) || isSwapRequest);
 
     AppLogger.ai(
       'Final intent for prompt: "$intent" (detected: "$detectedIntent", source: "$source")',
     );
 
+    await _historyNotifier.ensureProfileDataLoaded();
+    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId) return;
+    _activeSwapContextMessages = _activeTurnIsSwapRequest
+        ? await _historyNotifier.loadSwapContextMessages()
+        : const [];
+    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId) return;
+    final promptContextMessages = _activeTurnIsSwapRequest
+        ? _activeSwapContextMessages
+        : _historyNotifier.messages;
     final systemInstruction = Prompts.chatSystemInstruction(
       userGoals: _historyNotifier.userGoals,
       userSensitivities: _historyNotifier.userSensitivities,
@@ -49,8 +120,15 @@ extension ChatComposerStream on ChatComposerNotifier {
       historySummary: _historyNotifier.cachedSummary,
       pinnedEntities: _pinnedEntities(),
       latestMealContext: ChatPromptContext.buildLatestMealContext(
-        _historyNotifier.messages,
+        promptContextMessages,
       ),
+      previousSwapHistory: _activeTurnIsSwapRequest
+          ? jsonEncode(
+              ChatPromptContext.swapsShownForLatestMeal(
+                promptContextMessages,
+              ).map((swap) => swap.title).toList(),
+            )
+          : null,
       currentTime: DateTime.now().toIso8601String(),
       mode: source,
       intent: intent,
@@ -82,6 +160,7 @@ extension ChatComposerStream on ChatComposerNotifier {
             _isStreaming = true;
           }
           _chunkBuffer += chunk;
+          if (chunk.isNotEmpty) _startStreamRendering(aiLocalId);
         },
         onError: (e) {
           if (streamClosed || _generationCancelled) return;
@@ -111,6 +190,7 @@ extension ChatComposerStream on ChatComposerNotifier {
   }
 
   Future<void> _handleStreamError(Object error, String aiLocalId) async {
+    _stopStreamRendering();
     try {
       final currentMsg = _historyNotifier.messages.firstWhere(
         (m) => m.localId == aiLocalId,
@@ -158,6 +238,7 @@ extension ChatComposerStream on ChatComposerNotifier {
     String? turnSystemInstruction,
     List<Uint8List>? turnImages,
   }) async {
+    _stopStreamRendering();
     final aiLocalId = _activeAiLocalId;
     if (aiLocalId == null) {
       _finishTurn();
@@ -282,14 +363,18 @@ extension ChatComposerStream on ChatComposerNotifier {
         }
       }
       final isSwapRequest =
+          _activeTurnIsSwapRequest ||
           RegExp(
             r'\b(swap|swaps|alternative|alternatives|another (?:one|swap|option)|more (?:swaps|options)|different (?:swap|option))\b',
             caseSensitive: false,
           ).hasMatch(userText ?? '') ||
           (result.intent?.toUpperCase().contains('SWAP') ?? false);
       if (isSwapRequest && !_activeTurnHasImages) {
+        final swapContextMessages = _activeTurnIsSwapRequest
+            ? _activeSwapContextMessages
+            : _historyNotifier.messages;
         final alreadyShown = ChatPromptContext.swapsShownForLatestMeal(
-          _historyNotifier.messages,
+          swapContextMessages,
           excludingMessageId: aiLocalId,
         );
         final unseenSwaps = ChatPromptContext.unseenSwaps(
@@ -297,11 +382,18 @@ extension ChatComposerStream on ChatComposerNotifier {
           alreadyShown,
         );
         final hadDuplicates = unseenSwaps.length < result.swaps.length;
+        final reportedNoMoreSwaps = RegExp(
+          r'\bno\s+more\s+(?:swaps?|alternatives?|options?)\b',
+          caseSensitive: false,
+        ).hasMatch(result.text);
         final responseText = unseenSwaps.isEmpty
-            ? (alreadyShown.isEmpty
-                  ? 'No swaps are available for this meal right now.'
-                  : 'No more swaps are available for this meal.')
-            : (alreadyShown.isNotEmpty || hadDuplicates
+            ? (ChatPromptContext.buildLatestMealContext(
+                      swapContextMessages,
+                    ) ==
+                    null
+                  ? 'Which meal or food would you like me to find a swap for?'
+                  : 'I can try a different style or preparation. What would you like me to change?')
+            : (alreadyShown.isNotEmpty || hadDuplicates || reportedNoMoreSwaps
                   ? 'Here are a few other options for your meal.'
                   : result.text);
         result = result.copyWith(text: responseText, swaps: unseenSwaps);

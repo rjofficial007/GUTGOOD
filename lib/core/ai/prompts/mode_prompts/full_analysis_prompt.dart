@@ -1,4 +1,5 @@
 import 'package:gutgood/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart';
+import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 
 class FullAnalysisPrompt {
   FullAnalysisPrompt._();
@@ -7,6 +8,8 @@ class FullAnalysisPrompt {
       '''
 PURPOSE:
 Provide a scannable, data-driven gut-health breakdown focused on personal progress and key impact factors.
+
+${SwapRecommendationRules.shared}
 
 BEHAVIOR:
 1. Prioritize the primary score and key takeaway first.
@@ -37,7 +40,7 @@ STRUCTURE (MANDATORY ORDER):
 8. Header: **Would I swap anything?**
    ${PromptFormattingRules.exactHeader}
 
-9. Content: If you recommend swaps, highlight the strongest complete-dish alternative from the `swaps` array: [Single Emoji] **[Swap Name]**: [Brief, source-specific reason]. The prose may feature one option, but the structured `swaps` array MUST contain exactly 4 complete alternatives. Generate and evaluate at least 8 candidates internally, then choose the 4 strongest distinct options within the same meal role and recognizable dish family. Never return a partial list, `null`, or an empty array. Never present a side, topping, ingredient, or add-on as a replacement. If no change is warranted, say that you would keep the meal as it is and omit the `swaps` key entirely.
+9. Content: If you recommend swaps, highlight the strongest complete-dish alternative from the `swaps` array: [Single Emoji] **[Swap Name]**: [Brief, source-specific reason]. The structured `swaps` array may contain up to 4 suitable alternatives. Generate and evaluate candidates internally, then return only distinct options that are meaningful for this meal, within the same meal role and recognizable dish family. Never present a side, topping, ingredient, or add-on as a replacement. If no change is warranted, say that you would keep the meal as it is and omit the `swaps` key entirely.
 
 10. Header: **The GutGood take:**
     ${PromptFormattingRules.exactHeader}
@@ -61,7 +64,7 @@ STRUCTURE (MANDATORY ORDER):
    Also populate the "meal" object for the daily journal:
    - meal.summary: MUST be a short, appetizing 1-sentence description of the food itself (e.g., "Refreshing chia pudding with tropical mango and creamy coconut"). This is used for the header identification.
    
-   "swaps": whenever you recommend swaps, output exactly 4 distinct complete-dish alternatives. Generate and evaluate at least 8 candidates internally; do not stop after the first. Keep all 4 within the same meal role and recognizable dish family by varying complete recipes, preparation, or bases. Never count ingredients, sides, toppings, or add-ons as swaps. Never return `null`, `[]`, fewer than 4, null entries, or incomplete swap objects. Populate every detail-screen field: foodId, name, title, replaces, reason, subtitle, category, tag, imageKeyword, imageUrl, barcode, nutriscore, isBlackBadge, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and every nutrition field. Keep name/title identical and reason/subtitle identical. Provide exactly 3 non-empty benefitTags and exactly 3 matching structuredBenefits, each with title, one-sentence description, and an allowed icon. Estimate all nutrition fields conservatively for a typical serving of an identifiable dish, include units, and explicitly label the basis as a typical estimate; do not present estimates as measured or product-specific facts. Only imageUrl, barcode, and nutriscore may be null when no trusted value is available; never fabricate them. Keep the prose recommendation consistent with an item in the array. If no change is warranted, omit the "swaps" key entirely instead of returning null or an empty array. Also populate the "symptoms" array if the user is reporting a current feeling (either positive like "energetic/focused" or negative like "bloated/tired"). Ensure the "energyLevel" and "mood" fields are populated if mentioned.
+   "swaps": when you recommend swaps, return up to 4 distinct complete-dish alternatives. Keep them in the same meal role and recognizable dish family; never count ingredients, sides, toppings, or add-ons as swaps. Never return null entries or incomplete swap objects. Populate every detail-screen field: foodId, name, title, replaces, reason, subtitle, category, tag, imageKeyword, imageUrl, barcode, nutriscore, isBlackBadge, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and every nutrition field. Keep name/title identical and reason/subtitle identical. Provide exactly 3 non-empty benefitTags and exactly 3 matching structuredBenefits, each with title, one-sentence description, and an allowed icon. Estimate all nutrition fields conservatively for a typical serving of an identifiable dish, include units, and explicitly label the basis as a typical estimate; do not present estimates as measured or product-specific facts. Only imageUrl, barcode, and nutriscore may be null when no trusted value is available; never fabricate them. Keep the prose recommendation consistent with an item in the array. If no change is warranted, omit the "swaps" key entirely instead of returning null or an empty array. Also populate the "symptoms" array if the user is reporting a current feeling (either positive like "energetic/focused" or negative like "bloated/tired"). Ensure the "energyLevel" and "mood" fields are populated if mentioned.
    
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 

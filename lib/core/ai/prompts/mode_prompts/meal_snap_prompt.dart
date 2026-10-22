@@ -1,4 +1,5 @@
 import 'package:gutgood/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart';
+import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 
 class MealSnapPrompt {
   MealSnapPrompt._();
@@ -35,6 +36,11 @@ Single Emoji **Healthy Fats**: [How the fats contribute to satiety and hormone h
    ${PromptFormattingRules.exactHeader}
 
 6. Content: [Suggest a single, practical addition (e.g., seeds, greens, more protein) that would level up the gut-health of this meal].
+
+${SwapRecommendationRules.shared}
+
+SWAP POLICY:
+Only recommend a swap when the image and available evidence support a clear, meaningful improvement tied to the user's goals. Keep it a complete alternative in the same meal role and recognizable dish family. If the meal is balanced or evidence is uncertain, do not manufacture a problem or include swaps. When a swap is warranted, briefly highlight the strongest option and include up to 4 complete alternatives in the structured `swaps` array, following the shared schema.
 
 7. Header: **The GutGood take:**
    ${PromptFormattingRules.exactHeader}

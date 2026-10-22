@@ -11,6 +11,7 @@ import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/auth/data/services/usage_service.dart';
 import 'package:gutgood/features/chat/domain/repositories/chat_repository.dart';
+import 'package:gutgood/features/chat/domain/services/chat_prompt_context.dart';
 import 'package:gutgood/features/logs/data/services/domain_event_persister.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
@@ -72,9 +73,16 @@ class ChatHistoryNotifier with ChangeNotifier {
   final Map<String, ChatMessage> _localConsumptionResolutions = {};
 
   bool _historyLoading = true;
+  bool _historyLoadFailed = false;
   bool _isPaginationLoading = false;
+  bool _paginationLoadFailed = false;
   bool _hasMoreMessages = true;
-  static const int _pageSize = 30;
+  static const int _liveWindowSize = 10;
+  static const int _pageSize = 10;
+
+  bool _profileDataReady = false;
+  int _profileDataGeneration = 0;
+  Future<void>? _profileDataFuture;
 
   // Personalization context
   List<String> _userGoals = [];
@@ -100,9 +108,21 @@ class ChatHistoryNotifier with ChangeNotifier {
   }
 
   bool get historyLoading => _historyLoading;
+  bool get historyLoadFailed => _historyLoadFailed;
+  bool get isPaginationLoading => _isPaginationLoading;
+  bool get paginationLoadFailed => _paginationLoadFailed;
+  bool get hasMoreMessages => _hasMoreMessages;
   String? get cachedSummary => _cachedSummary;
   bool isResolvingScanConsumption(String messageId) => _resolvingConsumptionIds.contains(messageId);
   Set<String> get resolvingScanConsumptionIds => Set.unmodifiable(_resolvingConsumptionIds);
+
+  /// IDs of messages loaded via upward pagination (rendered above the center sliver anchor).
+  Set<String> get paginatedMessageIds => _paginatedIdsCache;
+  Set<String> _paginatedIdsCache = const {};
+
+  void _syncPaginatedIdsCache() {
+    _paginatedIdsCache = Set.unmodifiable(_paginatedMessages.map((m) => m.localId));
+  }
 
   // Context getters for Composer
   List<String> get userGoals => _userGoals;
@@ -128,16 +148,18 @@ class ChatHistoryNotifier with ChangeNotifier {
 
   void _initChatStream() {
     _chatStreamSub?.cancel();
+    _historyLoadFailed = false;
     if (!_isPaginationLoading && _streamedMessages.isEmpty) {
       _historyLoading = true;
     }
     notifyListeners();
 
     _chatStreamSub = _chatFirestoreService
-        .getMessagesStream(limit: _pageSize)
+        .getMessagesStream(limit: _liveWindowSize)
         .listen(
           (serverMessages) {
             final serverLocalIds = serverMessages.map((m) => m.localId).toSet();
+            _preserveMessagesFallingOutOfLiveWindow(serverMessages, serverLocalIds);
 
             // Keep optimistic messages the server hasn't confirmed yet.
             final pending = _streamedMessages.where((m) => _optimisticIds.contains(m.localId) && !serverLocalIds.contains(m.localId)).toList();
@@ -177,6 +199,7 @@ class ChatHistoryNotifier with ChangeNotifier {
 
             final wasLoading = _historyLoading;
             _historyLoading = false;
+            _historyLoadFailed = false;
 
             if (messages.isEmpty && wasLoading && !_isPaginationLoading) {
               unawaited(_createInitialGreeting());
@@ -187,18 +210,53 @@ class ChatHistoryNotifier with ChangeNotifier {
           },
           onError: (e) {
             AppLogger.ai('Message stream error', error: e);
-            final wasLoading = _historyLoading;
             _historyLoading = false;
-
-            if (messages.isEmpty && wasLoading && !_isPaginationLoading) {
-              unawaited(_createInitialGreeting());
-            }
+            _historyLoadFailed = messages.isEmpty;
+            notifyListeners();
+          },
+          onDone: () {
+            if (!_historyLoading) return;
+            _historyLoading = false;
+            _historyLoadFailed = messages.isEmpty;
             notifyListeners();
           },
         );
   }
 
   void refreshHistory() => _initChatStream();
+
+  // 1. Inside _preserveMessagesFallingOutOfLiveWindow:
+  // Keep evicted session messages inside _streamedMessages instead of moving them to
+  // _paginatedMessages, so the `center` sliver anchor stays locked on the same message
+  // throughout the session.
+  void _preserveMessagesFallingOutOfLiveWindow(List<ChatMessage> serverMessages, Set<String> serverLocalIds) {
+    if (serverMessages.length < _liveWindowSize || _streamedMessages.isEmpty) {
+      return;
+    }
+
+    final boundary = serverMessages.last;
+    final alreadyLoaded = <String>{...serverLocalIds, ..._paginatedMessages.map((message) => message.localId)};
+    final evicted = _streamedMessages.where((message) {
+      if (_optimisticIds.contains(message.localId) || alreadyLoaded.contains(message.localId)) {
+        return false;
+      }
+      return _isOlderThan(message, boundary);
+    }).toList();
+
+    if (evicted.isNotEmpty) {
+      // Append to serverMessages so they remain in _streamedMessages (below center anchor)
+      serverMessages.addAll(evicted);
+    }
+  }
+
+  bool _isOlderThan(ChatMessage message, ChatMessage boundary) {
+    final timeOrder = message.createdAt.compareTo(boundary.createdAt);
+    if (timeOrder != 0) return timeOrder < 0;
+    final messageId = message.firestoreId ?? message.localId;
+    final boundaryId = boundary.firestoreId ?? boundary.localId;
+    // Both Firestore queries order document IDs descending after createdAt.
+    return messageId.compareTo(boundaryId) < 0;
+  }
 
   Future<void> loadMore() async {
     if (_isPaginationLoading || !_hasMoreMessages) return;
@@ -207,25 +265,70 @@ class ChatHistoryNotifier with ChangeNotifier {
     if (all.isEmpty) return;
 
     _isPaginationLoading = true;
+    _paginationLoadFailed = false;
     notifyListeners();
 
     try {
       final lastMessage = all.last;
-      final older = await _repository.getOlderMessages(limit: _pageSize, before: lastMessage.createdAt);
+      // Fetch one sentinel row so an exactly-full final page is recognized as
+      // the end of history without a second, empty request on the next scroll.
+      final olderWithLookahead = await _repository.getOlderMessages(limit: _pageSize + 1, before: lastMessage.createdAt, beforeId: lastMessage.firestoreId ?? lastMessage.localId);
 
-      if (older.length < _pageSize) {
-        _hasMoreMessages = false;
-      }
+      _hasMoreMessages = olderWithLookahead.length > _pageSize;
+      final older = olderWithLookahead.take(_pageSize).toList();
 
       if (older.isNotEmpty) {
         _paginatedMessages.addAll(older);
+        _syncPaginatedIdsCache();
       }
     } catch (e) {
       AppLogger.ai('Pagination failed', error: e);
+      _paginationLoadFailed = true;
     } finally {
       _isPaginationLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Loads enough recent thread history to locate the latest real meal/scan
+  /// and all swaps shown after it, without adding older messages to the UI.
+  Future<List<ChatMessage>> loadSwapContextMessages({DateTime? throughTime}) async {
+    final loadedMessages = messages;
+    final contextById = <String, ChatMessage>{for (final message in loadedMessages) message.localId: message};
+    if (ChatPromptContext.hasStructuredMealAnchor(loadedMessages, throughTime: throughTime)) {
+      return loadedMessages;
+    }
+
+    final cursorIndex = loadedMessages.lastIndexWhere((message) => message.firestoreId != null);
+    if (cursorIndex < 0) return loadedMessages;
+
+    var cursor = loadedMessages[cursorIndex];
+    const pageSize = 50;
+    const maxContextMessages = 250;
+
+    while (contextById.length < maxContextMessages) {
+      final remaining = maxContextMessages - contextById.length;
+      final requestLimit = remaining < pageSize ? remaining : pageSize;
+      final List<ChatMessage> olderMessages;
+      try {
+        olderMessages = await _chatFirestoreService.getOlderMessages(limit: requestLimit, before: cursor.createdAt, beforeId: cursor.firestoreId ?? cursor.localId);
+      } catch (error) {
+        AppLogger.ai('Could not load older swap context', error: error);
+        break;
+      }
+      if (olderMessages.isEmpty) break;
+
+      for (final message in olderMessages) {
+        contextById.putIfAbsent(message.localId, () => message);
+      }
+      cursor = olderMessages.last;
+
+      if (ChatPromptContext.hasStructuredMealAnchor(olderMessages, throughTime: throughTime) || olderMessages.length < requestLimit) {
+        break;
+      }
+    }
+
+    return contextById.values.toList();
   }
 
   Future<void> _createInitialGreeting() async {
@@ -239,7 +342,12 @@ class ChatHistoryNotifier with ChangeNotifier {
     await _chatFirestoreService.saveMessage(initialMsg);
   }
 
-  void _onProfileUpdated() => unawaited(_loadProfileData());
+  void _onProfileUpdated() {
+    _profileDataGeneration++;
+    _profileDataReady = false;
+    _profileDataFuture = null;
+    unawaited(_loadProfileData());
+  }
 
   void clearHistory() {
     _streamedMessages.clear();
@@ -249,32 +357,68 @@ class ChatHistoryNotifier with ChangeNotifier {
     _cachedSummary = null;
     _summarizedThroughMessageId = null;
     _historyLoading = false;
+    _historyLoadFailed = false;
+    _isPaginationLoading = false;
+    _paginationLoadFailed = false;
     _hasMoreMessages = true;
+    _profileDataGeneration++;
+    _profileDataReady = false;
+    _profileDataFuture = null;
     _chatStreamSub?.cancel();
     notifyListeners();
   }
 
-  Future<void> _loadProfileData() async {
-    final profile = await _authFirestoreService.getUserMetadata();
+  Future<void> ensureProfileDataLoaded() => _loadProfileData();
 
-    if (profile != null) {
-      _userGoals = profile.goals;
-      _userSensitivities = profile.sensitivities;
-      _userLifestyle = profile.lifestyle;
-      _cycleSyncEnabled = profile.cycleSyncEnabled;
-      final cp = profile.cyclePhase;
-      _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
-      _cachedSummary = profile.chatSummary;
-    } else {
-      _userGoals = _prefs.getStringList(StorageKeys.userGoals) ?? [];
-      _userSensitivities = _prefs.getStringList(StorageKeys.userSensitivities) ?? [];
-      _userLifestyle = _prefs.getStringList(StorageKeys.userLifestyle) ?? [];
-      _cycleSyncEnabled = _prefs.getBool(StorageKeys.cycleSyncEnabled) ?? false;
-      final cp = _prefs.getString(StorageKeys.cyclePhase);
-      _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
+  Future<void> _loadProfileData() {
+    if (_profileDataReady) return Future<void>.value();
+    final current = _profileDataFuture;
+    if (current != null) return current;
+
+    final generation = _profileDataGeneration;
+    final future = _loadProfileDataFromSource(generation).whenComplete(() {
+      if (generation != _profileDataGeneration) return;
+      _profileDataReady = true;
+      _profileDataFuture = null;
+    });
+    _profileDataFuture = future;
+    return future;
+  }
+
+  Future<void> _loadProfileDataFromSource(int generation) async {
+    try {
+      final profile = await _authFirestoreService.getUserMetadata();
+      if (generation != _profileDataGeneration) return;
+
+      if (profile != null) {
+        _userGoals = profile.goals;
+        _userSensitivities = profile.sensitivities;
+        _userLifestyle = profile.lifestyle;
+        _cycleSyncEnabled = profile.cycleSyncEnabled;
+        final cp = profile.cyclePhase;
+        _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
+        _cachedSummary = profile.chatSummary;
+      } else {
+        _loadProfileFallbacks();
+      }
+    } catch (e) {
+      AppLogger.ai('Profile context load failed; using saved preferences', error: e);
+      if (generation == _profileDataGeneration) _loadProfileFallbacks();
     }
 
-    _commStyle = _prefs.getString(StorageKeys.aiCommStyle) ?? AppStrings.friendlySupportive;
+    if (generation == _profileDataGeneration) {
+      _commStyle = _prefs.getString(StorageKeys.aiCommStyle) ?? AppStrings.friendlySupportive;
+    }
+  }
+
+  void _loadProfileFallbacks() {
+    _userGoals = _prefs.getStringList(StorageKeys.userGoals) ?? [];
+    _userSensitivities = _prefs.getStringList(StorageKeys.userSensitivities) ?? [];
+    _userLifestyle = _prefs.getStringList(StorageKeys.userLifestyle) ?? [];
+    _cycleSyncEnabled = _prefs.getBool(StorageKeys.cycleSyncEnabled) ?? false;
+    final cp = _prefs.getString(StorageKeys.cyclePhase);
+    _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
+    _cachedSummary = null;
   }
 
   // Optimistic UI methods

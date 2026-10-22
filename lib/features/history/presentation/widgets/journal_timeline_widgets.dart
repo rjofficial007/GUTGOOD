@@ -62,6 +62,7 @@ class JournalTimelineEntry extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Gap.w8,
         // Timeline Column
         SizedBox(
           width: 60,
@@ -168,10 +169,7 @@ class JournalTimelineEntry extends StatelessWidget {
         } else {
           type = scan.source == 'barcode' ? AppStrings.barcodeScan : AppStrings.foodScan;
           typeColor = scan.source == 'barcode' ? AppPalette.purple : AppPalette.green500;
-          trailing = _ScoreBadge(
-            score: scan.score,
-            scoreAvailable: scan.scoreAvailable,
-          );
+          trailing = _ScoreBadge(score: scan.score, scoreAvailable: scan.scoreAvailable);
           fallbackIcon = scan.source == 'barcode' ? AppIcons.barcode : AppIcons.scan;
         }
         break;
@@ -252,10 +250,7 @@ class JournalTimelineEntry extends StatelessWidget {
                       title.capitalizeFirst(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.bodySmall,
-                        weight: AppTextWeight.semibold,
-                      ),
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold),
                       softWrap: true,
                     ),
                     Gap.h2,
@@ -263,10 +258,7 @@ class JournalTimelineEntry extends StatelessWidget {
                       type,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.medium,
-                      ).copyWith(color: typeColor),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: typeColor),
                     ),
                   ],
                 ),
@@ -330,7 +322,8 @@ class _ScoreBadge extends StatelessWidget {
           Text(scoreAvailable ? score.toString() : '—', style: context.bodyBold.copyWith(color: color)),
           Text(
             scoreAvailable ? band.label : 'Unavailable',
-            style: context.captionTiny.copyWith(color: color, fontWeight: AppTextWeight.semibold.fontWeight),
+            maxLines: 1,
+            style: context.captionTiny.copyWith(fontSize: 8, color: color, fontWeight: AppTextWeight.semibold.fontWeight),
           ),
         ],
       ),

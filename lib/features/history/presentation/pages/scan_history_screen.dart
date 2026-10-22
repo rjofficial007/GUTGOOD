@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -24,6 +26,7 @@ class ScanHistoryScreen extends StatefulWidget {
 
 class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   final ScrollController _scrollController = ScrollController();
+  bool _viewportCheckScheduled = false;
 
   @override
   void initState() {
@@ -33,39 +36,47 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    final currentScroll = _scrollController.position.pixels;
-    if (currentScroll >= maxScroll * 0.9) {
-      final notifier = context.read<HistoryNotifier>();
-      switch (notifier.currentFilter) {
-        case HistoryFilter.all:
-          notifier
-            ..loadMoreScans()
-            ..loadMoreMeals()
-            ..loadMoreSymptoms();
-        case HistoryFilter.scans:
-          notifier.loadMoreScans();
-        case HistoryFilter.meals:
-          notifier.loadMoreMeals();
-        case HistoryFilter.body:
-          notifier.loadMoreSymptoms();
-      }
+    final position = _scrollController.position;
+    if (position.hasContentDimensions && position.extentAfter < 350) {
+      unawaited(context.read<HistoryNotifier>().loadMoreForCurrentFilter());
     }
+  }
+
+  /// Automatically fetches the next page if the current filter's items don't
+  /// fill the viewport yet and more pages exist in Firestore.
+  void _scheduleViewportFillCheck(HistoryNotifier notifier) {
+    if (_viewportCheckScheduled || notifier.isLoading || notifier.isLoadingMore || !notifier.hasMoreForCurrentFilter) {
+      return;
+    }
+    _viewportCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewportCheckScheduled = false;
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (position.hasContentDimensions && position.extentAfter < 200) {
+        unawaited(notifier.loadMoreForCurrentFilter());
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<HistoryNotifier>();
     final isCupertino = AppVisualStyle.useCupertinoLook;
+    final entries = notifier.filteredEntries;
+
+    _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
       controller: _scrollController,
+      cacheExtent: 600,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
         const GutSliverAppBar(title: AppStrings.history),
@@ -82,14 +93,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         ),
 
-        if (notifier.isLoading && notifier.filteredEntries.isEmpty)
-          const _HistoryHubLoading()
-        else if (notifier.filteredEntries.isEmpty)
-          const _HistoryEmptyState()
-        else
-          _TimelineBody(entries: notifier.filteredEntries),
+        if (notifier.isLoading && entries.isEmpty) const _HistoryHubLoading() else if (entries.isEmpty) const _HistoryEmptyState() else _TimelineBody(entries: entries),
 
-        if (notifier.scansLoadingMore || notifier.mealsLoadingMore || notifier.symptomsLoadingMore)
+        if (notifier.isLoadingMore)
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -147,13 +153,7 @@ class _HistoryHubLoading extends StatelessWidget {
                     padding: EdgeInsets.only(left: AppSizes.p14, top: AppSizes.p10, bottom: AppSizes.p16),
                     child: _HistorySkeletonBar(width: group == 0 ? 86 : 70, height: 11, color: placeholder),
                   ),
-                  for (var item = 0; item < 2; item++)
-                    _JournalTimelineSkeletonEntry(
-                      placeholder: placeholder,
-                      cardColor: scheme.cardBackground,
-                      borderColor: scheme.borderSubtle,
-                      isLast: item == 1,
-                    ),
+                  for (var item = 0; item < 2; item++) _JournalTimelineSkeletonEntry(placeholder: placeholder, cardColor: scheme.cardBackground, borderColor: scheme.borderSubtle, isLast: item == 1),
                 ],
               ],
             ),
@@ -165,12 +165,7 @@ class _HistoryHubLoading extends StatelessWidget {
 }
 
 class _JournalTimelineSkeletonEntry extends StatelessWidget {
-  const _JournalTimelineSkeletonEntry({
-    required this.placeholder,
-    required this.cardColor,
-    required this.borderColor,
-    required this.isLast,
-  });
+  const _JournalTimelineSkeletonEntry({required this.placeholder, required this.cardColor, required this.borderColor, required this.isLast});
 
   final Color placeholder;
   final Color cardColor;
@@ -299,59 +294,72 @@ class _TimelineBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Group entries by date
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
     final groups = <String, List<JournalEntry>>{};
     for (final entry in entries) {
-      String headerKey;
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final yesterday = today.subtract(const Duration(days: 1));
       final entryDate = DateTime(entry.createdAt.year, entry.createdAt.month, entry.createdAt.day);
 
+      final String headerKey;
       if (entryDate == today) {
         headerKey = '${AppStrings.today} • ${_formatMonthDay(entry.createdAt)}';
       } else if (entryDate == yesterday) {
         headerKey = '${AppStrings.yesterday} • ${_formatMonthDay(entry.createdAt)}';
       } else {
-        headerKey = _formatMonthDay(entry.createdAt);
+        headerKey = _formatMonthDay(entry.createdAt, includeYear: entry.createdAt.year != now.year);
       }
 
       groups.putIfAbsent(headerKey, () => []).add(entry);
     }
 
-    return SliverList(
-      delegate: SliverChildBuilderDelegate((context, index) {
-        final key = groups.keys.elementAt(index);
-        final groupEntries = groups[key]!;
+    final groupKeys = groups.keys.toList(growable: false);
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(left: AppSizes.p14, top: AppSizes.p10, bottom: AppSizes.p16),
-              child: Text(key, style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final key = groupKeys[index];
+          final groupEntries = groups[key]!;
+
+          return KeyedSubtree(
+            key: ValueKey<String>(key),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(left: AppSizes.p14, top: AppSizes.p10, bottom: AppSizes.p16),
+                  child: Text(key, style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
+                ),
+                for (var i = 0; i < groupEntries.length; i++)
+                  KeyedSubtree(
+                    key: ValueKey<String>('${groupEntries[i].type.name}_${groupEntries[i].id}'),
+                    child: JournalTimelineEntry(entry: groupEntries[i], isFirst: i == 0, isLast: i == groupEntries.length - 1, onTap: () => _handleEntryTap(context, groupEntries[i])),
+                  ),
+              ],
             ),
-            ...groupEntries.asMap().entries.map((e) {
-              final entryIndex = e.key;
-              final entry = e.value;
-              return JournalTimelineEntry(entry: entry, isFirst: entryIndex == 0, isLast: entryIndex == groupEntries.length - 1, onTap: () => _handleEntryTap(context, entry));
-            }),
-          ],
-        );
-      }, childCount: groups.length),
+          );
+        },
+        childCount: groupKeys.length,
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          final idx = groupKeys.indexOf(key.value);
+          return idx >= 0 ? idx : null;
+        },
+      ),
     );
   }
 
-  String _formatMonthDay(DateTime date) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[date.month - 1]} ${date.day}';
+  String _formatMonthDay(DateTime date, {bool includeYear = false}) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final base = '${months[date.month - 1]} ${date.day}';
+    return includeYear ? '$base, ${date.year}' : base;
   }
 
   void _handleEntryTap(BuildContext context, JournalEntry entry) {
     if (entry.type == JournalEntryType.meal && entry.meal != null) {
       context.push(AppRoutes.mealDetail, extra: entry.meal);
     } else if (entry.type == JournalEntryType.scan && entry.scan != null) {
-      // All scan types render in the unified scan result screen.
       context.push(
         AppRoutes.scanResult,
         extra: ScanResultArgs(scanData: entry.scan!, heroTag: entry.id),

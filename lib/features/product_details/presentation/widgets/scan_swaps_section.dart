@@ -59,6 +59,10 @@ class ScanSwapsSection extends StatelessWidget {
                   imageKeyword: alternative.imageKeyword?.isNotEmpty == true ? alternative.imageKeyword! : alternative.name,
                   imageUrl: swap.imageUrl,
                   tag: (alternative.tag ?? alternative.impactLevel).capitalizeFirst(),
+                  benefitTags: [
+                    ...alternative.benefitTags,
+                    ...alternative.benefits.map((benefit) => benefit.title),
+                  ],
                   cardHeight: 230,
                   width: 200,
                   imageHeight: 110,

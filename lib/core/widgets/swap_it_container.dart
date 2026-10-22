@@ -37,6 +37,11 @@ class _SwapItContainerState extends State<SwapItContainer> {
     }
   }
 
+  void _handleShowMore() {
+    if (widget.isLoading) return;
+    widget.onSeeMore?.call();
+  }
+
   @override
   void dispose() {
     _swapsScroll.dispose();
@@ -97,7 +102,7 @@ class _SwapItContainerState extends State<SwapItContainer> {
             padding: isEmbedded ? EdgeInsets.symmetric(vertical: AppSizes.p8) : EdgeInsets.all(AppSizes.p20),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final featureSingleSwap = isEmbedded && swaps.length == 1;
+                final isOnlyEmbeddedSwap = isEmbedded && swaps.length == 1;
                 return SingleChildScrollView(
                   controller: _swapsScroll,
                   scrollDirection: Axis.horizontal,
@@ -106,7 +111,24 @@ class _SwapItContainerState extends State<SwapItContainer> {
                     children: swaps.asMap().entries.map((entry) {
                       final idx = entry.key;
                       final swap = entry.value;
-
+                      final benefitTags = <String>[
+                        ...swap.benefits,
+                        if (swap.alternative != null)
+                          ...swap.alternative!.benefitTags,
+                        if (swap.alternative != null)
+                          ...swap.alternative!.benefits.map(
+                            (benefit) => benefit.title,
+                          ),
+                      ]
+                          .map((benefit) => benefit.trim())
+                          .where(
+                            (benefit) =>
+                                benefit.isNotEmpty &&
+                                benefit.toLowerCase() != 'string',
+                          )
+                          .toSet()
+                          .take(3)
+                          .toList();
                       return Padding(
                         padding: EdgeInsets.only(right: idx == swaps.length - 1 ? 0 : AppSizes.p12),
                         child: InkWell(
@@ -117,10 +139,15 @@ class _SwapItContainerState extends State<SwapItContainer> {
                             imageKeyword: swap.imageKeyword,
                             imageUrl: swap.imageUrl,
                             tag: swap.tag,
+                            benefitTags: benefitTags,
                             badge: swap.badge,
-                            width: featureSingleSwap ? constraints.maxWidth : (isEmbedded ? 200 : 140),
-                            imageHeight: featureSingleSwap ? 148 : (isEmbedded ? 120 : null),
-                            cardHeight: featureSingleSwap ? 250 : 230,
+                            width: isOnlyEmbeddedSwap
+                                ? constraints.maxWidth
+                                : (isEmbedded ? 200 : 140),
+                            imageHeight: isOnlyEmbeddedSwap
+                                ? 148
+                                : (isEmbedded ? 120 : null),
+                            cardHeight: isOnlyEmbeddedSwap ? 250 : 230,
                           ),
                         ),
                       );
@@ -131,7 +158,13 @@ class _SwapItContainerState extends State<SwapItContainer> {
             ),
           ),
 
-          FooterActionButton(label: AppStrings.seeMoreSwaps, onTap: widget.onSeeMore, isEmbedded: isEmbedded, icon: AppIcons.refreshCcw, isLoading: widget.isLoading),
+          FooterActionButton(
+            label: AppStrings.seeMoreSwaps,
+            onTap: widget.onSeeMore == null ? null : _handleShowMore,
+            isEmbedded: isEmbedded,
+            icon: AppIcons.refreshCcw,
+            isLoading: widget.isLoading,
+          ),
         ],
       ),
     );

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/classification/ai_classifier_service.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
+import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -125,8 +126,11 @@ class ChatComposerNotifier with ChangeNotifier {
   String? _activeAiLocalId;
   bool _activeTurnHasImages = false;
   bool _activeTurnIsContextualFollowUp = false;
+  bool _activeTurnIsSwapRequest = false;
+  List<ChatMessage> _activeSwapContextMessages = const [];
   String? _loadingSwapsMessageId;
   StreamSubscription<String>? _aiSubscription;
+  Timer? _streamRenderTimer;
   String _chunkBuffer = '';
   String _fullAiText = '';
   bool _generationCancelled = false;
@@ -186,6 +190,7 @@ class ChatComposerNotifier with ChangeNotifier {
   @override
   void dispose() {
     _aiSubscription?.cancel();
+    _streamRenderTimer?.cancel();
     _appStateService.sessionReset.removeListener(_onSessionReset);
     _connectionChecker.isInternetAvailable.removeListener(
       _onConnectivityChanged,
@@ -195,6 +200,12 @@ class ChatComposerNotifier with ChangeNotifier {
 
   void _onSessionReset() {
     _aiSubscription?.cancel();
+    _streamRenderTimer?.cancel();
+    _streamRenderTimer = null;
+    _generationCancelled = true;
+    _activeAiLocalId = null;
+    _activeTurnIsSwapRequest = false;
+    _activeSwapContextMessages = const [];
     _attachments.clear();
     _hasLastRequest = false;
     _lastUserText = null;

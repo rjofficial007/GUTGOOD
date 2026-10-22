@@ -80,10 +80,23 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      sl<InternetConnectionChecker>().checkConnection();
-      unawaited(sl<HistoryFirestoreService>().refreshGutScore());
-      sl<AppStateService>().notifyChatUpdated();
+    final connectionChecker = sl<InternetConnectionChecker>();
+
+    switch (state) {
+      case AppLifecycleState.resumed:
+        // Reattach polling and probe immediately after the network stack has
+        // had a chance to recover from background suspension.
+        connectionChecker.startListening();
+        unawaited(connectionChecker.checkConnection());
+        unawaited(sl<HistoryFirestoreService>().refreshGutScore());
+        sl<AppStateService>().notifyChatUpdated();
+        break;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        connectionChecker.pauseListening();
+        break;
     }
   }
 

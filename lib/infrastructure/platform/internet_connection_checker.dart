@@ -6,24 +6,46 @@ import 'package:gutgood/core/utils/logger_service.dart';
 
 enum InternetConnectionStatus { connected, disconnected }
 
+typedef InternetConnectionProbe = Future<bool> Function();
+
 abstract class InternetConnectionChecker {
   ValueNotifier<bool> get isInternetAvailable;
   void startListening({VoidCallback? onConnectionRestored});
+  void pauseListening();
   void stopListening();
   Future<void> checkConnection();
 }
 
 class InternetConnectionCheckerImpl implements InternetConnectionChecker {
+  InternetConnectionCheckerImpl({
+    InternetConnectionProbe? probeConnection,
+    Duration checkInterval = const Duration(seconds: 10),
+    Duration retryDelay = const Duration(seconds: 2),
+  }) : _checker = _InternalChecker.createInstance(
+         probeConnection: probeConnection,
+         checkInterval: checkInterval,
+       ),
+       _retryDelay = retryDelay;
+
   @override
   final ValueNotifier<bool> isInternetAvailable = ValueNotifier<bool>(true);
 
-  final _checker = _InternalChecker.createInstance();
+  final _InternalChecker _checker;
+  final Duration _retryDelay;
+  // This subscription is cancelled when listening pauses or stops.
+  // ignore: cancel_subscriptions
   StreamSubscription<InternetConnectionStatus>? _subscription;
+  Future<void>? _connectionCheck;
+  VoidCallback? _onConnectionRestored;
+  int _checkGeneration = 0;
   int _failureCount = 0;
   static const int _maxFailuresBeforeOffline = 2;
 
   @override
   void startListening({VoidCallback? onConnectionRestored}) {
+    if (onConnectionRestored != null) {
+      _onConnectionRestored = onConnectionRestored;
+    }
     if (_subscription != null) return;
 
     AppLogger.network('Starting connectivity listener');
@@ -34,116 +56,210 @@ class InternetConnectionCheckerImpl implements InternetConnectionChecker {
       final connected = (status == InternetConnectionStatus.connected);
 
       if (connected) {
-        _failureCount = 0;
-        if (!isInternetAvailable.value) {
-          isInternetAvailable.value = true;
-          AppLogger.network('Connected');
-          onConnectionRestored?.call();
-        }
+        _markConnected();
       } else {
         _failureCount++;
-        if (_failureCount >= _maxFailuresBeforeOffline &&
-            isInternetAvailable.value) {
-          isInternetAvailable.value = false;
-          AppLogger.network('Disconnected');
-        }
+        if (_failureCount >= _maxFailuresBeforeOffline) _markDisconnected();
       }
     });
   }
 
   @override
-  void stopListening() {
-    _subscription?.cancel();
+  void pauseListening() => _stopListening(clearRestorationCallback: false);
+
+  @override
+  void stopListening() => _stopListening(clearRestorationCallback: true);
+
+  void _stopListening({required bool clearRestorationCallback}) {
+    final subscription = _subscription;
     _subscription = null;
+    if (clearRestorationCallback) _onConnectionRestored = null;
+    // Ignore checks that started before the app went to the background. Clear
+    // the shared probe as well so the next foreground check starts fresh.
+    _checkGeneration++;
+    _connectionCheck = null;
+    _checker.invalidateActiveProbe();
+    if (subscription != null) unawaited(subscription.cancel());
   }
 
   @override
   Future<void> checkConnection() async {
-    if (await _checker.hasConnection) {
-      _failureCount = 0;
-      isInternetAvailable.value = true;
+    final activeCheck = _connectionCheck;
+    if (activeCheck != null) {
+      await activeCheck;
+      return;
+    }
+
+    final generation = _checkGeneration;
+    final check = _checkConnection(generation);
+    _connectionCheck = check;
+    try {
+      await check;
+    } finally {
+      if (identical(_connectionCheck, check)) _connectionCheck = null;
+    }
+  }
+
+  Future<void> _checkConnection(int generation) async {
+    final connected = await _checker.hasConnection;
+    if (generation != _checkGeneration) return;
+    if (connected) {
+      _markConnected();
       return;
     }
     // One retry before declaring loss: a single failed probe (e.g. on app
     // resume) is often a waking radio, not a dead network.
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (await _checker.hasConnection) {
-      _failureCount = 0;
-      isInternetAvailable.value = true;
+    await Future<void>.delayed(_retryDelay);
+    final connectedAfterRetry = await _checker.hasConnection;
+    if (generation != _checkGeneration) return;
+    if (connectedAfterRetry) {
+      _markConnected();
     } else {
-      _failureCount = _maxFailuresBeforeOffline;
-      isInternetAvailable.value = false;
+      _markDisconnected();
     }
+  }
+
+  void _markConnected() {
+    _failureCount = 0;
+    if (isInternetAvailable.value) return;
+
+    isInternetAvailable.value = true;
+    AppLogger.network('Connected');
+    _onConnectionRestored?.call();
+  }
+
+  void _markDisconnected() {
+    _failureCount = _maxFailuresBeforeOffline;
+    if (!isInternetAvailable.value) return;
+
+    isInternetAvailable.value = false;
+    AppLogger.network('Disconnected');
   }
 }
 
 class _InternalChecker {
-  _InternalChecker.createInstance({List<InternetAddress>? addresses})
-    : addresses =
-          addresses ??
-          [
-            InternetAddress('1.1.1.1', type: InternetAddressType.IPv4),
-            InternetAddress('8.8.4.4', type: InternetAddressType.IPv4),
-          ],
-      checkInterval = const Duration(seconds: 10) {
-    _statusController.onListen = _maybeEmitStatusUpdate;
+  _InternalChecker.createInstance({
+    InternetConnectionProbe? probeConnection,
+    this.checkInterval = const Duration(seconds: 10),
+  })
+    : _probeConnection = probeConnection {
+    _statusController.onListen = _startPolling;
     _statusController.onCancel = () {
+      _pollGeneration++;
       _timerHandle?.cancel();
-      _lastStatus = null;
+      _timerHandle = null;
     };
   }
-  final List<InternetAddress> addresses;
+  final InternetConnectionProbe? _probeConnection;
   final Duration checkInterval;
+  Future<bool>? _activeProbe;
 
-  Future<bool> get hasConnection async {
+  static const List<String> _probeHosts = [
+    'one.one.one.one',
+    'dns.google',
+    'firestore.googleapis.com',
+  ];
+
+  Future<bool> get hasConnection {
+    final activeProbe = _activeProbe;
+    if (activeProbe != null) return activeProbe;
+
+    final injectedProbe = _probeConnection;
+    final probe = injectedProbe == null
+        ? _probeInternetHosts()
+        : _runInjectedProbe(injectedProbe);
+    _activeProbe = probe;
+    return probe.whenComplete(() {
+      if (identical(_activeProbe, probe)) _activeProbe = null;
+    });
+  }
+
+  void invalidateActiveProbe() {
+    // The socket probes cannot be cancelled reliably across platforms. Drop
+    // the cached future so a resumed app can start a new probe immediately.
+    _activeProbe = null;
+  }
+
+  Future<bool> _runInjectedProbe(InternetConnectionProbe probe) async {
     try {
-      final futures = addresses.map(_isReachable).toList();
-      final results = await Future.wait(futures);
-      return results.any((success) => success);
+      return await probe();
     } catch (_) {
       return false;
     }
   }
 
-  Future<bool> _isReachable(InternetAddress addr) async {
-    // Port 53 first (fast DNS-port probe), then 443: some networks filter
-    // outbound DNS while passing HTTPS — a 53-only check misreports those
-    // as offline.
-    for (final port in const [53, 443]) {
-      try {
-        final socket = await Socket.connect(
-          addr,
-          port,
-          timeout: const Duration(seconds: 3),
-        );
-        socket.destroy();
-        return true;
-      } catch (_) {
-        // Try the next port.
+  Future<bool> _probeInternetHosts() async {
+    try {
+      // A successful TCP connection alone can pass through a captive portal
+      // or interception proxy. Complete TLS to a known HTTPS host instead;
+      // this also resolves through the device's IPv4/IPv6 DNS configuration.
+      final attempts = _probeHosts.map(_isReachable).toList();
+      if (attempts.isEmpty) return false;
+
+      final result = Completer<bool>();
+      var failuresRemaining = attempts.length;
+      for (final attempt in attempts) {
+        unawaited(attempt.then((reachable) {
+          if (reachable) {
+            if (!result.isCompleted) result.complete(true);
+          } else {
+            failuresRemaining--;
+            if (failuresRemaining == 0 && !result.isCompleted) {
+              result.complete(false);
+            }
+          }
+        }));
       }
+      return await result.future;
+    } catch (_) {
+      return false;
     }
-    return false;
   }
 
-  InternetConnectionStatus? _lastStatus;
+  Future<bool> _isReachable(String host) async {
+    try {
+      final socket = await SecureSocket.connect(
+        host,
+        443,
+        timeout: const Duration(seconds: 3),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Timer? _timerHandle;
+  int _pollGeneration = 0;
   final StreamController<InternetConnectionStatus> _statusController =
       StreamController.broadcast();
 
   Stream<InternetConnectionStatus> get onStatusChange =>
       _statusController.stream;
 
-  Future<void> _maybeEmitStatusUpdate() async {
+  void _startPolling() {
+    final generation = ++_pollGeneration;
+    unawaited(_maybeEmitStatusUpdate(generation));
+  }
+
+  Future<void> _maybeEmitStatusUpdate(int generation) async {
     _timerHandle?.cancel();
     final currentStatus = await hasConnection
         ? InternetConnectionStatus.connected
         : InternetConnectionStatus.disconnected;
-    if (_lastStatus != currentStatus && _statusController.hasListener) {
+    if (generation != _pollGeneration) return;
+    // Emit every probe result, including repeated failures. The public
+    // checker needs consecutive failures to distinguish a transient drop
+    // from a sustained outage.
+    if (_statusController.hasListener) {
       _statusController.add(currentStatus);
     }
     if (_statusController.hasListener) {
-      _timerHandle = Timer(checkInterval, _maybeEmitStatusUpdate);
+      _timerHandle = Timer(
+        checkInterval,
+        () => _maybeEmitStatusUpdate(generation),
+      );
     }
-    _lastStatus = currentStatus;
   }
 }

@@ -111,16 +111,16 @@ class AiVersions {
 
   /// J-4 §17: chat builder (`Prompts.chatSystemInstruction`) version, stamped
   /// on ChatMessage + the scan/meal/symptom records extracted from chat turns.
-  static const int chatPromptVersion = 1;
+  static const int chatPromptVersion = 2;
 
   /// Independent version for the Better Food Swaps request/cache contract.
-  static const int swapPromptVersion = 2;
+  static const int swapPromptVersion = 3;
 
   /// J-4 §17: one-shot analysis builders (`visionAnalysisSystemInstruction`,
   /// `barcodeAnalysisSystemInstruction`, `productAnalysisPrompt`) version,
   /// stamped on ScanResults from the scanner flows. Builder identity comes
   /// from `ScanResult.source` ('chat' vs image-mode/barcode values).
-  static const int visionPromptVersion = 1;
+  static const int visionPromptVersion = 2;
 
   /// Optional, user-requested synthesis of multiple rule-detected Insight
   /// patterns. This prompt cannot change scores, counts, or detected patterns.

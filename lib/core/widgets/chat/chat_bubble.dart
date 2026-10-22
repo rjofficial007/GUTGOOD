@@ -260,7 +260,6 @@ class ChatBubble extends StatelessWidget {
   Widget _buildAiMessage(BuildContext context, String formattedTime) {
     final colorScheme = context.appColorScheme;
     final displayText = _displayText;
-    final noMoreSwaps = displayText.toLowerCase().contains('no more swaps are available for this meal.');
     return Semantics(
       label: 'Message: $displayText',
       customSemanticsActions: displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
@@ -300,7 +299,7 @@ class ChatBubble extends StatelessWidget {
                                 Gap.h12,
                                 Divider(color: colorScheme.borderSubtle, height: 1),
                                 Gap.h16,
-                                SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: noMoreSwaps ? null : onSeeMoreSwaps, isLoading: isLoadingSwaps),
+                                SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: onSeeMoreSwaps, isLoading: isLoadingSwaps),
                               ],
                               if (scanData != null) ...[
                                 Gap.h12,

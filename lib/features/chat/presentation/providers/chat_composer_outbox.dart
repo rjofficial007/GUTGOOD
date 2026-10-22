@@ -133,11 +133,15 @@ extension ChatComposerOutbox on ChatComposerNotifier {
   }
 
   void _finishTurn() {
+    _streamRenderTimer?.cancel();
+    _streamRenderTimer = null;
     _isLoading = false;
     _isStreaming = false;
     _activeAiLocalId = null;
     _activeTurnHasImages = false;
     _activeTurnIsContextualFollowUp = false;
+    _activeTurnIsSwapRequest = false;
+    _activeSwapContextMessages = const [];
     _notifyStateChanged();
 
     _onTurnCompleted?.call();

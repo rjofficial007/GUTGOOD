@@ -62,6 +62,7 @@ class Prompts {
     String? historySummary,
     String? pinnedEntities,
     String? latestMealContext,
+    String? previousSwapHistory,
     String? currentTime,
     String? mode,
     String? intent,
@@ -103,6 +104,16 @@ $pinnedEntities
 
     final normalizedIntent = (intent ?? '').toUpperCase().trim();
     final normalizedMode = (mode ?? '').toUpperCase();
+    final isSwapRequest = normalizedIntent.contains('SWAP') ||
+        normalizedIntent.contains('IMPROVEMENT_REQUEST') ||
+        normalizedIntent.contains('IMPROVE');
+    final previousSwapText = isSwapRequest
+        ? '''
+
+PREVIOUSLY SHOWN SWAPS FOR THIS MEAL (JSON names; do not repeat or closely imitate)
+${previousSwapHistory?.trim().isNotEmpty == true ? previousSwapHistory : '[]'}
+'''
+        : '';
     final isLabelOrMenu =
         normalizedMode.contains('LABEL') ||
         normalizedMode.contains('MENU') ||
@@ -188,7 +199,7 @@ $lifestyle
 Current Cycle Phase:
 $cyclePhase
 
-$latestMealText$summaryText$pinsText
+$latestMealText$previousSwapText$summaryText$pinsText
 ''';
   }
 
@@ -337,16 +348,6 @@ Current Cycle Phase: $cyclePhase
   // ---------------------------------------------------------------------------
   // HELPERS
   // ---------------------------------------------------------------------------
-
-  /// Trims an unbounded data stream so the assembled prompt stays predictable.
-  ///
-  /// Truncation keeps the HEAD and leaves an explicit marker, so the model can
-  /// see that data was trimmed rather than assuming the user logged nothing.
-  static String _cap(String? value, int maxChars, String label, {String fallback = 'None provided.'}) {
-    if (value == null || value.trim().isEmpty) return fallback;
-    if (value.length <= maxChars) return value;
-    return '${value.substring(0, maxChars)}\n...[$label truncated to $maxChars chars]';
-  }
 
   static String _formatList(List<String> values, {required String fallback}) {
     final cleaned = values.map((value) => value.trim()).where((value) => value.isNotEmpty).toList();

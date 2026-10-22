@@ -1176,6 +1176,7 @@ class AppStrings {
   static const String continueAction = CommonStrings.continueAction;
   static const String swapItFeelBetter = CommonStrings.swapItFeelBetter;
   static const String easySwapsDesc = CommonStrings.easySwapsDesc;
+  static const String showMoreSwapOptions = CommonStrings.showMoreSwapOptions;
   static const String weeklySnapshot = CommonStrings.weeklySnapshot;
   static const String spillingGutTea = CommonStrings.spillingGutTea;
 }

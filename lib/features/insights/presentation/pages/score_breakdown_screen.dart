@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -10,6 +8,7 @@ import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
+import 'package:gutgood/features/insights/presentation/widgets/genz_gut_score_card.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -36,10 +35,10 @@ class ScoreBreakdownScreen extends StatelessWidget {
     final hasCompleteFoodHistory = expectedFoodScanCount == null || loadedFoodScanCount >= expectedFoodScanCount;
     final sampleSizes = data.evidence?.sampleSizes;
 
-    final scoredDays = scoreRecord?.scoredDayCount ?? 0;
     final scans = scoreRecord?.scansCount ?? sampleSizes?.scans ?? 0;
     final meals = scoreRecord?.mealsCount ?? sampleSizes?.meals ?? 0;
     final symptoms = scoreRecord?.symptomsCount ?? sampleSizes?.symptoms ?? 0;
+    final scoreTag = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, scoreDiff: data.scoreDiff);
 
     return Scaffold(
       backgroundColor: context.appColorScheme.cardBackground,
@@ -91,7 +90,15 @@ class ScoreBreakdownScreen extends StatelessWidget {
             // 1. Hero Gut Score Card Motion
             _GenzStaggeredEntrance(
               index: 1,
-              child: _GenzHeroScoreCard(score: score, hasScore: hasScore, scoredDays: scoredDays, data: data),
+              child: GenzGutScoreCard(
+                score: score,
+                hasScore: hasScore,
+                tagResult: scoreTag,
+                content: Text(
+                  hasScore ? 'from confirmed food scan ratings, symptom check-ins, and logging consistency.' : 'your score will update automatically as you log confirmed food scans.',
+                  style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.88)),
+                ),
+              ),
             ),
             Gap.h12,
             _GenzStaggeredEntrance(
@@ -108,7 +115,7 @@ class ScoreBreakdownScreen extends StatelessWidget {
                 ),
               ),
             ],
-            Gap.h20,
+            Gap.h12,
 
             // 2. What's Helping Section Motion
             _GenzStaggeredEntrance(
@@ -203,162 +210,6 @@ class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance> with Sin
   );
 }
 
-class _GenzArt extends StatelessWidget {
-  const _GenzArt({required this.asset, required this.width, required this.height});
-
-  final String asset;
-  final double width;
-  final double height;
-
-  Widget _tinted(Color color) => ColorFiltered(
-    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-  );
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: height,
-    child: Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: Transform.translate(
-            offset: const Offset(2, 12),
-            child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: _tinted(Colors.black.withValues(alpha: 0.28))),
-          ),
-        ),
-        for (final offset in const [Offset(2, 0), Offset(-2, 0), Offset(0, 2), Offset(0, -2)])
-          Positioned.fill(
-            child: Transform.translate(offset: offset, child: _tinted(Colors.white)),
-          ),
-        Positioned.fill(
-          child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _GenzSticker extends StatelessWidget {
-  const _GenzSticker({required this.text, this.tone = GenzTone.lime, this.angle = -0.05});
-
-  final String text;
-  final GenzTone tone;
-  final double angle;
-
-  @override
-  Widget build(BuildContext context) {
-    var bg = const Color(0xFFC9FF3B); // GenZ Lime
-    var fg = const Color(0xFF0B0B12);
-    var shadow = const Color(0xFF0B0B12);
-
-    if (tone == GenzTone.ink) {
-      bg = const Color(0xFF0B0B12);
-      fg = const Color(0xFFC9FF3B);
-      shadow = Colors.white.withValues(alpha: 0.25);
-    } else if (tone == GenzTone.blue) {
-      bg = Colors.white;
-      fg = const Color(0xFF0B0B12);
-      shadow = const Color(0xFF0B0B12);
-    }
-
-    return Transform.rotate(
-      angle: angle,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 6.w),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(11.w),
-          boxShadow: [BoxShadow(color: shadow, offset: Offset(0, 3.w))],
-        ),
-        child: Text(text, style: AppTextStyles.genzSticker.copyWith(color: fg)),
-      ),
-    );
-  }
-}
-
-class _GenzHeroScoreCard extends StatelessWidget {
-  const _GenzHeroScoreCard({required this.score, required this.hasScore, required this.scoredDays, required this.data});
-
-  final int score;
-  final bool hasScore;
-  final int scoredDays;
-  final AIInsight data;
-
-  @override
-  Widget build(BuildContext context) {
-    final scoreRecord = ScoreDataResolver.resolveRecord(context);
-    final tagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, scoreDiff: data.scoreDiff);
-
-    final message = hasScore ? 'from confirmed food scan ratings, symptom check-ins, and logging consistency.' : 'your score will update automatically as you log confirmed food scans.';
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF4F6BFF), // GenZ Blue Tile
-        borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 20.w, offset: Offset(0, 10.w))],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.3), Colors.transparent], stops: const [0.0, 0.58]),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Calendar Art Top-Right with 3D White Outline & Blur Shadow
-            Positioned(
-              right: -8.w,
-              top: 8.w,
-              child: Transform.rotate(
-                angle: 0.14,
-                child: _GenzArt(asset: 'assets/images/a-calendar.webp', width: 120.w, height: 120.w),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.all(22.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'GUTGOOD SCORE',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: Colors.white.withValues(alpha: 0.78)),
-                  ),
-                  Gap.h10,
-
-                  // Big Score Typography
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(hasScore ? '$score' : '0', style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: Colors.white)),
-                      Gap.w4,
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 6.w),
-                        child: Text('/100', style: AppTextStyles.genzMetricDenominator.copyWith(color: Colors.white.withValues(alpha: 0.78))),
-                      ),
-                    ],
-                  ),
-                  Gap.h14,
-
-                  // Rotated Sticker Badge
-                  _GenzSticker(text: tagResult.text, tone: tagResult.tone, angle: -0.04),
-                  Gap.h14,
-
-                  // Subtitle Message
-                  Text(message, style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.88))),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _GenzScoreMetricsRow extends StatelessWidget {
   const _GenzScoreMetricsRow({required this.scans, required this.meals, required this.symptoms});
 
@@ -370,15 +221,15 @@ class _GenzScoreMetricsRow extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: _GenzScoreMetricCard(value: scans, label: 'scans', icon: LucideIcons.qrCode, color: const Color(0xFFC9FF3B)),
+        child: _GenzScoreMetricCard(value: scans, label: 'scans', icon: LucideIcons.qrCode, color: const Color(0xFF4F6BFF)),
       ),
       Gap.w8,
       Expanded(
-        child: _GenzScoreMetricCard(value: meals, label: 'meals', icon: LucideIcons.utensils, color: const Color(0xFFFF5FA8)),
+        child: _GenzScoreMetricCard(value: meals, label: 'meals', icon: LucideIcons.utensils, color: const Color(0xFFC9FF3B)),
       ),
       Gap.w8,
       Expanded(
-        child: _GenzScoreMetricCard(value: symptoms, label: 'symptoms', icon: LucideIcons.activity, color: const Color(0xFF4F6BFF)),
+        child: _GenzScoreMetricCard(value: symptoms, label: 'symptoms', icon: LucideIcons.activity, color: const Color(0xFFFF5FA8)),
       ),
     ],
   );
@@ -403,39 +254,18 @@ class _GenzScoreMetricCard extends StatelessWidget {
         aspectRatio: 1,
         child: Container(
           padding: EdgeInsets.all(12.w),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(26.w),
-            boxShadow: [BoxShadow(color: const Color(0xFF0B0B12).withValues(alpha: 0.18), offset: Offset(0, 5.w))],
-          ),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(26.w)),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 5.w),
-                  decoration: BoxDecoration(color: const Color(0xFF0B0B12), borderRadius: BorderRadius.circular(100.w)),
-                  child: Text(
-                    label.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white, fontSize: 9, letterSpacing: 0.5),
-                  ),
-                ),
+                GenzScoreCardSticker(text: label, tone: GenzTone.ink, angle: -0.04),
                 Gap.h10,
                 Icon(icon, color: isBlue ? Colors.white : const Color(0xFF0B0B12), size: 20.w),
                 Gap.h4,
-                Text(
-                  '$value',
-                  style: AppTextStyles.genzMetricScoreSecondary.copyWith(
-                    color: isBlue ? Colors.white : const Color(0xFF0B0B12),
-                    fontSize: 38,
-                    height: 1.0,
-                    fontFeatures: const [ui.FontFeature.tabularFigures()],
-                  ),
-                ),
+                Text('$value', style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: isBlue ? Colors.white : const Color(0xFF0B0B12), fontSize: 38, height: 1.0)),
               ],
             ),
           ),
@@ -480,14 +310,14 @@ class _GenzFoodSignalSection extends StatelessWidget {
             Positioned(
               right: -6.w,
               top: 8.w,
-              child: _GenzArt(asset: artAsset, width: 84.w, height: 84.w),
+              child: GenzScoreCardArt(asset: artAsset, width: 84.w, height: 84.w),
             ),
             Padding(
               padding: EdgeInsets.all(20.w),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _GenzSticker(text: title, tone: stickerTone, angle: -0.04),
+                  GenzScoreCardSticker(text: title, tone: stickerTone, angle: -0.04),
                   Gap.h10,
                   Padding(
                     padding: const EdgeInsets.only(right: 50),
@@ -614,7 +444,7 @@ class _GenzCalculationCard extends StatelessWidget {
               top: 10.w,
               child: Transform.rotate(
                 angle: 0.17, // 10 deg
-                child: const _GenzArt(asset: 'assets/images/a-bulb.webp', width: 112, height: 112),
+                child: const GenzScoreCardArt(asset: 'assets/images/a-bulb.webp', width: 112, height: 112),
               ),
             ),
             Padding(
@@ -623,7 +453,7 @@ class _GenzCalculationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Sticker Badge
-                  const _GenzSticker(text: 'how it works', tone: GenzTone.lime, angle: -0.05),
+                  const GenzScoreCardSticker(text: 'how it works', tone: GenzTone.lime, angle: -0.05),
                   Gap.h16,
 
                   // Title
@@ -638,26 +468,6 @@ class _GenzCalculationCard extends StatelessWidget {
                       style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.66), fontSize: 13.5),
                     ),
                   ),
-                  Gap.h20,
-
-                  // Dynamic Status Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'algorithm breakdown',
-                        style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
-                      ),
-                      Text(
-                        'AI + deterministic',
-                        style: AppTextStyles.genzButtonLabelSmall.copyWith(color: Colors.white.withValues(alpha: 0.66), fontWeight: FontWeight.w900),
-                      ),
-                    ],
-                  ),
-                  Gap.h8,
-
-                  // 4 Confidence Dots Row
-                  Row(children: List.generate(4, (index) => _buildDot(true, isLast: index == 3))),
                 ],
               ),
             ),
@@ -666,14 +476,6 @@ class _GenzCalculationCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildDot(bool isOn, {bool isLast = false}) => Expanded(
-    child: Container(
-      height: 10.w,
-      margin: EdgeInsets.only(right: isLast ? 0 : 6.w),
-      decoration: BoxDecoration(color: isOn ? const Color(0xFFC9FF3B) : Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(100.w)),
-    ),
-  );
 }
 
 class _FoodSignal {

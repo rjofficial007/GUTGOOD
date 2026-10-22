@@ -4,7 +4,11 @@ import 'package:gutgood/core/models/chat/chat_message.dart';
 
 abstract class ChatRepository {
   Future<ChatMessage> saveMessage(ChatMessage message);
-  Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before});
+  Future<List<ChatMessage>> getOlderMessages({
+    required int limit,
+    required DateTime before,
+    required String beforeId,
+  });
   Future<void> deleteMessage(ChatMessage message);
   Future<void> updateMessageFeedback(ChatMessage message, String feedback);
   Future<void> patchMessageImageUrls({required String localId, required List<String> imageUrls});

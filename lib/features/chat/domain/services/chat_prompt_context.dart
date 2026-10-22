@@ -28,6 +28,38 @@ abstract final class ChatPromptContext {
   static bool isContextualFollowUpIntent(String? intent) =>
       _contextualFollowUpIntents.contains(intent?.trim().toUpperCase());
 
+  static bool isSwapIntent(String? intent) {
+    final normalized = intent?.trim().toUpperCase() ?? '';
+    return normalized.contains('SWAP_REQUEST') ||
+        normalized.contains('MEAL_SWAPS') ||
+        normalized.contains('IMPROVEMENT_REQUEST') ||
+        normalized.contains('IMPROVE');
+  }
+
+  static bool isSwapRequest({String? intent, String? text}) =>
+      isSwapIntent(intent) ||
+      RegExp(
+        r'\b(swap|swaps|alternative|alternatives|replacement|replace)\b',
+        caseSensitive: false,
+      ).hasMatch(text ?? '');
+
+  static bool hasStructuredMealAnchor(
+    Iterable<ChatMessage> messages, {
+    DateTime? throughTime,
+  }) =>
+      messages.any((message) {
+        if (message.isHidden ||
+            message.isSending ||
+            message.sendFailed ||
+            isPreviouslyGeneratedFollowUpRecord(message) ||
+            (throughTime != null && message.createdAt.isAfter(throughTime))) {
+          return false;
+        }
+        return (message.scanData ?? message.analysisResult?.scan) != null ||
+            message.mealLogs.isNotEmpty ||
+            message.analysisResult?.meal != null;
+      });
+
   static bool isPreviouslyGeneratedFollowUpRecord(ChatMessage message) {
     if (message.role != 'ai' || message.source?.trim().toLowerCase() != 'chat') return false;
     final intent = message.analysisResult?.intent ?? message.scanData?.rawData?['intent']?.toString();
@@ -44,12 +76,29 @@ abstract final class ChatPromptContext {
     final throughMessages = messages.where((message) => message.localId == throughMessageId).toList();
     final throughMessage = throughMessages.isEmpty ? null : throughMessages.first;
     final throughTime = throughMessage?.createdAt;
-    final anchors = messages.where((message) {
+    final structuredAnchors = messages.where((message) {
       if (message.isHidden || message.localId == excludingMessageId || isPreviouslyGeneratedFollowUpRecord(message)) return false;
       if (throughTime != null && message.createdAt.isAfter(throughTime)) return false;
       return (message.scanData ?? message.analysisResult?.scan) != null || message.mealLogs.isNotEmpty || message.analysisResult?.meal != null;
     }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final anchorTime = anchors.isNotEmpty ? anchors.first.createdAt : null;
+    var anchors = structuredAnchors;
+    if (anchors.isEmpty) {
+      anchors = messages.where((message) {
+        if (message.isHidden ||
+            message.localId == excludingMessageId ||
+            isPreviouslyGeneratedFollowUpRecord(message) ||
+            message.foodMentions.isEmpty) {
+          return false;
+        }
+        if (throughTime != null && message.createdAt.isAfter(throughTime)) {
+          return false;
+        }
+        return true;
+      }).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+    if (anchors.isEmpty) return const [];
+    final anchorTime = anchors.first.createdAt;
     final names = <String>{};
     final barcodes = <String>{};
     final shown = <ProductSwap>[];

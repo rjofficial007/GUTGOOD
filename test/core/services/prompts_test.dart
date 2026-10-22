@@ -125,7 +125,7 @@ void main() {
         expect(
           instruction,
           contains(
-            'the structured `swaps` array MUST contain exactly 4 complete alternatives',
+            'The structured `swaps` array may contain up to 4 suitable alternatives',
           ),
         );
         expect(instruction, contains('"meal" object'));
@@ -347,8 +347,8 @@ void main() {
       contains('Prioritize the primary score and key takeaway first'),
     );
     expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
-    expect(prompt, contains('exactly 4 distinct complete-dish alternatives'));
-    expect(prompt, contains('Never return `null`, `[]`, fewer than 4'));
+    expect(prompt, contains('up to 4 distinct complete-dish alternatives'));
+    expect(prompt, contains('If no change is warranted, omit the "swaps" key entirely'));
     expect(prompt, contains('recognizable dish family'));
     expect(prompt, contains('complete-dish alternatives'));
     expect(prompt, contains('Keep “I’m seeing” unbolded'));

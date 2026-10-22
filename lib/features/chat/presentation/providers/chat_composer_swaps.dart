@@ -10,12 +10,6 @@ extension ChatComposerSwaps on ChatComposerNotifier {
     if (!_connectionChecker.isInternetAvailable.value) return ChatSendError.offline;
 
     final scan = message.scanData;
-    final existing = ChatPromptContext.swapsShownForLatestMeal(
-      _historyNotifier.messages,
-      throughMessageId: message.localId,
-    );
-    final existingNames = existing.map((swap) => swap.title).toSet();
-    final existingBarcodes = existing.map((swap) => swap.barcode?.trim()).whereType<String>().where((barcode) => barcode.isNotEmpty).toSet();
 
     _isLoading = true;
     _loadingSwapsMessageId = message.localId;
@@ -23,6 +17,19 @@ extension ChatComposerSwaps on ChatComposerNotifier {
 
     try {
       await _analyticsService.logEvent(name: 'see_more_swaps_clicked', parameters: {'message_id': message.localId});
+      final swapContextMessages = await _historyNotifier.loadSwapContextMessages(
+        throughTime: message.createdAt,
+      );
+      final existing = ChatPromptContext.swapsShownForLatestMeal(
+        swapContextMessages,
+        throughMessageId: message.localId,
+      );
+      final existingNames = existing.map((swap) => swap.title).toSet();
+      final existingBarcodes = existing
+          .map((swap) => swap.barcode?.trim())
+          .whereType<String>()
+          .where((barcode) => barcode.isNotEmpty)
+          .toSet();
 
       // Barcode alternatives are real product candidates. Remove choices
       // already displayed before asking the model to select new ones.
@@ -53,7 +60,10 @@ extension ChatComposerSwaps on ChatComposerNotifier {
       }
 
       final foodItems = [...message.mealLogs.expand((meal) => meal.items), ...message.foodMentions];
-      final latestMealContext = ChatPromptContext.buildLatestMealContext(_historyNotifier.messages);
+      final messagesThroughCurrent = swapContextMessages
+          .where((item) => !item.createdAt.isAfter(message.createdAt))
+          .toList();
+      final latestMealContext = ChatPromptContext.buildLatestMealContext(messagesThroughCurrent);
       final latestMealName = latestMealContext?.split('\n').first.replaceFirst('Latest Meal/Scan: ', '').trim();
       final foodName = scan?.productName ??
           (foodItems.isNotEmpty ? foodItems.join(', ') : null) ??
@@ -81,7 +91,7 @@ extension ChatComposerSwaps on ChatComposerNotifier {
       final response = StringBuffer();
       await for (final chunk in _repository.sendMessageStream(
         systemInstruction:
-            '''You recommend practical alternatives for the source food. Return ONLY a JSON array of up to 4 NEW distinct objects, with no prose or wrapper object. Exclude every item in alreadyShown, including close name variants. Return only the unseen alternatives that remain; if none remain, return []. Each object must contain non-empty foodId, name, replaces, reason, category, tag, imageKeyword, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and every nutrition field; also include imageUrl, barcode, and nutriscore keys. Set replaces to the exact scanned dish or product, or an identified food in a multi-item scan. Match whole-dish type: pizza→pizza; burger/fast food→complete burger, sandwich, filled wrap, or bowl. A missing nutrient never changes type: low-protein pizza gets a protein-topped pizza, not chicken/chickpeas alone. Never use a side, ingredient, or plain wrap as a full-meal swap; don't change tacos into noodles or a snack into a meal. For packaged food, keep the same product type. If the source is vague, use close variants, not random healthy foods. Give a specific reason and source comparison with a real tradeoff. Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims. Return exactly 3 distinct structuredBenefits, each with non-empty title, one-sentence description, and icon (leaf, dumbbell, arrow_down, or flame). Describe specific practical features such as preparation, texture, flavor, or an ingredient characteristic without unsupported health claims. Populate benefitTags with the same 3 titles. Never return empty benefit arrays or fields. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If a health benefit is unsupported, use neutral practical details grounded in the named alternative; never use empty benefit arrays. Nutrition requires calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis, with no null values. Use conservative typical-serving estimates for every nutrition value, include units, and state in basis that these are estimates for a typical serving or generic product type, not measured product-specific facts. Copy imageUrl, barcode, and nutriscore exactly from availableProducts; if a trusted value is absent, set only those metadata fields to null. Never invent identifiers or image URLs. Respect goals and sensitivities. Return up to four distinct alternatives, or [] if none remain.''',
+            '''You recommend practical alternatives for the source food. ${SwapRecommendationRules.shared} Return ONLY a JSON array of up to 4 NEW distinct objects, with no prose or wrapper object. Exclude every item in alreadyShown, including close name variants. If familiar options are already shown, create new complete-meal variations by changing preparation, recipe, or base while preserving the meal family. Never say that no more swaps are available. If the source food cannot be identified, return [] so the chat can ask which meal the user means. Each object must contain non-empty foodId, name, replaces, reason, category, tag, imageKeyword, impactLevel, benefitTags, structuredBenefits, whyBetterOption, and every nutrition field; also include imageUrl, barcode, and nutriscore keys. Set replaces to the exact scanned dish or product, or an identified food in a multi-item scan. Match whole-dish type: pizza→pizza; burger/fast food→complete burger, sandwich, filled wrap, or bowl. A missing nutrient never changes type: low-protein pizza gets a protein-topped pizza, not chicken/chickpeas alone. Never use a side, ingredient, or plain wrap as a full-meal swap; don't change tacos into noodles or a snack into a meal. For packaged food, keep the same product type. If the source is vague, use close variants, not random healthy foods. Give a specific reason and source comparison with a real tradeoff. Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims. Return exactly 3 distinct structuredBenefits, each with non-empty title, one-sentence description, and icon (leaf, dumbbell, arrow_down, or flame). Keep titles concise (1-4 words) for scannable card chips; only use fiber, whole-food, or additives-avoided labels when the provided ingredient or product data supports them. Describe specific practical features such as preparation, texture, flavor, or an ingredient characteristic without unsupported health claims. Populate benefitTags with the same 3 titles. Never return empty benefit arrays or fields. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If a health benefit is unsupported, use neutral practical details grounded in the named alternative; never use empty benefit arrays. Nutrition requires calories, protein, totalFat, carbohydrates, fiber, sugars, saturatedFat, sodium, servingSize, and basis, with no null values. Use conservative typical-serving estimates for every nutrition value, include units, and state in basis that these are estimates for a typical serving or generic product type, not measured product-specific facts. Copy imageUrl, barcode, and nutriscore exactly from availableProducts; if a trusted value is absent, set only those metadata fields to null. Never invent identifiers or image URLs. Respect goals and sensitivities. Return up to four distinct alternatives.''',
         history: const [],
         userText: ModelUtils.safeJsonEncode(requestContext),
         intent: 'meal_swaps',
@@ -110,10 +120,7 @@ extension ChatComposerSwaps on ChatComposerNotifier {
         groundedSwaps ?? const [],
         sourceFoodName: foodName,
       );
-      if (newSwaps.isEmpty) {
-        await _appendNoMoreSwaps(message.localId);
-        return null;
-      }
+      if (newSwaps.isEmpty) return null;
 
       final currentIndex = _historyNotifier.messages.indexWhere((item) => item.localId == message.localId);
       if (currentIndex == -1 || _loadingSwapsMessageId != message.localId) return ChatSendError.failed;
@@ -145,21 +152,4 @@ extension ChatComposerSwaps on ChatComposerNotifier {
     }
   }
 
-  Future<void> _appendNoMoreSwaps(String messageId) async {
-    const notice = 'No more swaps are available for this meal.';
-    final matches = _historyNotifier.messages.where((item) => item.localId == messageId).toList();
-    final current = matches.isEmpty ? null : matches.first;
-    if (current == null) return;
-    final visibleText = stripAiStructuredDataForDisplay(current.text).trim();
-    if (visibleText.toLowerCase().contains(notice.toLowerCase())) return;
-    final text = visibleText.isEmpty ? notice : '$visibleText\n\n$notice';
-    final updated = current.copyWith(text: text);
-    _historyNotifier.replaceMessage(messageId, updated);
-    try {
-      final saved = await _repository.saveMessage(updated);
-      _historyNotifier.replaceMessage(messageId, saved);
-    } catch (e) {
-      AppLogger.ai('Could not persist no-more-swaps notice', error: e);
-    }
-  }
 }

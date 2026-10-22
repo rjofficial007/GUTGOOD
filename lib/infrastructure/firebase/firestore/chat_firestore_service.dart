@@ -13,7 +13,11 @@ abstract class ChatFirestoreService {
     int limit = 100,
   });
   Future<ChatMessage?> getMessageById(String localId);
-  Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before});
+  Future<List<ChatMessage>> getOlderMessages({
+    required int limit,
+    required DateTime before,
+    required String beforeId,
+  });
   Future<void> updateMessageFeedback(String messageId, String feedback);
 
   /// Direct URL patch for restart-recovered uploads whose message isn't in
@@ -72,14 +76,12 @@ class ChatFirestoreServiceImpl implements ChatFirestoreService {
     return doc
         .collection('chat_history')
         .orderBy('createdAt', descending: true)
+        .orderBy(FieldPath.documentId, descending: true)
         .limit(limit)
         .snapshots()
         .handleError((e) {
-          if (e.toString().contains('permission-denied')) {
-            AppLogger.firestore('Chat stream closed (permission-denied)');
-          } else {
-            throw e;
-          }
+          AppLogger.firestore('Chat stream error', error: e);
+          throw e;
         })
         .map((snapshot) => snapshot.docs.map((doc) => ChatMessage.fromMap({...doc.data(), 'firestoreId': doc.id})).toList());
   }
@@ -150,18 +152,27 @@ class ChatFirestoreServiceImpl implements ChatFirestoreService {
   }
 
   @override
-  Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before}) async {
+  Future<List<ChatMessage>> getOlderMessages({
+    required int limit,
+    required DateTime before,
+    required String beforeId,
+  }) async {
     try {
       final doc = _userDoc;
-      if (doc == null) return [];
+      if (doc == null) throw StateError('No authenticated user for chat pagination');
 
-      final query = doc.collection('chat_history').orderBy('createdAt', descending: true).where('createdAt', isLessThan: DateTimeUtils.toTimestamp(before)).limit(limit);
+      final query = doc
+          .collection('chat_history')
+          .orderBy('createdAt', descending: true)
+          .orderBy(FieldPath.documentId, descending: true)
+          .startAfter([DateTimeUtils.toTimestamp(before), beforeId])
+          .limit(limit);
 
       final snapshot = await query.get();
       return snapshot.docs.map((doc) => ChatMessage.fromMap({...doc.data(), 'firestoreId': doc.id})).toList();
     } catch (e) {
       AppLogger.firestore('Error getting older messages', error: e);
-      return [];
+      rethrow;
     }
   }
 

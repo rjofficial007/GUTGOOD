@@ -1,4 +1,5 @@
 import 'package:gutgood/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart';
+import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 
 class ProductAnalysisPrompt {
   ProductAnalysisPrompt._();
@@ -9,6 +10,8 @@ Analyze the following product data from Open Food Facts.
 
 TASK:
 Explain how this specific product may fit the user's profile based on its ingredient composition, nutritional value, and degree of processing.
+
+${SwapRecommendationRules.shared}
 
 CONSIDERATIONS:
 1. Ingredient composition & quality.

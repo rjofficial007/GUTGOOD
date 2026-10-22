@@ -30,7 +30,11 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before}) => _firestoreService.getOlderMessages(limit: limit, before: before);
+  Future<List<ChatMessage>> getOlderMessages({
+    required int limit,
+    required DateTime before,
+    required String beforeId,
+  }) => _firestoreService.getOlderMessages(limit: limit, before: before, beforeId: beforeId);
 
   @override
   Future<void> deleteMessage(ChatMessage message) async {

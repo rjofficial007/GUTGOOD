@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -21,6 +23,8 @@ class AllScansScreen extends StatefulWidget {
 
 class _AllScansScreenState extends State<AllScansScreen> {
   final ScrollController _scrollController = ScrollController();
+  static final DateFormat _fullDateFormat = DateFormat('MMMM d, yyyy');
+  bool _viewportCheckScheduled = false;
 
   @override
   void initState() {
@@ -30,31 +34,54 @@ class _AllScansScreenState extends State<AllScansScreen> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
-      context.read<HistoryNotifier>().loadMoreScans();
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.hasContentDimensions && position.extentAfter < 350) {
+      unawaited(context.read<HistoryNotifier>().loadMoreScans());
     }
+  }
+
+  void _scheduleViewportFillCheck(HistoryNotifier notifier) {
+    if (_viewportCheckScheduled || notifier.scansLoading || notifier.scansLoadingMore || !notifier.scansHasMore) {
+      return;
+    }
+    _viewportCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewportCheckScheduled = false;
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (position.hasContentDimensions && position.maxScrollExtent <= 0) {
+        unawaited(notifier.loadMoreScans());
+      }
+    });
   }
 
   Map<String, List<HistoricalScan>> _groupHistoryByDate(List<ScanResult> scans) {
     final grouped = <String, List<HistoricalScan>>{};
-    for (var scan in scans) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    for (final scan in scans) {
       final item = HistoricalScan(data: scan, createdAt: scan.createdAt, userImageUrl: scan.userImageUrl);
       final date = item.createdAt;
-      String key;
-      if (DateFormat('yyyy-MM-dd').format(date) == DateFormat('yyyy-MM-dd').format(DateTime.now())) {
+      final scanDay = DateTime(date.year, date.month, date.day);
+
+      final String key;
+      if (scanDay == today) {
         key = AppStrings.today;
-      } else if (DateFormat('yyyy-MM-dd').format(date) == DateFormat('yyyy-MM-dd').format(DateTime.now().subtract(const Duration(days: 1)))) {
+      } else if (scanDay == yesterday) {
         key = AppStrings.yesterday;
       } else {
-        key = DateFormat('MMMM d, yyyy').format(date);
+        key = _fullDateFormat.format(date);
       }
-      if (!grouped.containsKey(key)) grouped[key] = [];
-      grouped[key]!.add(item);
+      grouped.putIfAbsent(key, () => []).add(item);
     }
     return grouped;
   }
@@ -63,27 +90,23 @@ class _AllScansScreenState extends State<AllScansScreen> {
   Widget build(BuildContext context) {
     final notifier = context.watch<HistoryNotifier>();
     final isCupertino = AppVisualStyle.useCupertinoLook;
+    final allScans = notifier.allScans;
+
+    _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
       controller: _scrollController,
-      physics: isCupertino
-          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
-          : null,
+      cacheExtent: 600,
+      physics: isCupertino ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()) : const AlwaysScrollableScrollPhysics(),
       slivers: [
         const GutSliverAppBar(title: AppStrings.aiScanHistory, showBrandingIcon: false),
-        if (isCupertino)
-          cupertino.CupertinoSliverRefreshControl(onRefresh: notifier.refreshAll),
-        if (notifier.scansLoading)
-          const _Loading()
-        else if (notifier.allScans.isEmpty)
-          const _Empty()
-        else
-          _List(groupedHistory: _groupHistoryByDate(notifier.allScans)),
+        if (isCupertino) cupertino.CupertinoSliverRefreshControl(onRefresh: notifier.refreshAll),
+        if (notifier.scansLoading && allScans.isEmpty) const _Loading() else if (allScans.isEmpty) const _Empty() else _List(groupedHistory: _groupHistoryByDate(allScans)),
         if (notifier.scansLoadingMore)
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             ),
           ),
       ],
@@ -91,13 +114,7 @@ class _AllScansScreenState extends State<AllScansScreen> {
 
     return Scaffold(
       backgroundColor: context.appColorScheme.cardBackground,
-      body: isCupertino
-          ? scrollView
-          : RefreshIndicator(
-              onRefresh: notifier.refreshAll,
-              color: context.appColorScheme.textPrimary,
-              child: scrollView,
-            ),
+      body: isCupertino ? scrollView : RefreshIndicator(onRefresh: notifier.refreshAll, color: context.appColorScheme.textPrimary, child: scrollView),
     );
   }
 }
@@ -127,14 +144,29 @@ class _List extends StatelessWidget {
   final Map<String, List<HistoricalScan>> groupedHistory;
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
-    padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
-    sliver: SliverList(
-      delegate: SliverChildBuilderDelegate((context, index) {
-        final dateKey = groupedHistory.keys.elementAt(index);
-        final items = groupedHistory[dateKey]!;
-        return HistorySection(title: dateKey, items: items);
-      }, childCount: groupedHistory.length),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final dateKeys = groupedHistory.keys.toList(growable: false);
+
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: AppSizes.p20, vertical: AppSizes.p16),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final dateKey = dateKeys[index];
+            final items = groupedHistory[dateKey]!;
+            return KeyedSubtree(
+              key: ValueKey<String>(dateKey),
+              child: HistorySection(title: dateKey, items: items),
+            );
+          },
+          childCount: dateKeys.length,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<String>) return null;
+            final idx = dateKeys.indexOf(key.value);
+            return idx >= 0 ? idx : null;
+          },
+        ),
+      ),
+    );
+  }
 }

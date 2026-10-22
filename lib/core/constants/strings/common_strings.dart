@@ -202,6 +202,7 @@ class CommonStrings {
   static const String continueAction = 'Continue';
   static const String swapItFeelBetter = 'Swap it, feel better.';
   static const String easySwapsDesc = 'Discover gut-friendly alternatives to your favorite foods.';
+  static const String showMoreSwapOptions = 'Show more options';
   static const String weeklySnapshot = 'Weekly Snapshot';
   static const String spillingGutTea = 'Spilling the gut tea...';
   static const String mealLog = 'Meal log';

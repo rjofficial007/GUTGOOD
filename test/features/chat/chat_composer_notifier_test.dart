@@ -231,8 +231,8 @@ void main() {
           promptVersion: any(named: 'promptVersion'),
         ),
       ).captured;
-      expect(request[0], contains('exactly 4 NEW distinct objects'));
-      expect(request[0], contains('Return exactly four distinct alternatives'));
+      expect(request[0], contains('up to 4 NEW distinct objects'));
+      expect(request[0], contains('Return up to four distinct alternatives'));
       expect(request[0], contains('Match whole-dish type: pizza→pizza'));
       expect(request[0], contains('Set replaces to the exact scanned dish or product'));
       expect(request[0], contains('A missing nutrient never changes type'));
