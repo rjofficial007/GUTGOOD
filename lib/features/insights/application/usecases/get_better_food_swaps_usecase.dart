@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -28,14 +31,26 @@ class GetBetterFoodSwapsUseCase {
   final AuthFirestoreService _authFirestoreService;
   final SwapRecommendationFirestoreService _swapCache;
 
-  Future<List<FoodSwap>> execute(AIInsight insight, {Iterable<BodyPattern> patterns = const []}) async {
+  static const Duration _memoryCacheTtl = Duration(minutes: 5);
+  static const int _memoryCacheMaxEntries = 24;
+  static final LinkedHashMap<String, _MemorySwapCacheEntry> _memoryCache =
+      LinkedHashMap();
+  static final Map<String, Future<List<SwapAlternative>>> _inFlight = {};
+
+  Future<List<FoodSwap>> execute(
+    AIInsight insight, {
+    Iterable<BodyPattern> patterns = const [],
+  }) async {
     final savedSwaps = insight.foodSwaps.where((swap) {
       final sourceName = swap.source.name;
       return _usableAlternatives(swap.alternatives, sourceName).isNotEmpty;
     }).toList();
     if (savedSwaps.isNotEmpty) return savedSwaps;
 
-    final negativeSignals = NegativeFoodEvidence.collect(insight, additionalPatterns: patterns);
+    final negativeSignals = NegativeFoodEvidence.collect(
+      insight,
+      additionalPatterns: patterns,
+    );
     if (negativeSignals.isEmpty) return const [];
 
     final now = DateTime.now();
@@ -43,24 +58,44 @@ class GetBetterFoodSwapsUseCase {
     final recentData = await Future.wait<dynamic>([
       _insightRepository.getRecentMeals(recentStart),
       _insightRepository.getRecentScans(recentStart).catchError((error) {
-        AppLogger.firestore('Could not load consumed scans for food swaps', error: error);
+        AppLogger.firestore(
+          'Could not load consumed scans for food swaps',
+          error: error,
+        );
         return <ScanResult>[];
+      }),
+      _authFirestoreService.getUserMetadata().catchError((error) {
+        AppLogger.warning('Could not load preferences for food swaps: $error');
+        return null;
       }),
     ]);
     final meals = recentData[0] as List<MealLog>;
     final scans = recentData[1] as List<ScanResult>;
+    final profile = recentData[2] as UserProfile?;
 
     final allLogged = _loggedFoods(meals, scans, now);
     final candidates =
         allLogged
-            .where((food) => negativeSignals.containsKey(NegativeFoodEvidence.normalize(food.name)))
-            .map((food) => food.withNegativeSignal(negativeSignals[NegativeFoodEvidence.normalize(food.name)]!))
+            .where(
+              (food) => negativeSignals.containsKey(
+                NegativeFoodEvidence.normalize(food.name),
+              ),
+            )
+            .map(
+              (food) => food.withNegativeSignal(
+                negativeSignals[NegativeFoodEvidence.normalize(food.name)]!,
+              ),
+            )
             .toList()
           ..sort((a, b) {
-            final evidenceOrder = b.negativeImpactCount.compareTo(a.negativeImpactCount);
+            final evidenceOrder = b.negativeImpactCount.compareTo(
+              a.negativeImpactCount,
+            );
             if (evidenceOrder != 0) return evidenceOrder;
             final frequencyOrder = b.count.compareTo(a.count);
-            return frequencyOrder != 0 ? frequencyOrder : b.lastLoggedAt.compareTo(a.lastLoggedAt);
+            return frequencyOrder != 0
+                ? frequencyOrder
+                : b.lastLoggedAt.compareTo(a.lastLoggedAt);
           });
 
     // Filter candidates so Candidate 1 and Candidate 2 represent 2 distinct base foods
@@ -68,7 +103,9 @@ class GetBetterFoodSwapsUseCase {
     final seenBaseKeys = <String>{};
 
     for (final candidate in candidates) {
-      final baseKey = _foodKey(candidate.name.split(',').first.split(' with ').first);
+      final baseKey = _foodKey(
+        candidate.name.split(',').first.split(' with ').first,
+      );
       if (baseKey.isEmpty) continue;
       if (seenBaseKeys.add(baseKey)) {
         prioritizedCandidates.add(candidate);
@@ -78,99 +115,198 @@ class GetBetterFoodSwapsUseCase {
 
     if (prioritizedCandidates.isEmpty) return const [];
 
-    UserProfile? profile;
-    try {
-      profile = await _authFirestoreService.getUserMetadata();
-    } catch (error) {
-      AppLogger.warning('Could not load preferences for food swaps: $error');
-    }
-
     final swaps = <FoodSwap>[];
     final usedTargetNames = <String>{};
 
     for (final candidate in prioritizedCandidates) {
       try {
+        // ChatRepository exposes truncation through mutable last-response
+        // state. Keep model streams serial so each result is checked against
+        // its own completion metadata.
         final alternatives = await _getAlternatives(candidate, profile);
         final filteredAlts = alternatives.where((alt) {
-          final targetKey = _foodKey(alt.name.split(',').first.split(' with ').first);
+          final targetKey = _foodKey(
+            alt.name.split(',').first.split(' with ').first,
+          );
           return targetKey.isNotEmpty && !usedTargetNames.contains(targetKey);
         }).toList();
 
-        final chosenAlts = filteredAlts.isNotEmpty ? filteredAlts : alternatives;
+        final chosenAlts = filteredAlts.isNotEmpty
+            ? filteredAlts
+            : alternatives;
         if (chosenAlts.isEmpty) continue;
 
         for (final alt in chosenAlts) {
-          final targetKey = _foodKey(alt.name.split(',').first.split(' with ').first);
+          final targetKey = _foodKey(
+            alt.name.split(',').first.split(' with ').first,
+          );
           if (targetKey.isNotEmpty) usedTargetNames.add(targetKey);
         }
 
         swaps.add(
           FoodSwap(
             id: 'food_alt_insight_${_foodKey(candidate.name)}',
-            source: SwapSource(foodId: candidate.name, name: candidate.name, imageUrl: candidate.imageUrl),
+            source: SwapSource(
+              foodId: candidate.name,
+              name: candidate.name,
+              imageUrl: candidate.imageUrl,
+            ),
             alternatives: chosenAlts,
           ),
         );
       } catch (error, stackTrace) {
-        AppLogger.ai('Could not get a food swap for ${candidate.name}', error: error, stackTrace: stackTrace);
+        AppLogger.ai(
+          'Could not get a food swap for ${candidate.name}',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
     return swaps;
   }
 
-  Future<List<SwapAlternative>> _getAlternatives(_LoggedFood candidate, UserProfile? profile) async {
+  Future<List<SwapAlternative>> _getAlternatives(
+    _LoggedFood candidate,
+    UserProfile? profile,
+  ) async {
     final sourceName = _cleanFoodName(candidate.name);
-    final savedAlternatives = _usableAlternatives(candidate.savedAlternatives, sourceName);
+    final savedAlternatives = _usableAlternatives(
+      candidate.savedAlternatives,
+      sourceName,
+    );
     if (savedAlternatives.isNotEmpty) return savedAlternatives;
 
     final requestContext = <String, Object?>{
       'food': sourceName,
       'source_name_parts': _sourceFoodItems(sourceName),
       if (profile?.goals.isNotEmpty == true) 'user_goals': profile!.goals,
-      if (profile?.sensitivities.isNotEmpty == true) 'user_sensitivities': profile!.sensitivities,
-      if (profile?.lifestyle.isNotEmpty == true) 'user_lifestyle': profile!.lifestyle,
-      if (candidate.negativeImpactContext.isNotEmpty) 'logged_negative_association': candidate.negativeImpactContext,
-      if (candidate.negativeImpactCount > 0) 'matching_observations': candidate.negativeImpactCount,
+      if (profile?.sensitivities.isNotEmpty == true)
+        'user_sensitivities': profile!.sensitivities,
+      if (profile?.lifestyle.isNotEmpty == true)
+        'user_lifestyle': profile!.lifestyle,
+      if (candidate.negativeImpactContext.isNotEmpty)
+        'logged_negative_association': candidate.negativeImpactContext,
+      if (candidate.negativeImpactCount > 0)
+        'matching_observations': candidate.negativeImpactCount,
     };
-    final cached = await _swapCache.getCachedSwaps(sourceFoodName: sourceName, requestContext: requestContext, promptVersion: AiVersions.swapPromptVersion);
-    final cachedAlternatives = _usableAlternatives(cached ?? const [], sourceName);
-    if (cachedAlternatives.isNotEmpty) return cachedAlternatives;
+    final uid = profile?.uid.trim();
+    final memoryKey = uid == null || uid.isEmpty
+        ? null
+        : sha256
+              .convert(
+                utf8.encode(
+                  jsonEncode({
+                    'uid': uid,
+                    'source': sourceName,
+                    'context': requestContext,
+                    'promptVersion': AiVersions.swapPromptVersion,
+                  }),
+                ),
+              )
+              .toString();
 
-    final response = StringBuffer();
-    await for (final chunk in _chatRepository.sendMessageStream(
-      systemInstruction: BetterFoodSwapsPrompt.instruction,
-      history: const [],
-      userText: ModelUtils.safeJsonEncode(requestContext),
-      intent: 'meal_swaps',
-      promptVersion: AiVersions.swapPromptVersion,
-    )) {
-      response.write(chunk);
-    }
-    if (_chatRepository.lastResponseTruncated) {
-      throw const FormatException('The food swap response was incomplete.');
-    }
-
-    final json = ModelUtils.extractJson(response.toString(), isArray: true);
-    if (json == null) {
-      throw const FormatException('The food swap response was not valid JSON.');
-    }
-    final decoded = jsonDecode(json);
-    if (decoded is! List) {
-      throw const FormatException('The food swap response was not a list.');
-    }
-    final alternatives = _usableAlternatives(
-      decoded.whereType<Map>().map(Map<String, dynamic>.from).map(_normalizeAlternativePayload).where(_hasCompletePayload).map(SwapAlternative.fromMap),
-      sourceName,
-    );
-    if (alternatives.isEmpty) {
-      throw const FormatException('No complete food alternatives were returned.');
+    if (memoryKey != null) {
+      _pruneMemoryCache(DateTime.now());
+      final cached = _memoryCache.remove(memoryKey);
+      if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+        _memoryCache[memoryKey] = cached;
+        return cached.alternatives;
+      }
+      final existingRequest = _inFlight[memoryKey];
+      if (existingRequest != null) return existingRequest;
     }
 
-    await _swapCache.saveSwaps(sourceFoodName: sourceName, requestContext: requestContext, promptVersion: AiVersions.swapPromptVersion, alternatives: alternatives);
-    return alternatives;
+    Future<List<SwapAlternative>> loadAlternatives() async {
+      final cached = await _swapCache.getCachedSwaps(
+        sourceFoodName: sourceName,
+        requestContext: requestContext,
+        promptVersion: AiVersions.swapPromptVersion,
+      );
+      final cachedAlternatives = _usableAlternatives(
+        cached ?? const [],
+        sourceName,
+      );
+      if (cachedAlternatives.isNotEmpty) return cachedAlternatives;
+
+      final response = StringBuffer();
+      await for (final chunk in _chatRepository.sendMessageStream(
+        systemInstruction: BetterFoodSwapsPrompt.instruction,
+        history: const [],
+        userText: ModelUtils.safeJsonEncode(requestContext),
+        intent: 'meal_swaps',
+        promptVersion: AiVersions.swapPromptVersion,
+      )) {
+        response.write(chunk);
+      }
+      if (_chatRepository.lastResponseTruncated) {
+        throw const FormatException('The food swap response was incomplete.');
+      }
+
+      final json = ModelUtils.extractJson(response.toString(), isArray: true);
+      if (json == null) {
+        throw const FormatException(
+          'The food swap response was not valid JSON.',
+        );
+      }
+      final decoded = jsonDecode(json);
+      if (decoded is! List) {
+        throw const FormatException('The food swap response was not a list.');
+      }
+      final alternatives = _usableAlternatives(
+        decoded
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .map(_normalizeAlternativePayload)
+            .where(_hasCompletePayload)
+            .map(SwapAlternative.fromMap),
+        sourceName,
+      );
+      if (alternatives.isEmpty) {
+        throw const FormatException(
+          'No complete food alternatives were returned.',
+        );
+      }
+
+      await _swapCache.saveSwaps(
+        sourceFoodName: sourceName,
+        requestContext: requestContext,
+        promptVersion: AiVersions.swapPromptVersion,
+        alternatives: alternatives,
+      );
+      return alternatives;
+    }
+
+    if (memoryKey == null) return loadAlternatives();
+    final request = loadAlternatives();
+    unawaited(request);
+    _inFlight[memoryKey] = request;
+    try {
+      final alternatives = await request;
+      _memoryCache[memoryKey] = _MemorySwapCacheEntry(
+        alternatives: alternatives,
+        expiresAt: DateTime.now().add(_memoryCacheTtl),
+      );
+      _pruneMemoryCache(DateTime.now());
+      return alternatives;
+    } finally {
+      if (identical(_inFlight[memoryKey], request)) {
+        _inFlight.remove(memoryKey)?.ignore();
+      }
+    }
   }
 
-  List<_LoggedFood> _loggedFoods(List<MealLog> meals, List<ScanResult> scans, DateTime now) {
+  static void _pruneMemoryCache(DateTime now) {
+    _memoryCache.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
+    while (_memoryCache.length > _memoryCacheMaxEntries) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+  }
+
+  List<_LoggedFood> _loggedFoods(
+    List<MealLog> meals,
+    List<ScanResult> scans,
+    DateTime now,
+  ) {
     final byName = <String, _LoggedFood>{};
 
     // 1. Build lookup maps for scan_history entries by ID and by clean product name
@@ -184,33 +320,54 @@ class GetBetterFoodSwapsUseCase {
         scanById[scan.barcode!] = scan;
       }
       final nameKey = _foodKey(_cleanFoodName(scan.productName));
-      if (nameKey.isNotEmpty && scan.effectiveFoodSwap?.alternatives.isNotEmpty == true) {
+      if (nameKey.isNotEmpty &&
+          scan.effectiveFoodSwap?.alternatives.isNotEmpty == true) {
         scanByName[nameKey] = scan;
       }
     }
 
     // 2. Process meal logs, linking to scan_history entries by meal.scanId or by food name
     for (final meal in meals) {
-      if (meal.consumptionConfirmed == false || meal.createdAt.isAfter(now) || meal.eventTime.isAfter(now)) {
+      if (meal.consumptionConfirmed == false ||
+          meal.createdAt.isAfter(now) ||
+          meal.eventTime.isAfter(now)) {
         continue;
       }
-      final itemNames = meal.items.map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
-      final sourceNames = <String>{...itemNames, if (itemNames.length > 1) itemNames.join(', ')};
+      final itemNames = meal.items
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+      final sourceNames = <String>{
+        ...itemNames,
+        if (itemNames.length > 1) itemNames.join(', '),
+      };
       for (final name in sourceNames) {
         final key = _foodKey(name);
         final cleanKey = _foodKey(_cleanFoodName(name));
         if (!_isFoodName(key)) continue;
 
         // Match scan by meal.scanId OR by food name in scan_history
-        final matchingScan = (meal.scanId != null ? scanById[meal.scanId] : null) ?? scanByName[cleanKey] ?? scanByName[key];
-        final scanAlts = matchingScan?.effectiveFoodSwap?.alternatives ?? const <SwapAlternative>[];
+        final matchingScan =
+            (meal.scanId != null ? scanById[meal.scanId] : null) ??
+            scanByName[cleanKey] ??
+            scanByName[key];
+        final scanAlts =
+            matchingScan?.effectiveFoodSwap?.alternatives ??
+            const <SwapAlternative>[];
 
         final previous = byName[key];
         byName[key] = _LoggedFood(
           name: previous?.name ?? name,
           count: (previous?.count ?? 0) + 1,
-          lastLoggedAt: previous == null || meal.eventTime.isAfter(previous.lastLoggedAt) ? meal.eventTime : previous.lastLoggedAt,
-          imageUrl: meal.photoUrl?.trim().isNotEmpty == true ? meal.photoUrl!.trim() : (matchingScan?.userImageUrl ?? matchingScan?.imageUrl ?? previous?.imageUrl),
+          lastLoggedAt:
+              previous == null || meal.eventTime.isAfter(previous.lastLoggedAt)
+              ? meal.eventTime
+              : previous.lastLoggedAt,
+          imageUrl: meal.photoUrl?.trim().isNotEmpty == true
+              ? meal.photoUrl!.trim()
+              : (matchingScan?.userImageUrl ??
+                    matchingScan?.imageUrl ??
+                    previous?.imageUrl),
           savedAlternatives: [...?previous?.savedAlternatives, ...scanAlts],
         );
       }
@@ -226,15 +383,27 @@ class GetBetterFoodSwapsUseCase {
       byName[key] = _LoggedFood(
         name: previous?.name ?? name,
         count: (previous?.count ?? 0) + 1,
-        lastLoggedAt: previous == null || scan.createdAt.isAfter(previous.lastLoggedAt) ? scan.createdAt : previous.lastLoggedAt,
-        imageUrl: scan.userImageUrl?.trim().isNotEmpty == true ? scan.userImageUrl!.trim() : (scan.imageUrl?.trim().isNotEmpty == true ? scan.imageUrl!.trim() : previous?.imageUrl),
-        savedAlternatives: [...?previous?.savedAlternatives, ...?scan.effectiveFoodSwap?.alternatives],
+        lastLoggedAt:
+            previous == null || scan.createdAt.isAfter(previous.lastLoggedAt)
+            ? scan.createdAt
+            : previous.lastLoggedAt,
+        imageUrl: scan.userImageUrl?.trim().isNotEmpty == true
+            ? scan.userImageUrl!.trim()
+            : (scan.imageUrl?.trim().isNotEmpty == true
+                  ? scan.imageUrl!.trim()
+                  : previous?.imageUrl),
+        savedAlternatives: [
+          ...?previous?.savedAlternatives,
+          ...?scan.effectiveFoodSwap?.alternatives,
+        ],
       );
     }
     final result = byName.values.toList()
       ..sort((a, b) {
         final byCount = b.count.compareTo(a.count);
-        return byCount != 0 ? byCount : b.lastLoggedAt.compareTo(a.lastLoggedAt);
+        return byCount != 0
+            ? byCount
+            : b.lastLoggedAt.compareTo(a.lastLoggedAt);
       });
     return result;
   }
@@ -255,24 +424,34 @@ class GetBetterFoodSwapsUseCase {
 
     final legacyWhyBetter = item['whyBetter']?.toString().trim();
     final reason = item['reason']?.toString().trim();
-    final fallback = legacyWhyBetter?.isNotEmpty == true ? legacyWhyBetter : reason;
+    final fallback = legacyWhyBetter?.isNotEmpty == true
+        ? legacyWhyBetter
+        : reason;
     if (fallback?.isNotEmpty != true) return item;
 
     return {...item, 'whyBetterOption': fallback};
   }
 
-  List<SwapAlternative> _usableAlternatives(Iterable<SwapAlternative> candidates, String sourceName) {
+  List<SwapAlternative> _usableAlternatives(
+    Iterable<SwapAlternative> candidates,
+    String sourceName,
+  ) {
     final sourceKey = _foodKey(sourceName);
     final cleanKey = _foodKey(_cleanFoodName(sourceName));
-    final replacementTargets = _sourceFoodItems(sourceName).map(_foodKey).toSet()
-      ..add(sourceKey)
-      ..add(cleanKey);
+    final replacementTargets =
+        _sourceFoodItems(sourceName).map(_foodKey).toSet()
+          ..add(sourceKey)
+          ..add(cleanKey);
     final seen = <String>{};
     return candidates
         .where((alternative) {
           final nameKey = _foodKey(alternative.name);
           final replacesKey = _foodKey(alternative.replaces ?? '');
-          final matchesTarget = replacesKey.isEmpty || replacementTargets.contains(replacesKey) || replacesKey.contains(cleanKey) || cleanKey.contains(replacesKey);
+          final matchesTarget =
+              replacesKey.isEmpty ||
+              replacementTargets.contains(replacesKey) ||
+              replacesKey.contains(cleanKey) ||
+              cleanKey.contains(replacesKey);
           return nameKey.isNotEmpty &&
               nameKey != sourceKey &&
               seen.add(nameKey) &&
@@ -285,24 +464,65 @@ class GetBetterFoodSwapsUseCase {
   }
 
   bool _hasCompletePayload(Map<String, dynamic> item) {
-    const requiredText = ['foodId', 'name', 'replaces', 'reason', 'category', 'tag', 'imageKeyword', 'impactLevel', 'whyBetterOption'];
-    if (requiredText.any((key) => item[key]?.toString().trim().isNotEmpty != true)) {
+    const requiredText = [
+      'foodId',
+      'name',
+      'replaces',
+      'reason',
+      'category',
+      'tag',
+      'imageKeyword',
+      'impactLevel',
+      'whyBetterOption',
+    ];
+    if (requiredText.any(
+      (key) => item[key]?.toString().trim().isNotEmpty != true,
+    )) {
       return false;
     }
     if (item['benefitTags'] is List && (item['benefitTags'] as List).isEmpty) {
       return false;
     }
-    if (item['structuredBenefits'] is List && (item['structuredBenefits'] as List).isEmpty) {
+    if (item['structuredBenefits'] is List &&
+        (item['structuredBenefits'] as List).isEmpty) {
       return false;
     }
     return true;
   }
 
-  List<String> _sourceFoodItems(String sourceName) => sourceName.split(',').map((food) => food.trim()).where((food) => food.isNotEmpty).toList();
+  List<String> _sourceFoodItems(String sourceName) => sourceName
+      .split(',')
+      .map((food) => food.trim())
+      .where((food) => food.isNotEmpty)
+      .toList();
 
-  String _foodKey(String value) => value.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
+  String _foodKey(String value) =>
+      value.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
 
-  bool _isFoodName(String key) => key.isNotEmpty && !const {'food', 'meal', 'dish', 'breakfast', 'lunch', 'dinner', 'snack', 'string', 'null', 'undefined'}.contains(key);
+  bool _isFoodName(String key) =>
+      key.isNotEmpty &&
+      !const {
+        'food',
+        'meal',
+        'dish',
+        'breakfast',
+        'lunch',
+        'dinner',
+        'snack',
+        'string',
+        'null',
+        'undefined',
+      }.contains(key);
+}
+
+class _MemorySwapCacheEntry {
+  const _MemorySwapCacheEntry({
+    required this.alternatives,
+    required this.expiresAt,
+  });
+
+  final List<SwapAlternative> alternatives;
+  final DateTime expiresAt;
 }
 
 class _LoggedFood {

@@ -7,6 +7,108 @@ import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
+final _swapSourceFamilies = <String, RegExp>{
+  'pizza': RegExp(r'\bpizzas?\b'),
+  'bowl': RegExp(r'\b(bowls?|salads?)\b'),
+  'burger': RegExp(r'\b(burgers?|sandwiches?|filled wraps?|bowls?)\b'),
+  'taco': RegExp(r'\btacos?\b'),
+  'noodles': RegExp(r'\b(noodles?|pasta)\b'),
+  'mocktail': RegExp(r'\b(mocktails?|spritzers?)\b'),
+  'pancake': RegExp(
+    r'\b(pancakes?|hotcakes?|flapjacks?|waffles?|crepes?)\b',
+  ),
+};
+
+String? _inferSwapSourceFromNarrative(String narrative) {
+  final introduction = narrative
+      .split(RegExp(r'\bRecommended Swaps\b', caseSensitive: false))
+      .first
+      .toLowerCase();
+  final matches = <({int start, String food})>[];
+  for (final matcher in _swapSourceFamilies.values) {
+    final match = matcher.firstMatch(introduction);
+    if (match != null) {
+      matches.add((start: match.start, food: match.group(0)!));
+    }
+  }
+  matches.sort((a, b) => a.start.compareTo(b.start));
+  return matches.isEmpty ? null : matches.first.food;
+}
+
+ProductSwap? _swapFromExplicitRecommendation(
+  String narrative, {
+  required String sourceFoodName,
+}) {
+  final heading = RegExp(
+    r'^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*'
+    r'(?:would i swap anything\??|recommended swaps?|suggested swaps?)'
+    r'\s*(?:\*\*|__)?\s*:?\s*$',
+    caseSensitive: false,
+    multiLine: true,
+  ).firstMatch(narrative);
+  if (heading == null) return null;
+
+  var section = narrative.substring(heading.end);
+  final nextHeading = RegExp(
+    r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)',
+    multiLine: true,
+  ).firstMatch(section);
+  if (nextHeading != null) {
+    section = section.substring(0, nextHeading.start);
+  }
+
+  final boldRecommendation = RegExp(
+    r'\*\*([^*\n]{2,80})\*\*\s*(?::|[—–-])\s*(.+)',
+  );
+  final plainRecommendation = RegExp(
+    r'^\s*(?:[-*•]\s*)?(.{2,80}?)\s*:\s*(.+)$',
+  );
+  for (final line in section.split('\n')) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) continue;
+    final match = boldRecommendation.firstMatch(trimmed) ??
+        plainRecommendation.firstMatch(trimmed);
+    if (match == null) continue;
+
+    var title = match.group(1)!.trim().replaceAll(RegExp(r'[*_`]'), '');
+    // Some responses place a food emoji before an unformatted title. Remove
+    // only a leading emoji token; preserve non-English food names verbatim.
+    final firstSpace = title.indexOf(' ');
+    if (firstSpace > 0) {
+      final firstToken = title.substring(0, firstSpace);
+      final startsWithEmoji = firstToken.runes.any(
+        (rune) =>
+            rune >= 0x1f000 || (rune >= 0x2600 && rune <= 0x27bf),
+      );
+      if (startsWithEmoji) title = title.substring(firstSpace + 1).trimLeft();
+    }
+    final reason = match.group(2)!.trim();
+    final normalizedTitle = title.toLowerCase();
+    if (title.isEmpty ||
+        reason.isEmpty ||
+        normalizedTitle.contains('no swap') ||
+        normalizedTitle.contains('keep the meal')) {
+      continue;
+    }
+
+    // Preserve the model's explicit recommendation as a lightweight card.
+    // Do not infer nutrition, brands, barcodes, or health benefits that were
+    // not present in the response.
+    return ProductSwap.fromMap({
+      'foodId': title,
+      'name': title,
+      'title': title,
+      'replaces': sourceFoodName,
+      'reason': reason,
+      'subtitle': reason,
+      'imageKeyword': title,
+      'tag': 'ALTERNATIVE',
+      'whyBetterOption': reason,
+    });
+  }
+  return null;
+}
+
 /// Maximum cards returned per generation; keep usable partial results.
 const int kSwapCardCount = 4;
 
@@ -32,25 +134,31 @@ List<ProductSwap> normalizeSwapCards(
     }
     final replaces = swap.toAlternative().replaces?.trim().toLowerCase();
     if (name == replaces || replaces == 'none' || replaces == 'null') continue;
-    final source = (sourceFoodName ?? replaces ?? '').toLowerCase();
-    // ponytail: explicit dish families only; use catalog categories if this
-    // grows into a general food taxonomy. Mixed platters retain component swaps.
+    final sourceName = sourceFoodName?.trim() ?? '';
+    final source = (sourceName.isNotEmpty ? sourceName : replaces ?? '')
+        .toLowerCase();
+    // Keep suggestions in the source's recognizable dish family. Mixed
+    // platters retain component swaps; breakfast griddle foods should not drift
+    // into unrelated savory meals such as burgers.
     final isPlatter = RegExp(
       r'\b(platter|spread|assortment)\b',
     ).hasMatch(source);
+    String? familyFor(String value) => _swapSourceFamilies.entries
+        .where((entry) => entry.value.hasMatch(value))
+        .firstOrNull
+        ?.key;
+    final sourceFamily = familyFor(source);
+    final replacementFamily = familyFor(replaces ?? '');
+    final mismatchedReplacement =
+        sourceName.isNotEmpty &&
+        sourceFamily != null &&
+        replacementFamily != null &&
+        sourceFamily != replacementFamily;
     if (!isPlatter) {
-      final families = <String, RegExp>{
-        'pizza': RegExp(r'\bpizza\b'),
-        'bowl': RegExp(r'\b(bowl|salad)\b'),
-        'burger': RegExp(r'\b(burger|sandwich|filled wrap|bowl)\b'),
-        'taco': RegExp(r'\btacos?\b'),
-        'noodles': RegExp(r'\b(noodles?|pasta)\b'),
-        'mocktail': RegExp(r'\b(mocktail|spritzer)\b'),
-      };
-      final family = families.entries
-          .where((entry) => RegExp('\\b${entry.key}\\b').hasMatch(source))
-          .firstOrNull;
-      if (family != null && !family.value.hasMatch(name)) continue;
+      final family = sourceFamily == null
+          ? null
+          : _swapSourceFamilies[sourceFamily];
+      if (family != null && !family.hasMatch(name)) continue;
       if (source.contains('pizza') && name.endsWith('crust')) continue;
     }
     final matches = fallback.where(
@@ -98,8 +206,13 @@ List<ProductSwap> normalizeSwapCards(
     // unverified nutrition/health comparison. Remove the claim instead of
     // discarding the whole card, so valid partial results still reach chat
     // and scan-result screens without presenting unsupported benefits.
-    final safeReason = hasUnsupportedComparison
-        ? 'A complete ${swap.title.trim()} alternative to ${sourceFoodName?.trim().isNotEmpty == true ? sourceFoodName!.trim() : (details.replaces?.trim().isNotEmpty == true ? details.replaces!.trim() : 'the original meal')}.'
+    final reasonSource = sourceName.isNotEmpty
+        ? sourceName
+        : (details.replaces?.trim().isNotEmpty == true
+              ? details.replaces!.trim()
+              : 'the original meal');
+    final safeReason = hasUnsupportedComparison || mismatchedReplacement
+        ? 'A complete ${swap.title.trim()} alternative to $reasonSource.'
         : swap.subtitle;
     final supportedBenefits = details.benefits
         .where(
@@ -132,6 +245,7 @@ List<ProductSwap> normalizeSwapCards(
     final needsSanitization =
         product != null ||
         hasUnsupportedComparison ||
+        mismatchedReplacement ||
         (product == null && swap.toAlternative().impactLevel != 'unknown') ||
         details.nutrition.hasData ||
         swap.imageUrl != null ||
@@ -143,11 +257,12 @@ List<ProductSwap> normalizeSwapCards(
     if (needsSanitization) {
       swap = ProductSwap.fromMap({
         ...details.toMap(),
+        if (sourceName.isNotEmpty) 'replaces': sourceName,
         'foodId': product?.barcode ?? product?.title ?? swap.title,
         'name': product?.title ?? swap.title,
         'reason': safeReason,
         'subtitle': safeReason,
-        'whyBetterOption': hasUnsupportedComparison
+        'whyBetterOption': hasUnsupportedComparison || mismatchedReplacement
             ? safeReason
             : details.whyBetterOption,
         if (product == null && swap.toAlternative().impactLevel != 'unknown')
@@ -255,6 +370,7 @@ class ProcessChatTagUseCase {
     int? promptVersion,
     String? servedModel,
     List<ProductSwap> fallbackSwaps = const [],
+    String? sourceFoodName,
   }) {
     var displayOutput = text;
     String? intent;
@@ -331,7 +447,11 @@ class ProcessChatTagUseCase {
       if (decoded['scan'] != null && decoded['scan'] is Map<String, dynamic>) {
         final scanMap = Map<String, dynamic>.from(decoded['scan']);
         final trustedMode = source?.toUpperCase();
-        if (ImageMode.all.contains(trustedMode)) {
+        // UNKNOWN is a fallback value, not a trustworthy UI mode. Gallery
+        // uploads arrive through this path; keep the model's visually
+        // detected label/menu mode instead of overwriting it with UNKNOWN.
+        if (trustedMode != ImageMode.unknown &&
+            ImageMode.all.contains(trustedMode)) {
           imageMode = trustedMode;
           decoded['image_mode'] = trustedMode;
         }
@@ -593,7 +713,10 @@ class ProcessChatTagUseCase {
                 SymptomLog.fromMap({
                   ...map,
                   'chatMessageId': chatMessageId,
-                }).copyWith(source: source ?? 'chat'),
+                }).copyWith(
+                  source: source ?? 'chat',
+                  provenance: RecordProvenance.aiExtracted,
+                ),
               );
             } else if (s != null && s.toString().trim().isNotEmpty) {
               symptomLogs.add(
@@ -602,6 +725,7 @@ class ProcessChatTagUseCase {
                   chatMessageId: chatMessageId,
                   createdAt: DateTime.now(),
                   source: source ?? 'chat',
+                  provenance: RecordProvenance.aiExtracted,
                 ),
               );
             }
@@ -612,7 +736,10 @@ class ProcessChatTagUseCase {
             SymptomLog.fromMap({
               ...map,
               'chatMessageId': chatMessageId,
-            }).copyWith(source: source ?? 'chat'),
+            }).copyWith(
+              source: source ?? 'chat',
+              provenance: RecordProvenance.aiExtracted,
+            ),
           );
         } else if (rawSymptoms is String && rawSymptoms.trim().isNotEmpty) {
           symptomLogs.add(
@@ -621,6 +748,7 @@ class ProcessChatTagUseCase {
               chatMessageId: chatMessageId,
               createdAt: DateTime.now(),
               source: source ?? 'chat',
+              provenance: RecordProvenance.aiExtracted,
             ),
           );
         }
@@ -705,7 +833,10 @@ class ProcessChatTagUseCase {
                 symptomLogs.add(
                   SymptomLog.fromMap(
                     Map<String, dynamic>.from(decoded),
-                  ).copyWith(source: source ?? 'chat'),
+                  ).copyWith(
+                    source: source ?? 'chat',
+                    provenance: RecordProvenance.aiExtracted,
+                  ),
                 );
               } else if (tag == 'SWAPS') {
                 swapsList = ModelUtils.parseModelList<ProductSwap>(
@@ -726,112 +857,35 @@ class ProcessChatTagUseCase {
       }
     }
 
-    // --- STEP 2.5: EXPLICIT SYMPTOM EXTRACTION FROM USER TEXT ---
-    // This runs only when AI did not return a structured symptom. Match direct
-    // first-person reports (or an exact one-word report), never mentions,
-    // questions, or negations. These are user-reported observations, but no
-    // severity or event time is inferred.
-    if (symptomLogs.isEmpty && userText != null && userText.trim().isNotEmpty) {
-      final userTextLower = userText.toLowerCase().trim();
-      final symptomCountBefore = symptomLogs.length;
-
-      bool explicitlyReports(List<String> terms) {
-        for (final term in terms) {
-          final escapedTerm = RegExp.escape(term);
-          final directReport = RegExp(
-            "\\bi(?:'m| am)?\\s+(?:(?:currently|really|very|so)\\s+)*(?:(?:feeling|feel|have|experiencing|get|getting)\\s+)?(?:a\\s+|an\\s+)?(?:(?:bad|mild|severe|poor)\\s+)?$escapedTerm\\b",
-          );
-          if (directReport.hasMatch(userTextLower) ||
-              userTextLower.replaceAll(RegExp(r'[.!?,;:]+$'), '').trim() ==
-                  term) {
-            return true;
-          }
-        }
-        return false;
+    // The AI's structured extraction is the sole Chat source for symptom
+    // records. Keep the exact user message with each extracted record, and
+    // collapse duplicate names within one response before deterministic
+    // message/index document IDs are assigned by the persister.
+    final originalMessage = userText;
+    final seenSymptoms = <String>{};
+    final uniqueSymptoms = <SymptomLog>[];
+    for (final symptom in symptomLogs) {
+      final normalizedName = symptom.symptom
+          .toLowerCase()
+          .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+          .trim();
+      if (normalizedName.isEmpty ||
+          normalizedName == 'unknown' ||
+          normalizedName == 'string' ||
+          !seenSymptoms.add(normalizedName)) {
+        continue;
       }
-
-      SymptomLog extractedSymptom(String symptom, {String? sleep}) =>
-          SymptomLog(
-            symptom: symptom,
-            sleep: sleep,
-            chatMessageId: chatMessageId,
-            createdAt: DateTime.now(),
-            source: source ?? 'chat',
-            provenance: RecordProvenance.user,
-          );
-
-      // 1. Energy
-      if (explicitlyReports(['energetic', 'energized', 'high energy'])) {
-        symptomLogs.add(extractedSymptom('Energetic'));
-      } else if (explicitlyReports([
-        'tired',
-        'fatigue',
-        'exhausted',
-        'low energy',
-        'sluggish',
-        'brain fog',
-      ])) {
-        symptomLogs.add(extractedSymptom('Fatigue'));
-      }
-      // 2. Bloating
-      else if (explicitlyReports(['bloat', 'bloated', 'bloating'])) {
-        symptomLogs.add(extractedSymptom('Bloating'));
-      }
-      // 3. Headache
-      else if (explicitlyReports(['headache', 'migraine', 'head pain'])) {
-        symptomLogs.add(extractedSymptom('Headache'));
-      }
-      // 4. Digestion
-      else if (explicitlyReports([
-        'indigestion',
-        'gas',
-        'constipation',
-        'diarrhea',
-        'reflux',
-        'heartburn',
-      ])) {
-        symptomLogs.add(extractedSymptom('Digestive Shift'));
-      }
-      // 5. Fullness & Satiety
-      else if (explicitlyReports(['full', 'stuffed', 'hungry', 'hunger'])) {
-        final isHungry =
-            userTextLower.contains('hungry') ||
-            userTextLower.contains('hunger');
-        symptomLogs.add(extractedSymptom(isHungry ? 'Hunger' : 'Fullness'));
-      }
-      // 6. Sleep
-      else if (explicitlyReports([
-        'insomnia',
-        'rested',
-        'poor sleep',
-        'bad sleep',
-      ])) {
-        final isPoor =
-            userTextLower.contains('poor') ||
-            userTextLower.contains('bad') ||
-            userTextLower.contains("can't sleep") ||
-            userTextLower.contains('insomnia');
-        symptomLogs.add(
-          extractedSymptom('Sleep Shift', sleep: isPoor ? 'Poor' : 'Good'),
-        );
-      }
-      // Other physical reactions
-      else if (explicitlyReports(['nausea', 'nauseous'])) {
-        symptomLogs.add(extractedSymptom('Nausea'));
-      } else if (explicitlyReports([
-        'cramps',
-        'stomach pain',
-        'stomach ache',
-      ])) {
-        symptomLogs.add(extractedSymptom('Abdominal Pain'));
-      }
-
-      if (symptomLogs.length > symptomCountBefore) {
-        AppLogger.ai(
-          'ProcessChatTagUseCase: recorded explicit user-reported symptom "${symptomLogs.last.symptom}" from user text.',
-        );
-      }
+      uniqueSymptoms.add(
+        symptom.copyWith(
+          originalMessage: originalMessage?.trim().isNotEmpty == true
+              ? originalMessage
+              : symptom.originalMessage,
+        ),
+      );
     }
+    symptomLogs
+      ..clear()
+      ..addAll(uniqueSymptoms);
 
     // --- STEP 2.6: ENRICH SYMPTOMS WITH FOOD NAME AND IMAGE URL ---
     final resolvedFoodName =
@@ -860,14 +914,50 @@ class ProcessChatTagUseCase {
     // --- STEP 3: UI STRIPPING ---
     displayOutput = stripAiStructuredDataForDisplay(text);
 
+    final normalizedSwapSourceFoodName =
+        sourceFoodName?.trim().isNotEmpty == true
+        ? sourceFoodName!.trim()
+        : (scanData?.productName.trim().isNotEmpty == true
+              ? scanData!.productName.trim()
+              : (mealLog?.items.isNotEmpty == true
+                    ? mealLog!.items.join(', ')
+                    : _inferSwapSourceFromNarrative(displayOutput)));
+    if (swapsList.isEmpty &&
+        imageMode?.toUpperCase() == ImageMode.food &&
+        normalizedSwapSourceFoodName?.isNotEmpty == true) {
+      final proseSwap = _swapFromExplicitRecommendation(
+        displayOutput,
+        sourceFoodName: normalizedSwapSourceFoodName!,
+      );
+      if (proseSwap != null) swapsList = [proseSwap];
+    }
+    if (normalizedSwapSourceFoodName?.isNotEmpty == true &&
+        (intent?.toUpperCase().contains('SWAP') == true ||
+            swapsList.isNotEmpty)) {
+      metadata['swapSourceFoodName'] = normalizedSwapSourceFoodName;
+    }
     final returnedSwapCount = swapsList.length;
+    final returnedSwapNames = swapsList
+        .map((swap) => swap.title.trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
     swapsList = normalizeSwapCards(
       swapsList,
       fallbackSwaps,
-      sourceFoodName: scanData?.productName,
+      sourceFoodName: normalizedSwapSourceFoodName,
     );
     if (returnedSwapCount > swapsList.length) {
       metadata['discardedSwapCount'] = returnedSwapCount - swapsList.length;
+      final acceptedNames = swapsList
+          .map((swap) => swap.title.trim().toLowerCase())
+          .toSet();
+      final discardedNames = returnedSwapNames
+          .where((name) => !acceptedNames.contains(name.toLowerCase()))
+          .toSet()
+          .toList();
+      if (discardedNames.isNotEmpty) {
+        metadata['discardedSwapNames'] = discardedNames;
+      }
     }
 
     if (scanData?.rawData != null) {

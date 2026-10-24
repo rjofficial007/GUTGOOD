@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/constants/strings/auth_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/theme_provider.dart';
@@ -111,13 +112,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _showLogoutBottomSheet(GutAuthNotifier authNotifier, ProfileNotifier profileNotifier) async {
+  Future<void> _showLogoutBottomSheet(GutAuthNotifier authNotifier) async {
     await BottomSheetHelper.showLogoutSheet(
       context: context,
       isAnonymous: authNotifier.isAnonymous,
       onConfirm: () async {
-        await authNotifier.signOut();
-        unawaited(profileNotifier.refresh());
+        try {
+          await authNotifier.signOut();
+        } catch (error) {
+          AppLogger.auth('Sign out failed: $error');
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(AuthStrings.logoutFailed),
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: context.appColorScheme.error,
+            ),
+          );
+        }
       },
     );
   }
@@ -192,7 +204,7 @@ class _ProfileContent extends StatelessWidget {
 
   final Function(ProfileNotifier) onImageTap;
   final Function(ProfileNotifier) onEditTap;
-  final Function(GutAuthNotifier, ProfileNotifier) onLogoutTap;
+  final Function(GutAuthNotifier) onLogoutTap;
   final Function(GutAuthNotifier) onDeleteTap;
   final Function(ThemeNotifier) onAppearanceTap;
 
@@ -210,7 +222,7 @@ class _ProfileContent extends StatelessWidget {
           padding: EdgeInsets.all(AppSizes.p16),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              ProfileHeaderSection(onImageTap: onImageTap, onEditTap: onEditTap, onLogoutTap: onLogoutTap),
+              ProfileHeaderSection(onImageTap: onImageTap, onEditTap: onEditTap),
               const StreakAndUsageSection(),
               const PersonalizationSection(),
               AppSettingsSection(onAppearanceTap: onAppearanceTap),

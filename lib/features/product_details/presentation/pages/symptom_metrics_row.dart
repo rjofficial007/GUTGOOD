@@ -13,6 +13,9 @@ class _SymptomMetricsRow extends StatelessWidget {
     if (severity != null) {
       metrics.add(_MetricCard(icon: AppIcons.activity, color: _severityColor(severity), value: '$severity/10', label: 'Severity'));
     }
+    if (symptom.energyLevel != null) {
+      metrics.add(_MetricCard(icon: AppIcons.zap, color: const Color(0xFFD97706), value: '${symptom.energyLevel}/10', label: 'Energy'));
+    }
     if (symptom.mood != null && symptom.mood!.isNotEmpty) {
       metrics.add(_MetricCard(icon: AppIcons.smile, color: const Color(0xFF0284C7), value: symptom.mood!, label: 'Mood'));
     }

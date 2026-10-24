@@ -13,9 +13,20 @@ abstract interface class AiClient {
     int? promptVersion,
   });
 
-  Future<String> generateContent({required String prompt, String? systemInstruction, Uint8List? imageBytes, String usageType, String mode = 'json', int? promptVersion});
+  Future<String> generateContent({
+    required String prompt,
+    String? systemInstruction,
+    Uint8List? imageBytes,
+    String usageType,
+    String mode = 'json',
+    int? promptVersion,
+    int? maxTokens,
+  });
 
-  Future<String> summarizeHistory(List<ChatMessage> history, {String? previousSummary});
+  Future<String> summarizeHistory(
+    List<ChatMessage> history, {
+    String? previousSummary,
+  });
 
   /// P3-4: whether the most recently completed call was truncated
   /// (middle-out input cut, or a `finish_reason: length` output cut).
@@ -29,4 +40,3 @@ abstract interface class AiClient {
   /// requested model when the allowlist substitutes).
   String? get lastServedModel;
 }
-

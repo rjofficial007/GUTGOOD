@@ -26,6 +26,12 @@ class JournalFilterBar extends StatelessWidget {
         return 'All';
       case HistoryFilter.scans:
         return 'Scans';
+      case HistoryFilter.barcode:
+        return 'Barcode';
+      case HistoryFilter.label:
+        return 'Label';
+      case HistoryFilter.menu:
+        return 'Menu';
       case HistoryFilter.meals:
         return 'Meals';
       case HistoryFilter.body:
@@ -68,7 +74,7 @@ class JournalTimelineEntry extends StatelessWidget {
           width: 60,
           child: Column(
             children: [
-              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionTiny.copyWith(color: context.appColorScheme.textSecondary)),
+              Text(DateFormatter.formatTime(entry.createdAt), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
               Gap.h14,
               Expanded(
                 child: Stack(
@@ -154,7 +160,11 @@ class JournalTimelineEntry extends StatelessWidget {
         final scanSource = scan.source?.toLowerCase() ?? '';
 
         title = scan.productName;
-        imageUrl = scan.userImageUrl ?? scan.imageUrl;
+        // Match the image shown in chat and the scan result: barcode scans
+        // prefer the Open Food Facts product photo, while food-photo scans
+        // prefer the user's uploaded image. Keep the captured image as a
+        // fallback when the preferred image is unavailable.
+        imageUrl = scan.displayImageUrl ?? scan.userImageUrl;
 
         if (category == 'label' || scanSource == 'label') {
           type = AppStrings.labelAudit;
@@ -169,7 +179,10 @@ class JournalTimelineEntry extends StatelessWidget {
         } else {
           type = scan.source == 'barcode' ? AppStrings.barcodeScan : AppStrings.foodScan;
           typeColor = scan.source == 'barcode' ? AppPalette.purple : AppPalette.green500;
-          trailing = _ScoreBadge(score: scan.score, scoreAvailable: scan.scoreAvailable);
+          trailing = _ScoreBadge(
+            score: scan.score,
+            scoreAvailable: scan.scoreAvailable,
+          );
           fallbackIcon = scan.source == 'barcode' ? AppIcons.barcode : AppIcons.scan;
         }
         break;
@@ -297,7 +310,10 @@ class JournalTimelineEntry extends StatelessWidget {
 }
 
 class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.score, required this.scoreAvailable});
+  const _ScoreBadge({
+    required this.score,
+    required this.scoreAvailable,
+  });
   final int score;
   final bool scoreAvailable;
 
@@ -319,9 +335,16 @@ class _ScoreBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(scoreAvailable ? score.toString() : '—', style: context.bodyBold.copyWith(color: color)),
           Text(
-            scoreAvailable ? band.label : 'Unavailable',
+            scoreAvailable
+                ? '$score'
+                : '—',
+            style: context.bodyBold.copyWith(color: color),
+          ),
+          Text(
+            scoreAvailable
+                ? band.label
+                : 'Unavailable',
             maxLines: 1,
             style: context.captionTiny.copyWith(fontSize: 8, color: color, fontWeight: AppTextWeight.semibold.fontWeight),
           ),

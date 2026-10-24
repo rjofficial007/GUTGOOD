@@ -31,12 +31,15 @@ import 'package:gutgood/features/insights/presentation/providers/insights_notifi
 import 'package:gutgood/features/onboarding/presentation/pages/onboarding_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additive_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additives_list_screen.dart';
+import 'package:gutgood/features/product_details/presentation/pages/label_detail_screen.dart';
+import 'package:gutgood/features/product_details/presentation/pages/menu_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/product_not_found_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/scan_list_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/scan_result_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/swap_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/symptom_detail_screen.dart';
 import 'package:gutgood/features/profile/presentation/pages/cycle_phase_screen.dart';
+import 'package:gutgood/features/profile/presentation/pages/cycle_sync_details_screen.dart';
 import 'package:gutgood/features/profile/presentation/pages/goals_screen.dart';
 import 'package:gutgood/features/profile/presentation/pages/lifestyle_screen.dart';
 import 'package:gutgood/features/profile/presentation/pages/notifications_screen.dart';
@@ -56,6 +59,20 @@ final GlobalKey<NavigatorState> _shellNavigatorChatKey = GlobalKey<NavigatorStat
 final GlobalKey<NavigatorState> _shellNavigatorInsightsKey = GlobalKey<NavigatorState>(debugLabel: 'insights');
 final GlobalKey<NavigatorState> _shellNavigatorHistoryKey = GlobalKey<NavigatorState>(debugLabel: 'history');
 final GlobalKey<NavigatorState> _shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'profile');
+
+Widget _scanDetailsPage(ScanResult scanData, {String? heroTag}) {
+  final isLabel = (scanData.category ?? '').toLowerCase().contains('label') ||
+      (scanData.source ?? '').toLowerCase().contains('label');
+  if (isLabel) {
+    return LabelDetailScreen(scanData: scanData);
+  }
+  final isMenu = (scanData.category ?? '').toLowerCase().contains('menu') ||
+      (scanData.source ?? '').toLowerCase().contains('menu');
+  if (isMenu) {
+    return MenuDetailScreen(scanData: scanData);
+  }
+  return ScanResultScreen(scanData: scanData, heroTag: heroTag);
+}
 
 class AppRouter {
   static final router = GoRouter(
@@ -199,10 +216,10 @@ class AppRouter {
                 builder: (context, state) {
                   if (state.extra is ScanResultArgs) {
                     final args = state.extra as ScanResultArgs;
-                    return ScanResultScreen(scanData: args.scanData, heroTag: args.heroTag);
+                    return _scanDetailsPage(args.scanData, heroTag: args.heroTag);
                   }
                   if (state.extra is ScanResult) {
-                    return ScanResultScreen(scanData: state.extra as ScanResult);
+                    return _scanDetailsPage(state.extra as ScanResult);
                   }
                   return const ScanHistoryScreen();
                 },
@@ -317,6 +334,11 @@ class AppRouter {
       ),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.scanningAnimation, builder: (context, state) => const ScanningAnimationScreen()),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.productNotFound, builder: (context, state) => const ProductNotFoundScreen()),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: AppRoutes.cycleSyncDetails,
+        builder: (context, state) => CycleSyncDetailsScreen(initialPhase: state.extra as String?),
+      ),
     ],
   );
 }

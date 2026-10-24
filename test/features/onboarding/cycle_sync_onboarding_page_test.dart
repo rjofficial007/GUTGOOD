@@ -57,7 +57,7 @@ void main() {
   );
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    testWidgets('cycle-sync toggle uses shared styling on $platform', (
+    testWidgets('cycle-sync toggle uses Cupertino styling on $platform', (
       tester,
     ) async {
       var toggledValue = false;

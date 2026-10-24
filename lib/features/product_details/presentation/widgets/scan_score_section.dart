@@ -55,6 +55,9 @@ class ScanScoreSection extends StatelessWidget {
       additiveConcerns: scanData.additiveConcerns,
       isOrganic: scanData.isOrganic,
       novaGroup: int.tryParse(scanData.novaGroup ?? ''),
+      areAdditivesUnreliable:
+          scanData.additiveDataReliable == false ||
+          (scanData.additiveDataReliable == null && scanData.isBarcodeScan),
       isBeverage: YukaScore.isBeverageCategory(scanData.category),
       isWater: YukaScore.isPlainWater(
         productName: scanData.productName,

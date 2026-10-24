@@ -35,7 +35,7 @@ GutGood implements a multi-tiered identity architecture using Firebase Authentic
 ### Identity Features
 1. **Anonymous Sign-In (Guest Mode):** Enables instant onboarding without friction. Guest UID is issued immediately upon app startup.
 2. **Social Sign-In:** Google Sign-In and Apple Sign-In with cryptographically generated SHA-256 nonces for replay attack prevention.
-3. **Atomic Data Migration (`mergeAnonymousAccount`):** Idempotent Cloud Function migrates all scan records, chat history, and symptom logs from the anonymous UID to the newly authenticated permanent UID without data loss or duplication.
+3. **Atomic Data Migration (`mergeAnonymousAccount`):** The idempotent Cloud Function migrates chat history, scan records, and the unified `journal_logs` collection from an anonymous UID to the newly authenticated permanent UID. Meal and symptom journal records remain scoped to the active Firebase UID during and after account linking.
 
 ---
 

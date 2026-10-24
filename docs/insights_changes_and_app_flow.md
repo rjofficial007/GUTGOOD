@@ -159,22 +159,18 @@ For example, six positive and four negative displayed observations yield 60% pos
 
 Food Impact can still be empty if no qualifying patterns exist, their direction is unsupported, or their occurrence lists are empty. A scan's product rating alone does not create a Food Impact row.
 
-## 8. How the personal Gut Score works
+## 8. How the personal GutGood Score works
 
-The formula was retained; the main change is which food records enter it and which date they belong to.
+The daily score uses only confirmed food scans that have an available rating.
 
 ```text
 Daily score = round(average rating of eligible consumed scans)
-              − symptom penalty
-              + logging bonus
-Final value is clamped to 0–100.
+Final value is limited to 0–100.
 ```
 
-The current implementation skips positive reactions when applying penalties. Each remaining symptom contributes 3 points for severity below 4, 6 points for severity 4–6, or 9 points for severity 7 and above. Missing severity defaults to the mild branch. The total penalty is capped at 30.
+Symptoms continue to be counted and used by Insights, but do not lower or raise the GutGood Score. Logging activity also does not add points.
 
-The bonus helper adds two points per unique confirmed food-logging day, capped at 10. During daily score calculation it receives a single day's data, so a scored day ordinarily gets a two-point bonus.
-
-A day without an eligible consumed scan has no score. Its stored chart slot is zero, while `scoredDayIndices` distinguishes that empty slot from a genuinely measured zero. Manual meals and symptoms alone do not create a score under this formula.
+A day without an eligible consumed scan with an available rating has no score. Its stored chart slot is zero, while `scoredDayIndices` distinguishes that empty slot from a genuinely measured zero. Manual meals and symptoms alone do not create a score.
 
 The weekly headline is the rounded mean of scored daily values, including genuine scored zeros and excluding empty days. Weeks run **Sunday through Saturday**.
 

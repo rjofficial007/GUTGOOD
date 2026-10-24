@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/constants/strings/auth_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -158,7 +159,12 @@ class BottomSheetHelper {
     );
   }
 
-  static Future<void> showLogoutSheet({required BuildContext context, required bool isAnonymous, required VoidCallback onConfirm}) async {
+  static Future<void> showLogoutSheet({
+    required BuildContext context,
+    required bool isAnonymous,
+    required Future<void> Function() onConfirm,
+  }) async {
+    Future<void>? confirmationTask;
     await showGutBottomSheet(
       context: context,
       title: AppStrings.logout,
@@ -176,10 +182,10 @@ class BottomSheetHelper {
         ),
         Gap.h32,
         GutButton(
-          label: AppStrings.logoutAnyway,
+          label: isAnonymous ? AuthStrings.logoutGuestAnyway : AppStrings.logoutAnyway,
           onTap: () {
             context.pop();
-            onConfirm();
+            confirmationTask = onConfirm();
           },
         ),
         Gap.h12,
@@ -187,6 +193,9 @@ class BottomSheetHelper {
         Gap.h24,
       ],
     );
+
+    final task = confirmationTask;
+    if (task != null) await task;
   }
 
   static Future<void> showDeleteAccountSheet({required BuildContext context, required VoidCallback onConfirm}) async {

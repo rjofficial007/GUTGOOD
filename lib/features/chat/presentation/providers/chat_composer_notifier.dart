@@ -10,6 +10,7 @@ import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
@@ -125,8 +126,10 @@ class ChatComposerNotifier with ChangeNotifier {
 
   String? _activeAiLocalId;
   bool _activeTurnHasImages = false;
+  bool _activeTurnRequestsSwaps = false;
   bool _activeTurnIsContextualFollowUp = false;
   bool _activeTurnIsSwapRequest = false;
+  AiRequestMetrics? _activeRequestMetrics;
   List<ChatMessage> _activeSwapContextMessages = const [];
   String? _loadingSwapsMessageId;
   StreamSubscription<String>? _aiSubscription;
@@ -204,6 +207,7 @@ class ChatComposerNotifier with ChangeNotifier {
     _streamRenderTimer = null;
     _generationCancelled = true;
     _activeAiLocalId = null;
+    _activeTurnRequestsSwaps = false;
     _activeTurnIsSwapRequest = false;
     _activeSwapContextMessages = const [];
     _attachments.clear();

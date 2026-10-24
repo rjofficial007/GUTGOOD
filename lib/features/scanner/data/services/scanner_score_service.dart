@@ -102,7 +102,10 @@ class ScannerScoreService {
     num? saltG,
     num? saturatedFatG,
     List<String>? additiveItems,
+    bool? additiveDataReliable,
     bool? isOrganic,
+    bool? hasPackagedProductEvidence,
+    bool useOnlyProvidedProductData = false,
     bool deferToModelWhenNoData = false,
     bool refreshExplanation = false,
     List<String>? miscTags,
@@ -147,31 +150,76 @@ class ScannerScoreService {
       }
       return scan.copyWith(
         scoreAvailable: false,
+        scoreEstimated: false,
         impact:
             'Score unavailable: there is not enough reliable food or nutrition evidence to calculate one.',
       );
     }
 
-    final resolvedAdditives = <String>{
-      ...?additiveItems,
-      ...scan.additiveItems,
-    };
+    final resolvedAdditives = useOnlyProvidedProductData
+        ? <String>{...?additiveItems}
+        : <String>{...?additiveItems, ...scan.additiveItems};
     final additiveConcerns = AdditiveConcernDb.resolveAll(resolvedAdditives);
-    final resolvedEnergy = energyKcal ?? scan.nutrients?.calories;
-    final resolvedSugar = sugarG ?? scan.nutrients?.sugars;
+    final resolvedEnergy = useOnlyProvidedProductData
+        ? energyKcal
+        : energyKcal ?? scan.nutrients?.calories;
+    final resolvedSugar = useOnlyProvidedProductData
+        ? sugarG
+        : sugarG ?? scan.nutrients?.sugars;
+    final hasIncompleteIngredientTag =
+        miscTags?.any(
+          (tag) => tag.toLowerCase().contains('ingredients-to-be-completed'),
+        ) ??
+        false;
+    final storedAdditiveDataReliability = additiveDataReliable ??
+        (useOnlyProvidedProductData ? null : scan.additiveDataReliable);
+    final hasStoredIngredientEvidence = scan.ingredients.any(
+      (ingredient) => ingredient.name.trim().isNotEmpty,
+    );
+    final resolvedAdditiveDataReliability =
+        storedAdditiveDataReliability ??
+        (scan.isBarcodeScan && hasStoredIngredientEvidence ? true : null);
+    final additivesUnreliable =
+        hasIncompleteIngredientTag ||
+        resolvedAdditiveDataReliability == false ||
+        (resolvedAdditiveDataReliability == null && scan.isBarcodeScan);
+    final resolvedNutriscore = useOnlyProvidedProductData
+        ? nutriscore
+        : nutriscore ?? scan.nutriscore;
+    final resolvedNutriscoreScore = useOnlyProvidedProductData
+        ? nutriscoreScore
+        : nutriscoreScore ?? scan.nutriscoreScore;
+    final resolvedFiber = useOnlyProvidedProductData
+        ? fiberG
+        : fiberG ?? scan.nutrients?.fiber;
+    final resolvedProtein = useOnlyProvidedProductData
+        ? proteinG
+        : proteinG ?? scan.nutrients?.proteins;
+    final resolvedSalt = useOnlyProvidedProductData
+        ? saltG
+        : saltG ?? scan.nutrients?.salt;
+    final resolvedSaturatedFat = useOnlyProvidedProductData
+        ? saturatedFatG
+        : saturatedFatG ?? scan.nutrients?.saturatedFat;
+    final resolvedOrganic = useOnlyProvidedProductData
+        ? isOrganic
+        : isOrganic ?? scan.isOrganic;
+    final resolvedNovaGroup = useOnlyProvidedProductData
+        ? novaGroup
+        : novaGroup ?? int.tryParse(scan.novaGroup ?? '');
 
     final breakdown = YukaScore.evaluate(
-      nutriscore: nutriscore ?? scan.nutriscore,
-      nutriscoreScore: nutriscoreScore ?? scan.nutriscoreScore,
-      energyKcal: energyKcal ?? scan.nutrients?.calories,
-      fiberG: fiberG ?? scan.nutrients?.fiber,
-      proteinG: proteinG ?? scan.nutrients?.proteins,
-      sugarG: sugarG ?? scan.nutrients?.sugars,
-      saltG: saltG ?? scan.nutrients?.salt,
-      saturatedFatG: saturatedFatG ?? scan.nutrients?.saturatedFat,
+      nutriscore: resolvedNutriscore,
+      nutriscoreScore: resolvedNutriscoreScore,
+      energyKcal: resolvedEnergy,
+      fiberG: resolvedFiber,
+      proteinG: resolvedProtein,
+      sugarG: resolvedSugar,
+      saltG: resolvedSalt,
+      saturatedFatG: resolvedSaturatedFat,
       additiveConcerns: additiveConcerns,
-      isOrganic: isOrganic ?? scan.isOrganic,
-      novaGroup: novaGroup ?? int.tryParse(scan.novaGroup ?? ''),
+      isOrganic: resolvedOrganic,
+      novaGroup: resolvedNovaGroup,
       isBeverage: YukaScore.isBeverageCategory(scan.category),
       isWater: YukaScore.isPlainWater(
         productName: scan.productName,
@@ -179,17 +227,32 @@ class ScannerScoreService {
         energyKcal: resolvedEnergy,
         sugarG: resolvedSugar,
       ),
-      areAdditivesUnreliable:
-          miscTags?.any(
-            (tag) => tag.toLowerCase().contains('ingredients-to-be-completed'),
-          ) ??
-          false,
+      areAdditivesUnreliable: additivesUnreliable,
     );
 
-    // If no deterministic inputs exist, keep a valid model estimate. Missing
-    // or malformed scores remain unavailable; never turn them into 0 or a
-    // neutral 50. This also preserves a real model score of exactly zero.
-    if (!breakdown.hasData) {
+    // Packaged-food scores require nutrition evidence for the weighted
+    // nutrition component. If a record has partial facts (e.g. calories,
+    // NOVA, or additives), don't award neutral nutrition points or preserve a
+    // model score as though the label were complete.
+    if (!breakdown.scoreAvailable) {
+      final hasPackagedEvidence =
+          hasPackagedProductEvidence ?? breakdown.hasData;
+      if ((isPackagedFoodSource || scan.isBarcodeScan) &&
+          hasPackagedEvidence) {
+        final reason = ModelUtils.unscorableReason(miscTags) ??
+            breakdown.explanation;
+        onDiagnostic?.call(
+          'ScannerRepository: packaged-food score unavailable because required nutrition evidence is missing',
+        );
+        return scan.copyWith(
+          scoreAvailable: false,
+          scoreEstimated: false,
+          impact: reason,
+        );
+      }
+
+      // With no structured product facts at all, retain an existing model
+      // estimate as before. This also preserves a genuine score of zero.
       if (scan.scoreAvailable) {
         onDiagnostic?.call(
           'ScannerRepository: engine had no usable inputs — keeping model score ${scan.score}',
@@ -205,9 +268,12 @@ class ScannerScoreService {
       final reason = ModelUtils.unscorableReason(miscTags);
       return scan.copyWith(
         scoreAvailable: false,
+        scoreEstimated: false,
         impact:
             reason ??
-            'Score unavailable: there is not enough reliable nutrition information to calculate one.',
+            (breakdown.explanation.isNotEmpty
+                ? breakdown.explanation
+                : 'Score unavailable: there is not enough reliable nutrition information to calculate one.'),
       );
     }
 
@@ -219,6 +285,7 @@ class ScannerScoreService {
     return scan.copyWith(
       score: score,
       scoreAvailable: true,
+      scoreEstimated: breakdown.scoreEstimated,
       impact: refreshExplanation || scan.impact.isEmpty
           ? breakdown.explanation
           : scan.impact,

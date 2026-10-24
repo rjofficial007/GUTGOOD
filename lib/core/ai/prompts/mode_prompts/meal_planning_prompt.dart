@@ -21,7 +21,7 @@ RESPONSE FORMAT:
 2. Content: In one or two short sentences, name the meal and explain why it is a sensible next choice, grounded in available context. If preparation helps, include one quick preparation tip in the same response. Keep the tone warm and direct; skip a promotional greeting, a benefits list, and a generic GutGood sign-off.
 
 STRUCTURED DATA:
-- This is a suggestion, not a record of food the user has eaten. Do not emit a [GUTGOOD_DATA] block, meal log, scan result, swaps, or other structured food data for this intent.
+- This is a suggestion, not a record of food the user has eaten. Do not emit a meal log, scan result, swaps, or other structured food data for this intent. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 - Do not invent scan results, a GutGood score, nutrient estimates, ingredients, symptoms, or cycle insights.
 
 FORMATTING RULES:

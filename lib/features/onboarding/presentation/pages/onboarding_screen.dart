@@ -20,7 +20,6 @@ import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/presentation/pages/paywall_screen.dart';
 import 'package:gutgood/features/onboarding/presentation/widgets/ai_personalization_onboarding_page.dart';
 import 'package:gutgood/features/onboarding/presentation/widgets/cycle_sync_onboarding_page.dart';
-import 'package:gutgood/features/onboarding/presentation/widgets/onboarding_option_card.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
@@ -174,7 +173,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           OnboardingHeader(
             currentStep: _page,
-            totalSteps: _totalPages,
+            totalSteps: _totalPages - 1,
             onBack: _back,
             onSkip: _page < _totalPages - 1 ? _next : null,
             showSkip: _page < _totalPages - 1, // Show skip for all except AI Personalization
@@ -246,11 +245,10 @@ class _OnboardingNamePage extends StatelessWidget {
               AppStrings.enterNameContinuePrompt,
               style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
             ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
-            Gap.h24,
+            Gap.h32,
             GutTextField(
               controller: controller,
               hintText: AppStrings.enterYourNameHint,
-              prefixIcon: AppIcons.user,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
             ).animateRespectingAccessibility(context).fadeIn(delay: 200.ms, duration: 500.ms),
@@ -281,54 +279,40 @@ class _OnboardingSelectionPage extends StatelessWidget {
   final Function(String) onToggle;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: AppSizes.p24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: constraints.maxHeight),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Gap.h16,
-            Text(title, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
-            Gap.h10,
-            Text(
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: AppSizes.p24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Gap.h16,
+        Text(title, style: AppTextStyles.displaySm)
+            .animateRespectingAccessibility(context)
+            .fadeIn(duration: 400.ms)
+            .slideY(begin: 0.2, end: 0),
+        Gap.h10,
+        Text(
               subtitle,
-              style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
-            ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
-            Gap.h20,
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AppStrings.selectAnyThatApply,
-                    style: context.bodySm.copyWith(color: context.appColorScheme.textSecondary, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                Gap.w8,
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Container(
-                    key: ValueKey(selections.length),
-                    padding: EdgeInsets.symmetric(horizontal: AppSizes.p10, vertical: AppSizes.p6),
-                    decoration: BoxDecoration(
-                      color: context.appColorScheme.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(AppSizes.r100),
-                      border: Border.all(color: context.appColorScheme.borderSubtle),
-                    ),
-                    child: Text(
-                      '${selections.length} ${AppStrings.selectedCount}',
-                      style: context.caption.copyWith(color: context.appColorScheme.textSecondary, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
+              style: AppTextStyles.bodyLg.copyWith(
+                color: context.appColorScheme.textSecondary,
+              ),
+            )
+            .animateRespectingAccessibility(context)
+            .fadeIn(delay: 100.ms, duration: 400.ms)
+            .slideY(begin: 0.2, end: 0),
+        Gap.h32,
+        Expanded(
+          child: SingleChildScrollView(
+            child: SelectionWrap(
+              options: options,
+              selectedValues: selections,
+              onToggle: onToggle,
+            ).animateRespectingAccessibility(context).fadeIn(
+              delay: 200.ms,
+              duration: 500.ms,
             ),
-            Gap.h12,
-            for (final option in options) ...[OnboardingOptionCard(option: option, selected: selections.contains(option.label), onTap: () => onToggle(option.label)), Gap.h10],
-          ],
-        ).animateRespectingAccessibility(context).fadeIn(delay: 150.ms, duration: 350.ms),
-      ),
+          ),
+        ),
+      ],
     ),
   );
 }

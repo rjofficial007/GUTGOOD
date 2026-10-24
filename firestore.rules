@@ -49,6 +49,18 @@ service cloud.firestore {
         && data.get('gutScore', 0) <= 100;
     }
 
+    /** Binds image registry records to their user's canonical Storage object. */
+    function isValidFoodImage(userId, hash) {
+      let data = request.resource.data;
+      return hash.matches('[0-9a-f]{16}')
+        && data.get('hash', '') == hash
+        && data.get('storagePath', '') == 'users/' + userId + '/food_images/' + hash + '.jpg'
+        && (data.get('thumbPath', '') == ''
+          || data.get('thumbPath', '') == 'users/' + userId + '/food_images/' + hash + '_thumb.jpg')
+        && data.get('linkCount', 0) is number
+        && data.get('linkCount', 0) >= 0;
+    }
+
     /**
      * Validates a single deterministic "body pattern" entry (see
      * BodyPattern.toMap() in the Dart client). These are written by the
@@ -106,13 +118,21 @@ service cloud.firestore {
       /** Create user profile: includes onboarding and gut health constraints. */
       allow create: if isOwner(userId)
         && isValidUserProfile(userId)
+        // Streak values are initialized at zero; only trusted backend code may advance them.
+        && request.resource.data.get('streak', 0) == 0
+        && request.resource.data.get('longestStreak', 0) == 0
+        && request.resource.data.get('lastActivityDate', null) == null
         && request.resource.size() < 256 * 1024;
 
       /** Update profile: prevents clients from tampering with server-authoritative streak data. */
       allow update: if isOwner(userId)
         && isValidUserProfile(userId)
         && (request.resource.data.get('streak', 0) == resource.data.get('streak', 0))
+        && (request.resource.data.get('longestStreak', 0) == resource.data.get('longestStreak', 0))
         && (request.resource.data.get('lastActivityDate', '') == resource.data.get('lastActivityDate', ''))
+        // These fields are written only by the Admin SDK welcome-email trigger.
+        && (request.resource.data.get('welcomeEmailSent', false) == resource.data.get('welcomeEmailSent', false))
+        && (request.resource.data.get('welcomeEmailSentAt', null) == resource.data.get('welcomeEmailSentAt', null))
         && request.resource.size() < 256 * 1024;
 
       allow delete: if isOwner(userId);
@@ -147,7 +167,9 @@ service cloud.firestore {
        */
       match /food_images/{hash} {
         allow read: if isOwnerWithProfile(userId);
-        allow create, update: if isOwnerWithProfile(userId) && request.resource.size() < 64 * 1024;
+        allow create, update: if isOwnerWithProfile(userId)
+          && request.resource.size() < 64 * 1024
+          && isValidFoodImage(userId, hash);
       }
 
       /**

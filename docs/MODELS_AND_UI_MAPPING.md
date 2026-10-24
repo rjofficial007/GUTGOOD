@@ -210,17 +210,21 @@ final mockMealLog = MealLog(
 - **UI Display**: Journal timeline feed and meal history screens (`ScanHistoryScreen`).
 
 ### `SymptomLog` (`symptom_log.dart`)
-- **Purpose**: Records user-reported symptoms, severity levels, and timestamps.
+- **Purpose**: Records user-reported symptoms, optional severity and context, and log/event timestamps. Chat records are AI-extracted from clear personal reports and persisted as `type: "symptom"` in `user_profiles/{uid}/journal_logs`.
 - **Mock Data Example**:
 ```dart
 final mockSymptomLog = SymptomLog(
-  id: 'sym_1',
-  symptomName: 'Bloating',
-  severity: 'Mild',
-  timestamp: DateTime.now(),
+  firestoreId: 'message_1_symptom_0',
+  chatMessageId: 'message_1',
+  symptom: 'Bloating',
+  duration: 'since lunch',
+  originalMessage: 'I have felt bloated since lunch.',
+  source: 'chat',
+  provenance: 'ai_extracted',
+  createdAt: DateTime.now(),
 );
 ```
-- **UI Display**: Symptom tracking lists and pattern correlation views.
+- **UI Display**: History → Body & Symptoms and pattern correlation views. `severity`, `duration`, `occurredAt`, and `notes` are optional and must not be inferred when absent from the user's report.
 
 ---
 

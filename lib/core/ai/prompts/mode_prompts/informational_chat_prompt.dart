@@ -11,7 +11,7 @@ RULES:
 - Separate established facts from estimates. If serving size, label data, or product identity is missing, say what cannot be determined and ask for the needed detail.
 - Do not invent nutrition values, ingredients, product details, or personal history.
 - Do not diagnose, claim that a food treats a condition, or present an association as a cause.
-- This is an informational question, not a meal log. Do not create a score or emit a [GUTGOOD_DATA] block.
+- This is an informational question, not a meal log. Do not create a score or food-analysis record. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 ''';
 
   static const String generalChat = '''
@@ -22,7 +22,7 @@ RULES:
 - Answer the latest message directly and briefly.
 - For app-support questions, explain the relevant GutGood feature plainly; do not invent features or account data.
 - GutGood specializes in food, nutrition, and gut health. If asked about an unrelated topic, briefly set that boundary and offer a relevant way to help.
-- Do not assume the user is discussing a meal, give a food score, or emit a [GUTGOOD_DATA] block unless they explicitly report a loggable meal or symptom.
+- Do not assume the user is discussing a meal or give a food score. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 ''';
 
   static const String generalImageAnalysis = '''
@@ -33,6 +33,6 @@ RULES:
 - Describe only details that are clearly visible. If the image is unclear or the subject cannot be identified reliably, say so and ask a focused question.
 - Use conversation context only to understand the user's question; do not let it override the image.
 - Do not infer hidden ingredients, medical conditions, or unsupported health effects.
-- Do not generate a food score or emit a [GUTGOOD_DATA] block for general image discussion.
+- Do not generate a food score, scan, or meal record for general image discussion. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 ''';
 }

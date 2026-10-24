@@ -41,11 +41,10 @@ import 'package:gutgood/infrastructure/platform/app_version_service.dart';
 import 'package:provider/provider.dart';
 
 class ProfileHeaderSection extends StatelessWidget {
-  const ProfileHeaderSection({super.key, required this.onImageTap, required this.onEditTap, required this.onLogoutTap});
+  const ProfileHeaderSection({super.key, required this.onImageTap, required this.onEditTap});
 
   final Function(ProfileNotifier) onImageTap;
   final Function(ProfileNotifier) onEditTap;
-  final Function(GutAuthNotifier, ProfileNotifier) onLogoutTap;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +219,7 @@ class BodyRhythmSection extends StatelessWidget {
 class AccountSection extends StatelessWidget {
   const AccountSection({super.key, required this.onEditTap, required this.onLogoutTap, required this.onDeleteTap});
   final Function(ProfileNotifier) onEditTap;
-  final Function(GutAuthNotifier, ProfileNotifier) onLogoutTap;
+  final Function(GutAuthNotifier) onLogoutTap;
   final Function(GutAuthNotifier) onDeleteTap;
 
   @override
@@ -256,7 +255,7 @@ class AccountSection extends StatelessWidget {
               },
             ),
             AppTile(icon: AppIcons.refreshCw, title: AppStrings.restorePurchases, onTap: () => _handleRestorePurchases(context, purchaseProvider)),
-            AppTile(icon: AppIcons.logOut, title: AppStrings.logout, iconColor: context.appColorScheme.error, onTap: () => onLogoutTap(authNotifier, profileNotifier)),
+            AppTile(icon: AppIcons.logOut, title: AppStrings.logout, iconColor: context.appColorScheme.error, onTap: () => onLogoutTap(authNotifier)),
             AppTile(
               icon: AppIcons.trash2,
               title: AppStrings.deleteAccountLabel,

@@ -222,7 +222,8 @@ class UserProfile extends Equatable {
   };
 
   /// Returns a map of fields that the client is allowed to update.
-  /// Excludes server-authoritative fields like streak, gutScore, and lastActivityDate
+  /// Excludes server-authoritative fields like streak, longestStreak, gutScore,
+  /// and lastActivityDate
   /// to prevent race-condition overwrites.
   Map<String, dynamic> toUpdateMap() => {
     'onboarded': onboarded,

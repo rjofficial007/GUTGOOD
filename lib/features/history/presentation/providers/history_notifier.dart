@@ -7,7 +7,7 @@ import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 
-enum HistoryFilter { all, scans, meals, body }
+enum HistoryFilter { all, scans, barcode, label, menu, meals, body }
 
 class HistoryNotifier with ChangeNotifier {
   HistoryNotifier({required HistoryRepository repository, required AppStateService appStateService, required FirebaseAuth auth})
@@ -59,6 +59,7 @@ class HistoryNotifier with ChangeNotifier {
   bool _menuScansLoading = true;
   bool _menuScansLoadingMore = false;
   bool _menuScansHasMore = true;
+  int _menuRequestGeneration = 0;
 
   // Meals
   final List<MealLog> _meals = [];
@@ -71,6 +72,9 @@ class HistoryNotifier with ChangeNotifier {
   bool _symptomsLoading = true;
   bool _symptomsLoadingMore = false;
   bool _symptomsHasMore = true;
+  bool _symptomsLoadFailed = false;
+  int _symptomRequestGeneration = 0;
+  int _scanRequestGeneration = 0;
 
   static const int _pageSize = 20;
 
@@ -107,6 +111,7 @@ class HistoryNotifier with ChangeNotifier {
   bool get mealsHasMore => _mealsHasMore;
 
   List<SymptomLog> get symptoms => List.unmodifiable(_symptoms);
+  bool get symptomsLoadFailed => _symptomsLoadFailed;
   bool get symptomsLoadingMore => _symptomsLoadingMore;
   bool get symptomsHasMore => _symptomsHasMore;
 
@@ -117,7 +122,13 @@ class HistoryNotifier with ChangeNotifier {
       case HistoryFilter.all:
         return scansHasMore || _mealsHasMore || _symptomsHasMore;
       case HistoryFilter.scans:
-        return scansHasMore;
+        return _scansHasMore;
+      case HistoryFilter.barcode:
+        return _scansHasMore;
+      case HistoryFilter.label:
+        return _labelScansHasMore;
+      case HistoryFilter.menu:
+        return _menuScansHasMore;
       case HistoryFilter.meals:
         return _mealsHasMore;
       case HistoryFilter.body:
@@ -130,7 +141,7 @@ class HistoryNotifier with ChangeNotifier {
     final scansForMatching = allScans;
     final confirmedMeals = _currentFilter == HistoryFilter.all ? confirmedFoodMeals(meals: _meals, scans: scansForMatching) : const <MealLog>[];
 
-    if (_currentFilter == HistoryFilter.all || _currentFilter == HistoryFilter.scans) {
+    if (_currentFilter == HistoryFilter.all) {
       for (final s in _scans) {
         final id = s.scanId ?? 'scan_${s.createdAt.millisecondsSinceEpoch}';
         entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
@@ -142,6 +153,26 @@ class HistoryNotifier with ChangeNotifier {
       for (final s in _menuScans) {
         final id = s.scanId ?? 'menu_${s.createdAt.millisecondsSinceEpoch}';
         entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
+      }
+    } else if (_currentFilter == HistoryFilter.scans) {
+      for (final scan in allScans.where(_isFoodPhotoScan)) {
+        final id = scan.scanId ?? 'food_${scan.createdAt.millisecondsSinceEpoch}';
+        entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
+      }
+    } else if (_currentFilter == HistoryFilter.barcode) {
+      for (final scan in allScans.where((scan) => !_isLabelScan(scan) && scan.isBarcodeScan)) {
+        final id = scan.scanId ?? 'barcode_${scan.createdAt.millisecondsSinceEpoch}';
+        entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
+      }
+    } else if (_currentFilter == HistoryFilter.label) {
+      for (final scan in allScans.where(_isLabelScan)) {
+        final id = scan.scanId ?? 'label_${scan.createdAt.millisecondsSinceEpoch}';
+        entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
+      }
+    } else if (_currentFilter == HistoryFilter.menu) {
+      for (final scan in allScans.where(_isMenuScan)) {
+        final id = scan.scanId ?? 'menu_${scan.createdAt.millisecondsSinceEpoch}';
+        entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
       }
     }
 
@@ -171,6 +202,41 @@ class HistoryNotifier with ChangeNotifier {
 
   bool get isLoading => _scansLoading || _labelScansLoading || _menuScansLoading || _mealsLoading || _symptomsLoading;
 
+  bool _isLabelScan(ScanResult scan) =>
+      (scan.category?.toLowerCase().contains('label') ?? false) ||
+      (scan.source?.toLowerCase().contains('label') ?? false);
+
+  bool _isMenuScan(ScanResult scan) =>
+      (scan.category?.toLowerCase().contains('menu') ?? false) ||
+      (scan.source?.toLowerCase().contains('menu') ?? false);
+
+  bool _isFoodPhotoScan(ScanResult scan) {
+    final category = (scan.category ?? '').trim().toLowerCase();
+    final source = (scan.source ?? '').trim().toLowerCase();
+    if (_isLabelScan(scan) ||
+        category.contains('menu') ||
+        source.contains('menu') ||
+        scan.isBarcodeScan) {
+      return false;
+    }
+
+    if ({'food', 'meal', 'product', 'packaging'}.contains(category) ||
+        {
+          'food',
+          'meal',
+          'vision',
+          'chat',
+          'photo',
+          'food_recipe',
+          'packaged_product',
+        }.contains(source)) {
+      return true;
+    }
+
+    // Older photo scans may not have stored either discriminator.
+    return category.isEmpty && source.isEmpty && scan.isLoggableProduct;
+  }
+
   @override
   void dispose() {
     _authSub?.cancel();
@@ -180,6 +246,9 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   void clearAll() {
+    _symptomRequestGeneration++;
+    _scanRequestGeneration++;
+    _menuRequestGeneration++;
     _scans.clear();
     _labelScans.clear();
     _menuScans.clear();
@@ -195,6 +264,7 @@ class HistoryNotifier with ChangeNotifier {
     _menuScansLoadingMore = false;
     _mealsLoadingMore = false;
     _symptomsLoadingMore = false;
+    _symptomsLoadFailed = false;
     _scansHasMore = true;
     _labelScansHasMore = true;
     _menuScansHasMore = true;
@@ -213,6 +283,12 @@ class HistoryNotifier with ChangeNotifier {
         await Future.wait([loadMoreScans(), loadMoreMeals(), loadMoreSymptoms()]);
       case HistoryFilter.scans:
         await loadMoreScans();
+      case HistoryFilter.barcode:
+        await _loadMoreProductScans();
+      case HistoryFilter.label:
+        await _loadMoreLabelScans();
+      case HistoryFilter.menu:
+        await _loadMoreMenuScans();
       case HistoryFilter.meals:
         await loadMoreMeals();
       case HistoryFilter.body:
@@ -221,21 +297,27 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   Future<void> refreshScans() async {
+    final requestGeneration = ++_scanRequestGeneration;
     _scansLoading = true;
+    _scansLoadingMore = false;
     _scansHasMore = true;
     notifyListeners();
 
     try {
       final results = await _repository.getScanHistory(limit: _pageSize);
+      if (requestGeneration != _scanRequestGeneration) return;
       _scans
         ..clear()
         ..addAll(results);
       if (results.length < _pageSize) _scansHasMore = false;
     } catch (e) {
+      if (requestGeneration != _scanRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to refresh scans', error: e);
     } finally {
-      _scansLoading = false;
-      notifyListeners();
+      if (requestGeneration == _scanRequestGeneration) {
+        _scansLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -259,21 +341,27 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   Future<void> refreshMenuScans() async {
+    final requestGeneration = ++_menuRequestGeneration;
     _menuScansLoading = true;
+    _menuScansLoadingMore = false;
     _menuScansHasMore = true;
     notifyListeners();
 
     try {
       final results = await _repository.getMenuScans(limit: _pageSize);
+      if (requestGeneration != _menuRequestGeneration) return;
       _menuScans
         ..clear()
         ..addAll(results);
       if (results.length < _pageSize) _menuScansHasMore = false;
     } catch (e) {
+      if (requestGeneration != _menuRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to refresh menu scans', error: e);
     } finally {
-      _menuScansLoading = false;
-      notifyListeners();
+      if (requestGeneration == _menuRequestGeneration) {
+        _menuScansLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -288,12 +376,14 @@ class HistoryNotifier with ChangeNotifier {
   Future<void> _loadMoreProductScans() async {
     if (_scansLoadingMore || !_scansHasMore || _scans.isEmpty) return;
 
+    final requestGeneration = _scanRequestGeneration;
     _scansLoadingMore = true;
     notifyListeners();
 
     try {
       final lastTime = _scans.last.createdAt;
       final results = await _repository.getScanHistory(limit: _pageSize, before: lastTime);
+      if (requestGeneration != _scanRequestGeneration) return;
 
       if (results.length < _pageSize) _scansHasMore = false;
       final existingIds = _scans.map((s) => s.scanId).whereType<String>().toSet();
@@ -303,10 +393,13 @@ class HistoryNotifier with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (requestGeneration != _scanRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to load more product scans', error: e);
     } finally {
-      _scansLoadingMore = false;
-      notifyListeners();
+      if (requestGeneration == _scanRequestGeneration) {
+        _scansLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -342,12 +435,14 @@ class HistoryNotifier with ChangeNotifier {
       return;
     }
 
+    final requestGeneration = _menuRequestGeneration;
     _menuScansLoadingMore = true;
     notifyListeners();
 
     try {
       final lastTime = _menuScans.last.createdAt;
       final results = await _repository.getMenuScans(limit: _pageSize, before: lastTime);
+      if (requestGeneration != _menuRequestGeneration) return;
 
       if (results.length < _pageSize) _menuScansHasMore = false;
       final existingIds = _menuScans.map((s) => s.scanId).whereType<String>().toSet();
@@ -357,10 +452,13 @@ class HistoryNotifier with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (requestGeneration != _menuRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to load more menu scans', error: e);
     } finally {
-      _menuScansLoadingMore = false;
-      notifyListeners();
+      if (requestGeneration == _menuRequestGeneration) {
+        _menuScansLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -410,21 +508,28 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   Future<void> refreshSymptoms() async {
+    final requestGeneration = ++_symptomRequestGeneration;
     _symptomsLoading = true;
     _symptomsHasMore = true;
+    _symptomsLoadFailed = false;
     notifyListeners();
 
     try {
-      final results = await _repository.getRecentSymptomLogs(limit: _pageSize);
+      final results = await _repository.getRecentSymptomLogs(limit: _pageSize, throwOnError: true);
+      if (requestGeneration != _symptomRequestGeneration) return;
       _symptoms
         ..clear()
         ..addAll(results);
       if (results.length < _pageSize) _symptomsHasMore = false;
     } catch (e) {
+      if (requestGeneration != _symptomRequestGeneration) return;
+      _symptomsLoadFailed = true;
       AppLogger.error('HistoryNotifier: Failed to refresh symptoms', error: e);
     } finally {
-      _symptomsLoading = false;
-      notifyListeners();
+      if (requestGeneration == _symptomRequestGeneration) {
+        _symptomsLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -434,10 +539,12 @@ class HistoryNotifier with ChangeNotifier {
     }
 
     _symptomsLoadingMore = true;
+    final requestGeneration = _symptomRequestGeneration;
     notifyListeners();
 
     try {
-      final results = await _repository.getRecentSymptomLogs(limit: _pageSize, before: _symptoms.last.createdAt);
+      final results = await _repository.getRecentSymptomLogs(limit: _pageSize, before: _symptoms.last.createdAt, throwOnError: true);
+      if (requestGeneration != _symptomRequestGeneration) return;
 
       if (results.length < _pageSize) _symptomsHasMore = false;
       final existingIds = _symptoms.map((s) => s.firestoreId ?? s.id?.toString()).whereType<String>().toSet();
@@ -448,10 +555,14 @@ class HistoryNotifier with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (requestGeneration != _symptomRequestGeneration) return;
+      _symptomsLoadFailed = true;
       AppLogger.error('HistoryNotifier: Failed to load more symptoms', error: e);
     } finally {
-      _symptomsLoadingMore = false;
-      notifyListeners();
+      if (requestGeneration == _symptomRequestGeneration) {
+        _symptomsLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 }

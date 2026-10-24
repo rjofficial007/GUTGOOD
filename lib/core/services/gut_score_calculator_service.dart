@@ -4,9 +4,9 @@ import 'package:gutgood/core/models/journal/food_event_linking.dart';
 import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
-import 'package:gutgood/core/utils/insight_values.dart';
 
-/// Pure deterministic service to calculate exact Gut Scores without AI hallucination.
+/// Pure deterministic service to calculate weekly GutGood scores from
+/// confirmed food scans that have a score, including estimated scores.
 class GutScoreCalculatorService {
   const GutScoreCalculatorService();
 
@@ -96,7 +96,6 @@ class GutScoreCalculatorService {
       symptomsCount: weekSymptoms.length,
       dailyScores: calculateWeeklyTrend(
         scans: weekScans,
-        symptoms: weekSymptoms,
         meals: weekMeals,
         endDate: asOf,
         recordedThrough: logCutoff,
@@ -112,29 +111,24 @@ class GutScoreCalculatorService {
     );
   }
 
-  /// Calculates an exact Gut Score based on scan history, symptom severity, and logging consistency.
+  /// Calculates a score from confirmed food scans with an available rating.
+  /// Estimated ratings are included; unavailable ratings are not.
   ///
-  /// When [scans] is empty the result is **0** — never a fabricated baseline.
+  /// [meals] is used only to establish whether a scan was consumed.
+  /// When there are no confirmed scans with an available score, the result is
+  /// **0** — never a fabricated baseline.
   int calculateGutScore({
     required List<ScanResult> scans,
-    required List<SymptomLog> symptoms,
     required List<MealLog> meals,
   }) {
     final consumedScans = confirmedFoodScans(meals: meals, scans: scans);
-    final scoredScans = consumedScans
-        .where((scan) => scan.scoreAvailable)
-        .toList();
+    final scoredScans = consumedScans.where((scan) => scan.scoreAvailable).toList();
     if (scoredScans.isEmpty) return 0;
 
-    final scanAvg = calculateAvgScanScore(scoredScans);
-    final penalty = calculateSymptomPenalty(symptoms);
-    final bonus = calculateConsistencyBonus(meals: meals, scans: consumedScans);
-
-    final rawScore = scanAvg - penalty + bonus;
-    return rawScore.clamp(0, 100);
+    return calculateAvgScanScore(scoredScans);
   }
 
-  /// Calculates the exact average score from scanned food products (0-100).
+  /// Calculates the average available score from scanned food products (0-100).
   ///
   /// Returns 0 when there are no scans — never invent a neutral baseline.
   /// Empty days in [calculateWeeklyTrend] must stay 0 in `dailyScores`.
@@ -162,50 +156,15 @@ class GutScoreCalculatorService {
     return (sum / scored.length).round().clamp(0, 100);
   }
 
-  /// Calculates symptom penalty based on severity (0 to 30 points penalty).
-  int calculateSymptomPenalty(List<SymptomLog> symptoms) {
-    if (symptoms.isEmpty) return 0;
-    var totalPenalty = 0;
-    for (final symptom in symptoms) {
-      if (InsightValues.isPositiveReaction(symptom.symptom)) continue;
-      final sev = symptom.severity ?? 1;
-      if (sev >= 7) {
-        totalPenalty += 9; // Severe symptom
-      } else if (sev >= 4) {
-        totalPenalty += 6; // Moderate symptom
-      } else {
-        totalPenalty += 3; // Mild symptom
-      }
-    }
-    return totalPenalty.clamp(0, 30);
-  }
-
-  /// Calculates logging consistency bonus based on unique days logged (0 to 10 points bonus).
-  int calculateConsistencyBonus({
-    required List<MealLog> meals,
-    required List<ScanResult> scans,
-  }) {
-    final uniqueDays = <String>{};
-    for (final meal in confirmedFoodMeals(meals: meals, scans: scans)) {
-      uniqueDays.add(dayKey(meal.eventTime));
-    }
-    for (final scan in confirmedFoodScans(meals: meals, scans: scans)) {
-      uniqueDays.add(dayKey(scan.createdAt));
-    }
-    return (uniqueDays.length * 2).clamp(0, 10);
-  }
-
   /// Generates 7 daily score trends for the weekly recap chart / `dailyScores`.
   ///
-  /// Days with no scan data get **0** — we do not invent a baseline. Meals or
-  /// symptoms alone do not produce a daily gut score without scans.
+  /// Days with no scored scan data get **0** — we do not invent a baseline.
   ///
   /// Day windows use the **local** calendar of [endDate] so charts line up with
-  /// weekday labels on device. Meals/symptoms bucket by [MealLog.eventTime] /
-  /// [SymptomLog.eventTime] (occurredAt when known).
+  /// weekday labels on device. Confirmed meals place linked scans on the meal's
+  /// occurrence day.
   List<int> calculateWeeklyTrend({
     required List<ScanResult> scans,
-    required List<SymptomLog> symptoms,
     required List<MealLog> meals,
     required DateTime endDate,
     DateTime? recordedThrough,
@@ -227,13 +186,6 @@ class GutScoreCalculatorService {
             !t.isBefore(dayStart) &&
             t.isBefore(dayEnd);
       }).toList();
-      final daySymptoms = symptoms.where((s) {
-        final t = s.eventTime.toLocal();
-        return !s.createdAt.isAfter(recordedThrough ?? endDate) &&
-            !t.isAfter(endDate) &&
-            !t.isBefore(dayStart) &&
-            t.isBefore(dayEnd);
-      }).toList();
       final dayMeals = consumedMeals.where((m) {
         final t = m.eventTime.toLocal();
         return !m.createdAt.isAfter(recordedThrough ?? endDate) &&
@@ -250,7 +202,6 @@ class GutScoreCalculatorService {
 
       final score = calculateGutScore(
         scans: dayScans,
-        symptoms: daySymptoms,
         meals: dayMeals,
       );
       scores.add(score);

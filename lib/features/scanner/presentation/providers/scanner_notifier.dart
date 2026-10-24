@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
 import 'package:gutgood/core/errors/app_failure.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -47,7 +48,11 @@ class ScannerNotifier with ChangeNotifier {
 
   void _recordFailure(Object error, StackTrace stackTrace) {
     final isNetworkFailure = isOfflineError(error);
-    _lastFailure = AppFailure.fromError(error, stackTrace: stackTrace, type: isNetworkFailure ? FailureType.network : FailureType.unknown);
+    _lastFailure = AppFailure.fromError(
+      error,
+      stackTrace: stackTrace,
+      type: isNetworkFailure ? FailureType.network : FailureType.unknown,
+    );
     _lastErrorWasOffline = isNetworkFailure;
   }
 
@@ -61,13 +66,14 @@ class ScannerNotifier with ChangeNotifier {
       AppLogger.scanner('Scanning barcode via API: $barcode');
       final product = await _repository.getProductByBarcode(barcode);
       if (product != null) {
-        AppLogger.scanner('API Barcode scan result: ${product.productName} (Brand: ${product.brand})');
+        AppLogger.scanner(
+          'API Barcode scan result: ${product.productName} (Brand: ${product.brand})',
+        );
         AppLogger.data('BARCODE_API_PRODUCT_RESULT', product.toMap());
 
-        final areAdditivesUnreliable = product.statesTags?.contains('en:ingredients-to-be-completed') ?? false;
-        if (areAdditivesUnreliable) {
+        if (product.areAdditivesUnreliable) {
           AppLogger.warning(
-            "Additives are empty because ingredients haven't been transcribed yet.",
+            'Additive information is incomplete or unavailable.',
           );
         }
       } else {
@@ -76,7 +82,11 @@ class ScannerNotifier with ChangeNotifier {
       return product;
     } catch (e, st) {
       _recordFailure(e, st);
-      AppLogger.error('ScannerNotifier: Failed to fetch product data', error: e, stackTrace: st);
+      AppLogger.error(
+        'ScannerNotifier: Failed to fetch product data',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     } finally {
       _isProcessing = false;
@@ -85,67 +95,131 @@ class ScannerNotifier with ChangeNotifier {
   }
 
   /// Performs AI orchestration and deterministic scoring for a fetched product.
-  Future<ScanResult?> analyzeBarcodeProduct(OffProduct product, {Uint8List? capturedImage}) async {
+  Future<ScanResult?> analyzeBarcodeProduct(
+    OffProduct product, {
+    Uint8List? capturedImage,
+    String? requestId,
+  }) async {
     if (_isAnalyzing) return null;
     _isAnalyzing = true;
     _lastErrorWasOffline = false;
     _lastFailure = null;
     notifyListeners();
 
-    final scanId = const Uuid().v4();
+    final scanId = requestId?.trim().isNotEmpty == true
+        ? requestId!.trim()
+        : const Uuid().v4();
+    final requestCreatedAt = DateTime.now();
+    final isExplicitInsightRequest = requestId?.trim().isNotEmpty == true;
+
+    // Start independent network and image preparation while profile context is
+    // loading. Explicit insight requests bypass cache, so these tasks are not
+    // wasted on a cache hit.
+    final profileFuture = _loadProfileForAnalysis();
+    final earlyAlternativesFuture = isExplicitInsightRequest
+        ? _loadAlternatives(product)
+        : null;
+    final earlyImageUploadFuture = isExplicitInsightRequest
+        ? _uploadCapturedProductImage(capturedImage)
+        : null;
 
     try {
-      final requestSaved = await _repository.savePersonalizedInsightRequest(
-        ChatMessage(localId: '${scanId}_request', role: 'user', text: 'Get personalized insight for ${product.productName}.', imageUrl: product.imageUrl, source: 'barcode', createdAt: DateTime.now()),
-      );
-      if (!requestSaved) throw StateError('Could not save the personalized insight request.');
-
-      final profile = await _authFirestoreService.getUserMetadata();
+      final profile = await profileFuture;
       final goals = profile?.goals ?? [];
       final sensitivities = profile?.sensitivities ?? [];
       final lifestyle = profile?.lifestyle ?? [];
-      final cyclePhase = (profile?.cycleSyncEnabled == true) ? (profile?.cyclePhase ?? 'Luteal Phase') : 'Not specified';
+      final cyclePhase = (profile?.cycleSyncEnabled == true)
+          ? (profile?.cyclePhase ?? 'Luteal Phase')
+          : 'Not specified';
 
-      // P0-3: OFF was already fetched to render the preview, but a fresh
-      // personal scan still short-circuits the AI call + upload + new docs.
-      final cached = await _repository.getCachedBarcodeScan(barcode: product.barcode ?? '', sensitivities: sensitivities);
+      final hasPersonalizationContext =
+          goals.isNotEmpty ||
+          sensitivities.isNotEmpty ||
+          lifestyle.isNotEmpty ||
+          cyclePhase != 'Not specified';
+      final bypassCache =
+          isExplicitInsightRequest || hasPersonalizationContext;
+      final cached = bypassCache
+          ? null
+          : await _repository.getCachedBarcodeScan(
+              barcode: product.barcode ?? '',
+              sensitivities: sensitivities,
+              requestId: scanId,
+            );
+      if (bypassCache) {
+        AppLogger.ai(
+          'ScannerNotifier: bypassing barcode cache for a fresh personalized insight',
+        );
+      }
       if (cached != null) {
+        await _savePersonalizedInsightRequest(
+          requestId: scanId,
+          product: product,
+          createdAt: requestCreatedAt,
+        );
         return cached;
       }
 
-      String? userImageUrl;
-      if (capturedImage != null) {
-        final storageBytes = await _storageService.compressForAi(capturedImage);
-        userImageUrl = await _storageService.uploadFoodImage(storageBytes);
-      }
+      final alternativesFuture =
+          earlyAlternativesFuture ?? _loadAlternatives(product);
+      final userImageUploadFuture =
+          earlyImageUploadFuture ?? _uploadCapturedProductImage(capturedImage);
+      final alternatives = await alternativesFuture;
 
-      List<OffProduct>? alternatives;
-      try {
-        alternatives = await _offService.getBetterAlternatives(product.categoryTag, product.nutriscore);
-      } catch (e) {
-        AppLogger.warning('ScannerNotifier: Alternatives fetch failed');
-      }
-
-      final result = await _repository.analyzeProductWithAi(product: product, goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cyclePhase: cyclePhase, alternatives: alternatives);
+      final result = await _repository.analyzeProductWithAi(
+        product: product,
+        goals: goals,
+        sensitivities: sensitivities,
+        lifestyle: lifestyle,
+        cyclePhase: cyclePhase,
+        alternatives: alternatives,
+      );
+      final userImageUrl = await userImageUploadFuture;
 
       final scan = result.scan;
       if (scan != null) {
-        final finalScan = scan.copyWith(source: 'barcode', userImageUrl: userImageUrl, scanId: scanId);
+        final finalScan = scan.copyWith(
+          source: 'barcode',
+          userImageUrl: userImageUrl,
+          scanId: scanId,
+        );
         final finalResult = result.copyWith(scan: finalScan);
 
-        AppLogger.info('ScannerNotifier: Saving barcode scan result for ${finalScan.productName} (Score: ${finalScan.score}, ID: $scanId)');
+        AppLogger.info(
+          'ScannerNotifier: Saving barcode scan result for ${finalScan.productName} (Score: ${finalScan.score}, ID: $scanId)',
+        );
         AppLogger.data('BARCODE_SCAN_ANALYSIS_RESULT', finalScan.toMap());
-        await _repository.saveScanResult(finalResult, userImageUrl: userImageUrl, scanId: scanId);
+        await _repository.saveScanResult(
+          finalResult,
+          userImageUrl: userImageUrl,
+          scanId: scanId,
+        );
+        await _savePersonalizedInsightRequest(
+          requestId: scanId,
+          product: product,
+          createdAt: requestCreatedAt,
+        );
 
         // 🟢 Trigger streak celebration if one is pending (Scan finished)
-        _onScanCompleted?.call();
+        try {
+          _onScanCompleted?.call();
+        } catch (e) {
+          AppLogger.warning(
+            'ScannerNotifier: scan completion callback failed',
+            error: e,
+          );
+        }
 
         return finalScan;
       }
-      return null;
+      throw StateError('AI did not return a usable product analysis.');
     } catch (e, st) {
       _recordFailure(e, st);
-      AppLogger.error('ScannerNotifier: AI analysis failed for product ${product.productName}', error: e, stackTrace: st);
+      AppLogger.error(
+        'ScannerNotifier: AI analysis failed for product ${product.productName}',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     } finally {
       _isAnalyzing = false;
@@ -153,7 +227,87 @@ class ScannerNotifier with ChangeNotifier {
     }
   }
 
-  Future<ScanResult?> processImage(Uint8List bytes, {String? mode, String? userText}) async {
+  Future<UserProfile?> _loadProfileForAnalysis() async {
+    try {
+      return await _authFirestoreService.getUserMetadata();
+    } catch (e) {
+      // A missing or not-yet-created profile must not block a product report.
+      AppLogger.warning(
+        'ScannerNotifier: profile context unavailable; continuing with general product analysis',
+        error: e,
+      );
+      return null;
+    }
+  }
+
+  Future<List<OffProduct>?> _loadAlternatives(OffProduct product) async {
+    try {
+      return await _offService.getBetterAlternatives(
+        product.categoryTag,
+        product.nutriscore,
+      );
+    } catch (e) {
+      AppLogger.warning(
+        'ScannerNotifier: alternatives fetch failed; continuing without catalog alternatives',
+        error: e,
+      );
+      return null;
+    }
+  }
+
+  Future<String?> _uploadCapturedProductImage(Uint8List? capturedImage) async {
+    if (capturedImage == null) return null;
+    try {
+      final storageBytes = await _storageService.compressForAi(capturedImage);
+      return await uploadPreparedAiImage(_storageService, storageBytes);
+    } catch (e) {
+      AppLogger.warning(
+        'ScannerNotifier: optional product image upload failed; continuing without it',
+        error: e,
+      );
+      return null;
+    }
+  }
+
+  /// Saves the synthetic CTA message only after an analysis is usable. This
+  /// keeps failed retries out of chat and lets Firestore's localId idempotency
+  /// collapse repeated saves from the same scan sheet.
+  Future<void> _savePersonalizedInsightRequest({
+    required String requestId,
+    required OffProduct product,
+    required DateTime createdAt,
+  }) async {
+    try {
+      final saved = await _repository.savePersonalizedInsightRequest(
+        ChatMessage(
+          localId: '${requestId}_request',
+          role: 'user',
+          text: 'Get personalized insight for ${product.productName}.',
+          imageUrl: product.imageUrl,
+          source: 'barcode',
+          createdAt: createdAt,
+        ),
+      );
+      if (!saved) {
+        AppLogger.warning(
+          'ScannerNotifier: personalized insight request could not be saved; analysis remains available',
+        );
+      }
+    } catch (e) {
+      // Chat persistence is supplemental; never discard an otherwise usable
+      // analysis because a chat message could not be written.
+      AppLogger.warning(
+        'ScannerNotifier: personalized insight request write failed',
+        error: e,
+      );
+    }
+  }
+
+  Future<ScanResult?> processImage(
+    Uint8List bytes, {
+    String? mode,
+    String? userText,
+  }) async {
     _isProcessing = true;
     _lastErrorWasOffline = false;
     _lastFailure = null;
@@ -166,13 +320,31 @@ class ScannerNotifier with ChangeNotifier {
       // the classifier and the analysis call. Previously the raw camera/gallery
       // bytes (1.5-5 MB) were sent twice: the proxy silently dropped images
       // above ~1.2 MB, so the model analysed nothing and the scan still failed.
-      final aiBytes = await _storageService.compressForAi(bytes);
+      final minEdge = mode?.toLowerCase() == 'food' ? 768 : 1280;
+      final compressionWatch = Stopwatch()..start();
+      final aiBytes = _storageService is AdaptiveAiImageStorageService
+          ? await _storageService.compressForAiAtMinEdge(
+              bytes,
+              minEdge: minEdge,
+            )
+          : await _storageService.compressForAi(bytes);
+      AiRequestMetrics.logStage(
+        'compression',
+        compressionWatch.elapsed,
+        mode: mode,
+      );
       // Use the same normalized bytes for Storage hashing as chat attachments,
-      // so a photo shared between chat and scanner reuses one object path.
-      final userImageUrl = await _storageService.uploadFoodImage(aiBytes);
+      // so a photo shared between chat and scanner reuses one object path. The
+      // upload overlaps profile loading and model inference.
+      final userImageUrlFuture = uploadPreparedAiImage(
+        _storageService,
+        aiBytes,
+      );
 
       final profile = await _authFirestoreService.getUserMetadata();
-      final cyclePhase = (profile?.cycleSyncEnabled == true) ? (profile?.cyclePhase ?? 'Luteal Phase') : 'Not specified';
+      final cyclePhase = (profile?.cycleSyncEnabled == true)
+          ? (profile?.cyclePhase ?? 'Luteal Phase')
+          : 'Not specified';
 
       final result = await _repository.analyzeImageWithAi(
         imageBytes: aiBytes,
@@ -183,13 +355,24 @@ class ScannerNotifier with ChangeNotifier {
         cyclePhase: cyclePhase,
         userText: userText,
       );
+      final userImageUrl = await userImageUrlFuture;
       final scan = result.scan;
       if (scan != null) {
-        final finalScan = scan.copyWith(source: result.imageMode ?? mode ?? 'unknown', userImageUrl: userImageUrl, scanId: scanId);
+        final finalScan = scan.copyWith(
+          source: result.imageMode ?? mode ?? 'unknown',
+          userImageUrl: userImageUrl,
+          scanId: scanId,
+        );
         final finalResult = result.copyWith(scan: finalScan);
 
-        AppLogger.info('ScannerNotifier: Saving image scan result for ${finalScan.productName} (detected: ${result.imageMode}, ID: $scanId)');
-        await _repository.saveScanResult(finalResult, userImageUrl: userImageUrl, scanId: scanId);
+        AppLogger.info(
+          'ScannerNotifier: Saving image scan result for ${finalScan.productName} (detected: ${result.imageMode}, ID: $scanId)',
+        );
+        await _repository.saveScanResult(
+          finalResult,
+          userImageUrl: userImageUrl,
+          scanId: scanId,
+        );
 
         // 🟢 Trigger streak celebration if one is pending (Scan finished)
         _onScanCompleted?.call();
@@ -199,7 +382,11 @@ class ScannerNotifier with ChangeNotifier {
       return null;
     } catch (e, st) {
       _recordFailure(e, st);
-      AppLogger.error('ScannerNotifier: Image processing failed', error: e, stackTrace: st);
+      AppLogger.error(
+        'ScannerNotifier: Image processing failed',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     } finally {
       _isProcessing = false;

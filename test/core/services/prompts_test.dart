@@ -47,6 +47,23 @@ void main() {
     });
 
     test(
+      'unknown image mode uses the vision prompt and retains its structured output contract',
+      () {
+        final instruction = Prompts.chatSystemInstruction(
+          userGoals: const [],
+          userSensitivities: const [],
+          mode: ImageMode.unknown,
+          intent: UserIntent.generalImageAnalysis,
+        );
+
+        expect(instruction, contains('VISION MODE:'));
+        expect(instruction, contains('Visual Context'));
+        expect(instruction, contains('GUTGOOD_DATA'));
+        expect(instruction, isNot(contains('Do NOT output a [GUTGOOD_DATA]')));
+      },
+    );
+
+    test(
       'chat and scanner include portion and nutrition consistency rules in the existing contract',
       () {
         final instructions = [
@@ -111,6 +128,21 @@ void main() {
       },
     );
 
+    test('general Chat supports a symptom-only structured extraction without the full schema', () {
+      final instruction = Prompts.chatSystemInstruction(
+        userGoals: const [],
+        userSensitivities: const [],
+        intent: UserIntent.generalChat,
+      );
+
+      expect(instruction, isNot(contains('cycleInsight')));
+      expect(instruction, contains('symptom-only exception'));
+      expect(instruction, contains('If and only if the latest user message clearly reports'));
+      expect(instruction, contains('hypothetical or conditional cases'));
+      expect(instruction, contains('metadata'));
+      expect(instruction, contains('requiresPersistence'));
+    });
+
     test(
       'includes the controlled journal tag and optional time rules for structured meal turns',
       () {
@@ -146,7 +178,9 @@ void main() {
 
         expect(
           chatInstruction,
-          contains('up to 4 distinct unseen alternatives'),
+          contains(
+            'up to 4 distinct alternatives that have not already been recommended',
+          ),
         );
         expect(chatInstruction, contains('Do NOT manufacture a problem'));
         expect(
@@ -269,44 +303,42 @@ void main() {
     });
   });
 
-  test(
-    'vision prompts retain the old coaching format and data-block rules',
-    () {
-      for (final mode in ['FOOD', 'BARCODE']) {
-        final prompt = Prompts.visionAnalysisSystemInstruction(
-          mode: mode,
-          userGoals: [],
-          userSensitivities: [],
-          cyclePhase: 'Luteal',
+  test('vision prompts retain the old coaching format and data-block rules', () {
+    for (final mode in ['FOOD', 'BARCODE']) {
+      final prompt = Prompts.visionAnalysisSystemInstruction(
+        mode: mode,
+        userGoals: [],
+        userSensitivities: [],
+        cyclePhase: 'Luteal',
+      );
+      expect(prompt, contains('PURPOSE:'));
+      expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
+      expect(prompt, contains('cycleInsight'));
+      if (mode == 'FOOD') {
+        expect(prompt, contains('recognizable dish family'));
+        expect(
+          prompt,
+          contains(
+            'do not return an ingredient, topping, side, or unrelated dish as a full-meal swap',
+          ),
         );
-        expect(prompt, contains('PURPOSE:'));
-        expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
-        expect(prompt, contains('cycleInsight'));
-        if (mode == 'FOOD') {
-          expect(prompt, contains('recognizable dish family'));
-          expect(
-            prompt,
-            contains(
-              'Never count ingredients, sides, toppings, or add-ons as swaps',
-            ),
-          );
-          expect(prompt, contains('Never invent gram amounts'));
-          expect(prompt, contains('do not claim exact allergens or additives'));
-        }
+        expect(prompt, contains('Never invent gram amounts'));
+        expect(prompt, contains('do not claim exact allergens or additives'));
       }
-      for (final mode in ['LABEL', 'MENU']) {
-        final prompt = Prompts.visionAnalysisSystemInstruction(
-          mode: mode,
-          userGoals: [],
-          userSensitivities: [],
-          cyclePhase: 'Luteal',
-        );
-        expect(prompt, contains('PURPOSE:'));
-        expect(prompt, contains('Do NOT emit a [GUTGOOD_DATA] JSON block'));
-        expect(prompt, contains('cycleInsight'));
-      }
-    },
-  );
+    }
+    for (final mode in ['LABEL', 'MENU']) {
+      final prompt = Prompts.visionAnalysisSystemInstruction(
+        mode: mode,
+        userGoals: [],
+        userSensitivities: [],
+        cyclePhase: 'Luteal',
+      );
+      expect(prompt, contains('PURPOSE:'));
+      expect(prompt, contains('symptom-only block'));
+      expect(prompt, contains('structured data for'));
+      expect(prompt, contains('cycleInsight'));
+    }
+  });
 
   test(
     'score prose and structured nutrition rules match the app-calculated display',
@@ -348,7 +380,10 @@ void main() {
     );
     expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
     expect(prompt, contains('up to 4 distinct complete-dish alternatives'));
-    expect(prompt, contains('If no change is warranted, omit the "swaps" key entirely'));
+    expect(
+      prompt,
+      contains('If no change is warranted, omit the "swaps" key entirely'),
+    );
     expect(prompt, contains('recognizable dish family'));
     expect(prompt, contains('complete-dish alternatives'));
     expect(prompt, contains('Keep “I’m seeing” unbolded'));

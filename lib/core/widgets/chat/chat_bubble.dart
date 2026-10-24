@@ -61,6 +61,9 @@ class ChatBubble extends StatelessWidget {
     this.isResolvingConsumption = false,
     this.symptomTimePrompts = const [],
     this.onSymptomTimePressed,
+    this.source,
+    this.loadingLabel,
+    this.loadingFollowupLabel,
   });
 
   final String text;
@@ -99,20 +102,35 @@ class ChatBubble extends StatelessWidget {
   final bool isResolvingConsumption;
   final List<SymptomLog> symptomTimePrompts;
   final Future<void> Function(SymptomLog symptom)? onSymptomTimePressed;
+  final String? source;
+  final String? loadingLabel;
+  final String? loadingFollowupLabel;
 
-  String get _displayText => isUser ? text : stripAiStructuredDataForDisplay(text);
+  String get _displayText =>
+      isUser ? text : stripAiStructuredDataForDisplay(text);
 
-  bool get _isInitialGreeting => !isUser && (_displayText == AppStrings.chatInitialGreeting || _displayText.startsWith('What’s good') || _displayText.startsWith("What's good"));
+  bool get _isInitialGreeting =>
+      !isUser &&
+      (_displayText == AppStrings.chatInitialGreeting ||
+          _displayText.startsWith('What’s good') ||
+          _displayText.startsWith("What's good"));
 
   void _copyToClipboard(BuildContext context) {
     final copiedText = _displayText;
     if (copiedText.isEmpty) return;
     Clipboard.setData(ClipboardData(text: copiedText));
     HapticHelper.medium();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.messageCopied), behavior: SnackBarBehavior.floating, duration: Duration(seconds: 2)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(AppStrings.messageCopied),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
-  bool get _hasImages => (localImages != null && localImages!.isNotEmpty) || imageUrls.isNotEmpty;
+  bool get _hasImages =>
+      (localImages != null && localImages!.isNotEmpty) || imageUrls.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -131,73 +149,114 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildLoadingState(BuildContext context) {
     final colorScheme = context.appColorScheme;
-    return Semantics(
-      label: 'Thinking',
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: AppSizes.p16),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: BoxDecoration(
-              color: colorScheme.cardBackground,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(4),
-                topRight: Radius.circular(AppSizes.r24),
-                bottomLeft: Radius.circular(AppSizes.r24),
-                bottomRight: Radius.circular(AppSizes.r24),
-              ),
-              border: Border.all(color: colorScheme.borderSubtle),
+    final normalizedSource = source?.trim().toUpperCase() ?? '';
+    final (defaultLabel, defaultFollowupLabel) = switch (normalizedSource) {
+      'RESTAURANT_MENU' ||
+      'MENU' => ('Reading the menu…', 'Preparing recommendations…'),
+      'INGREDIENTS_LABEL' ||
+      'NUTRITION_LABEL' ||
+      'PACKAGED_PRODUCT' ||
+      'LABEL' => ('Reading the label…', 'Preparing your analysis…'),
+      'PRODUCT_BARCODE' || 'BARCODE' => (
+        'Checking product details…',
+        'Preparing personalized insights…',
+      ),
+      'FOOD' => ('Reviewing your meal…', 'Preparing your gut health summary…'),
+      'GALLERY' ||
+      'UNKNOWN' => ('Reviewing your image…', 'Preparing your response…'),
+      _ => ('Thinking…', 'Putting your response together…'),
+    };
+    final label = loadingLabel ?? defaultLabel;
+    final followupLabel = loadingFollowupLabel ?? defaultFollowupLabel;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: AppSizes.p16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: BoxDecoration(
+            color: colorScheme.cardBackground,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(4),
+              topRight: Radius.circular(AppSizes.r24),
+              bottomLeft: Radius.circular(AppSizes.r24),
+              bottomRight: Radius.circular(AppSizes.r24),
             ),
-            child: const ThinkingIndicator(),
+            border: Border.all(color: colorScheme.borderSubtle),
           ),
+          child: ThinkingIndicator(label: label, followupLabel: followupLabel),
         ),
       ),
     );
   }
 
-  Widget _buildUserMessage(BuildContext context, String formattedTime) => Semantics(
-    label: 'User message: $text',
-    customSemanticsActions: _displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          GestureDetector(
-            onLongPress: () => _copyToClipboard(context),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: screenWidth * 0.85),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.appColorScheme.textPrimary,
-                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24), bottomLeft: Radius.circular(24), bottomRight: Radius.circular(6)),
-                  border: sendFailed ? Border.all(color: context.appColorScheme.error, width: 1.5) : null,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (_hasImages) _buildImageStrip(context, dark: true),
-                    if (_hasImages) Gap.h8,
-                    if (text.isNotEmpty)
-                      Text(
-                        text,
-                        style: context.body.copyWith(color: context.appColorScheme.cardBackground, fontWeight: AppTextWeight.medium.fontWeight),
+  Widget _buildUserMessage(BuildContext context, String formattedTime) =>
+      Semantics(
+        label: 'User message: $text',
+        customSemanticsActions: _displayText.isEmpty
+            ? null
+            : <CustomSemanticsAction, VoidCallback>{
+                const CustomSemanticsAction(
+                  label: AppStrings.copyMessage,
+                ): () =>
+                    _copyToClipboard(context),
+              },
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              GestureDetector(
+                onLongPress: () => _copyToClipboard(context),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: screenWidth * 0.85),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: context.appColorScheme.textPrimary,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                        bottomLeft: Radius.circular(24),
+                        bottomRight: Radius.circular(6),
                       ),
-                    Gap.h4,
-                    _buildUserStatusRow(context, formattedTime),
-                  ],
+                      border: sendFailed
+                          ? Border.all(
+                              color: context.appColorScheme.error,
+                              width: 1.5,
+                            )
+                          : null,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (_hasImages) _buildImageStrip(context, dark: true),
+                        if (_hasImages) Gap.h8,
+                        if (text.isNotEmpty)
+                          Text(
+                            text,
+                            style: context.body.copyWith(
+                              color: context.appColorScheme.cardBackground,
+                              fontWeight: AppTextWeight.medium.fontWeight,
+                            ),
+                          ),
+                        Gap.h4,
+                        _buildUserStatusRow(context, formattedTime),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+              if ((sendFailed || isQueued) && onRetry != null)
+                _buildRetryButton(
+                  context,
+                  isQueued ? AppStrings.tapToSendNow : AppStrings.tapToRetry,
+                ),
+            ],
           ),
-          if ((sendFailed || isQueued) && onRetry != null) _buildRetryButton(context, isQueued ? AppStrings.tapToSendNow : AppStrings.tapToRetry),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 
   Widget _buildUserStatusRow(BuildContext context, String formattedTime) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -205,21 +264,43 @@ class ChatBubble extends StatelessWidget {
       if (isSending)
         Padding(
           padding: const EdgeInsets.only(right: 4.0),
-          child: SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.5, color: context.appColorScheme.cardBackground.withAlpha(178))),
+          child: SizedBox(
+            width: 10,
+            height: 10,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.5,
+              color: context.appColorScheme.cardBackground.withAlpha(178),
+            ),
+          ),
         )
       else if (sendFailed)
         Padding(
           padding: const EdgeInsets.only(right: 4.0),
-          child: Icon(AppIcons.alertCircle, size: 11, color: context.appColorScheme.cardBackground),
+          child: Icon(
+            AppIcons.alertCircle,
+            size: 11,
+            color: context.appColorScheme.cardBackground,
+          ),
         )
       else if (isQueued)
         Padding(
           padding: const EdgeInsets.only(right: 4.0),
-          child: Icon(AppIcons.clock, size: 11, color: context.appColorScheme.cardBackground),
+          child: Icon(
+            AppIcons.clock,
+            size: 11,
+            color: context.appColorScheme.cardBackground,
+          ),
         ),
       Text(
-        isSending ? AppStrings.labelSending : (sendFailed ? AppStrings.labelFailed : (isQueued ? AppStrings.labelQueued : '$formattedTime ✓✓')),
-        style: context.captionTiny.copyWith(color: context.appColorScheme.cardBackground.withAlpha(138), fontWeight: AppTextWeight.medium.fontWeight),
+        isSending
+            ? AppStrings.labelSending
+            : (sendFailed
+                  ? AppStrings.labelFailed
+                  : (isQueued ? AppStrings.labelQueued : '$formattedTime ✓✓')),
+        style: context.captionTiny.copyWith(
+          color: context.appColorScheme.cardBackground.withAlpha(138),
+          fontWeight: AppTextWeight.medium.fontWeight,
+        ),
       ),
     ],
   );
@@ -232,7 +313,10 @@ class ChatBubble extends StatelessWidget {
         Gap.w4,
         Text(
           label,
-          style: context.caption.copyWith(color: context.appColorScheme.error, fontWeight: AppTextWeight.bold.fontWeight),
+          style: context.caption.copyWith(
+            color: context.appColorScheme.error,
+            fontWeight: AppTextWeight.bold.fontWeight,
+          ),
         ),
       ],
     );
@@ -262,7 +346,12 @@ class ChatBubble extends StatelessWidget {
     final displayText = _displayText;
     return Semantics(
       label: 'Message: $displayText',
-      customSemanticsActions: displayText.isEmpty ? null : <CustomSemanticsAction, VoidCallback>{const CustomSemanticsAction(label: AppStrings.copyMessage): () => _copyToClipboard(context)},
+      customSemanticsActions: displayText.isEmpty
+          ? null
+          : <CustomSemanticsAction, VoidCallback>{
+              const CustomSemanticsAction(label: AppStrings.copyMessage): () =>
+                  _copyToClipboard(context),
+            },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -283,7 +372,13 @@ class ChatBubble extends StatelessWidget {
                         bottomRight: Radius.circular(AppSizes.r32),
                       ),
                       border: Border.all(color: colorScheme.borderSubtle),
-                      boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 15, offset: const Offset(0, 5))],
+                      boxShadow: [
+                        BoxShadow(
+                          color: colorScheme.surfaceSubtle,
+                          blurRadius: 15,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,20 +388,45 @@ class ChatBubble extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (_isInitialGreeting) _buildGreetingHeader(context) else _buildMarkdownContent(context, displayText),
-                              if (_isInitialGreeting) ...[Gap.h12, _buildGreetingActionCards(context)],
+                              if (_isInitialGreeting)
+                                _buildGreetingHeader(context)
+                              else
+                                _buildMarkdownContent(context, displayText),
+                              if (_isInitialGreeting) ...[
+                                Gap.h12,
+                                _buildGreetingActionCards(context),
+                              ],
                               if (swapData != null && swapData!.isNotEmpty) ...[
                                 Gap.h12,
-                                Divider(color: colorScheme.borderSubtle, height: 1),
+                                Divider(
+                                  color: colorScheme.borderSubtle,
+                                  height: 1,
+                                ),
                                 Gap.h16,
-                                SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: onSeeMoreSwaps, isLoading: isLoadingSwaps),
+                                SwapItContainer(
+                                  swaps: swapData!,
+                                  isEmbedded: true,
+                                  onSeeMore: onSeeMoreSwaps,
+                                  isLoading: isLoadingSwaps,
+                                ),
                               ],
                               if (scanData != null) ...[
                                 Gap.h12,
-                                Divider(color: colorScheme.borderSubtle, height: 1),
+                                Divider(
+                                  color: colorScheme.borderSubtle,
+                                  height: 1,
+                                ),
                                 Gap.h16,
-                                ScanResultInlineCard(scanData: scanData!, isEmbedded: true, onViewFullReport: onViewFullReport),
-                                if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[Gap.h10, _buildConsumptionQuestion(context)],
+                                ScanResultInlineCard(
+                                  scanData: scanData!,
+                                  isEmbedded: true,
+                                  onViewFullReport: onViewFullReport,
+                                ),
+                                if (scanData!.needsConsumptionConfirmation &&
+                                    scanData!.consumed == null) ...[
+                                  Gap.h10,
+                                  _buildConsumptionQuestion(context),
+                                ],
                               ],
                               for (final symptom in symptomTimePrompts)
                                 if (symptom.firestoreId != null) ...[
@@ -314,13 +434,25 @@ class ChatBubble extends StatelessWidget {
                                   _buildSymptomTimePrompt(context, symptom),
                                 ],
 
-                              if (wasTruncated) ...[Gap.h12, _buildTrimmedRow(context)],
+                              if (wasTruncated) ...[
+                                Gap.h12,
+                                _buildTrimmedRow(context),
+                              ],
                               Gap.h12,
                               Row(
                                 children: [
-                                  Icon(AppIcons.clock, size: 10, color: colorScheme.textMuted),
+                                  Icon(
+                                    AppIcons.clock,
+                                    size: 10,
+                                    color: colorScheme.textMuted,
+                                  ),
                                   Gap.w4,
-                                  Text(formattedTime, style: context.captionTiny.copyWith(color: colorScheme.textMuted)),
+                                  Text(
+                                    formattedTime,
+                                    style: context.captionTiny.copyWith(
+                                      color: colorScheme.textMuted,
+                                    ),
+                                  ),
                                   const Spacer(),
                                   _IntelligenceStamp(),
                                 ],
@@ -328,12 +460,18 @@ class ChatBubble extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (errorKind == ChatErrorKind.connection && !isStreaming)
+                        if (errorKind == ChatErrorKind.connection &&
+                            !isStreaming)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
                             decoration: BoxDecoration(
                               color: colorScheme.warning.withAlpha(13),
-                              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(32),
+                              ),
                             ),
                             child: _buildInterruptedRow(context),
                           ),
@@ -352,7 +490,8 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildConsumptionQuestion(BuildContext context) {
     final colors = context.appColorScheme;
-    final isEnabled = onScanConsumptionResolved != null && !isResolvingConsumption;
+    final isEnabled =
+        onScanConsumptionResolved != null && !isResolvingConsumption;
     const actionTextStyle = AppTextStyles.buttonSmall;
 
     return Column(
@@ -367,7 +506,9 @@ class ChatBubble extends StatelessWidget {
         SizedBox(
           height: 44,
           child: FilledButton(
-            onPressed: isEnabled ? () => onScanConsumptionResolved!(true) : null,
+            onPressed: isEnabled
+                ? () => onScanConsumptionResolved!(true)
+                : null,
             style: FilledButton.styleFrom(
               backgroundColor: colors.textPrimary,
               foregroundColor: colors.cardBackground,
@@ -378,9 +519,19 @@ class ChatBubble extends StatelessWidget {
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: colors.cardBackground)),
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.cardBackground,
+                        ),
+                      ),
                       Gap.w10,
-                      const Text(AppStrings.loggingMeal, style: actionTextStyle),
+                      const Text(
+                        AppStrings.loggingMeal,
+                        style: actionTextStyle,
+                      ),
                     ],
                   )
                 : Row(
@@ -389,9 +540,16 @@ class ChatBubble extends StatelessWidget {
                       Container(
                         width: 22,
                         height: 22,
-                        decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: colors.cardBackground,
+                          shape: BoxShape.circle,
+                        ),
                         alignment: Alignment.center,
-                        child: Icon(AppIcons.check, size: 15, color: colors.textPrimary),
+                        child: Icon(
+                          AppIcons.check,
+                          size: 15,
+                          color: colors.textPrimary,
+                        ),
                       ),
                       Gap.w12,
                       const Text(AppStrings.yesIAteIt, style: actionTextStyle),
@@ -403,7 +561,9 @@ class ChatBubble extends StatelessWidget {
         SizedBox(
           height: 44,
           child: OutlinedButton(
-            onPressed: isEnabled ? () => onScanConsumptionResolved!(false) : null,
+            onPressed: isEnabled
+                ? () => onScanConsumptionResolved!(false)
+                : null,
             style: OutlinedButton.styleFrom(
               foregroundColor: colors.textPrimary,
               side: BorderSide(color: colors.border, width: 1.4),
@@ -426,7 +586,8 @@ class ChatBubble extends StatelessWidget {
 
   Widget _buildSymptomTimePrompt(BuildContext context, SymptomLog symptom) {
     final colors = context.appColorScheme;
-    final wasConfirmedByUser = symptom.occurredAtProvenance == OccurrenceProvenance.user;
+    final wasConfirmedByUser =
+        symptom.occurredAtProvenance == OccurrenceProvenance.user;
     final localTime = symptom.eventTime.toLocal();
     final promptTitle = wasConfirmedByUser
         ? '${symptom.symptom} · ${MaterialLocalizations.of(context).formatMediumDate(localTime)} ${TimeOfDay.fromDateTime(localTime).format(context)}'
@@ -444,7 +605,9 @@ class ChatBubble extends StatelessWidget {
         SizedBox(
           height: 44,
           child: FilledButton(
-            onPressed: onSymptomTimePressed == null ? null : () => onSymptomTimePressed!(symptom),
+            onPressed: onSymptomTimePressed == null
+                ? null
+                : () => onSymptomTimePressed!(symptom),
             style: FilledButton.styleFrom(
               backgroundColor: colors.textPrimary,
               foregroundColor: colors.cardBackground,
@@ -457,9 +620,16 @@ class ChatBubble extends StatelessWidget {
                 Container(
                   width: 22,
                   height: 22,
-                  decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: colors.cardBackground,
+                    shape: BoxShape.circle,
+                  ),
                   alignment: Alignment.center,
-                  child: Icon(AppIcons.clock, size: 14, color: colors.textPrimary),
+                  child: Icon(
+                    AppIcons.clock,
+                    size: 14,
+                    color: colors.textPrimary,
+                  ),
                 ),
                 Gap.w12,
                 Text(
@@ -482,12 +652,22 @@ class ChatBubble extends StatelessWidget {
       selectable: true,
       styleSheet: MarkdownStyleSheet(
         p: chatBodyStyle.copyWith(height: 1.6),
-        strong: context.bodyBold.copyWith(fontSize: chatBodyStyle.fontSize, color: colorScheme.textPrimary),
-        em: chatBodyStyle.copyWith(fontStyle: FontStyle.italic, color: colorScheme.textPrimary),
+        strong: context.bodyBold.copyWith(
+          fontSize: chatBodyStyle.fontSize,
+          color: colorScheme.textPrimary,
+        ),
+        em: chatBodyStyle.copyWith(
+          fontStyle: FontStyle.italic,
+          color: colorScheme.textPrimary,
+        ),
         h1: context.headingSm,
         h2: context.title,
         listBullet: chatBodyStyle,
-        code: context.label.copyWith(fontFamily: 'monospace', backgroundColor: colorScheme.elevatedSurface, color: colorScheme.textPrimary),
+        code: context.label.copyWith(
+          fontFamily: 'monospace',
+          backgroundColor: colorScheme.elevatedSurface,
+          color: colorScheme.textPrimary,
+        ),
         codeblockPadding: const EdgeInsets.all(12),
         codeblockDecoration: BoxDecoration(
           color: colorScheme.elevatedSurface,
@@ -496,14 +676,24 @@ class ChatBubble extends StatelessWidget {
         ),
         tableHead: context.bodyBold.copyWith(fontSize: chatBodyStyle.fontSize),
         tableBody: chatBodyStyle,
-        tableBorder: TableBorder.all(color: colorScheme.borderSubtle, width: 0.5),
-        blockquote: chatBodyStyle.copyWith(color: colorScheme.textSecondary, fontStyle: FontStyle.italic),
+        tableBorder: TableBorder.all(
+          color: colorScheme.borderSubtle,
+          width: 0.5,
+        ),
+        blockquote: chatBodyStyle.copyWith(
+          color: colorScheme.textSecondary,
+          fontStyle: FontStyle.italic,
+        ),
         blockquoteDecoration: BoxDecoration(
-          border: Border(left: BorderSide(color: colorScheme.textPrimary, width: 2)),
+          border: Border(
+            left: BorderSide(color: colorScheme.textPrimary, width: 2),
+          ),
           color: colorScheme.surfaceSubtle,
         ),
         horizontalRuleDecoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colorScheme.borderSubtle, width: 0.5)),
+          border: Border(
+            top: BorderSide(color: colorScheme.borderSubtle, width: 0.5),
+          ),
         ),
       ),
     );
@@ -515,16 +705,33 @@ class ChatBubble extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        GutChip(icon: AppIcons.thumbsUp, label: AppStrings.helpful, onTap: () => onFeedback!(AppStrings.labelHelpful), isSelected: feedback == AppStrings.labelHelpful),
-        GutChip(icon: AppIcons.thumbsDown, label: AppStrings.notHelpful, onTap: () => onFeedback!(AppStrings.labelNotHelpful), isSelected: feedback == AppStrings.labelNotHelpful),
-        GutChip(icon: AppIcons.refreshCcw, label: AppStrings.tellMeMore, onTap: () => onFeedback!(AppStrings.labelTellMeMore), isSelected: false),
+        GutChip(
+          icon: AppIcons.thumbsUp,
+          label: AppStrings.helpful,
+          onTap: () => onFeedback!(AppStrings.labelHelpful),
+          isSelected: feedback == AppStrings.labelHelpful,
+        ),
+        GutChip(
+          icon: AppIcons.thumbsDown,
+          label: AppStrings.notHelpful,
+          onTap: () => onFeedback!(AppStrings.labelNotHelpful),
+          isSelected: feedback == AppStrings.labelNotHelpful,
+        ),
+        GutChip(
+          icon: AppIcons.refreshCcw,
+          label: AppStrings.tellMeMore,
+          onTap: () => onFeedback!(AppStrings.labelTellMeMore),
+          isSelected: false,
+        ),
       ],
     ),
   );
 
   Widget _buildImageStrip(BuildContext context, {required bool dark}) {
     final local = localImages;
-    final count = (local != null && local.isNotEmpty) ? local.length : imageUrls.length;
+    final count = (local != null && local.isNotEmpty)
+        ? local.length
+        : imageUrls.length;
     const size = 80.0;
 
     return Wrap(
@@ -532,15 +739,18 @@ class ChatBubble extends StatelessWidget {
       runSpacing: 8,
       children: List.generate(count, (i) {
         final borderRadius = BorderRadius.circular(16);
-        final heroTag = 'chat_image_${local != null ? "local" : "url"}_${i}_${createdAt.millisecondsSinceEpoch}';
+        final heroTag =
+            'chat_image_${local != null ? "local" : "url"}_${i}_${createdAt.millisecondsSinceEpoch}';
 
         final image = (local != null && local.isNotEmpty)
-            ? Image.memory(local[i], height: size, width: size, fit: BoxFit.cover, gaplessPlayback: true)
-            : RegistryFoodImage(
-                fullUrl: imageUrls[i],
-                size: size,
-                dark: dark,
-              );
+            ? Image.memory(
+                local[i],
+                height: size,
+                width: size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              )
+            : RegistryFoodImage(fullUrl: imageUrls[i], size: size, dark: dark);
 
         return Semantics(
           button: true,
@@ -565,10 +775,22 @@ class ChatBubble extends StatelessWidget {
       PageRouteBuilder(
         opaque: false,
         barrierColor: AppPalette.black.withAlpha(26),
-        transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
-        reverseTransitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
-        pageBuilder: (context, _, _) => ImagePreviewDialog(imageUrls: imageUrls, localImages: localImages, initialIndex: index, heroTag: heroTag),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) => reduceMotion ? child : FadeTransition(opacity: animation, child: child),
+        transitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        reverseTransitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        pageBuilder: (context, _, _) => ImagePreviewDialog(
+          imageUrls: imageUrls,
+          localImages: localImages,
+          initialIndex: index,
+          heroTag: heroTag,
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            reduceMotion
+            ? child
+            : FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -576,11 +798,18 @@ class ChatBubble extends StatelessWidget {
   Widget _buildInterruptedRow(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(AppIcons.alertTriangle, size: 13, color: context.appColorScheme.warning),
+      Icon(
+        AppIcons.alertTriangle,
+        size: 13,
+        color: context.appColorScheme.warning,
+      ),
       Gap.w8,
       Text(
         AppStrings.responseInterrupted,
-        style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: AppTextWeight.semibold.fontWeight),
+        style: context.caption.copyWith(
+          color: context.appColorScheme.warning,
+          fontWeight: AppTextWeight.semibold.fontWeight,
+        ),
       ),
     ],
   );
@@ -588,12 +817,19 @@ class ChatBubble extends StatelessWidget {
   Widget _buildTrimmedRow(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(AppIcons.alertTriangle, size: 13, color: context.appColorScheme.warning),
+      Icon(
+        AppIcons.alertTriangle,
+        size: 13,
+        color: context.appColorScheme.warning,
+      ),
       Gap.w8,
       Flexible(
         child: Text(
           AppStrings.responseTrimmedNotice,
-          style: context.caption.copyWith(color: context.appColorScheme.warning, fontWeight: AppTextWeight.semibold.fontWeight),
+          style: context.caption.copyWith(
+            color: context.appColorScheme.warning,
+            fontWeight: AppTextWeight.semibold.fontWeight,
+          ),
         ),
       ),
     ],
@@ -608,26 +844,57 @@ class ChatBubble extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: colorScheme.cardBackground,
-          border: Border.all(color: (isQuota ? colorScheme.warning : colorScheme.error).withAlpha(77)),
+          border: Border.all(
+            color: (isQuota ? colorScheme.warning : colorScheme.error)
+                .withAlpha(77),
+          ),
           borderRadius: BorderRadius.circular(AppSizes.r24),
-          boxShadow: [BoxShadow(color: (isQuota ? colorScheme.warning : colorScheme.error).withAlpha(13), blurRadius: 10)],
+          boxShadow: [
+            BoxShadow(
+              color: (isQuota ? colorScheme.warning : colorScheme.error)
+                  .withAlpha(13),
+              blurRadius: 10,
+            ),
+          ],
         ),
         child: Row(
           children: [
-            Icon(AppIcons.alertCircle, size: 20, color: isQuota ? colorScheme.warning : colorScheme.error),
+            Icon(
+              AppIcons.alertCircle,
+              size: 20,
+              color: isQuota ? colorScheme.warning : colorScheme.error,
+            ),
             Gap.w12,
             Expanded(
-              child: Text(isQuota ? AppStrings.dailyLimitMessage : AppStrings.connectionError, style: context.bodySm.copyWith(color: colorScheme.textPrimary, height: 1.4)),
+              child: Text(
+                isQuota
+                    ? AppStrings.dailyLimitMessage
+                    : AppStrings.connectionError,
+                style: context.bodySm.copyWith(
+                  color: colorScheme.textPrimary,
+                  height: 1.4,
+                ),
+              ),
             ),
             if (isQuota && onQuotaPressed != null)
               TextButton(
                 onPressed: onQuotaPressed,
-                child: Text(AppStrings.upgrade, style: AppTextStyles.captionBold.copyWith(color: colorScheme.textPrimary)),
+                child: Text(
+                  AppStrings.upgrade,
+                  style: AppTextStyles.captionBold.copyWith(
+                    color: colorScheme.textPrimary,
+                  ),
+                ),
               )
             else if (onRetry != null)
               TextButton(
                 onPressed: onRetry,
-                child: Text(AppStrings.retry, style: AppTextStyles.captionBold.copyWith(color: colorScheme.textPrimary)),
+                child: Text(
+                  AppStrings.retry,
+                  style: AppTextStyles.captionBold.copyWith(
+                    color: colorScheme.textPrimary,
+                  ),
+                ),
               ),
           ],
         ),
@@ -640,9 +907,15 @@ class ChatBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('What’s good? 👋', style: context.headingSm.copyWith(color: colorScheme.textPrimary)),
+        Text(
+          'What’s good? 👋',
+          style: context.headingSm.copyWith(color: colorScheme.textPrimary),
+        ),
         Gap.h4,
-        Text('Snap it, scan it, or check the ingredients label.', style: context.bodySm.copyWith(color: colorScheme.textMuted)),
+        Text(
+          'Snap it, scan it, or check the ingredients label.',
+          style: context.bodySm.copyWith(color: colorScheme.textMuted),
+        ),
       ],
     );
   }
@@ -652,16 +925,37 @@ class ChatBubble extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     const cards = [
-      _GreetingActionCardData(mode: ScannerMode.food, icon: AppIcons.camera, title: AppStrings.snapFoodTitle, isDarkCard: true),
-      _GreetingActionCardData(mode: ScannerMode.barcode, icon: AppIcons.barcode, title: AppStrings.scanBarcodeTitle, isDarkCard: false),
-      _GreetingActionCardData(mode: ScannerMode.label, icon: AppIcons.fileText, title: AppStrings.ingredientsLabelTitle, isDarkCard: false),
+      _GreetingActionCardData(
+        mode: ScannerMode.food,
+        icon: AppIcons.camera,
+        title: AppStrings.snapFoodTitle,
+        isDarkCard: true,
+      ),
+      _GreetingActionCardData(
+        mode: ScannerMode.barcode,
+        icon: AppIcons.barcode,
+        title: AppStrings.scanBarcodeTitle,
+        isDarkCard: false,
+      ),
+      _GreetingActionCardData(
+        mode: ScannerMode.label,
+        icon: AppIcons.fileText,
+        title: AppStrings.ingredientsLabelTitle,
+        isDarkCard: false,
+      ),
     ];
 
     Widget buildCard(_GreetingActionCardData card) {
       final isHighlighted = card.isDarkCard;
-      final cardBg = isHighlighted ? (isDarkMode ? colorScheme.textPrimary : AppPalette.black) : (isDarkMode ? colorScheme.elevatedSurface : AppPalette.white);
-      final borderColor = isHighlighted ? cardBg : (isDarkMode ? colorScheme.border : colorScheme.borderSubtle);
-      final iconColor = isHighlighted && !isDarkMode ? AppPalette.white : (isHighlighted ? AppPalette.black : colorScheme.textPrimary);
+      final cardBg = isHighlighted
+          ? (isDarkMode ? colorScheme.textPrimary : AppPalette.black)
+          : (isDarkMode ? colorScheme.elevatedSurface : AppPalette.white);
+      final borderColor = isHighlighted
+          ? cardBg
+          : (isDarkMode ? colorScheme.border : colorScheme.borderSubtle);
+      final iconColor = isHighlighted && !isDarkMode
+          ? AppPalette.white
+          : (isHighlighted ? AppPalette.black : colorScheme.textPrimary);
       final titleColor = iconColor;
 
       return Expanded(
@@ -677,7 +971,10 @@ class ChatBubble extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: borderColor),
@@ -705,14 +1002,22 @@ class ChatBubble extends StatelessWidget {
 
     return Row(
       children: [
-        for (var index = 0; index < cards.length; index++) ...[if (index > 0) const SizedBox(width: 6), buildCard(cards[index])],
+        for (var index = 0; index < cards.length; index++) ...[
+          if (index > 0) const SizedBox(width: 6),
+          buildCard(cards[index]),
+        ],
       ],
     );
   }
 }
 
 class _GreetingActionCardData {
-  const _GreetingActionCardData({required this.mode, required this.icon, required this.title, required this.isDarkCard});
+  const _GreetingActionCardData({
+    required this.mode,
+    required this.icon,
+    required this.title,
+    required this.isDarkCard,
+  });
 
   final ScannerMode mode;
   final IconData icon;
@@ -726,10 +1031,16 @@ class _IntelligenceStamp extends StatelessWidget {
     final colorScheme = context.appColorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: colorScheme.textPrimary, borderRadius: BorderRadius.circular(50)),
+      decoration: BoxDecoration(
+        color: colorScheme.textPrimary,
+        borderRadius: BorderRadius.circular(50),
+      ),
       child: Text(
         AppStrings.appName,
-        style: context.captionMicro.copyWith(color: colorScheme.cardBackground, fontWeight: AppTextWeight.semibold.fontWeight),
+        style: context.captionMicro.copyWith(
+          color: colorScheme.cardBackground,
+          fontWeight: AppTextWeight.semibold.fontWeight,
+        ),
       ),
     );
   }

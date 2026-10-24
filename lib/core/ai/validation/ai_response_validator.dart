@@ -156,17 +156,19 @@ class AiResponseValidator {
       blockOrRecordScanOverride('model declined persistence (requiresPersistence: false)');
     }
 
-    // 6. Symptom severity must be 1..10. Out-of-range values are voided
-    // (null), never clamped. Non-blocking: the symptom name itself persists.
+    // 6. Symptom severity and energy level must be 1..10. Out-of-range values
+    // are voided, never clamped. Non-blocking: the symptom itself still saves.
     var sanitized = result;
     if (result.symptoms.isNotEmpty) {
       var changed = false;
       final symptoms = result.symptoms.map((s) {
         final badSeverity = _outOfRange(s.severity);
-        if (!badSeverity) return s;
+        final badEnergyLevel = _outOfRange(s.energyLevel);
+        if (!badSeverity && !badEnergyLevel) return s;
         changed = true;
-        reasons.add('voided out-of-range severity=${s.severity} on "${s.symptom}"');
-        return s.copyWith(clearSeverity: true);
+        if (badSeverity) reasons.add('voided out-of-range severity=${s.severity} on "${s.symptom}"');
+        if (badEnergyLevel) reasons.add('voided out-of-range energyLevel=${s.energyLevel} on "${s.symptom}"');
+        return s.copyWith(clearSeverity: badSeverity, clearEnergyLevel: badEnergyLevel);
       }).toList();
       if (changed) sanitized = result.copyWith(symptoms: symptoms);
     }
@@ -175,9 +177,8 @@ class AiResponseValidator {
     // subsets it may persist. Unknown/null intent (legacy prompts) → no
     // opinion. Two tools, chosen by render-safety: BLOCK keeps the result
     // intact for chat while quarantining history; STRIP erases from both, so
-    // it applies only to blocks nothing renders (meal) or embargoed by policy
-    // (label/menu symptoms for non-scan turns — mirrors the persister,
-    // enforced here so all writers share it).
+    // it applies only to blocks nothing renders (meal). A validated symptom
+    // extraction may accompany any conversational intent.
     final upperIntent = (intent ?? '').toUpperCase();
     if (intent != null && UserIntent.all.contains(intent)) {
       final isLabelMenu = upperIntent.contains('LABEL') || upperIntent.contains('MENU') || upperIntent.contains('INGREDIENT');
@@ -192,10 +193,6 @@ class AiResponseValidator {
         }
         if (result.scan != null) {
           blockOrRecordScanOverride('intent $intent is zero-data; scan block stays chat-only');
-        }
-        if (isLabelMenu && sanitized.symptoms.isNotEmpty && !preserveScanRecords) {
-          sanitized = sanitized.copyWith(symptoms: const []);
-          reasons.add('label/menu intent: symptom blocks dropped (prose renders, nothing logs)');
         }
       } else if (upperIntent == UserIntent.symptomAnalysis || upperIntent == UserIntent.swapRequest) {
         // Scoped intents: a scan WITHOUT a user photo is invented (photo-

@@ -22,12 +22,12 @@ class PersistAiResponseUseCase {
   final StreakService _streakService;
   final DomainEventPersister _persister;
 
-  Future<AiAnalysisResult> call(AiAnalysisResult result, {String? chatMessageId, String? imageUrl, String? source, required Set<String> persistedTagBlocks}) async {
-    final outcome = await _persister.persist(result, chatMessageId: chatMessageId, imageUrl: imageUrl, source: source, persistedTagBlocks: persistedTagBlocks);
+  Future<AiAnalysisResult> call(AiAnalysisResult result, {String? chatMessageId, String? imageUrl, String? source, bool hasAttachedImage = false, required Set<String> persistedTagBlocks}) async {
+    final outcome = await _persister.persist(result, chatMessageId: chatMessageId, imageUrl: imageUrl, source: source, hasAttachedImage: hasAttachedImage, persistedTagBlocks: persistedTagBlocks);
 
     if (outcome.hasPersistedAnything) {
-      await _streakService.markActivityToday();
       _appStateService.notifyChatUpdated();
+      await _streakService.markActivityToday();
     } else if (outcome.chatOnlyReason == ChatOnlyReason.labelMenu) {
       // Label/menu turns still count as activity (chat interaction happened).
       await _streakService.markActivityToday();

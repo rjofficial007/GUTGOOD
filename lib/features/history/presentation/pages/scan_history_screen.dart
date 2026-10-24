@@ -93,7 +93,42 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         ),
 
-        if (notifier.isLoading && entries.isEmpty) const _HistoryHubLoading() else if (entries.isEmpty) const _HistoryEmptyState() else _TimelineBody(entries: entries),
+        if (notifier.currentFilter == HistoryFilter.body && notifier.symptomsLoadFailed && entries.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24.w),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Could not load symptoms. Check your connection and try again.'),
+                    Gap.h12,
+                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text('Try again')),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else if (notifier.isLoading && entries.isEmpty)
+          const _HistoryHubLoading()
+        else if (entries.isEmpty)
+          _HistoryEmptyState(filter: notifier.currentFilter)
+        else ...[
+          if (notifier.currentFilter == HistoryFilter.body && notifier.symptomsLoadFailed)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 8.w, 16.w, 12.w),
+                child: Row(
+                  children: [
+                    const Expanded(child: Text('Some symptoms could not be loaded.')),
+                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text('Retry')),
+                  ],
+                ),
+              ),
+            ),
+          _TimelineBody(entries: entries),
+        ],
 
         if (notifier.isLoadingMore)
           const SliverToBoxAdapter(
@@ -271,21 +306,76 @@ class _HistorySkeletonBar extends StatelessWidget {
 }
 
 class _HistoryEmptyState extends StatelessWidget {
-  const _HistoryEmptyState();
+  const _HistoryEmptyState({required this.filter});
+
+  final HistoryFilter filter;
 
   @override
-  Widget build(BuildContext context) => SliverFillRemaining(
-    hasScrollBody: false,
-    child: GuidedEmptyState(
-      headline: AppStrings.noEntriesFound,
-      description: AppStrings.emptyHistoryDesc,
-      footerTitle: 'Your history grows over time',
-      footerDescription: 'New meals, product scans, and symptom logs will appear here as you record them.',
-      footerIcon: AppIcons.history,
-      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 28.w),
-      fillAvailableHeight: true,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final copy = switch (filter) {
+      HistoryFilter.all => (
+        headline: AppStrings.noEntriesFound,
+        description:
+            'Log a meal, scan a product, or share how you feel to see it here.',
+        footerTitle: 'Your history grows over time',
+        footerDescription:
+            'Meals, scans, and body signals you record will appear here.',
+      ),
+      HistoryFilter.scans => (
+        headline: 'No food scans yet',
+        description: 'Take a food photo to see your scan results here.',
+        footerTitle: 'Your food scan history starts here',
+        footerDescription: 'Food photo scans will appear here.',
+      ),
+      HistoryFilter.barcode => (
+        headline: 'No barcode scans yet',
+        description: 'Scan a product barcode to see its result here.',
+        footerTitle: 'Your barcode history starts here',
+        footerDescription: 'Products you scan by barcode will appear here.',
+      ),
+      HistoryFilter.label => (
+        headline: 'No label scans yet',
+        description: 'Scan a product label to review its ingredients and details here.',
+        footerTitle: 'Your label history starts here',
+        footerDescription: 'Product labels you scan will appear here.',
+      ),
+      HistoryFilter.menu => (
+        headline: 'No menu analyses yet',
+        description: 'Analyze a restaurant menu photo to keep its recommendations here.',
+        footerTitle: 'Your menu history starts here',
+        footerDescription: 'Restaurant menu analyses will appear here.',
+      ),
+      HistoryFilter.meals => (
+        headline: 'No meals logged yet',
+        description:
+            'Log a meal in Chat or confirm a scanned meal to see it here.',
+        footerTitle: 'Build your meal history',
+        footerDescription:
+            'Meals you log or confirm after a scan will appear here.',
+      ),
+      HistoryFilter.body => (
+        headline: 'No body signals yet',
+        description:
+            'Share symptoms or how you feel in Chat to track them here.',
+        footerTitle: 'Track how you feel',
+        footerDescription:
+            'Symptoms and feelings you report will appear here.',
+      ),
+    };
+
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: GuidedEmptyState(
+        headline: copy.headline,
+        description: copy.description,
+        footerTitle: copy.footerTitle,
+        footerDescription: copy.footerDescription,
+        footerIcon: AppIcons.history,
+        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 28.w),
+        fillAvailableHeight: true,
+      ),
+    );
+  }
 }
 
 class _TimelineBody extends StatelessWidget {

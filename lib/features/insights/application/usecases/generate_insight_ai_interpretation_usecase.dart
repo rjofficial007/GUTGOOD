@@ -1,86 +1,105 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/utils/insight_evidence_fingerprint.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 
 /// Generates an optional AI explanation only for complex, rule-detected
 /// observations. It is invoked explicitly by the user, never by refresh.
 class GenerateInsightAiInterpretationUseCase {
-  const GenerateInsightAiInterpretationUseCase({required AiClient aiClient, required InsightRepository insightRepository})
-    : _aiClient = aiClient,
-      _insightRepository = insightRepository;
+  const GenerateInsightAiInterpretationUseCase({
+    required AiClient aiClient,
+    required InsightRepository insightRepository,
+  }) : _aiClient = aiClient,
+       _insightRepository = insightRepository;
 
   final AiClient _aiClient;
   final InsightRepository _insightRepository;
 
-  static List<BodyPattern> eligiblePatterns(AIInsight insight) {
-    if (insight.origin != AIInsight.originRuleBased || insight.status != AIInsight.statusReady) return const [];
+  static const int _maxMemoryEntries = 40;
+  static final LinkedHashMap<String, InsightAiInterpretation> _memoryCache =
+      LinkedHashMap();
+  static final Map<String, Future<InsightAiInterpretation>> _inFlight = {};
 
-    final candidates = insight.detectedPatterns
-        .where((pattern) => pattern.frequency >= 2 && pattern.type.trim().isNotEmpty && pattern.trigger.trim().isNotEmpty && pattern.reaction.trim().isNotEmpty)
-        .toList()
-      ..sort((a, b) {
-        if (a.frequency != b.frequency) return b.frequency.compareTo(a.frequency);
-        return a.type.compareTo(b.type);
-      });
+  static List<BodyPattern> eligiblePatterns(AIInsight insight) =>
+      InsightEvidenceFingerprint.eligiblePatterns(insight);
 
-    // Prefer one high-evidence example from each area before adding extra
-    // examples, so the capped payload still contains cross-area context.
-    final selected = <BodyPattern>[];
-    final selectedAreas = <String>{};
-    for (final pattern in candidates) {
-      if (selectedAreas.add(pattern.type.trim().toLowerCase())) selected.add(pattern);
-      if (selected.length == 5) return selected;
-    }
-    for (final pattern in candidates) {
-      if (selected.length == 5) break;
-      if (!selected.contains(pattern)) selected.add(pattern);
-    }
-    return selected;
-  }
-
-  static bool canExplain(AIInsight insight) => eligiblePatterns(insight).map((pattern) => pattern.type.trim().toLowerCase()).toSet().length >= 2;
+  static bool canExplain(AIInsight insight) =>
+      eligiblePatterns(
+        insight,
+      ).map((pattern) => pattern.type.trim().toLowerCase()).toSet().length >=
+      2;
 
   Future<InsightAiInterpretation> execute(AIInsight insight) async {
     final existing = insight.aiInterpretation;
-    if (existing != null && existing.wasGeneratedOn(DateTime.now())) return existing;
+    final evidenceFingerprint = InsightEvidenceFingerprint.forInsight(insight);
+    if (existing != null &&
+        existing.wasGeneratedOn(DateTime.now()) &&
+        existing.promptVersion ==
+            AiVersions.insightInterpretationPromptVersion &&
+        existing.evidenceFingerprint == evidenceFingerprint) {
+      return existing;
+    }
 
     if (!canExplain(insight)) {
-      throw StateError('AI explanation requires rule-based observations from at least two different areas.');
+      throw StateError(
+        'AI explanation requires rule-based observations from at least two different areas.',
+      );
     }
-    if (insight.firestoreId != 'rule_based_latest' || insight.uid == null || insight.uid!.isEmpty || insight.periodTo == null) {
-      throw StateError('Only the current saved rule-based Insight can be explained.');
+    if (insight.firestoreId != 'rule_based_latest' ||
+        insight.uid == null ||
+        insight.uid!.isEmpty ||
+        insight.periodTo == null) {
+      throw StateError(
+        'Only the current saved rule-based Insight can be explained.',
+      );
     }
 
-    final patterns = eligiblePatterns(insight);
-    final evidencePayload = {
-      'window_days': insight.evidence?.spanDays ?? 30,
-      'patterns': patterns
-          .map(
-            (pattern) => {
-              'area': pattern.type,
-              'logged_trigger_or_context': pattern.trigger,
-              'reported_response': pattern.reaction,
-              'matching_observations': pattern.frequency,
-              'evidence_tier': pattern.evidenceLabel,
-              'rule_summary': pattern.description,
-              if (pattern.typicalTiming != null) 'typical_timing': pattern.typicalTiming,
-              if (pattern.typicalDelay != null) 'typical_delay': pattern.typicalDelay,
-              if (pattern.involvedFoods.isNotEmpty) 'involved_foods': pattern.involvedFoods.take(6).toList(),
-              if (pattern.commonFactors.isNotEmpty) 'common_logged_factors': pattern.commonFactors.map((factor) => factor.label).take(5).toList(),
-            },
-          )
-          .toList(),
-    };
+    final cacheKey = '${insight.uid}:${evidenceFingerprint}';
+    final cached = _memoryCache.remove(cacheKey);
+    if (cached != null &&
+        cached.wasGeneratedOn(DateTime.now()) &&
+        cached.evidenceFingerprint == evidenceFingerprint) {
+      _memoryCache[cacheKey] = cached;
+      return cached;
+    }
+
+    final inFlight = _inFlight[cacheKey];
+    if (inFlight != null) return inFlight;
+
+    final request = _generateAndSave(insight, evidenceFingerprint);
+    _inFlight[cacheKey] = request;
+    try {
+      final interpretation = await request;
+      _memoryCache[cacheKey] = interpretation;
+      while (_memoryCache.length > _maxMemoryEntries) {
+        _memoryCache.remove(_memoryCache.keys.first);
+      }
+      return interpretation;
+    } finally {
+      if (identical(_inFlight[cacheKey], request)) {
+        _inFlight.remove(cacheKey);
+      }
+    }
+  }
+
+  Future<InsightAiInterpretation> _generateAndSave(
+    AIInsight insight,
+    String evidenceFingerprint,
+  ) async {
+    final evidencePayload = InsightEvidenceFingerprint.evidencePayload(insight);
 
     final responseText = await _aiClient.generateContent(
       systemInstruction: _systemInstruction,
-      prompt: 'The user asked for help interpreting connections between these rule-detected observations from their logs. Return the required JSON only.\n\nEvidence:\n${jsonEncode(evidencePayload)}',
+      prompt:
+          'The user asked for help interpreting connections between these rule-detected observations from their logs. Return the required JSON only.\n\nEvidence:\n${jsonEncode(evidencePayload)}',
       usageType: 'system',
       mode: 'json',
       promptVersion: AiVersions.insightInterpretationPromptVersion,
+      maxTokens: 450,
     );
 
     if (_aiClient.lastResponseTruncated) {
@@ -92,9 +111,13 @@ class GenerateInsightAiInterpretationUseCase {
       throw const FormatException('The AI explanation was not valid JSON.');
     }
 
-    final summary = decoded['summary'] is String ? (decoded['summary'] as String).trim() : '';
+    final summary = decoded['summary'] is String
+        ? (decoded['summary'] as String).trim()
+        : '';
     if (summary.isEmpty) {
-      throw const FormatException('The pattern summary was missing required content.');
+      throw const FormatException(
+        'The pattern summary was missing required content.',
+      );
     }
 
     final interpretation = InsightAiInterpretation(
@@ -102,16 +125,23 @@ class GenerateInsightAiInterpretationUseCase {
       generatedAt: DateTime.now().toUtc(),
       promptVersion: AiVersions.insightInterpretationPromptVersion,
       model: _aiClient.lastServedModel,
+      evidenceFingerprint: evidenceFingerprint,
     );
 
-    final saved = await _insightRepository.saveAiInterpretation(insight, interpretation);
+    final saved = await _insightRepository.saveAiInterpretation(
+      insight,
+      interpretation,
+    );
     if (!saved) {
-      throw StateError('The Insight changed before the explanation could be saved.');
+      throw StateError(
+        'The Insight changed before the explanation could be saved.',
+      );
     }
     return interpretation;
   }
 
-  static const String _systemInstruction = '''You are an evidence-grounded wellness explainer, not a clinician. The input contains observations detected by GutGood's deterministic rules from user logs; they are reported associations, not medically verified facts.
+  static const String _systemInstruction =
+      '''You are an evidence-grounded wellness explainer, not a clinician. The input contains observations detected by GutGood's deterministic rules from user logs; they are reported associations, not medically verified facts.
 
 Your only job is to write a short, cautious explanation of possible connections across the supplied areas. This synthesis is the only generated part of the Insight.
 

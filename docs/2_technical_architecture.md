@@ -135,16 +135,23 @@ gutgood_app/
 ```json
 {
   "localId": "string",
+  "uid": "string",
   "role": "user | ai",
   "text": "string",
   "createdAt": "timestamp",
   "imageUrls": ["string"],
-  "mealLogs": ["map"],
+  "scanId": "string?",
+  "scanPreview": "map?",
+  "journalEntryIds": ["string"],
   "symptomLogs": ["map"],
-  "analysisResult": "map?",
+  "swapData": ["map"],
+  "foodMentions": ["string"],
+  "symptomMentions": ["string"],
   "promptVersion": "number?"
 }
 ```
+
+`symptomLogs` in a chat-history document supports Chat message rehydration and context. The queryable source for History → Body & Symptoms is the separate typed symptom document in `journal_logs`; it is not discovered by querying embedded chat data. Older chat documents may still contain larger `mealLogs` or `analysisResult` fields for read compatibility.
 
 #### Subcollection: `user_profiles/{uid}/scan_history/{scanId}`
 ```json
@@ -174,13 +181,32 @@ gutgood_app/
 #### Subcollection: `user_profiles/{uid}/journal_logs/{logId}`
 ```json
 {
-  "id": "string",
-  "symptomType": "string",
-  "severity": "number (1-10)",
+  "type": "meal | symptom",
+  "uid": "string",
+  "firestoreId": "string",
+  "chatMessageId": "string?",
+  "journalEntryId": "string?",
+  "symptom": "string (symptom documents)",
+  "severity": "number (1-10)?",
+  "energyLevel": "number (1-10)?",
+  "duration": "string?",
   "notes": "string?",
-  "timestamp": "timestamp"
+  "originalMessage": "string?",
+  "mood": "string?",
+  "sleep": "string?",
+  "foodName": "string?",
+  "imageUrl": "string?",
+  "lastMealFirestoreId": "string?",
+  "source": "string?",
+  "provenance": "ai_extracted | user_confirmed | keyword_fallback?",
+  "createdAt": "timestamp (log time)",
+  "occurredAt": "timestamp?",
+  "occurredAtProvenance": "string?",
+  "loggedAt": "server timestamp"
 }
 ```
+
+Meals and symptoms are typed documents in this same collection. Chat symptom extraction is performed by the AI from the user's latest message, then parsed and validated by Chat and the shared log persister. Clear personal reports are persisted; questions, hypothetical or negated mentions, and reports about someone else are not. `originalMessage` preserves the user's text, optional details are not inferred, and deterministic IDs based on the Chat message prevent duplicate writes on retry. History reads `type == "symptom"` from this collection for Body & Symptoms.
 
 #### Subcollection: `user_profiles/{uid}/daily_usage/{date}`
 ```json

@@ -136,11 +136,14 @@ A ticket is considered implementation-complete only after behavior, persistence,
 * **Priority:** `P0` (Critical)
 
 ### `TICKET-302`: Passive Conversation Tag Extractor
-* **Task Description:** Run `ProcessChatTagUseCase` on incoming assistant responses to extract `[MEAL]` and `[SYMPTOM]` tags.
+* **Task Description:** Parse validated structured data from Chat responses with `ProcessChatTagUseCase`. The AI identifies and structures symptom or body/energy-feeling reports from the user's latest message; local keyword detection must not create symptom records.
 * **Acceptance Criteria:**
-  1. Conversation mentioning food triggers `[MEAL]` tag and creates a meal entry in `user_profiles/{uid}/journal_logs`.
-  2. Mentioning bloating/pain triggers `[SYMPTOM]` tag and logs a symptom entry in `user_profiles/{uid}/journal_logs`.
-  3. Tag chips appear inside chat bubbles allowing editing.
+  1. Existing structured meal and scan processing continues to work.
+  2. A clear first-person report of one or more current or recent symptoms or body/energy feelings creates typed symptom entries in `user_profiles/{uid}/journal_logs` with the active Firebase UID, log timestamp, and exact original user message.
+  3. Preserve symptom type and user-stated severity, duration, timing, and relevant context when available; leave unknown fields empty rather than inferring medical details.
+  4. General questions, hypothetical or conditional examples, negated symptoms, and symptoms attributed only to another person do not create records.
+  5. A repeated processing attempt for the same Chat message is idempotent, and saved entries are returned by the History symptom query.
+  6. Existing tag chips remain visible in Chat bubbles and retain their current editing behavior.
 * **Dependencies:** `ProcessChatTagUseCase`
 * **Priority:** `P0` (Critical)
 
@@ -158,7 +161,7 @@ A ticket is considered implementation-complete only after behavior, persistence,
 ## EPIC 4: Insights & Gut Score Engine
 
 ### `TICKET-401`: Daily Gut Score Algorithm (0-100)
-* **Task Description:** Calculate daily gut health score based on meal quality, UPF exposure, and symptom logs.
+* **Task Description:** Calculate daily gut health score by averaging available ratings from confirmed food scans. Track symptoms separately in Insights; do not apply symptom penalties or logging bonuses to the score.
 * **Acceptance Criteria:**
   1. Score recalculates daily or upon new log entries.
   2. Score maps to band: Excellent (80-100), Good (60-79), Fair (40-59), Poor (0-39).

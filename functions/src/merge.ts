@@ -21,9 +21,12 @@ const INSIGHT_COLLECTION = 'insights';
 const GUT_SCORES_COLLECTION = 'gut_scores';
 const PATTERN_COLLECTION = 'pattern_data';
 const USAGE_COLLECTION = 'daily_usage';
+const EXPERIMENTS_COLLECTION = 'experiments';
+const FOOD_IMAGES_COLLECTION = 'food_images';
 
-const URL_FIELDS = new Set(['imageUrl', 'userImageUrl', 'photoUrl']);
+const URL_FIELDS = new Set(['imageUrl', 'userImageUrl', 'photoUrl', 'downloadUrl', 'thumbUrl']);
 const URL_LIST_FIELDS = new Set(['imageUrls']);
+const STORAGE_PATH_FIELDS = new Set(['storagePath', 'thumbPath']);
 
 function encodedUserPrefix(uid: string): string {
   return `users%2F${uid}%2F`;
@@ -33,9 +36,9 @@ function encodedUserPrefix(uid: string): string {
 function rewriteUrls(value: unknown, fromUid: string, toUid: string, depth = 0): unknown {
   if (depth > 6 || value == null) return value;
   if (typeof value === 'string') {
-    return value.includes(encodedUserPrefix(fromUid))
-      ? value.split(encodedUserPrefix(fromUid)).join(encodedUserPrefix(toUid))
-      : value;
+    return value
+      .split(encodedUserPrefix(fromUid)).join(encodedUserPrefix(toUid))
+      .split(`users/${fromUid}/`).join(`users/${toUid}/`);
   }
   if (Array.isArray(value)) {
     return value.map((v) => rewriteUrls(v, fromUid, toUid, depth + 1));
@@ -48,6 +51,88 @@ function rewriteUrls(value: unknown, fromUid: string, toUid: string, depth = 0):
     return out;
   }
   return value;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : [];
+}
+
+function mergeFoodImageLinks(source: unknown, target: unknown): Record<string, string[]> {
+  const sourceLinks = source && typeof source === 'object' ? source as Record<string, unknown> : {};
+  const targetLinks = target && typeof target === 'object' ? target as Record<string, unknown> : {};
+  const merged: Record<string, string[]> = {};
+  for (const bucket of ['chat', 'scans', 'meals', 'symptoms']) {
+    merged[bucket] = [...new Set([...stringList(sourceLinks[bucket]), ...stringList(targetLinks[bucket])])];
+  }
+  return merged;
+}
+
+/**
+ * Moves guest image-registry documents after Storage objects have been copied.
+ * Same-hash records are merged by unioning their links so the destination
+ * sweeper cannot treat an image still used by migrated history as unlinked.
+ */
+async function mergeFoodImages(
+  db: admin.firestore.Firestore,
+  anonRef: admin.firestore.DocumentReference,
+  permRef: admin.firestore.DocumentReference,
+  fromUid: string,
+  toUid: string,
+): Promise<number> {
+  let moved = 0;
+  let cursor: admin.firestore.QueryDocumentSnapshot | null = null;
+
+  while (true) {
+    let query = anonRef.collection(FOOD_IMAGES_COLLECTION)
+      .orderBy(admin.firestore.FieldPath.documentId())
+      .limit(READ_LIMIT);
+    if (cursor) query = query.startAfter(cursor);
+
+    const source = await query.get();
+    if (source.empty) break;
+
+    for (const sourceDoc of source.docs) {
+      const sourceData = sourceDoc.data();
+      const targetRef = permRef.collection(FOOD_IMAGES_COLLECTION).doc(sourceDoc.id);
+      await db.runTransaction(async (tx) => {
+        const targetSnapshot = await tx.get(targetRef);
+        const targetData = targetSnapshot.data() ?? {};
+        const links = mergeFoodImageLinks(sourceData.links, targetData.links);
+        const linkCount = Object.values(links).reduce((sum, ids) => sum + ids.length, 0);
+        const downloadUrl = sourceData.downloadUrl == null
+          ? targetData.downloadUrl
+          : rewriteUrls(sourceData.downloadUrl, fromUid, toUid);
+        const thumbUrl = sourceData.thumbUrl == null
+          ? targetData.thumbUrl
+          : rewriteUrls(sourceData.thumbUrl, fromUid, toUid);
+        const thumbPath = sourceData.thumbPath == null
+          ? targetData.thumbPath
+          : rewriteUrls(sourceData.thumbPath, fromUid, toUid);
+
+        tx.set(targetRef, {
+          ...sourceData,
+          ...targetData,
+          hash: sourceDoc.id,
+          storagePath: `users/${toUid}/food_images/${sourceDoc.id}.jpg`,
+          ...(downloadUrl == null ? {} : { downloadUrl }),
+          ...(thumbUrl == null ? {} : { thumbUrl }),
+          ...(thumbPath == null ? {} : { thumbPath }),
+          links,
+          linkCount,
+          foods: [...new Set([...stringList(sourceData.foods), ...stringList(targetData.foods)])],
+          migratedFrom: fromUid,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          ...(linkCount > 0 ? { lastUnlinkedAt: admin.firestore.FieldValue.delete() } : {}),
+        }, { merge: true });
+      });
+      moved++;
+    }
+
+    cursor = source.docs[source.docs.length - 1];
+    if (source.size < READ_LIMIT) break;
+  }
+
+  return moved;
 }
 
 /** Stable key used to dedupe a source document against the destination. */
@@ -148,7 +233,7 @@ async function mergeSubcollection(
 
       let data: admin.firestore.DocumentData = { ...raw, ...extraFields, migratedFrom: fromUid };
       for (const field of Object.keys(data)) {
-        if (URL_FIELDS.has(field) || URL_LIST_FIELDS.has(field)) {
+        if (URL_FIELDS.has(field) || URL_LIST_FIELDS.has(field) || STORAGE_PATH_FIELDS.has(field)) {
           data[field] = rewriteUrls(data[field], fromUid, toUid);
         }
       }
@@ -266,8 +351,12 @@ async function mergeProfileRoot(
     }
 
     // Keep the better streak and its matching activity date.
-    const anonStreak = Number(anon.streak ?? 0);
-    const permStreak = Number(perm.streak ?? 0);
+    const streakValue = (value: unknown): number => {
+      const parsed = Number(value ?? 0);
+      return Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
+    };
+    const anonStreak = streakValue(anon.streak);
+    const permStreak = streakValue(perm.streak);
     if (anonStreak > permStreak) {
       update.streak = anonStreak;
       if (anon.lastActivityDate) update.lastActivityDate = anon.lastActivityDate;
@@ -278,6 +367,12 @@ async function mergeProfileRoot(
         update.lastActivityDate = anon.lastActivityDate;
       }
     }
+
+    // Preserve the best historical streak from either profile, including the
+    // current streak selected above as a lower bound.
+    const anonLongestStreak = Math.max(anonStreak, streakValue(anon.longestStreak));
+    const permLongestStreak = Math.max(permStreak, streakValue(perm.longestStreak));
+    update.longestStreak = Math.max(anonLongestStreak, permLongestStreak, streakValue(update.streak));
 
     // Never copy isPremium, subscriptionStatus, gutScore, or authProvider.
     // Premium is re-derived from RevenueCat on next launch.
@@ -347,11 +442,16 @@ export const mergeAnonymousAccount = functions
       ...SCAN_COLLECTIONS,
       INSIGHT_COLLECTION,
       GUT_SCORES_COLLECTION,
+      EXPERIMENTS_COLLECTION,
     ];
 
     for (const collection of collectionsToMerge) {
       moved[collection] = await mergeSubcollection(db, anonRef, permRef, collection, collection, anonymousUid, permanentUid);
     }
+
+    // Image objects were copied before references; merge their registry records
+    // and link buckets so later orphan cleanup sees the destination links.
+    moved[FOOD_IMAGES_COLLECTION] = await mergeFoodImages(db, anonRef, permRef, anonymousUid, permanentUid);
 
     // 🚀 Consolidated Merge: Migrate legacy collections into new unified homes
     moved.meal_logs_migrated = await mergeSubcollection(db, anonRef, permRef, 'meal_logs', 'journal_logs', anonymousUid, permanentUid, { type: 'meal' });

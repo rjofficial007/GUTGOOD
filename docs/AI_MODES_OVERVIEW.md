@@ -1,6 +1,6 @@
 # GutGood AI & Scanner Modes Overview
 
-**Current source alignment:** 2026-10-07
+**Current source alignment:** 2026-10-23
 **Prompt source:** `lib/core/ai/prompts/` and feature-owned AI use cases
 **AI boundary:** `lib/core/ai/client/`
 **Feature orchestration:** Chat, Scanner, and Insights under `lib/features/`
@@ -56,7 +56,11 @@ Uses local keyword fast paths for common intents and the AI classifier for misse
 **Catalog:** `lib/core/ai/prompts/prompt_catalog.dart`
 **Feature orchestration:** `lib/features/chat/`
 
-Chat builds a system instruction from user profile, recent history, pinned entities, mode, intent, and structured schema rules. Streaming, context-window management, tag extraction, persistence, outbox handling, and UI state remain in Chat rather than in the shared prompt layer.
+Chat builds a system instruction from user profile, recent history, pinned entities, mode, intent, and structured schema rules. The catalog also asks the AI to inspect the latest user message for clear personal symptom or body/energy-feeling reports on every Chat intent. It excludes questions, hypothetical or negated statements, and reports attributed only to someone else; it preserves multiple distinct symptoms and only details supplied by the user. This extraction is added as internal structured data and does not change the conversational answer.
+
+`ProcessChatTagUseCase` parses the AI result and attaches the exact user message to extracted symptoms. The shared `DomainEventPersister` accepts only validated AI-extracted symptom records and writes them to the authenticated user's `journal_logs`; stable Chat-message-based document IDs make retries idempotent. Local symptom-word detection may help route a prompt, but it does not create symptom records. History reads typed symptom documents from the same collection.
+
+Streaming, context-window management, persistence, outbox handling, and UI state remain in Chat rather than in the shared prompt layer.
 
 ---
 

@@ -17,7 +17,7 @@ ScanResult _menuScan() =>
 
 MealLog _meal() => MealLog(items: const ['Dal', 'Rice'], mealType: 'dinner', createdAt: DateTime.now());
 
-SymptomLog _symptom() => SymptomLog(symptom: 'Bloating', severity: 6, createdAt: DateTime.now());
+SymptomLog _symptom() => SymptomLog(symptom: 'Bloating', severity: 6, createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted);
 
 void main() {
   late MockHistoryFirestoreService history;
@@ -106,9 +106,9 @@ void main() {
       verify(() => history.logSymptom(any(), docId: 'msg1_symptom_0')).called(1);
     });
 
-    test('label/menu response without a scan remains chat-only', () async {
+    test('label/menu response without a scan or symptom extraction remains chat-only', () async {
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'label', intent: UserIntent.ingredientAnalysis, meal: _meal(), symptoms: [_symptom()]),
+        AiAnalysisResult(text: 'label', intent: UserIntent.ingredientAnalysis, meal: _meal()),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
       );
@@ -119,6 +119,58 @@ void main() {
       expect(outcome.result.symptoms, isEmpty);
       verifyNever(() => history.logMeal(any(), docId: any(named: 'docId')));
       verifyNever(() => history.logSymptom(any(), docId: any(named: 'docId')));
+    });
+
+    test('locally detected symptoms cannot bypass low AI confidence validation', () async {
+      final outcome = await persister.persist(
+        AiAnalysisResult(
+          text: 'x',
+          confidence: 0.2,
+          symptoms: [_symptom().copyWith(provenance: RecordProvenance.user)],
+        ),
+        chatMessageId: 'explicit-symptom',
+        persistedTagBlocks: <String>{},
+      );
+
+      expect(outcome.persistedSymptoms, isFalse);
+      expect(outcome.chatOnlyReason, ChatOnlyReason.validationFailed);
+      verifyNever(() => history.logSymptom(any(), docId: 'explicit-symptom_symptom_0'));
+    });
+
+    test('only AI-extracted symptoms can be persisted to journal history', () async {
+      final outcome = await persister.persist(
+        AiAnalysisResult(
+          text: 'I hear you.',
+          metadata: const {'confidence': 0.95, 'requiresPersistence': true},
+          symptoms: [_symptom().copyWith(provenance: RecordProvenance.user)],
+        ),
+        chatMessageId: 'local-symptom',
+        persistedTagBlocks: <String>{},
+      );
+
+      expect(outcome.persistedSymptoms, isFalse);
+      expect(outcome.result.symptoms, isEmpty);
+      verifyNever(() => history.logSymptom(any(), docId: 'local-symptom_symptom_0'));
+    });
+
+    test('a low-confidence scan does not suppress an AI-confirmed user symptom', () async {
+      final outcome = await persister.persist(
+        AiAnalysisResult(
+          text: 'I hear you.',
+          scan: _scan(),
+          confidence: 0.2,
+          metadata: const {'requiresPersistence': true},
+          symptoms: [_symptom()],
+        ),
+        chatMessageId: 'low-scan-confidence',
+        persistedTagBlocks: <String>{},
+      );
+
+      expect(outcome.persistedScan, isTrue);
+      expect(outcome.persistedSymptoms, isTrue);
+      verify(
+        () => history.logSymptom(any(), docId: 'low-scan-confidence_symptom_0'),
+      ).called(1);
     });
 
     test('low-confidence scan still creates a scan-history record only', () async {
@@ -264,7 +316,25 @@ void main() {
       expect(outcome.persistedSymptoms, isFalse);
       expect(outcome.hasPersistedAnything, isFalse);
       expect(outcome.persistenceFailures, ['symptom:Bloating']);
-      verify(() => history.logSymptom(any(), docId: 'failed-symptom_symptom_0')).called(1);
+      verify(() => history.logSymptom(any(), docId: 'failed-symptom_symptom_0')).called(2);
+    });
+
+    test('symptom write retries once with the same id after a transient failure', () async {
+      var calls = 0;
+      when(() => history.logSymptom(any(), docId: any(named: 'docId'))).thenAnswer((_) async {
+        calls++;
+        return calls == 1 ? null : 'sym-id';
+      });
+
+      final outcome = await persister.persist(
+        AiAnalysisResult(text: 'x', symptoms: [_symptom()]),
+        chatMessageId: 'retry-symptom',
+        persistedTagBlocks: <String>{},
+      );
+
+      expect(outcome.persistedSymptoms, isTrue);
+      expect(outcome.persistenceFailures, isEmpty);
+      verify(() => history.logSymptom(any(), docId: 'retry-symptom_symptom_0')).called(2);
     });
 
     test('consumption intent persists meal + symptoms with stable IDs and hydration', () async {
@@ -297,7 +367,7 @@ void main() {
       ).thenAnswer((_) async => [MealLog(firestoreId: 'nearest-meal', items: const ['Oats'], createdAt: mealTime)]);
 
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now())]),
+        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)]),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
       );
@@ -323,7 +393,7 @@ void main() {
       final outcome = await persister.persist(
         AiAnalysisResult(
           text: 'x',
-          symptoms: [SymptomLog(symptom: 'Bloating', createdAt: symptomTime, occurredAt: symptomTime, occurredAtProvenance: OccurrenceProvenance.user)],
+          symptoms: [SymptomLog(symptom: 'Bloating', createdAt: symptomTime, occurredAt: symptomTime, occurredAtProvenance: OccurrenceProvenance.user, provenance: RecordProvenance.aiExtracted)],
         ),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
@@ -342,7 +412,7 @@ void main() {
       ).thenAnswer((_) async => const []);
 
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now())]),
+        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)]),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
       );
@@ -372,6 +442,35 @@ void main() {
         ),
       ).called(1);
       verifyNever(() => history.logMeal(any(), docId: any(named: 'docId')));
+    });
+
+    test('stable Chat symptom tag prevents duplicate writes after a reparse', () async {
+      final tags = <String>{};
+      const messageId = 'symptom-reparse';
+      final firstSymptom = _symptom();
+
+      await persister.persist(
+        AiAnalysisResult(text: 'x', symptoms: [firstSymptom]),
+        chatMessageId: messageId,
+        persistedTagBlocks: tags,
+      );
+      await persister.persist(
+        AiAnalysisResult(
+          text: 'x',
+          symptoms: [
+            _symptom().copyWith(
+              createdAt: firstSymptom.createdAt.add(const Duration(seconds: 1)),
+            ),
+          ],
+        ),
+        chatMessageId: messageId,
+        persistedTagBlocks: tags,
+      );
+
+      expect(tags, contains('SYMPTOM_${messageId}_symptom_0'));
+      verify(
+        () => history.logSymptom(any(), docId: '${messageId}_symptom_0'),
+      ).called(1);
     });
 
     test('isLabelOrMenuTurn unifies source, category, and intent signals', () {

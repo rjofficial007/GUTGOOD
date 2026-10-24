@@ -207,14 +207,14 @@ class OffServiceImpl implements OffService {
       final product = result.product;
       if (product == null) return null;
 
-      // 1️⃣ First result: Raw Open Food Facts SDK Product
-      AppLogger.scanner('1️⃣ RAW openfoodfacts SDK Product Result for barcode [$barcode]:');
+      // 1. First result: Raw Open Food Facts SDK Product
+      AppLogger.scanner('1. RAW openfoodfacts SDK Product Result for barcode [$barcode]:');
       AppLogger.data('OFF_SDK_RAW_PRODUCT', product.toJson());
 
       final mappedProduct = _mapPackageProduct(product);
 
-      // 2️⃣ Second result: Actual mapped model data used in our app
-      AppLogger.scanner('2️⃣ Actual App Model Data for barcode [$barcode]:');
+      // 2. Second result: Actual mapped model data used in our app
+      AppLogger.scanner('2. Actual App Model Data for barcode [$barcode]:');
       AppLogger.data('GUTGOOD_APP_PRODUCT_MODEL', mappedProduct.toMap());
 
       return mappedProduct;
@@ -264,12 +264,16 @@ class OffServiceImpl implements OffService {
     // 🚀 Robust Additive Detection: If OFF tags are empty/incomplete, parse from text.
     final additivesFromText = AdditiveConcernDb.parseItems(ingredientsText);
     final combinedAdditives = {...additivesTags, ...additivesFromText}.toList();
+    final hasIngredientEvidence = (ingredientsText?.trim().isNotEmpty ?? false) || ingredientsList.any((ingredient) => ingredient.trim().isNotEmpty);
+    final labels = (product.labelsTags ?? const <String>[]).map(_stripLangPrefix).toList();
+    final ingredientDataIncomplete = product.statesTags?.any((tag) => tag.toLowerCase().contains('ingredients-to-be-completed')) ?? false;
+    final additiveDataReliable = hasIngredientEvidence && !ingredientDataIncomplete;
+    final organicStatus = labels.isEmpty ? null : YukaScore.detectOrganic(labels);
 
     // Allergens
     final allergensTags = (product.allergens?.ids ?? const <String>[]).map(_stripLangPrefix).toList();
 
     // Labels & Categories
-    final labels = (product.labelsTags ?? const <String>[]).map(_stripLangPrefix).toList();
     // Human-readable categories (server-localized via lc=en). Note: nothing
     // downstream consumes this string — swaps use the canonical [categoryTag].
     final category = product.categories;
@@ -331,12 +335,13 @@ class OffServiceImpl implements OffService {
       saltG: nutrients.salt,
       saturatedFatG: nutrients.saturatedFat,
       additiveConcerns: AdditiveConcernDb.resolveAll(combinedAdditives),
-      isOrganic: YukaScore.detectOrganic(labels),
+      isOrganic: organicStatus,
       novaGroup: int.tryParse(novaGroup?.toString() ?? ''),
+      areAdditivesUnreliable: !additiveDataReliable,
       isBeverage: YukaScore.isBeverageCategory('$categoryTag $category'),
       isWater: YukaScore.isPlainWater(productName: name, category: '$categoryTag $category', energyKcal: nutrients.calories, sugarG: nutrients.sugars),
     );
-    final score = breakdown.hasData ? breakdown.score : null;
+    final score = breakdown.scoreAvailable ? breakdown.score : null;
 
     // Structured ingredients (rank + percent + sub-ingredients) for the
     // smooth-app-style details page.
@@ -409,7 +414,7 @@ class OffServiceImpl implements OffService {
       statusColor: score != null ? GutScoreUtils.getStatusColor(score) : null,
       nutriscore: nutriscore,
       nutriscoreScore: null, // not modeled by the SDK — see note above
-      isOrganic: YukaScore.detectOrganic(labels),
+      isOrganic: organicStatus,
       novaGroup: novaGroup,
       ecoscore: ecoscore,
       ecoscoreScore: product.environmentalScoreScore?.round(),
@@ -419,7 +424,10 @@ class OffServiceImpl implements OffService {
       ingredientAnalysisVegan: analysisVegan,
       ingredientAnalysisVegetarian: analysisVegetarian,
       ingredientAnalysisPalmOilFree: analysisPalmOilFree,
-      additivesCount: combinedAdditives.length,
+      // An empty parsed list is not proof that the product has no additives.
+      // Keep the count null until ingredient evidence is available and marked
+      // complete; positive detections remain useful even on partial records.
+      additivesCount: combinedAdditives.isNotEmpty || additiveDataReliable ? combinedAdditives.length : null,
       additives: combinedAdditives,
       allergens: allergensTags,
       allergensText: null,

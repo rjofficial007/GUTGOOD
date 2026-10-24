@@ -95,7 +95,7 @@ class ScoreBreakdownScreen extends StatelessWidget {
                 hasScore: hasScore,
                 tagResult: scoreTag,
                 content: Text(
-                  hasScore ? 'from confirmed food scan ratings, symptom check-ins, and logging consistency.' : 'your score will update automatically as you log confirmed food scans.',
+                  hasScore ? 'from confirmed food scan ratings this week. The score averages days with available scan ratings.' : 'your score will update automatically as you log confirmed food scans.',
                   style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.88)),
                 ),
               ),

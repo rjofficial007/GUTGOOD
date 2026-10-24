@@ -33,6 +33,7 @@ STRICT CLASSIFICATION RULES:
 - If the user asks "Is this healthy?", use `${UserIntent.healthAssessment}`.
 - If the user asks for a replacement or alternative, use `${UserIntent.swapRequest}`; if they ask how to improve the current meal without asking for a replacement, use `${UserIntent.improvementRequest}`.
 - If the user asks "Is this healthy? Tell me everything," use `${UserIntent.completeAnalysis}`.
+- If the user directly reports a current symptom or body feeling (for example, "I have a headache", "I'm nauseous", "feeling sleepy", "I'm dizzy", "my joints ache", or "I have a rash"), use `${UserIntent.symptomAnalysis}` even when they do not ask a question.
 - Explicit Phrase: If the user says "What am I getting from this?", you MUST return `${UserIntent.completeAnalysis}`.
 - If the user says "What do you think of this meal?", use `${UserIntent.completeAnalysis}` for the full meal review.
 - If the latest message is only a greeting, casual conversation, or app-support request, use `${UserIntent.generalChat}`.

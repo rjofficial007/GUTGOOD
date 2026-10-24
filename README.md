@@ -32,7 +32,7 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 ## ✨ Product capabilities
 
 - **AI chat companion:** Streaming conversations about meals, symptoms, food quality, and gut health.
-- **Passive logging:** Structured `[MEAL]`, `[SYMPTOM]`, and `[SCAN]` extraction from chat responses.
+- **Passive logging:** AI-structured meal and scan records, plus context-aware extraction of symptoms and body/energy feelings from Chat messages. A record is saved only when the user clearly reports experiencing it; questions, hypothetical examples, negations, and mentions about someone else are not logged. Symptom records use the user's `journal_logs` collection and appear in History → Body & Symptoms.
 - **Hybrid scanner:** Barcode lookup through Open Food Facts plus AI analysis for meals, labels, products, and restaurant menus.
 - **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data.
 - **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, experiments, next steps, and evidence.

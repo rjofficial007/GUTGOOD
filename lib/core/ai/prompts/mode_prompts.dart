@@ -64,7 +64,7 @@ VISION MODE: Ingredient Label
 USER PROFILE
 Sensitivities: $sensitivityList
 
-${IngredientsLabelPrompt.instruction}
+${IngredientsLabelPrompt.scannerInstruction}
 
 ${SchemaDefinitions.unifiedDataSchema}
 ''';

@@ -208,12 +208,12 @@ class WhyScoreSheet extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Daily score = average food-scan score − symptom penalty + 2 activity points, limited to 0–100.',
+                          'Daily score = average of confirmed food-scan scores for that day, from 0–100.',
                           style: AppTextStyles.resolve(AppTextRole.caption, height: 1.4).copyWith(color: primaryTextColor),
                         ),
                         Gap.h6,
                         Text(
-                          'Your weekly score averages only days with confirmed food scans. Days without scans do not enter that average.',
+                          'Your weekly score averages only days with available, confirmed food-scan scores. Days without a score do not enter that average.',
                           style: AppTextStyles.resolve(AppTextRole.caption, height: 1.4).copyWith(color: secondaryTextColor),
                         ),
                       ],
@@ -228,23 +228,6 @@ class WhyScoreSheet extends StatelessWidget {
                       isPositive: true,
                     ),
                   ),
-                  const _FactorTile(
-                    factor: _ScoreFactor(
-                      title: 'Symptoms',
-                      description: 'Reported negative symptoms subtract 3, 6 or 9 points by severity (1–3, 4–6, 7–10), up to 30 per day. Positive reactions do not lower your score.',
-                      points: 'Adjustment',
-                      isPositive: false,
-                    ),
-                  ),
-                  const _FactorTile(
-                    factor: _ScoreFactor(
-                      title: 'Logging activity',
-                      description: 'A scored day receives 2 activity points. Each daily score is limited to 0–100.',
-                      points: 'Bonus',
-                      isPositive: true,
-                    ),
-                  ),
-
                   Gap.h16,
 
                   if (hasKnownData) ...[
@@ -290,9 +273,9 @@ class WhyScoreSheet extends StatelessWidget {
                     _FactorTile(
                       factor: _ScoreFactor(
                         title: scoreRecord == null ? 'Symptom logs (period)' : 'Symptom logs (this week)',
-                        description: '$symptomCount symptom logs included',
+                        description: '$symptomCount symptom logs recorded (not used in the score)',
                         points: 'Observed',
-                        isPositive: false,
+                        isPositive: null,
                       ),
                     ),
                   for (final ref in patternRefs.take(4))

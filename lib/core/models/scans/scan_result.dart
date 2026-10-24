@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/insights/food_swap.dart';
+import 'package:gutgood/core/models/scans/menu_scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
@@ -28,6 +29,7 @@ class ScanResult extends Equatable {
     this.imageUrl,
     required this.score,
     this.scoreAvailable = true,
+    this.scoreEstimated = false,
     required this.impactType,
     required this.impact,
     this.summary,
@@ -39,6 +41,7 @@ class ScanResult extends Equatable {
     this.allergens,
     this.additives,
     this.additiveItems = const [],
+    this.additiveDataReliable,
     this.foodTags = const [],
     this.ingredients = const [],
     this.nutrients,
@@ -46,6 +49,7 @@ class ScanResult extends Equatable {
     this.impacts = const [],
     this.swaps = const [],
     this.foodSwap,
+    this.menuDetails,
     this.cycleInsight,
     this.barcode,
     this.source,
@@ -167,6 +171,9 @@ class ScanResult extends Equatable {
             .map((alternative) => ProductSwap.fromMap(alternative.toMap()))
             .toList() ??
         legacySwaps;
+    final menuDetails = _menuDetailsFrom(
+      map['menuDetails'] ?? map['menu'] ?? resolvedRaw['menu'],
+    );
     final mealTags = map['meal'] is Map
         ? (map['meal'] as Map)['foodTags']
         : (resolvedRaw['meal'] as Map?)?['foodTags'];
@@ -181,6 +188,7 @@ class ScanResult extends Equatable {
       imageUrl: map['imageUrl']?.toString(),
       score: score,
       scoreAvailable: scoreAvailable,
+      scoreEstimated: ModelUtils.parseBool(map['scoreEstimated']),
       impactType: type,
       impact:
           map['impact']?.toString() ??
@@ -188,6 +196,7 @@ class ScanResult extends Equatable {
           (resolvedRaw['meal'] as Map?)?['summary']?.toString() ??
           '',
       summary:
+          ModelUtils.parseString(map['summary']) ??
           (map['meal'] as Map?)?['summary']?.toString() ??
           (resolvedRaw['meal'] as Map?)?['summary']?.toString(),
       badge: map['badge']?.toString(),
@@ -201,6 +210,9 @@ class ScanResult extends Equatable {
       allergens: ModelUtils.parseString(map['allergens']),
       additives: ModelUtils.parseString(map['additives']),
       additiveItems: _additiveItemsFrom(map),
+      additiveDataReliable: map['additiveDataReliable'] is bool
+          ? map['additiveDataReliable'] as bool
+          : null,
       foodTags: ModelUtils.parseList<String>(map['foodTags']).isNotEmpty
           ? ModelUtils.parseList<String>(map['foodTags'])
           : ModelUtils.parseList<String>(mealTags),
@@ -224,6 +236,7 @@ class ScanResult extends Equatable {
       // We check for null or empty list to ensure old data with empty swaps is fixed.
       swaps: scanSwaps,
       foodSwap: foodSwap,
+      menuDetails: menuDetails,
       cycleInsight: ModelUtils.parseNestedModel<CycleInsight>(
         map['cycleInsight'],
         CycleInsight.fromMap,
@@ -291,6 +304,11 @@ class ScanResult extends Equatable {
   /// output while retaining the existing integer model contract.
   final bool scoreAvailable;
 
+  /// Internal marker for scores calculated without every component. Used to
+  /// keep these scores out of profile averages; user-facing labels follow the
+  /// normal GutGood score bands.
+  final bool scoreEstimated;
+
   /// The general impact category (e.g., healing vs trigger).
   final ImpactType impactType;
 
@@ -328,6 +346,10 @@ class ScanResult extends Equatable {
   /// still get per-additive detail views and concern-based scoring.
   final List<String> additiveItems;
 
+  /// Whether barcode-derived ingredient evidence is complete enough to treat
+  /// an empty additive list as confirmed. Null is retained for legacy scans.
+  final bool? additiveDataReliable;
+
   /// Meal tags retained from the scan's extracted meal candidate until the
   /// user confirms it was eaten.
   final List<String> foodTags;
@@ -354,6 +376,9 @@ class ScanResult extends Equatable {
   /// Canonical shared swap bundle used by scans and personalized insights.
   /// Older records with a flat `swaps` list are normalized into this shape.
   final FoodSwap? foodSwap;
+
+  /// Structured restaurant-menu details retained with menu history scans.
+  final MenuScanResult? menuDetails;
 
   /// Shared-model view of swaps, including legacy scan results built with
   /// the former flat card list.
@@ -668,6 +693,7 @@ class ScanResult extends Equatable {
     String? imageUrl,
     int? score,
     bool? scoreAvailable,
+    bool? scoreEstimated,
     ImpactType? impactType,
     String? impact,
     String? summary,
@@ -679,6 +705,7 @@ class ScanResult extends Equatable {
     String? allergens,
     String? additives,
     List<String>? additiveItems,
+    bool? additiveDataReliable,
     List<String>? foodTags,
     List<Ingredient>? ingredients,
     NutrientData? nutrients,
@@ -686,6 +713,7 @@ class ScanResult extends Equatable {
     List<ImpactDetail>? impacts,
     List<ProductSwap>? swaps,
     FoodSwap? foodSwap,
+    MenuScanResult? menuDetails,
     CycleInsight? cycleInsight,
     String? barcode,
     String? source,
@@ -715,6 +743,7 @@ class ScanResult extends Equatable {
     score: score != null ? score.clamp(0, 100) : this.score,
     scoreAvailable:
         scoreAvailable ?? (score != null ? true : this.scoreAvailable),
+    scoreEstimated: scoreEstimated ?? this.scoreEstimated,
     impactType: impactType ?? this.impactType,
     impact: impact ?? this.impact,
     summary: summary ?? this.summary,
@@ -726,6 +755,7 @@ class ScanResult extends Equatable {
     allergens: allergens ?? this.allergens,
     additives: additives ?? this.additives,
     additiveItems: additiveItems ?? this.additiveItems,
+    additiveDataReliable: additiveDataReliable ?? this.additiveDataReliable,
     foodTags: foodTags ?? this.foodTags,
     ingredients: ingredients ?? this.ingredients,
     nutrients: nutrients ?? this.nutrients,
@@ -763,6 +793,7 @@ class ScanResult extends Equatable {
                 sourceImageUrl: imageUrl ?? this.imageUrl,
               )
             : this.foodSwap),
+    menuDetails: menuDetails ?? this.menuDetails,
     cycleInsight: cycleInsight ?? this.cycleInsight,
     barcode: barcode ?? this.barcode,
     source: source ?? this.source,
@@ -793,8 +824,11 @@ class ScanResult extends Equatable {
     'brand': brand,
     'category': category,
     'imageUrl': imageUrl,
+    if (menuDetails?.restaurantName != null)
+      'restaurantName': menuDetails!.restaurantName,
     'score': scoreAvailable ? score : null,
     'scoreAvailable': scoreAvailable,
+    'scoreEstimated': scoreEstimated,
     'impactType': impactType.name,
     'impact': impact,
     'summary': summary,
@@ -806,12 +840,14 @@ class ScanResult extends Equatable {
     'allergens': allergens,
     'additives': additives,
     'additiveItems': additiveItems,
+    'additiveDataReliable': additiveDataReliable,
     'foodTags': foodTags,
     'ingredients': ingredients.map((e) => e.toMap()).toList(),
     'nutrients': nutrients?.toMap(),
     'nutrientLevels': nutrientLevels?.toMap(),
     'impacts': impacts.map((e) => e.toMap()).toList(),
     if (effectiveFoodSwap != null) 'foodSwap': effectiveFoodSwap!.toMap(),
+    if (menuDetails != null) 'menuDetails': menuDetails!.toMap(),
     'cycleInsight': cycleInsight?.toMap(),
     'barcode': barcode,
     'source': source,
@@ -861,6 +897,7 @@ class ScanResult extends Equatable {
     'brand': brand,
     'score': scoreAvailable ? score : null,
     'scoreAvailable': scoreAvailable,
+    'scoreEstimated': scoreEstimated,
     'impact': impact,
     'nutriscore': nutriscore,
     'novaGroup': novaGroup,
@@ -876,8 +913,10 @@ class ScanResult extends Equatable {
     category,
     swaps,
     foodSwap,
+    menuDetails,
     score,
     scoreAvailable,
+    scoreEstimated,
     impactType,
     impact,
     summary,
@@ -898,6 +937,7 @@ class ScanResult extends Equatable {
     rawData,
     nutritionEstimated,
     additiveItems,
+    additiveDataReliable,
   ];
 
   /// Stored per-additive list, or parsed from the legacy summary string.
@@ -907,6 +947,15 @@ class ScanResult extends Equatable {
     return AdditiveConcernDb.parseItems(
       ModelUtils.parseString(map['additives']),
     );
+  }
+
+  static MenuScanResult? _menuDetailsFrom(dynamic value) {
+    if (value is! Map) return null;
+    try {
+      return MenuScanResult.fromMap(Map<String, dynamic>.from(value));
+    } catch (_) {
+      return null;
+    }
   }
 
   static String? _parseNutritionBasis(dynamic value) {

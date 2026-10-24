@@ -220,6 +220,62 @@ void main() {
     },
   );
 
+  test('symptom writes include the authenticated UID and journal schema fields', () async {
+    final now = DateTime(2026, 10, 23, 12);
+    final id = await history.logSymptom(
+      SymptomLog(
+        symptom: 'Headache',
+        severity: 6,
+        duration: 'since noon',
+        notes: 'After lunch',
+        originalMessage: 'I got a headache after lunch and it has lasted since noon.',
+        createdAt: now,
+        source: 'chat',
+      ),
+      docId: 'chat-42_symptom_0',
+    );
+
+    expect(id, 'entry');
+    final data = verify(() => journalRef.set(captureAny(), any())).captured.single as Map<String, dynamic>;
+    expect(data['uid'], 'user');
+    expect(data['type'], 'symptom');
+    expect(data['symptom'], 'Headache');
+    expect(data['source'], 'chat');
+    expect(data['createdAt'], now);
+    expect(data['notes'], 'After lunch');
+    expect(data['severity'], 6);
+    expect(data['duration'], 'since noon');
+    expect(data['originalMessage'], 'I got a headache after lunch and it has lasted since noon.');
+    expect(data['firestoreId'], 'entry');
+  });
+
+  test('symptom history reads current journal entries for the authenticated profile', () async {
+    final now = DateTime(2026, 10, 23, 12);
+    final currentQuery = MockQuery();
+    final currentSnapshot = MockQuerySnapshot();
+    when(() => journal.where('type', isEqualTo: 'symptom')).thenReturn(currentQuery);
+    when(() => currentQuery.orderBy('createdAt', descending: true)).thenReturn(currentQuery);
+    when(() => currentQuery.limit(20)).thenReturn(currentQuery);
+    when(currentQuery.get).thenAnswer((_) async => currentSnapshot);
+    final currentHeadache = stored('new-headache', {
+      'symptom': 'Headache',
+      'type': 'symptom',
+      'chatMessageId': 'chat-1',
+      'createdAt': now,
+      'uid': 'user',
+      'duration': 'since this morning',
+      'originalMessage': 'I have had a headache since this morning.',
+    });
+    when(() => currentSnapshot.docs).thenReturn([currentHeadache]);
+
+    final logs = await history.getRecentSymptomLogs(limit: 20, throwOnError: true);
+    expect(logs.map((log) => log.symptom), ['Headache']);
+    expect(logs.single.duration, 'since this morning');
+    expect(logs.single.originalMessage, 'I have had a headache since this morning.');
+    verify(() => profileRef.collection('journal_logs')).called(1);
+    verifyNever(() => profileRef.collection('symptom_logs'));
+  });
+
   test(
     'failed input read keeps the previous score and the saved meal',
     () async {

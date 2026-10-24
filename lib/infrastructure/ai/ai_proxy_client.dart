@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/models/chat/chat_message.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -25,12 +26,17 @@ import 'package:uuid/uuid.dart';
 ///    accepted risks R1–R3 (client-authoritative premium, unvalidated timezone
 ///    offset, guest profile-delete reset) — see docs/ACCEPTED_RISKS.md.
 class AiProxyClient implements AiClient {
-  AiProxyClient({required Dio dio, required FirebaseAuth auth, required RemoteConfigService config, required AnalyticsService analyticsService, required CrashlyticsService crashlyticsService})
-    : _dio = dio,
-      _auth = auth,
-      _config = config,
-      _analyticsService = analyticsService,
-      _crashlyticsService = crashlyticsService;
+  AiProxyClient({
+    required Dio dio,
+    required FirebaseAuth auth,
+    required RemoteConfigService config,
+    required AnalyticsService analyticsService,
+    required CrashlyticsService crashlyticsService,
+  }) : _dio = dio,
+       _auth = auth,
+       _config = config,
+       _analyticsService = analyticsService,
+       _crashlyticsService = crashlyticsService;
   final Dio _dio;
   final FirebaseAuth _auth;
   final RemoteConfigService _config;
@@ -58,7 +64,11 @@ class AiProxyClient implements AiClient {
     if (user == null) throw const AiAuthException();
     final token = await user.getIdToken();
     if (token == null || token.isEmpty) throw const AiAuthException();
-    return {'Authorization': 'Bearer $token', 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey};
+    return {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    };
   }
 
   /// 🟢 FIXED (Finding #5): previously this only forwarded `m.text`, so once
@@ -76,7 +86,16 @@ class AiProxyClient implements AiClient {
   /// questions about specific nutritional values or symptom severities are
   /// grounded in the structured truth, not just the natural language summary.
   List<Map<String, dynamic>> _historyToPayload(List<ChatMessage> history) =>
-      history.where((m) => m.text.isNotEmpty || m.scanData != null || m.mealLogs.isNotEmpty || m.symptomLogs.isNotEmpty).map((m) => m.toAiMap()).toList();
+      history
+          .where(
+            (m) =>
+                m.text.isNotEmpty ||
+                m.scanData != null ||
+                m.mealLogs.isNotEmpty ||
+                m.symptomLogs.isNotEmpty,
+          )
+          .map((m) => m.toAiMap())
+          .toList();
 
   Never _throwForStatus(int status, String body) {
     var message = 'Unexpected AI proxy error ($status).';
@@ -96,7 +115,9 @@ class AiProxyClient implements AiClient {
   }
 
   bool _isRetryable(DioException e) {
-    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.connectionError || e.type == DioExceptionType.sendTimeout) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.sendTimeout) {
       return true;
     }
     // 🟢 Also retry on transient server errors (502 Bad Gateway, 503 Service Unavailable, 504 Gateway Timeout)
@@ -123,13 +144,14 @@ class AiProxyClient implements AiClient {
     _lastServedModel = null;
     final idempotencyKey = const Uuid().v4();
     final headers = await _buildHeaders(idempotencyKey);
-
+    final historyPayload = _historyToPayload(history);
     final body = ModelUtils.safeJsonEncode({
       'mode': mode,
       'systemInstruction': systemInstruction,
-      'messages': _historyToPayload(history),
+      'messages': historyPayload,
       'userText': userText,
-      if (images != null && images.isNotEmpty) 'images': images.map(base64Encode).toList(),
+      if (images != null && images.isNotEmpty)
+        'images': images.map(base64Encode).toList(),
       'model': _config.openAIModel,
       'usageType': (images != null && images.isNotEmpty) ? 'scan' : 'chat',
       'idempotencyKey': idempotencyKey,
@@ -138,7 +160,9 @@ class AiProxyClient implements AiClient {
       'promptVersion': ?promptVersion,
     });
 
-    AppLogger.ai('streaming via proxy (history: ${history.length}, images: ${images?.length ?? 0})');
+    AppLogger.ai(
+      'streaming via proxy (history: ${history.length}, images: ${images?.length ?? 0})',
+    );
     final startTime = DateTime.now();
 
     // 🟢 NEW: previously a single connection failure (timeout/reset) here
@@ -176,32 +200,45 @@ class AiProxyClient implements AiClient {
 
     if (lastError != null || response == null) {
       final e = lastError;
-      await _analyticsService.logEvent(name: 'ai_stream_failed', parameters: {'error': e.toString(), 'type': images != null ? 'scan' : 'chat'});
+      await _analyticsService.logEvent(
+        name: 'ai_stream_failed',
+        parameters: {
+          'error': e.toString(),
+          'type': images != null ? 'scan' : 'chat',
+        },
+      );
 
       if (e?.response != null) {
-        final errorBody = await _readErrorBody(e!.response!.data as ResponseBody?);
+        final errorBody = await _readErrorBody(
+          e!.response!.data as ResponseBody?,
+        );
         _throwForStatus(e.response!.statusCode ?? 500, errorBody);
       }
 
-      if (e != null) await _crashlyticsService.recordError(e, e.stackTrace, reason: 'AI Stream connection failed');
-      throw AiServiceException(e?.message ?? 'Connection failed.', statusCode: e?.response?.statusCode);
+      if (e != null)
+        await _crashlyticsService.recordError(
+          e,
+          e.stackTrace,
+          reason: 'AI Stream connection failed',
+        );
+      throw AiServiceException(
+        e?.message ?? 'Connection failed.',
+        statusCode: e?.response?.statusCode,
+      );
     }
 
     final stream = response.data?.stream;
-    if (stream == null) throw const AiServiceException('Empty response stream.');
+    if (stream == null)
+      throw const AiServiceException('Empty response stream.');
 
     // Parse the SSE frames emitted by the proxy: data: {"d":"delta"}\n\n
     final buffer = StringBuffer();
-    final fullResponseBuffer = StringBuffer(); // 🟢 NEW: For logging the full result
+    final fullResponseBuffer =
+        StringBuffer(); // 🟢 NEW: For logging the full result
     var sawDone = false;
     var loggedFirstToken = false;
 
     await for (final chunk in stream) {
-      if (!loggedFirstToken && chunk.isNotEmpty) {
-        loggedFirstToken = true;
-        final firstTokenLatency = DateTime.now().difference(startTime).inMilliseconds;
-        unawaited(_analyticsService.logEvent(name: 'ai_stream_first_token', parameters: {'latency_ms': firstTokenLatency, 'type': images != null ? 'scan' : 'chat'}));
-      }
       buffer.write(utf8.decode(chunk, allowMalformed: true));
 
       var content = buffer.toString();
@@ -220,6 +257,19 @@ class AiProxyClient implements AiClient {
 
         try {
           final decoded = jsonDecode(data) as Map<String, dynamic>;
+          if (decoded['cacheHit'] == true) {
+            AiRequestMetrics.logStage(
+              'response_cache_hit',
+              Duration.zero,
+              mode: mode,
+            );
+            unawaited(
+              _analyticsService.logEvent(
+                name: 'ai_response_cache_hit',
+                parameters: {'type': images != null ? 'scan' : 'chat'},
+              ),
+            );
+          }
           if (decoded['error'] != null) {
             throw AiServiceException(decoded['error'].toString());
           }
@@ -234,6 +284,26 @@ class AiProxyClient implements AiClient {
           if (served is String && served.isNotEmpty) _lastServedModel = served;
           final delta = decoded['d'];
           if (delta is String && delta.isNotEmpty) {
+            if (!loggedFirstToken) {
+              loggedFirstToken = true;
+              final firstTokenLatency = DateTime.now()
+                  .difference(startTime)
+                  .inMilliseconds;
+              AiRequestMetrics.logStage(
+                'ttft',
+                Duration(milliseconds: firstTokenLatency),
+                mode: images != null ? 'scan' : 'chat',
+              );
+              unawaited(
+                _analyticsService.logEvent(
+                  name: 'ai_stream_first_token',
+                  parameters: {
+                    'latency_ms': firstTokenLatency,
+                    'type': images != null ? 'scan' : 'chat',
+                  },
+                ),
+              );
+            }
             fullResponseBuffer.write(delta); // 🟢 Accumulate for log
             yield delta;
           }
@@ -252,10 +322,26 @@ class AiProxyClient implements AiClient {
     final tail = buffer.toString().trim();
     if (!sawDone && tail.startsWith('data:')) {
       final data = tail.substring(5).trim();
-      if (data.isNotEmpty && data != '[DONE]') {
+      if (data == '[DONE]') {
+        sawDone = true;
+      } else if (data.isNotEmpty) {
         try {
           final decoded = jsonDecode(data) as Map<String, dynamic>;
-          if (decoded['error'] != null) throw AiServiceException(decoded['error'].toString());
+          if (decoded['cacheHit'] == true) {
+            AiRequestMetrics.logStage(
+              'response_cache_hit',
+              Duration.zero,
+              mode: mode,
+            );
+            unawaited(
+              _analyticsService.logEvent(
+                name: 'ai_response_cache_hit',
+                parameters: {'type': images != null ? 'scan' : 'chat'},
+              ),
+            );
+          }
+          if (decoded['error'] != null)
+            throw AiServiceException(decoded['error'].toString());
           if (decoded['truncated'] == true) {
             _lastResponseTruncated = true;
             _lastTruncationKind = decoded['truncation'] as String?;
@@ -290,7 +376,15 @@ class AiProxyClient implements AiClient {
   }
 
   @override
-  Future<String> generateContent({required String prompt, String? systemInstruction, Uint8List? imageBytes, String usageType = 'system', String mode = 'json', int? promptVersion}) async {
+  Future<String> generateContent({
+    required String prompt,
+    String? systemInstruction,
+    Uint8List? imageBytes,
+    String usageType = 'system',
+    String mode = 'json',
+    int? promptVersion,
+    int? maxTokens,
+  }) async {
     _lastResponseTruncated = false;
     _lastTruncationKind = null;
     _lastPromptVersion = null;
@@ -311,6 +405,7 @@ class AiProxyClient implements AiClient {
       'idempotencyKey': idempotencyKey,
       'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes,
       'promptVersion': ?promptVersion,
+      if (maxTokens != null) 'maxTokens': maxTokens,
     });
 
     var attempts = 0;
@@ -331,9 +426,13 @@ class AiProxyClient implements AiClient {
         );
 
         final duration = DateTime.now().difference(startTime).inMilliseconds;
-        await _analyticsService.logEvent(name: 'ai_json_success', parameters: {'latency_ms': duration, 'usage_type': usageType});
+        await _analyticsService.logEvent(
+          name: 'ai_json_success',
+          parameters: {'latency_ms': duration, 'usage_type': usageType},
+        );
 
-        final decoded = jsonDecode(response.data ?? '{}') as Map<String, dynamic>;
+        final decoded =
+            jsonDecode(response.data ?? '{}') as Map<String, dynamic>;
 
         // 🟢 Log the JSON response for debugging
         AppLogger.data('AI_JSON_RESULT ($usageType)', decoded);
@@ -343,8 +442,18 @@ class AiProxyClient implements AiClient {
         _lastResponseTruncated = decoded['truncated'] == true;
         _lastTruncationKind = decoded['truncation'] as String?;
         if (_lastResponseTruncated) {
-          AppLogger.ai('proxy truncated this response (kind: $_lastTruncationKind, usageType: $usageType)');
-          unawaited(_analyticsService.logEvent(name: 'ai_response_truncated', parameters: {'kind': _lastTruncationKind ?? 'unknown', 'usage_type': usageType}));
+          AppLogger.ai(
+            'proxy truncated this response (kind: $_lastTruncationKind, usageType: $usageType)',
+          );
+          unawaited(
+            _analyticsService.logEvent(
+              name: 'ai_response_truncated',
+              parameters: {
+                'kind': _lastTruncationKind ?? 'unknown',
+                'usage_type': usageType,
+              },
+            ),
+          );
         }
 
         // J-4: version echo for artifact stamping (§17).
@@ -356,31 +465,47 @@ class AiProxyClient implements AiClient {
         return (decoded['text'] ?? '').toString();
       } on DioException catch (e, st) {
         if (attempts < _maxRetries && _isRetryable(e)) {
-          AppLogger.ai('content generation transient error (attempt $attempts/$_maxRetries, status: ${e.response?.statusCode}). Retrying in ${attempts * 2}s...');
+          AppLogger.ai(
+            'content generation transient error (attempt $attempts/$_maxRetries, status: ${e.response?.statusCode}). Retrying in ${attempts * 2}s...',
+          );
           await Future.delayed(Duration(seconds: attempts * 2));
           continue;
         }
 
-        AppLogger.error('content generation failed after $attempts attempt(s)', error: e, stackTrace: st);
+        AppLogger.error(
+          'content generation failed after $attempts attempt(s)',
+          error: e,
+          stackTrace: st,
+        );
 
         if (e.response != null) {
-          _throwForStatus(e.response!.statusCode ?? 500, e.response!.data?.toString() ?? '');
+          _throwForStatus(
+            e.response!.statusCode ?? 500,
+            e.response!.data?.toString() ?? '',
+          );
         }
 
-        throw AiServiceException(e.message ?? 'Connection failed.', statusCode: e.response?.statusCode);
+        throw AiServiceException(
+          e.message ?? 'Connection failed.',
+          statusCode: e.response?.statusCode,
+        );
       }
     }
   }
 
   @override
-  Future<String> summarizeHistory(List<ChatMessage> history, {String? previousSummary}) async {
+  Future<String> summarizeHistory(
+    List<ChatMessage> history, {
+    String? previousSummary,
+  }) async {
     if (history.isEmpty) return previousSummary ?? '';
 
     // 🟢 Fix: Use toAiMap() to avoid payload-too-large (502) errors.
     final historyMaps = history.map((m) => m.toAiMap()).toList();
     final historyJson = ModelUtils.safeJsonEncode(historyMaps);
 
-    final prompt = '${Prompts.summarizationInstruction(previousSummary: previousSummary)}\n\n$historyJson';
+    final prompt =
+        '${Prompts.summarizationInstruction(previousSummary: previousSummary)}\n\n$historyJson';
 
     final idempotencyKey = const Uuid().v4();
     try {
@@ -405,7 +530,9 @@ class AiProxyClient implements AiClient {
       );
 
       if (response.statusCode != 200) {
-        AppLogger.warning('summarize failed with status ${response.statusCode}');
+        AppLogger.warning(
+          'summarize failed with status ${response.statusCode}',
+        );
         return previousSummary ?? '';
       }
       final decoded = jsonDecode(response.data ?? '{}') as Map<String, dynamic>;

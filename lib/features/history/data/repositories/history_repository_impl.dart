@@ -34,5 +34,6 @@ class HistoryRepositoryImpl implements HistoryRepository {
   Future<List<MealLog>> getRecentMealLogs({int? limit, DateTime? since, DateTime? before}) async => _firestoreService.getRecentMealLogs(limit: limit, since: since, before: before);
 
   @override
-  Future<List<SymptomLog>> getRecentSymptomLogs({int? limit, DateTime? since, DateTime? before}) async => _firestoreService.getRecentSymptomLogs(limit: limit, since: since, before: before);
+  Future<List<SymptomLog>> getRecentSymptomLogs({int? limit, DateTime? since, DateTime? before, bool throwOnError = false}) async =>
+      _firestoreService.getRecentSymptomLogs(limit: limit, since: since, before: before, throwOnError: throwOnError);
 }

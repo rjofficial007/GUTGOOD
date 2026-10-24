@@ -42,6 +42,7 @@ class AppRoutes {
   static const String lifestyle = '/lifestyle';
   static const String notifications = '/notifications';
   static const String cyclePhase = '/cycle-phase';
+  static const String cycleSyncDetails = '/cycle-sync';
   static const String genzInsight = '/genz-insight';
 
   // Overlays

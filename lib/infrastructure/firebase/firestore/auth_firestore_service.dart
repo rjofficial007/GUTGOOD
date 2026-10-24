@@ -188,9 +188,9 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
 
   @override
   Future<void> deleteUserData() async {
-    try {
-      final doc = _userDoc;
-      if (doc != null) {
+    final doc = _userDoc;
+    if (doc != null) {
+      try {
         final snap = await doc.get();
         if (snap.exists) {
           // 1. Delete the root profile document.
@@ -198,20 +198,20 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
           // or recursive delete if we had it, but here we just hit the root for immediate UI effect.
           await doc.delete();
         }
-      }
-
-      // 2. Clear Firestore persistence to ensure a fresh start on this device.
-      // FirebaseFirestore requires terminate() before clearPersistence().
-      try {
-        await _db.terminate();
-        await _db.clearPersistence();
       } catch (e) {
-        AppLogger.error('AuthFirestoreService: Could not clear persistence', error: e);
+        AppLogger.error('AuthFirestoreService: Error deleting user profile document', error: e);
       }
-
-      AppLogger.firestore('AuthFirestoreService: User data purged client-side');
-    } catch (e) {
-      AppLogger.error('AuthFirestoreService: Error purging user data', error: e);
     }
+
+    // Clear persistence even if the root document is already gone or the client
+    // no longer has permission after the Auth account was deleted.
+    try {
+      await _db.terminate();
+      await _db.clearPersistence();
+    } catch (e) {
+      AppLogger.error('AuthFirestoreService: Could not clear persistence', error: e);
+    }
+
+    AppLogger.firestore('AuthFirestoreService: User data purged client-side');
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -32,6 +33,17 @@ class AppBootstrap {
     AppLogger.info('App starting...');
 
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    // Activate App Check so Firebase SDK requests can include app attestation
+    // tokens when enforcement is enabled for the corresponding Firebase services.
+    // Debug builds use the Firebase debug provider; release builds use platform attestation.
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+    );
     await init(notificationNavigation: const AppNotificationNavigation());
 
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);

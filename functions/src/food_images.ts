@@ -35,13 +35,38 @@ export const sweepUnlinkedFoodImages = onSchedule({ schedule: 'every day 03:00',
   let swept = 0;
   for (const doc of snap.docs) {
     const data = doc.data();
+    // The Admin SDK bypasses Storage Rules, so never trust a client-written
+    // storagePath/thumbPath from the registry. Bind the registry document to
+    // its owning user and its canonical hash path before deleting anything.
+    const parts = doc.ref.path.split('/');
+    if (parts.length !== 4 || parts[0] !== 'user_profiles' || parts[2] !== 'food_images') {
+      logger.warn(`food_images: refusing unexpected registry path ${doc.ref.path}`);
+      continue;
+    }
+    const uid = parts[1];
+    const hash = parts[3];
+    if (!/^[0-9a-f]{16}$/.test(hash)) {
+      logger.warn(`food_images: refusing invalid image hash in ${doc.ref.path}`);
+      continue;
+    }
+    const expectedPath = `users/${uid}/food_images/${hash}.jpg`;
+    if (data.storagePath !== expectedPath) {
+      logger.warn(`food_images: refusing non-canonical Storage path in ${doc.ref.path}`);
+      continue;
+    }
+    const thumbPath = data.thumbPath;
+    const expectedThumbPath = `users/${uid}/food_images/${hash}_thumb.jpg`;
+    if (thumbPath != null && thumbPath !== expectedThumbPath) {
+      logger.warn(`food_images: refusing unexpected thumbnail path in ${doc.ref.path}`);
+      continue;
+    }
+
     const created = millis(data.createdAt);
     if (created === 0) continue; // un-ageable: never sweep
     const anchored = Math.max(created, millis(data.lastUnlinkedAt));
     if (anchored > cutoff) continue; // still in grace
 
-    for (const key of ['storagePath', 'thumbPath'] as const) {
-      const path = data[key];
+    for (const path of [expectedPath, thumbPath]) {
       if (typeof path !== 'string' || path.length === 0) continue;
       try {
         await bucket.file(path).delete({ ignoreNotFound: true });

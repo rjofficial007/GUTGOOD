@@ -16,7 +16,7 @@ abstract class ScannerRepository {
   /// OFF or AI request. The scan still waits for an explicit eaten confirmation
   /// before a meal projection is created. Returns null on miss/staleness/error:
   /// callers fall through to the full pipeline. Never throws.
-  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities});
+  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities, String? requestId});
   Future<bool> savePersonalizedInsightRequest(ChatMessage message);
   Future<AiAnalysisResult> analyzeProductWithAi({
     required OffProduct product,

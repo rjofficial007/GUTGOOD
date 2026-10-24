@@ -22,6 +22,6 @@ admin.initializeApp();
 export { aiProxy } from './ai_proxy';
 export { mergeAnonymousAccount } from './merge';
 export { onProfileWritten, onUserDeleted, cleanupAnonymousUsers } from './lifecycle';
-export { sendCustomMagicLink, deleteAccount } from './auth';
+export { sendCustomMagicLink, cleanupMagicLinkRateLimits, deleteAccount } from './auth';
 export { onScanCreated, onScanDeleted, onJournalEntryCreated, onJournalEntryDeleted, onInsightCreated } from './triggers';
 export { sweepUnlinkedFoodImages } from './food_images';

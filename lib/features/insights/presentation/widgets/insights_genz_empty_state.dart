@@ -12,10 +12,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Baseline state shown while Insights is waiting for useful food data.
 class InsightsGenzEmptyState extends StatelessWidget {
-  const InsightsGenzEmptyState({super.key, required this.recentMeals, this.isLoading = false});
+  const InsightsGenzEmptyState({super.key, required this.recentMeals});
 
   final int recentMeals;
-  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -86,11 +85,9 @@ class InsightsGenzEmptyState extends StatelessWidget {
                 ),
                 Gap.h16,
                 Text(
-                  isLoading
-                      ? 'Checking your recent food logs…'
-                      : hasMeal
+                  hasMeal
                       ? 'Your food baseline is underway. Keep logging meals; you can share how you feel in chat for extra context.'
-                      : 'Scan a meal to build your baseline. Log a symptom in chat to spot patterns.',
+                      : 'Log a meal to build your baseline. Log a symptom in chat to spot patterns.',
                   style: AppTextStyles.genzCardDescription.copyWith(color: mutedInk, fontSize: 16, height: 1.45, fontWeight: FontWeight.w500),
                   textAlign: TextAlign.center,
                 ),

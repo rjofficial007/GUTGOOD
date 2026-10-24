@@ -5,7 +5,7 @@ import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/onboarding_header.dart';
 
 void main() {
-  testWidgets('shows a labeled step and matching progress value', (
+  testWidgets('shows segmented onboarding progress and skip action', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -27,13 +27,9 @@ void main() {
       ),
     );
 
-    expect(find.text('STEP 3 OF 6'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
-    expect(
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value,
-      0.5,
-    );
+    expect(find.byType(AnimatedContainer), findsNWidgets(6));
+    expect(find.textContaining('STEP'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }

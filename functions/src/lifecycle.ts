@@ -50,12 +50,9 @@ export const onUserDeleted = functionsV1
  * Ensures every new permanent user gets a welcome email exactly once.
  * Covers: direct sign-in, account upgrade (link), and account merge.
  *
- * ACCEPTED RISK R6 (docs/ACCEPTED_RISKS.md): `email`, `displayName` (unescaped
- * in the HTML body), `isAnonymous`, and `welcomeEmailSent` are all
- * client-writable profile fields — a client can direct welcome emails to
- * arbitrary/third-party addresses (with HTML in the name) and re-trigger them.
- * Hardening path: recipient from admin.auth().getUser(), escape displayName,
- * rules-lock the welcomeEmailSent* flags.
+ * Recipients are resolved from Firebase Auth, and Firestore rules bind the
+ * anonymous marker to the caller's Auth token and reserve sent markers for
+ * this Admin SDK trigger.
  */
 export const onProfileWritten = functionsV1
   .region(REGION)
@@ -70,12 +67,14 @@ export const onProfileWritten = functionsV1
 
     if (!newData) return; // Deleted profile
 
-    // 1. Only send if the user is now permanent (not anonymous)
-    if (newData.isAnonymous === true) return;
-
-    // 2. Only send if we have an email address
-    const email = newData.email;
-    if (!email || email === 'No email synced') return;
+    // Never trust the client-writable profile email as a recipient. Resolve it
+    // from Firebase Auth so profile edits cannot redirect welcome messages.
+    const authUser = await admin.auth().getUser(uid).catch((e) => {
+      functionsV1.logger.error(`onProfileWritten: unable to resolve Auth user ${uid}`, e);
+      return null;
+    });
+    const email = authUser?.email;
+    if (!authUser || authUser.providerData.length === 0 || !email) return;
 
     // 3. Throttle: only send if it's a new permanent status OR a brand new profile
     const wasAnonymous = !oldData || oldData.isAnonymous === true;
@@ -84,10 +83,10 @@ export const onProfileWritten = functionsV1
     // 4. Idempotency: don't send twice
     if (newData.welcomeEmailSent === true) return;
 
-    functionsV1.logger.info(`onProfileWritten: sending welcome email to ${uid} (${email})`);
+    functionsV1.logger.info(`onProfileWritten: sending welcome email for ${uid}`);
 
     try {
-      await sendWelcomeEmail(email, newData.displayName || '');
+      await sendWelcomeEmail(email, authUser.displayName || newData.displayName || '');
 
       // Mark as sent in Firestore
       await change.after.ref.update({

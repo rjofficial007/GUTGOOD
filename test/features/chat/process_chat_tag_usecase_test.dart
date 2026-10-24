@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gutgood/core/ai/classification/local_intent_classifier.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/ai/validation/ai_response_validator.dart';
 import 'package:gutgood/core/models/models.dart';
@@ -292,28 +293,137 @@ void main() {
       expect(result.metadata['intentConfidence'], 0.9);
     });
 
-    test('extracts direct user-reported symptoms without fallback provenance or invented values', () {
-      final energetic = useCase.call('AI Response', userText: 'I feel energetic after eating this', isFinal: true);
-      expect(energetic.symptoms.first.symptom, 'Energetic');
-      expect(energetic.symptoms.first.severity, isNull);
-      expect(energetic.symptoms.first.provenance, RecordProvenance.user);
-      expect(energetic.symptoms.first.occurredAt, isNull);
-      expect(energetic.symptoms.first.notes, isNull);
-      expect(energetic.symptoms.first.toMap(), isNot(contains('severity')));
-      expect(energetic.symptoms.first.toMap(), isNot(contains('mood')));
-      expect(energetic.symptoms.first.toMap(), isNot(contains('sleep')));
+    test('does not extract or persist symptoms from user text when AI supplies no data block', () {
+      for (final message in [
+        'Got a headache.',
+        'I feel energetic after eating this.',
+        'I am feeling bloated.',
+        'I have a bad headache.',
+        "I don't feel energetic after eating this.",
+        'What can cause a headache?',
+        'If I had a headache, what should I do?',
+      ]) {
+        final result = useCase.call('AI Response', userText: message, isFinal: true);
+        expect(result.symptoms, isEmpty, reason: message);
+      }
+    });
 
-      final bloating = useCase.call('AI Response', userText: 'I am feeling bloated', isFinal: true);
-      expect(bloating.symptoms.first.symptom, 'Bloating');
-      expect(bloating.symptoms.first.severity, isNull);
-      expect(bloating.symptoms.first.provenance, RecordProvenance.user);
+    test('preserves symptom intent routing but parses the symptom only from AI data', () {
+      const report = 'Got a headache.';
+      expect(LocalIntentClassifier.classify(report), UserIntent.symptomAnalysis);
 
-      final headache = useCase.call('AI Response', userText: 'I have a bad headache', isFinal: true);
-      expect(headache.symptoms.first.symptom, 'Headache');
-      expect(headache.symptoms.first.severity, isNull);
+      final result = useCase.call(
+        'I\'m sorry to hear you\'re experiencing a headache. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Headache"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: report,
+        isFinal: true,
+      );
+      expect(result.text, 'I\'m sorry to hear you\'re experiencing a headache.');
+      expect(result.symptoms.single.symptom, 'Headache');
+      expect(result.symptoms.single.provenance, RecordProvenance.aiExtracted);
+      expect(result.symptoms.single.originalMessage, report);
+      expect(LocalIntentClassifier.classify('My friend got a headache.'), isNull);
+      expect(LocalIntentClassifier.classify('Got no headache.'), isNull);
 
-      final negated = useCase.call('AI Response', userText: "I don't feel energetic after eating this", isFinal: true);
-      expect(negated.symptoms, isEmpty);
+      const energyReport = 'feeling energetic';
+      expect(LocalIntentClassifier.classify(energyReport), UserIntent.symptomAnalysis);
+      final energyResult = useCase.call(
+        'That sounds good. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Energetic"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: energyReport,
+        isFinal: true,
+      );
+      expect(energyResult.symptoms.single.symptom, 'Energetic');
+      expect(energyResult.symptoms.single.provenance, RecordProvenance.aiExtracted);
+
+      const sleepyReport = 'feeling sleepy';
+      expect(LocalIntentClassifier.classify(sleepyReport), UserIntent.symptomAnalysis);
+      final sleepyResult = useCase.call(
+        'I\'m sorry you\'re feeling tired. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Fatigue"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: sleepyReport,
+        isFinal: true,
+      );
+      expect(sleepyResult.symptoms.single.symptom, 'Fatigue');
+      expect(sleepyResult.symptoms.single.provenance, RecordProvenance.aiExtracted);
+    });
+
+    test('parses every distinct symptom returned by AI for a multi-symptom report', () {
+      const report = "I've had bloating, gas, nausea, cramps, heartburn, indigestion, constipation, diarrhea, abdominal pain, headaches, migraines, cravings, low energy and restless sleep";
+      expect(LocalIntentClassifier.classify(report), UserIntent.symptomAnalysis);
+      final result = useCase.call(
+        'Noted. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Bloating"},{"symptom":"Gas"},{"symptom":"Nausea"},{"symptom":"Cramps"},{"symptom":"Heartburn"},{"symptom":"Indigestion"},{"symptom":"Constipation"},{"symptom":"Diarrhea"},{"symptom":"Abdominal Pain"},{"symptom":"Headache"},{"symptom":"Migraine"},{"symptom":"Cravings"},{"symptom":"Fatigue"},{"symptom":"Sleep Shift"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: report,
+        isFinal: true,
+      );
+      expect(result.symptoms.map((item) => item.symptom).toList(), [
+        'Bloating',
+        'Gas',
+        'Nausea',
+        'Cramps',
+        'Heartburn',
+        'Indigestion',
+        'Constipation',
+        'Diarrhea',
+        'Abdominal Pain',
+        'Headache',
+        'Migraine',
+        'Cravings',
+        'Fatigue',
+        'Sleep Shift',
+      ]);
+      expect(result.symptoms.every((item) => item.provenance == RecordProvenance.aiExtracted), isTrue);
+    });
+
+    test('parses multi-system symptoms and details extracted by AI', () {
+      const report = "I'm dizzy, my joints ache, I've been coughing, I feel nauseous, and I have a rash";
+      final result = useCase.call(
+        'I hear you. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Dizziness","severity":5,"duration":"since this morning","notes":"after standing up"},{"symptom":"Joint Pain"},{"symptom":"Cough"},{"symptom":"Nausea"},{"symptom":"Rash"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: report,
+        isFinal: true,
+      );
+
+      expect(result.symptoms.map((item) => item.symptom).toList(), [
+        'Dizziness',
+        'Joint Pain',
+        'Cough',
+        'Nausea',
+        'Rash',
+      ]);
+      expect(result.symptoms.every((item) => item.provenance == RecordProvenance.aiExtracted), isTrue);
+      expect(result.symptoms.first.severity, 5);
+      expect(result.symptoms.first.duration, 'since this morning');
+      expect(result.symptoms.first.originalMessage, report);
+    });
+
+    test('persists an actual symptom contained in a question only when AI confirms it', () {
+      for (final question in ['Why am I so bloated?', 'Why am I feeling bloated?']) {
+        final result = useCase.call(
+          'Here are some possible associations. [GUTGOOD_DATA]{"symptoms":[{"symptom":"Bloating"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+          userText: question,
+          isFinal: true,
+        );
+        expect(LocalIntentClassifier.classify(question), UserIntent.symptomAnalysis);
+        expect(result.symptoms.single.symptom, 'Bloating');
+        expect(result.symptoms.single.provenance, RecordProvenance.aiExtracted);
+      }
+    });
+
+    test('keeps AI-extracted details and exact original message', () {
+      const response = '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Fatigue","severity":4,"energyLevel":2,"duration":"about two hours","time":"2026-10-23T11:30:00Z","mood":"low","notes":"after lunch"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
+      final result = useCase.call(response, userText: 'I feel tired', isFinal: true);
+      expect(result.symptoms, hasLength(1));
+      expect(result.symptoms.single.provenance, RecordProvenance.aiExtracted);
+      expect(result.symptoms.single.severity, 4);
+      expect(result.symptoms.single.energyLevel, 2);
+      expect(result.symptoms.single.duration, 'about two hours');
+      expect(result.symptoms.single.mood, 'low');
+      expect(result.symptoms.single.notes, 'after lunch');
+      expect(result.symptoms.single.originalMessage, 'I feel tired');
+      expect(result.symptoms.single.toMap()['energyLevel'], 2);
+    });
+
+    test('deduplicates repeated AI symptom names within one response', () {
+      const response = '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Headache"},{"symptom":" headache! "},{"symptom":"Nausea"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
+      final result = useCase.call(response, userText: 'I have a headache and nausea', isFinal: true);
+      expect(result.symptoms.map((item) => item.symptom), ['Headache', 'Nausea']);
     });
 
     test('should parse envelope v and verdict from the unified block', () {
@@ -380,11 +490,18 @@ void main() {
       expect(result.scan?.model, isNull);
     });
 
-    test('J-4 stamps explicit user-text symptom records', () {
-      final result = useCase.call('AI Response', userText: 'I am feeling bloated', isFinal: true, promptVersion: AiVersions.chatPromptVersion, servedModel: 'gpt-test');
+    test('J-4 stamps AI-extracted symptom records', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Bloating"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]',
+        userText: 'I am feeling bloated',
+        isFinal: true,
+        promptVersion: AiVersions.chatPromptVersion,
+        servedModel: 'gpt-test',
+      );
 
       expect(result.symptoms.single.symptom, 'Bloating');
-      expect(result.symptoms.single.provenance, RecordProvenance.user);
+      expect(result.symptoms.single.provenance, RecordProvenance.aiExtracted);
+      expect(result.symptoms.single.originalMessage, 'I am feeling bloated');
       expect(result.symptoms.single.promptVersion, AiVersions.chatPromptVersion);
       expect(result.symptoms.single.model, 'gpt-test');
     });

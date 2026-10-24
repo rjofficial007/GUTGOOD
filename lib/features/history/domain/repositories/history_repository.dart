@@ -12,5 +12,5 @@ abstract class HistoryRepository {
   Future<bool> isFoodSaved(String? productName, {String? barcode});
 
   Future<List<MealLog>> getRecentMealLogs({int? limit, DateTime? since, DateTime? before});
-  Future<List<SymptomLog>> getRecentSymptomLogs({int? limit, DateTime? since, DateTime? before});
+  Future<List<SymptomLog>> getRecentSymptomLogs({int? limit, DateTime? since, DateTime? before, bool throwOnError = false});
 }

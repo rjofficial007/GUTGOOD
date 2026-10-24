@@ -42,7 +42,7 @@ void main() {
     when(() => repository.getLabelScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
     when(() => repository.getMenuScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
     when(() => repository.getRecentMealLogs(limit: any(named: 'limit'))).thenAnswer((_) async => meals);
-    when(() => repository.getRecentSymptomLogs(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getRecentSymptomLogs(limit: any(named: 'limit'), throwOnError: any(named: 'throwOnError'))).thenAnswer((_) async => []);
 
     final notifier = HistoryNotifier(repository: repository, appStateService: appState, auth: auth);
     await notifier.refreshAll();
@@ -55,6 +55,36 @@ void main() {
     expect(notifier.filteredEntries, hasLength(2));
     expect(notifier.filteredEntries.where((entry) => entry.type == JournalEntryType.meal), hasLength(1));
 
+    notifier.dispose();
+  });
+
+  test('Body filter distinguishes a failed read from an empty history and can retry', () async {
+    final repository = MockHistoryRepository();
+    final appState = MockAppStateService();
+    final auth = MockFirebaseAuth();
+    var failRead = true;
+    when(() => appState.chatUpdated).thenReturn(ValueNotifier(false));
+    when(() => appState.sessionReset).thenReturn(ValueNotifier(false));
+    when(auth.authStateChanges).thenAnswer(_emptyAuthStateChanges);
+    when(() => repository.getRecentSymptomLogs(limit: any(named: 'limit'), throwOnError: any(named: 'throwOnError'))).thenAnswer((invocation) async {
+      expect(invocation.namedArguments[#throwOnError], isTrue);
+      if (failRead) throw StateError('temporary Firestore failure');
+      return [SymptomLog(symptom: 'Headache', createdAt: DateTime(2026, 10, 23))];
+    });
+    when(() => repository.getScanHistory(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getLabelScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getMenuScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getRecentMealLogs(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+
+    final notifier = HistoryNotifier(repository: repository, appStateService: appState, auth: auth)..setFilter(HistoryFilter.body);
+    await notifier.refreshSymptoms();
+    expect(notifier.symptomsLoadFailed, isTrue);
+    expect(notifier.filteredEntries, isEmpty);
+
+    failRead = false;
+    await notifier.refreshSymptoms();
+    expect(notifier.symptomsLoadFailed, isFalse);
+    expect(notifier.filteredEntries.single.symptom?.symptom, 'Headache');
     notifier.dispose();
   });
 }

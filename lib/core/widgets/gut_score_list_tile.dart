@@ -111,7 +111,9 @@ class GutScoreListTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      scoreAvailable ? '$score' : '—',
+                      scoreAvailable
+                          ? '$score'
+                          : '—',
                       style: context.labelBold,
                     ),
                   ],

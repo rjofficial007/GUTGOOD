@@ -76,14 +76,17 @@ function fieldFor(type: UsageType): 'chat_count' | 'scan_count' | 'system_count'
  * function is a paywall convenience, NOT an authorization boundary. Premium
  * status here also affects aiProxy's fail-open behavior on usage-check errors.
  */
+function premiumFromProfile(data: Record<string, unknown>): boolean {
+  if (data.isPremium === true) return true;
+  return (data.subscriptionStatus ?? 'free').toString() !== 'free';
+}
+
 export async function isPremiumUser(uid: string): Promise<boolean> {
   try {
     const snap = await admin.firestore().doc(`user_profiles/${uid}`).get();
     if (!snap.exists) return false;
     const data = snap.data() ?? {};
-    if (data.isPremium === true) return true;
-    const status = (data.subscriptionStatus ?? 'free').toString();
-    return status !== 'free';
+    return premiumFromProfile(data);
   } catch (e) {
     return false;
   }
@@ -100,7 +103,6 @@ export async function checkAndConsume(
   idempotencyKey?: string,
   timezoneOffsetMinutes: number = 0,
 ): Promise<UsageCheckResult> {
-  const isPremium = await isPremiumUser(uid);
   const limits = isAnonymous ? LIMITS.guest : LIMITS.registered;
   let limit: number;
   if (type === 'chat') limit = limits.chat;
@@ -117,11 +119,12 @@ export async function checkAndConsume(
     const [snap, userSnap] = await Promise.all([tx.get(ref), tx.get(userRef)]);
 
     if (!userSnap.exists) {
-      return { allowed: false, premium: isPremium, count: 0, limit, alreadyCounted: false, reason: 'profile_missing' };
+      return { allowed: false, premium: false, count: 0, limit, alreadyCounted: false, reason: 'profile_missing' };
     }
 
     const data = snap.data() ?? {};
     const userData = userSnap.data() ?? {};
+    const isPremium = premiumFromProfile(userData);
     const recentIds: string[] = Array.isArray(data.recentIds) ? data.recentIds : [];
 
     // 1. Check Idempotency (Deduplication)
@@ -160,8 +163,8 @@ export async function checkAndConsume(
       : recentIds;
 
     // 4. Streak Logic
-    // 🟢 PRD §10: Only 'chat' and 'scan' activities count toward a streak.
-    // 'system' usage (summaries, background tasks) is excluded.
+    // AI-backed chat and scan requests count here. Meal and symptom journal
+    // entries count through onJournalEntryCreated; system usage is excluded.
     const streakUpdate = (type === 'chat' || type === 'scan')
       ? calculateStreakUpdate(userData, today)
       : null;

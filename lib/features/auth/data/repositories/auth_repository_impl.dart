@@ -120,7 +120,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await _prefs.setBool(StorageKeys.onboarded, false);
 
       _appStateService.notifyProfileUpdated();
-      await _identifyUser(user.uid, user.email);
+      await _identifyUser(user.uid);
       await _analyticsService.logEvent(name: 'sign_in_anonymous');
       return AuthUserModel.fromFirebase(_firebaseAuth.currentUser!);
     } catch (e) {
@@ -271,10 +271,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> sendSignInLinkToEmail(String email) async {
-    final savedName = _prefs.getString('login_display_name');
     try {
-      await _firebaseFunctions.httpsCallable('sendCustomMagicLink').call({'email': email, 'name': savedName});
-      AppLogger.auth('Custom magic link requested for $email');
+      await _firebaseFunctions.httpsCallable('sendCustomMagicLink').call({'email': email});
+      AppLogger.auth('Custom magic link requested.');
     } catch (e) {
       AppLogger.auth('Failed to send custom magic link', error: e);
       rethrow;
@@ -478,17 +477,17 @@ class AuthRepositoryImpl implements AuthRepository {
     await _prefs.setBool(StorageKeys.onboarded, profile.onboarded);
 
     await _purchaseService.login(user.uid);
-    await _identifyUser(user.uid, user.email);
+    await _identifyUser(user.uid);
 
     _appStateService.notifyProfileUpdated();
   }
 
-  Future<void> _identifyUser(String uid, String? email) async {
+  Future<void> _identifyUser(String uid) async {
     await _analyticsService.setUserId(uid);
+    // Remove the legacy raw-email user property from Analytics on upgraded
+    // installs as well as avoiding it for new sessions.
+    await _analyticsService.setUserProperty(name: 'email', value: null);
     await _crashlyticsService.setUserId(uid);
-    if (email != null) {
-      await _analyticsService.setUserProperty(name: 'email', value: email);
-    }
   }
 
   @override
@@ -501,31 +500,96 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    _appStateService
-      ..setLoggingOut(true)
-      ..resetSession(); // 🟢 Trigger early to cancel Firestore streams
-
-    // 🟢 Fix: Small delay to allow Dart streams to successfully notify native listeners
-    // to close before we invalidate the authentication token.
-    await Future.delayed(const Duration(milliseconds: 200));
-
+    final currentUser = _firebaseAuth.currentUser;
+    final isAnonymous = currentUser?.isAnonymous ?? true;
+    _appStateService.setLoggingOut(true);
     try {
-      final isAnonymous = _firebaseAuth.currentUser?.isAnonymous ?? true;
-      await _firestoreService.clearFcmToken();
-      await _notificationService.cancelAll();
-      await _firebaseAuth.signOut();
-      await _googleSignIn.signOut();
-
-      // 🟢 Fix: RevenueCat throws if logOut() is called while the current user is anonymous.
-      if (!isAnonymous) {
-        await _purchaseService.logout();
+      // Clear the token while Firebase still has the current user's credentials.
+      // This is best effort; a Firestore issue must never block Firebase sign-out.
+      if (currentUser != null) {
+        await _runLogoutCleanup('clear FCM token', _firestoreService.clearFcmToken);
       }
 
-      await _clearUserSessionData();
-    } catch (e) {
-      AppLogger.auth('Sign out warning: $e');
+      // Guest identities cannot be recovered after sign-out. Delete the Auth
+      // account so onUserDeleted purges its Firestore and Storage data.
+      final deleteGuestAccount = isAnonymous && currentUser != null;
+      if (deleteGuestAccount) {
+        await _deleteAuthAccountWithFallback(currentUser);
+      }
+
+      // Firebase sign-out is the critical operation. Let its error reach the UI;
+      // otherwise the app could report success while the user remains signed in.
+      await _firebaseAuth.signOut();
+
+      await _runLogoutCleanup('clear analytics identity', () async {
+        await _analyticsService.setUserId(null);
+        await _analyticsService.setUserProperty(name: 'email', value: null);
+      });
+      await _runLogoutCleanup(
+        'clear crash-reporting identity',
+        () => _crashlyticsService.setUserId(''),
+      );
+
+      // Reset in-memory user data only after auth sign-out succeeds. If Firebase
+      // rejects the operation, the current session remains intact and usable.
+      await _runLogoutCleanup('reset in-memory session', () async {
+        _appStateService.resetSession();
+      });
+
+      if (deleteGuestAccount) {
+        await _runLogoutCleanup(
+          'clear deleted guest data from local Firestore cache',
+          _firestoreService.deleteUserData,
+        );
+      }
+
+      await _runLogoutCleanup(
+        'cancel scheduled notifications',
+        _notificationService.cancelAll,
+      );
+      await _runLogoutCleanup(
+        'Google sign-out',
+        _googleSignIn.signOut,
+      );
+
+      if (!isAnonymous) {
+        await _runLogoutCleanup(
+          'purchase-service sign-out',
+          _purchaseService.logout,
+        );
+      }
+
+      await _runLogoutCleanup(
+        'clear local session data',
+        _clearUserSessionData,
+      );
     } finally {
       _appStateService.setLoggingOut(false);
+    }
+  }
+
+  Future<void> _runLogoutCleanup(String step, Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      AppLogger.auth('Logout cleanup failed ($step): $e');
+    }
+  }
+
+  Future<void> _deleteAuthAccountWithFallback(firebase.User user) async {
+    try {
+      await _firebaseFunctions.httpsCallable('deleteAccount').call();
+      AppLogger.auth('Server-side user deletion succeeded via Cloud Function.');
+    } catch (e) {
+      AppLogger.auth('Cloud Function deleteAccount failed, attempting client fallback: $e');
+      // Client deletion triggers the same onUserDeleted Firestore/Storage purge.
+      try {
+        await user.delete();
+      } on firebase.FirebaseAuthException catch (deleteError) {
+        // A timed-out callable may already have deleted the Auth user.
+        if (deleteError.code != 'user-not-found') rethrow;
+        AppLogger.auth('Auth user was already deleted; continuing cleanup.');
+      }
     }
   }
 
@@ -553,23 +617,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
       await _googleSignIn.signOut();
 
-      // 2. Perform authoritative deletion via Cloud Function (Admin SDK)
-      // This bypasses client-side `requires-recent-login` checks.
-      var serverDeleted = false;
-      try {
-        await _firebaseFunctions.httpsCallable('deleteAccount').call();
-        serverDeleted = true;
-        AppLogger.auth('Server-side user deletion succeeded via Cloud Function.');
-      } catch (e) {
-        AppLogger.auth('Cloud Function deleteAccount failed, attempting client fallback: $e');
-        // Fallback to client-side deletion
-        await _firestoreService.deleteUserData();
-        await user.delete();
-      }
-
-      if (serverDeleted) {
-        await _firestoreService.deleteUserData();
-      }
+      // 2. Perform authoritative deletion via Cloud Function (Admin SDK),
+      // falling back to client deletion if the function is unavailable.
+      await _deleteAuthAccountWithFallback(user);
+      await _firestoreService.deleteUserData();
 
       AppLogger.auth('Auth user deleted successfully.');
 
@@ -646,8 +697,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final keys = _prefs.getKeys();
     for (final key in keys) {
-      if (!deviceLevelKeys.contains(key)) {
+      if (deviceLevelKeys.contains(key)) continue;
+      try {
         await _prefs.remove(key);
+      } catch (e) {
+        // Continue clearing the rest of the user's local data if one key fails.
+        AppLogger.auth('Failed to clear local session key "$key": $e');
       }
     }
 

@@ -20,11 +20,22 @@ export function getTransporter() {
 /**
  * Sends a polished welcome email with a verification link.
  */
-// NOTE: `displayName` is interpolated into the HTML body unescaped — accepted
-// risk R6 (docs/ACCEPTED_RISKS.md); escape it if email-sending hardening is
-// ever revisited.
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      case "'": return '&#39;';
+      default: return character;
+    }
+  });
+}
+
 export async function sendWelcomeEmail(email: string, displayName: string) {
   const transporter = getTransporter();
+  const safeDisplayName = escapeHtml(displayName || 'friend');
 
   const mailOptions = {
     from: SMTP_FROM.value(),
@@ -80,7 +91,7 @@ Understand what you eat. Understand your body.
           <tr>
             <td style="padding:0 32px;">
               <p style="margin:0 0 26px; font-size:16px; line-height:26px; font-weight:500; color:#69756f;">
-                Welcome to GutGood, ${displayName || 'friend'}.
+                Welcome to GutGood, ${safeDisplayName}.
               </p>
               <!-- Hero Typography -->
               <h1 style="margin:0 0 34px; font-size:38px; line-height:46px; font-weight:600; letter-spacing:-1.5px; color:#17231e;">
@@ -139,9 +150,9 @@ Understand what you eat. Understand your body.
 
   try {
     await transporter.sendMail(mailOptions);
-    functions.logger.info(`Welcome email sent to ${email}`);
+    functions.logger.info('Welcome email sent');
   } catch (error) {
-    functions.logger.error(`Failed to send welcome email to ${email}`, error);
+    functions.logger.error('Failed to send welcome email', error);
     throw error;
   }
 }
@@ -149,7 +160,7 @@ Understand what you eat. Understand your body.
 /**
  * Sends a polished magic link login email.
  */
-export async function sendMagicLinkEmail(email: string, link: string, name?: string) {
+export async function sendMagicLinkEmail(email: string, link: string) {
   const transporter = getTransporter();
 
   const mailOptions = {
@@ -249,9 +260,9 @@ If you didn’t create a GutGood account, you can ignore this email.
 
   try {
     await transporter.sendMail(mailOptions);
-    functions.logger.info(`Magic link email sent to ${email}`);
+    functions.logger.info('Magic link email sent');
   } catch (error) {
-    functions.logger.error(`Failed to send magic link email to ${email}`, error);
+    functions.logger.error('Failed to send magic link email', error);
     throw error;
   }
 }

@@ -19,7 +19,8 @@ class ChatStrings {
 
   static const String restaurantSurvivalMode = '🍽️ Restaurant Survival Mode: Upload a menu photo to get gut-friendly picks.';
   static const String viewPremiumBenefits = 'View Premium Benefits';
-  static const String findingSwaps = 'Finding more great swaps for you... ✨';
+  static const String findingSwaps = 'Finding fresh swaps for you...';
+  static const String comparingSwapOptions = 'Exploring new options...';
   static const String moreSwapsPrompt = 'Show me 3 more gut-friendly swaps for: ';
   static const String moreOptionsFound = 'Here are 3 more options you might like 👇';
   static const String symptomLogged = '✨ Logged symptom: ';

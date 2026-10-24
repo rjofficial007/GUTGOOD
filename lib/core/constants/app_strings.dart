@@ -433,6 +433,7 @@ class AppStrings {
   static const String loggingMeal = ChatStrings.loggingMeal;
   static const String restaurantSurvivalMode = ChatStrings.restaurantSurvivalMode;
   static const String findingSwaps = ChatStrings.findingSwaps;
+  static const String comparingSwapOptions = ChatStrings.comparingSwapOptions;
   static const String moreSwapsPrompt = ChatStrings.moreSwapsPrompt;
   static const String moreOptionsFound = ChatStrings.moreOptionsFound;
   static const String symptomLogged = ChatStrings.symptomLogged;

@@ -16,6 +16,14 @@ extension ChatComposerStream on ChatComposerNotifier {
   }
 
   String _streamDisplayText(String rawText) {
+    final trimmed = rawText.trimLeft();
+    if (trimmed.startsWith('{')) {
+      final partialContent = _extractPartialJsonContent(trimmed);
+      return partialContent == null
+          ? ''
+          : stripAiStructuredDataForDisplay(partialContent);
+    }
+
     final displayText = stripAiStructuredDataForDisplay(rawText);
     final openTag = rawText.lastIndexOf('[');
     if (openTag < 0) return displayText;
@@ -42,7 +50,64 @@ extension ChatComposerStream on ChatComposerNotifier {
     return stripAiStructuredDataForDisplay(rawText.substring(0, openTag));
   }
 
+  /// Shows the `content` string while a JSON-wrapped response is still
+  /// arriving, without rendering the wrapper or its escape sequences.
+  String? _extractPartialJsonContent(String rawBuffer) {
+    final contentField = RegExp(r'"content"\s*:\s*"').firstMatch(rawBuffer);
+    if (contentField == null) return null;
+
+    final output = StringBuffer();
+    var index = contentField.end;
+    while (index < rawBuffer.length) {
+      final char = rawBuffer[index++];
+      if (char == '"') return output.toString();
+      if (char != r'\') {
+        output.write(char);
+        continue;
+      }
+
+      if (index >= rawBuffer.length) break;
+      final escaped = rawBuffer[index++];
+      switch (escaped) {
+        case 'n':
+          output.write('\n');
+        case 'r':
+          output.write('\r');
+        case 't':
+          output.write('\t');
+        case 'b':
+          output.write('\b');
+        case 'f':
+          output.write('\f');
+        case '"':
+          output.write('"');
+        case r'\':
+          output.write(r'\');
+        case '/':
+          output.write('/');
+        case 'u':
+          if (index + 4 > rawBuffer.length) return output.toString();
+          final codeUnit = int.tryParse(
+            rawBuffer.substring(index, index + 4),
+            radix: 16,
+          );
+          if (codeUnit == null) {
+            output.write(r'\u');
+          } else {
+            output.writeCharCode(codeUnit);
+          }
+          index += 4;
+        default:
+          output.write(escaped);
+      }
+    }
+    return output.toString();
+  }
+
   void _startStreamRendering(String aiLocalId) {
+    // Swap responses must pass source-family validation before any prose is
+    // shown; otherwise an invalid first draft can flash before its retry.
+    if (_activeTurnRequestsSwaps) return;
     if (_streamRenderTimer != null) return;
     _streamRenderTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
       if (_generationCancelled || _activeAiLocalId != aiLocalId) {
@@ -54,11 +119,16 @@ extension ChatComposerStream on ChatComposerNotifier {
       if (visibleText.isEmpty) return;
 
       final messages = _historyNotifier.messages;
-      final index = messages.indexWhere((message) => message.localId == aiLocalId);
+      final index = messages.indexWhere(
+        (message) => message.localId == aiLocalId,
+      );
       if (index < 0) return;
       final current = messages[index];
       if (current.text != visibleText) {
-        _historyNotifier.replaceMessage(aiLocalId, current.copyWith(text: visibleText));
+        _historyNotifier.replaceMessage(
+          aiLocalId,
+          current.copyWith(text: visibleText),
+        );
       }
     });
   }
@@ -90,10 +160,21 @@ extension ChatComposerStream on ChatComposerNotifier {
       intent: intent,
       text: userText,
     );
+    _activeTurnRequestsSwaps = isSwapRequest;
     if (isSwapRequest && !ChatPromptContext.isSwapIntent(intent)) {
       intent = UserIntent.swapRequest;
     }
     _activeTurnIsSwapRequest = isSwapRequest && !_activeTurnHasImages;
+    if (isSwapRequest) {
+      for (final placeholder in _historyNotifier.messages) {
+        if (placeholder.localId != aiLocalId) continue;
+        _historyNotifier.replaceMessage(
+          aiLocalId,
+          placeholder.copyWith(text: AppStrings.findingSwaps),
+        );
+        break;
+      }
+    }
     _activeTurnIsContextualFollowUp =
         !_activeTurnHasImages &&
         (ChatPromptContext.isContextualFollowUpIntent(intent) || isSwapRequest);
@@ -103,35 +184,44 @@ extension ChatComposerStream on ChatComposerNotifier {
     );
 
     await _historyNotifier.ensureProfileDataLoaded();
-    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId) return;
+    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId)
+      return;
     _activeSwapContextMessages = _activeTurnIsSwapRequest
         ? await _historyNotifier.loadSwapContextMessages()
         : const [];
-    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId) return;
+    if (_generationCancelled || !_isLoading || _activeAiLocalId != aiLocalId)
+      return;
     final promptContextMessages = _activeTurnIsSwapRequest
         ? _activeSwapContextMessages
         : _historyNotifier.messages;
+    final statelessScan =
+        _activeTurnHasImages && ChatPromptContext.isStatelessScanMode(source);
+    final previouslyShownSwaps = !statelessScan && _activeTurnIsSwapRequest
+        ? ChatPromptContext.swapsShownForLatestMeal(promptContextMessages)
+        : const <ProductSwap>[];
+    final repeatPreviouslyShownSwaps =
+        ChatPromptContext.explicitlyRequestsSwapRepeat(userText);
     final systemInstruction = Prompts.chatSystemInstruction(
       userGoals: _historyNotifier.userGoals,
       userSensitivities: _historyNotifier.userSensitivities,
       userLifestyle: _historyNotifier.userLifestyle,
       cyclePhase: _historyNotifier.cyclePhase,
       communicationStyle: _historyNotifier.commStyle,
-      historySummary: _historyNotifier.cachedSummary,
-      pinnedEntities: _pinnedEntities(),
-      latestMealContext: ChatPromptContext.buildLatestMealContext(
-        promptContextMessages,
-      ),
+      historySummary: statelessScan ? null : _historyNotifier.cachedSummary,
+      pinnedEntities: statelessScan ? null : _pinnedEntities(),
+      latestMealContext: statelessScan
+          ? null
+          : ChatPromptContext.buildLatestMealContext(promptContextMessages),
       previousSwapHistory: _activeTurnIsSwapRequest
           ? jsonEncode(
-              ChatPromptContext.swapsShownForLatestMeal(
-                promptContextMessages,
-              ).map((swap) => swap.title).toList(),
+              ChatPromptContext.swapPromptEntries(previouslyShownSwaps),
             )
           : null,
+      repeatPreviouslyShownSwaps: repeatPreviouslyShownSwaps,
       currentTime: DateTime.now().toIso8601String(),
       mode: source,
       intent: intent,
+      hasImage: _activeTurnHasImages,
     );
 
     await _aiSubscription?.cancel();
@@ -139,7 +229,7 @@ extension ChatComposerStream on ChatComposerNotifier {
     try {
       final stream = _sendMessageStreamUseCase(
         systemInstruction: systemInstruction,
-        history: _buildHistory(),
+        history: statelessScan ? const [] : _buildHistory(),
         userText: userText,
         images: images,
         intent: intent,
@@ -157,6 +247,7 @@ extension ChatComposerStream on ChatComposerNotifier {
             hapticTriggered = true;
           }
           if (chunk.isNotEmpty && !_isStreaming) {
+            _activeRequestMetrics?.markFirstToken();
             _isStreaming = true;
           }
           _chunkBuffer += chunk;
@@ -268,9 +359,18 @@ extension ChatComposerStream on ChatComposerNotifier {
 
       _fullAiText += _chunkBuffer;
       _chunkBuffer = '';
-      final userText = _findUserTextForAiMessage(aiLocalId);
+      // Keep symptom reconciliation tied to the exact text sent for this turn.
+      // The optimistic message list can be refreshed/replaced while the model
+      // streams, so prefer the active request text and use history as fallback.
+      final userText = _lastUserText ?? _findUserTextForAiMessage(aiLocalId);
       final resolvedImageUrl = _activeTurnHasImages
           ? (_findUserImageUrlForAiMessage(aiLocalId) ?? currentMsg.imageUrl)
+          : null;
+      final swapSourceMessages = _activeSwapContextMessages.isNotEmpty
+          ? _activeSwapContextMessages
+          : _historyNotifier.messages;
+      final contextualSwapSourceFoodName = _activeTurnIsSwapRequest
+          ? ChatPromptContext.latestMealName(swapSourceMessages)
           : null;
       var result = _processChatTagUseCase(
         _fullAiText,
@@ -282,6 +382,7 @@ extension ChatComposerStream on ChatComposerNotifier {
         promptVersion:
             _repository.lastPromptVersion ?? AiVersions.chatPromptVersion,
         servedModel: _repository.lastServedModel,
+        sourceFoodName: contextualSwapSourceFoodName,
       );
 
       final initialScoredScan = result.scan == null
@@ -312,7 +413,11 @@ extension ChatComposerStream on ChatComposerNotifier {
           final retryStream = _sendMessageStreamUseCase(
             systemInstruction:
                 '${turnSystemInstruction ?? ''}\n\n${SchemaDefinitions.scoreRetryInstruction}',
-            history: _buildHistory(),
+            history:
+                _activeTurnHasImages &&
+                    ChatPromptContext.isStatelessScanMode(turnSource)
+                ? const []
+                : _buildHistory(),
             userText:
                 '${userText ?? ''}\n\n${SchemaDefinitions.scoreRetryInstruction}',
             images: turnImages,
@@ -341,6 +446,7 @@ extension ChatComposerStream on ChatComposerNotifier {
             promptVersion:
                 _repository.lastPromptVersion ?? AiVersions.chatPromptVersion,
             servedModel: _repository.lastServedModel,
+            sourceFoodName: contextualSwapSourceFoodName,
           );
           final retryScan = retried.scan;
           final scoredRetryScan = retryScan == null
@@ -363,20 +469,29 @@ extension ChatComposerStream on ChatComposerNotifier {
         }
       }
       final isSwapRequest =
+          _activeTurnRequestsSwaps ||
           _activeTurnIsSwapRequest ||
           RegExp(
             r'\b(swap|swaps|alternative|alternatives|another (?:one|swap|option)|more (?:swaps|options)|different (?:swap|option))\b',
             caseSensitive: false,
           ).hasMatch(userText ?? '') ||
           (result.intent?.toUpperCase().contains('SWAP') ?? false);
-      if (isSwapRequest && !_activeTurnHasImages) {
+      if (isSwapRequest) {
+        final validatedSwapSourceFoodName =
+            contextualSwapSourceFoodName ??
+            result.metadata['swapSourceFoodName']?.toString();
         final swapContextMessages = _activeTurnIsSwapRequest
             ? _activeSwapContextMessages
             : _historyNotifier.messages;
-        final alreadyShown = ChatPromptContext.swapsShownForLatestMeal(
-          swapContextMessages,
-          excludingMessageId: aiLocalId,
-        );
+        final alreadyShown = _activeTurnHasImages
+            ? const <ProductSwap>[]
+            : ChatPromptContext.swapsShownForLatestMeal(
+                swapContextMessages,
+                excludingMessageId: aiLocalId,
+              );
+        final explicitlyRepeating =
+            !_activeTurnHasImages &&
+            ChatPromptContext.explicitlyRequestsSwapRepeat(userText);
         final unseenSwaps = ChatPromptContext.unseenSwaps(
           result.swaps,
           alreadyShown,
@@ -386,17 +501,165 @@ extension ChatComposerStream on ChatComposerNotifier {
           r'\bno\s+more\s+(?:swaps?|alternatives?|options?)\b',
           caseSensitive: false,
         ).hasMatch(result.text);
-        final responseText = unseenSwaps.isEmpty
-            ? (ChatPromptContext.buildLatestMealContext(
-                      swapContextMessages,
-                    ) ==
-                    null
-                  ? 'Which meal or food would you like me to find a swap for?'
-                  : 'I can try a different style or preparation. What would you like me to change?')
-            : (alreadyShown.isNotEmpty || hadDuplicates || reportedNoMoreSwaps
-                  ? 'Here are a few other options for your meal.'
-                  : result.text);
-        result = result.copyWith(text: responseText, swaps: unseenSwaps);
+        final reusedPreviousSwaps =
+            explicitlyRepeating &&
+            result.swaps.isEmpty &&
+            alreadyShown.isNotEmpty;
+        var swapsToDisplay = explicitlyRepeating
+            ? (result.swaps.isEmpty ? alreadyShown : result.swaps)
+            : unseenSwaps;
+        var responseText = result.text;
+        var retriedForFreshSwaps = false;
+        if (reusedPreviousSwaps) {
+          responseText = 'Here are the swaps I suggested earlier.';
+        }
+
+        if (swapsToDisplay.isEmpty) {
+          final imageMealName = result.scan?.productName.trim().isNotEmpty == true
+              ? result.scan!.productName.trim()
+              : (result.meal?.items.isNotEmpty == true
+                    ? result.meal!.items.join(', ')
+                    : validatedSwapSourceFoodName);
+          final imageSourceContext = imageMealName != null
+              ? 'Current image source meal: $imageMealName'
+              : result.text
+                    .split(
+                      RegExp(
+                        r'\bRecommended Swaps\b',
+                        caseSensitive: false,
+                      ),
+                    )
+                    .first
+                    .trim();
+          final latestMealContext = _activeTurnHasImages
+              ? (imageSourceContext.isEmpty
+                    ? 'Identify the source meal from the attached image.'
+                    : imageSourceContext)
+              : ChatPromptContext.buildLatestMealContext(swapContextMessages);
+          if (latestMealContext == null && !_activeTurnHasImages) {
+            responseText =
+                'Which meal or food would you like me to find a swap for?';
+          } else {
+            final rejectedSwaps = _activeTurnHasImages
+                ? result.swaps
+                : [...alreadyShown, ...result.swaps];
+            final discardedNames = result.metadata['discardedSwapNames'];
+            final rejectedNames = <String>{
+              ...rejectedSwaps
+                  .map((swap) => swap.title.trim())
+                  .where((name) => name.isNotEmpty),
+              if (discardedNames is List)
+                for (final name in discardedNames)
+                  if (name.toString().trim().isNotEmpty)
+                    name.toString().trim(),
+            }.toList();
+            const retryInstruction = '''
+SWAP RETRY: The user still wants new swaps. Your previous response did not produce any new, relevant displayable alternatives. Make one fresh attempt and return up to 4 complete alternatives for the source meal in the attached image or source context below. The current image, when present, overrides older conversation context. Do not repeat or closely recreate any item in the excluded list. Do not reject the whole meal family; vary the complete recipe, preparation, ingredients, or base while preserving the meal's role. Do not ask what the user wants changed when the source is known. If a reasonable alternative exists, return at least one. Keep the prose recommendation consistent with the returned swaps and set each `replaces` field to the source food.
+''';
+            final retryUserText = '''
+${userText ?? 'Show me a swap'}
+
+$retryInstruction
+SOURCE MEAL:
+$latestMealContext
+EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
+''';
+
+            AppLogger.ai(
+              'ChatComposer: retrying swap generation because no new swap cards were available',
+            );
+            _historyNotifier.replaceMessage(
+              aiLocalId,
+              currentMsg.copyWith(
+                text: AppStrings.findingSwaps,
+                swapData: const [],
+                isSwap: false,
+              ),
+            );
+
+            try {
+              final retryText = StringBuffer();
+              final retryStream = _sendMessageStreamUseCase(
+                systemInstruction:
+                    '${turnSystemInstruction ?? ''}\n\n$retryInstruction',
+                history: _activeTurnHasImages ? const [] : _buildHistory(),
+                userText: retryUserText,
+                images: _activeTurnHasImages ? turnImages : null,
+                intent: turnIntent,
+                promptVersion: AiVersions.chatPromptVersion,
+              );
+              await for (final chunk in retryStream) {
+                if (_generationCancelled || _activeAiLocalId != aiLocalId) {
+                  break;
+                }
+                retryText.write(chunk);
+              }
+
+              if (_generationCancelled || _activeAiLocalId != aiLocalId) {
+                _chunkBuffer = '';
+                _fullAiText = '';
+                if (_activeAiLocalId == aiLocalId) {
+                  _historyNotifier.removeMessage(aiLocalId);
+                  _finishTurn();
+                }
+                return;
+              }
+
+              final retried = _processChatTagUseCase(
+                retryText.toString(),
+                userText: retryUserText,
+                imageUrl: _activeTurnHasImages ? resolvedImageUrl : null,
+                source: currentMsg.source,
+                chatMessageId: aiLocalId,
+                isFinal: true,
+                promptVersion:
+                    _repository.lastPromptVersion ??
+                    AiVersions.chatPromptVersion,
+                servedModel: _repository.lastServedModel,
+                sourceFoodName: validatedSwapSourceFoodName,
+              );
+              final freshSwaps = ChatPromptContext.unseenSwaps(
+                retried.swaps,
+                rejectedSwaps,
+              );
+              if (freshSwaps.isNotEmpty) {
+                swapsToDisplay = freshSwaps;
+                responseText = 'Here are some fresh options for your meal.';
+                result = retried.copyWith(
+                  text: responseText,
+                  swaps: freshSwaps,
+                  scan: retried.scan ?? result.scan,
+                  meal: retried.meal ?? result.meal,
+                  symptoms: retried.symptoms.isEmpty
+                      ? result.symptoms
+                      : retried.symptoms,
+                );
+                retriedForFreshSwaps = true;
+              } else {
+                responseText =
+                    'I couldn’t find a new suitable swap right now.';
+              }
+            } catch (error, stackTrace) {
+              AppLogger.ai(
+                'ChatComposer: swap retry failed',
+                error: error,
+                stackTrace: stackTrace,
+              );
+              responseText =
+                  'I couldn’t find a new suitable swap right now.';
+            }
+          }
+        } else if ((result.metadata['discardedSwapCount'] as num? ?? 0) > 0) {
+          responseText = 'Here are options that fit your meal.';
+        } else if (!explicitlyRepeating &&
+            !retriedForFreshSwaps &&
+            (alreadyShown.isNotEmpty ||
+                hadDuplicates ||
+                reportedNoMoreSwaps)) {
+          responseText = 'Here are a few other options for your meal.';
+        }
+
+        result = result.copyWith(text: responseText, swaps: swapsToDisplay);
       }
       if (_activeTurnIsContextualFollowUp) {
         result = result.copyWith(clearScan: true, clearMeal: true);
@@ -493,6 +756,7 @@ extension ChatComposerStream on ChatComposerNotifier {
           chatMessageId: aiLocalId,
           imageUrl: latestImageUrl,
           source: currentMsg.source,
+          hasAttachedImage: _activeTurnHasImages,
           persistedTagBlocks: _persistedTags,
         );
         final uploadedImageUrl = _activeTurnHasImages

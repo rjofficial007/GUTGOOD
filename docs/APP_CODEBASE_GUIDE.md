@@ -943,3 +943,37 @@ otherwise it remains standalone.
 text use it to avoid counting or rendering the same scan twice from
 `scan_history` and `journal_logs`. Legacy scan-only records remain supported as
 fallback inputs until they receive a meal projection.
+
+## 22. Chat symptom extraction and History
+
+Symptom logging starts with the AI response, not a local symptom-word matcher:
+
+```text
+user's latest Chat message
+  → Chat prompt requests contextual symptom extraction
+  → AI returns the normal answer plus an optional structured symptoms array
+  → ProcessChatTagUseCase parses each distinct symptom and retains originalMessage
+  → AI response validator checks the structured result and persistence decision
+  → DomainEventPersister writes stable-ID documents to user_profiles/{uid}/journal_logs
+  → HistoryFirestoreImpl queries type == 'symptom', ordered by createdAt
+  → HistoryNotifier presents pages in History → Body & Symptoms
+```
+
+Only a clear first-person report of an actual current or recent symptom or
+body/energy feeling is eligible. The AI excludes questions, educational
+examples, hypothetical or negated statements, and reports attributed only to
+another person. It can extract more than one symptom from a message and retain
+user-stated severity, duration, event timing, and relevant notes. Missing
+details remain unknown; the app does not infer them. The user's original
+message is stored for context.
+
+The local symptom detector may influence intent routing, but it does not create
+journal entries. If AI extraction fails or is ambiguous, the ordinary Chat
+response remains available and no symptom is logged. The persister accepts
+only validated AI-extracted symptom records with `requiresPersistence`
+enabled. It retries a failed Firestore write once; deterministic document IDs
+based on Chat message and symptom index make reprocessing idempotent. Writes
+are scoped to the current Firebase UID, including an anonymous UID; account
+linking migrates the unified journal collection to the permanent UID. History
+uses the same `journal_logs` collection and exposes loading, pagination, and
+retryable read errors.

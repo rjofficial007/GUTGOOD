@@ -10,6 +10,7 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/services/streak_service.dart';
+import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/narrative_text.dart';
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
@@ -62,6 +63,55 @@ class ScannerRepositoryImpl implements ScannerRepository {
   final DomainEventPersister _persister;
   final ScannerScoreService _scoreService;
 
+  Map<String, dynamic> _productFactsForAi(OffProduct product) {
+    final ingredientsText = product.ingredientsText?.trim();
+    final facts = <String, dynamic>{
+      'productName': product.productName,
+      'brand': product.brand,
+      'barcode': product.barcode,
+      'category': product.category,
+      'categoryTag': product.categoryTag,
+      'quantity': product.quantity,
+      'servingSize': product.servingSize,
+      'nutrientDataPer': product.nutrientDataPer,
+      'nutriscore': product.nutriscore,
+      'nutriscoreScore': product.nutriscoreScore,
+      'novaGroup': product.novaGroup,
+      'isOrganic': product.isOrganic,
+      'ingredientsText': ingredientsText == null
+          ? null
+          : ingredientsText.substring(
+              0,
+              ingredientsText.length > 2500 ? 2500 : ingredientsText.length,
+            ),
+      'ingredients': product.ingredients?.take(15).toList(),
+      'ingredientsDetail': product.ingredientsDetail
+          ?.take(15)
+          .map((ingredient) => ingredient.toMap())
+          .toList(),
+      'additivesCount': product.additivesCount,
+      'additives': product.additives?.take(20).toList(),
+      'additiveDataReliable': product.additiveDataReliable,
+      'allergens': product.allergens?.take(15).toList(),
+      'allergensText': product.allergensText,
+      'tracesTags': product.tracesTags?.take(15).toList(),
+      'labels': product.labels?.take(20).toList(),
+      'nutrients': product.nutrients?.toMap(),
+      'servingNutrients': product.servingNutrients?.toMap(),
+      'nutrientLevels': product.nutrientLevels?.toMap(),
+      'ingredientAnalysisVegan': product.ingredientAnalysisVegan,
+      'ingredientAnalysisVegetarian': product.ingredientAnalysisVegetarian,
+      'ingredientAnalysisPalmOilFree': product.ingredientAnalysisPalmOilFree,
+    };
+    facts.removeWhere((_, value) {
+      if (value == null) return true;
+      if (value is String) return value.trim().isEmpty;
+      if (value is Iterable) return value.isEmpty;
+      return false;
+    });
+    return facts;
+  }
+
   @override
   Future<OffProduct?> getProductByBarcode(String barcode) async =>
       _offService.getProduct(barcode);
@@ -78,22 +128,35 @@ class ScannerRepositoryImpl implements ScannerRepository {
   Future<ScanResult?> getCachedBarcodeScan({
     required String barcode,
     required List<String> sensitivities,
+    String? requestId,
   }) async {
     if (barcode.isEmpty) return null;
+    ScanResult? cached;
     try {
-      final cached = await _historyFirestoreService.getLatestScanByBarcode(
+      cached = await _historyFirestoreService.getLatestScanByBarcode(
         barcode,
       );
-      if (cached == null) return null;
-      if (cached.promptVersion != AiVersions.visionPromptVersion) return null;
-      if (DateTime.now().difference(cached.createdAt) >
-          ScannerRepository.barcodeCacheMaxAge) {
-        AppLogger.ai(
-          'ScannerRepository: barcode cache stale for $barcode — running full analysis',
-        );
-        return null;
-      }
+    } catch (e) {
+      AppLogger.error(
+        'ScannerRepository: barcode cache lookup failed',
+        error: e,
+      );
+      return null;
+    }
+    if (cached == null) return null;
+    if (cached.promptVersion != AiVersions.barcodePromptVersion) return null;
+    if (DateTime.now().difference(cached.createdAt) >
+        ScannerRepository.barcodeCacheMaxAge) {
+      AppLogger.ai(
+        'ScannerRepository: barcode cache stale for $barcode — running full analysis',
+      );
+      return null;
+    }
 
+    late final String turnId;
+    late final String stableScanId;
+    late final ScanResult view;
+    try {
       // Engine inputs are persisted verbatim and the engine is deterministic,
       // so a zero-arg re-run reproduces the original score exactly while the
       // explanation is recomposed fresh from the same factors.
@@ -102,11 +165,13 @@ class ScannerRepositoryImpl implements ScannerRepository {
         refreshExplanation: true,
         onDiagnostic: AppLogger.ai,
       );
-      final turnId = const Uuid().v4();
+      turnId = requestId?.trim().isNotEmpty == true
+          ? requestId!.trim()
+          : const Uuid().v4();
       // A cache hit is a new scan, but it must be confirmed before it counts
-      // as a consumed meal. Give it its own scan-history ID and ask in chat.
-      final stableScanId = '${turnId}_scan';
-      final view = rescored.copyWith(
+      // as a consumed meal. Keep IDs stable across retries from this sheet.
+      stableScanId = '${turnId}_scan';
+      view = rescored.copyWith(
         flaggedIngredients: _scoreService.reflagWithSensitivities(
           rescored,
           sensitivities,
@@ -117,7 +182,15 @@ class ScannerRepositoryImpl implements ScannerRepository {
         createdAt: DateTime.now(),
         clearConsumed: true,
       );
+    } catch (e) {
+      AppLogger.error(
+        'ScannerRepository: cached barcode analysis could not be prepared; running full analysis',
+        error: e,
+      );
+      return null;
+    }
 
+    try {
       final didPersistScan = await _historyFirestoreService
           .trySaveToScanHistory(
             view,
@@ -129,6 +202,14 @@ class ScannerRepositoryImpl implements ScannerRepository {
           'ScannerRepository: cached scan history write failed; continuing with chat response',
         );
       }
+    } catch (e) {
+      AppLogger.warning(
+        'ScannerRepository: cached scan history write failed; continuing with chat response',
+        error: e,
+      );
+    }
+
+    try {
       await _chatFirestoreService.saveMessage(
         ChatMessage(
           localId: turnId,
@@ -142,6 +223,13 @@ class ScannerRepositoryImpl implements ScannerRepository {
         ),
       );
       _appStateService.notifyChatUpdated();
+    } catch (e) {
+      AppLogger.warning(
+        'ScannerRepository: cached scan chat write failed',
+        error: e,
+      );
+    }
+    try {
       await _analyticsService.logEvent(
         name: 'scan_performed',
         parameters: {
@@ -150,18 +238,16 @@ class ScannerRepositoryImpl implements ScannerRepository {
           if (view.scoreAvailable) 'score': view.score,
         },
       );
-      AppLogger.ai(
-        'ScannerRepository: barcode cache HIT for ${view.productName} — skipped OFF + AI',
-      );
-      return view;
     } catch (e) {
-      // The cache must never break scanning — any failure falls through.
-      AppLogger.error(
-        'ScannerRepository: barcode cache lookup failed',
+      AppLogger.warning(
+        'ScannerRepository: cached scan analytics write failed',
         error: e,
       );
-      return null;
     }
+    AppLogger.ai(
+      'ScannerRepository: barcode cache HIT for ${view.productName} — skipped OFF + AI',
+    );
+    return view;
   }
 
   @override
@@ -175,15 +261,26 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }) async {
     var alternativesText = '';
     if (alternatives != null && alternatives.isNotEmpty) {
+      final productAlternatives = alternatives
+          .take(5)
+          .map(
+            (alternative) => {
+              'name': alternative.productName,
+              'brand': alternative.brand,
+              'barcode': alternative.barcode,
+              'imageUrl': alternative.imageUrl,
+              'nutriscore': alternative.nutriscore,
+            },
+          )
+          .toList();
       alternativesText =
-          '\n\nREAL PRODUCT ALTERNATIVES FROM DATABASE: ${jsonEncode(alternatives.map((a) => {'name': a.productName, 'brand': a.brand, 'barcode': a.barcode, 'imageUrl': a.imageUrl, 'nutriscore': a.nutriscore, 'allergens': a.allergens, 'traces': a.tracesTags, 'ingredients': a.ingredientsText, 'nutritionPer100g': a.nutrients?.toMap()}).toList())}';
+          '\n\nREAL PRODUCT ALTERNATIVES FROM DATABASE: ${jsonEncode(productAlternatives)}';
     }
 
-    final productMap = product.toMap();
-    // 🟢 OPTIMIZED: Limit the number of ingredients sent to the AI to prevent 502/Token errors.
-    if (product.ingredients != null && product.ingredients!.length > 15) {
-      productMap['ingredients'] = product.ingredients!.take(15).toList();
-    }
+    // Keep the model request focused on label facts it can analyze. Full OFF
+    // records also contain image URLs, state tags, detail-page tables, and
+    // other fields that add tokens without improving the personalized insight.
+    final productMap = _productFactsForAi(product);
 
     final prompt =
         '${Prompts.productAnalysisPrompt(productData: productMap, userGoals: goals, userSensitivities: sensitivities, userLifestyle: lifestyle, cyclePhase: cyclePhase)}$alternativesText';
@@ -194,7 +291,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       systemInstruction: systemInstruction,
       usageType: 'scan',
       mode: 'plain',
-      promptVersion: AiVersions.visionPromptVersion,
+      promptVersion: AiVersions.barcodePromptVersion,
     );
 
     // Catalog facts enrich selected recommendations without filling a quota.
@@ -202,41 +299,113 @@ class ScannerRepositoryImpl implements ScannerRepository {
         .map((product) => product.toSwap())
         .toList();
 
-    var result = _processChatTagUseCase(
-      aiResultStr,
-      source: 'barcode',
-      promptVersion:
-          _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
-      servedModel: _aiService.lastServedModel,
-      fallbackSwaps: fallbackSwaps,
-    );
+    AiAnalysisResult parseResponse(String response) {
+      try {
+        return _processChatTagUseCase(
+          response,
+          source: 'barcode',
+          promptVersion:
+              _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
+          servedModel: _aiService.lastServedModel,
+          fallbackSwaps: fallbackSwaps,
+        );
+      } catch (e, st) {
+        // Keep a usable narrative if malformed structured data trips parsing;
+        // the retry below gets another chance to return a valid scan object.
+        AppLogger.warning(
+          'ScannerRepository: could not parse barcode response payload',
+          error: e,
+          stackTrace: st,
+        );
+        return AiAnalysisResult(text: stripAiStructuredDataForDisplay(response));
+      }
+    }
 
-    if (result.scan == null) {
+    var result = parseResponse(aiResultStr);
+
+    bool hasUsableNarrative(AiAnalysisResult candidate) {
+      final narrative = candidate.text.trim();
+      return narrative.length >= 40 &&
+          !narrative.startsWith('{') &&
+          !RegExp(
+            r'\b(unauthenticated|resource exhausted|internal server error|bad gateway|service unavailable|unable to analyze|could not analyze)\b',
+            caseSensitive: false,
+          ).hasMatch(narrative);
+    }
+
+    // A good narrative is enough to render the insight; the structured scan
+    // shell can be grounded in OFF below. Avoid paying for a second full model
+    // round trip just to repair JSON the user never sees.
+    if (result.scan == null && !hasUsableNarrative(result)) {
       try {
         AppLogger.ai(
           'ScannerRepository: retrying barcode analysis because the scan payload was missing or malformed',
         );
         final retryText = await _aiService.generateContent(
-          prompt: '$prompt\n\n${SchemaDefinitions.scoreRetryInstruction}',
+          prompt:
+              '$prompt\n\nThe previous response did not include a valid structured scan payload. Recreate the complete response in the required format, with exactly one valid [GUTGOOD_DATA] block containing a fully populated scan object. Preserve your product analysis, use only the supplied product facts, and do not invent missing label values.',
           systemInstruction: systemInstruction,
           usageType: 'scan',
           mode: 'plain',
-          promptVersion: AiVersions.visionPromptVersion,
+          promptVersion: AiVersions.barcodePromptVersion,
         );
-        result = _processChatTagUseCase(
-          retryText,
-          source: 'barcode',
-          promptVersion:
-              _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
-          servedModel: _aiService.lastServedModel,
-          fallbackSwaps: fallbackSwaps,
-        );
+        result = parseResponse(retryText);
       } catch (error) {
         AppLogger.warning(
           'ScannerRepository: barcode payload retry failed',
           error: error,
         );
       }
+    }
+
+    // Occasionally the model returns a useful explanation but omits or
+    // corrupts its structured data block. Keep that explanation and build the
+    // report shell from Open Food Facts, rather than leaving the user with
+    // repeated request bubbles and no result. Numeric score availability is
+    // still determined only by the existing deterministic evidence engine.
+    if (result.scan == null && hasUsableNarrative(result)) {
+      final fallbackScore = product.gutScore;
+      final fallbackImpact = product.yukaBreakdown.explanation.trim();
+      final fallbackScan = ScanResult(
+        productName: product.productName,
+        brand: product.brand ?? '',
+        score: fallbackScore ?? 0,
+        scoreAvailable: fallbackScore != null,
+        scoreEstimated: product.gutScoreEstimated,
+        impactType: fallbackScore == null
+            ? ImpactType.neutral
+            : fallbackScore >= 70
+            ? ImpactType.positive
+            : fallbackScore < 40
+            ? ImpactType.negative
+            : ImpactType.neutral,
+        impact: fallbackImpact.isNotEmpty
+            ? fallbackImpact
+            : 'Analysis based on the available product label data.',
+        category: product.categoryTag ?? product.category ?? 'food',
+        imageUrl: product.imageUrl,
+        nutriscore: product.nutriscore,
+        nutriscoreScore: product.nutriscoreScore,
+        novaGroup: product.novaGroup?.toString(),
+        isOrganic: product.isOrganic,
+        allergens: product.allergens?.join(', ') ?? product.allergensText,
+        additives: product.additives?.join(', '),
+        additiveItems: product.additives ?? const [],
+        additiveDataReliable: product.additiveDataReliable,
+        nutrients: product.nutrients,
+        nutrientLevels: product.nutrientLevels,
+        impacts: product.impacts ?? const [],
+        barcode: product.barcode,
+        source: 'barcode',
+        createdAt: DateTime.now(),
+        promptVersion:
+            _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
+        model: _aiService.lastServedModel,
+      );
+      result = result.copyWith(scan: fallbackScan);
+      AppLogger.warning(
+        'ScannerRepository: using OFF-grounded report because the AI payload was missing',
+      );
     }
 
     if (result.scan != null) {
@@ -257,6 +426,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
           imageUrl: product.imageUrl,
           category: product.categoryTag ?? product.category ?? scan.category,
           additiveItems: mergedAdditives.toList(),
+          additiveDataReliable: product.additiveDataReliable,
           nutriscore: product.nutriscore,
           nutriscoreScore: product.nutriscoreScore,
           novaGroup: product.novaGroup?.toString(),
@@ -275,13 +445,19 @@ class ScannerRepositoryImpl implements ScannerRepository {
         saltG: product.nutrients?.salt,
         saturatedFatG: product.nutrients?.saturatedFat,
         additiveItems: mergedAdditives.toList(),
+        additiveDataReliable: product.additiveDataReliable,
         isOrganic: product.isOrganic,
+        hasPackagedProductEvidence: product.hasPackagedProductEvidence,
+        useOnlyProvidedProductData: true,
         miscTags: product.miscTags,
         refreshExplanation: true,
         onDiagnostic: AppLogger.ai,
       );
 
-      if (!updatedScan.scoreAvailable) {
+      // Retry only when OFF returned no usable product evidence. If partial
+      // label facts exist, an AI estimate must not fill the missing nutrition.
+      if (!updatedScan.scoreAvailable &&
+          !product.hasPackagedProductEvidence) {
         try {
           AppLogger.ai(
             'ScannerRepository: retrying barcode analysis because no supported score was returned',
@@ -291,13 +467,14 @@ class ScannerRepositoryImpl implements ScannerRepository {
             systemInstruction: systemInstruction,
             usageType: 'scan',
             mode: 'plain',
-            promptVersion: AiVersions.visionPromptVersion,
+            promptVersion: AiVersions.barcodePromptVersion,
           );
           final retried = _processChatTagUseCase(
             retryText,
             source: 'barcode',
             promptVersion:
-                _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
+                _aiService.lastPromptVersion ??
+                AiVersions.barcodePromptVersion,
             servedModel: _aiService.lastServedModel,
             fallbackSwaps: fallbackSwaps,
           );
@@ -316,6 +493,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
                     product.category ??
                     retryScan.category,
                 additiveItems: retryAdditives.toList(),
+                additiveDataReliable: product.additiveDataReliable,
                 nutriscore: product.nutriscore,
                 nutriscoreScore: product.nutriscoreScore,
                 novaGroup: product.novaGroup?.toString(),
@@ -334,7 +512,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
               saltG: product.nutrients?.salt,
               saturatedFatG: product.nutrients?.saturatedFat,
               additiveItems: retryAdditives.toList(),
+              additiveDataReliable: product.additiveDataReliable,
               isOrganic: product.isOrganic,
+              hasPackagedProductEvidence: product.hasPackagedProductEvidence,
+              useOnlyProvidedProductData: true,
               miscTags: product.miscTags,
               refreshExplanation: true,
               onDiagnostic: AppLogger.ai,
@@ -354,14 +535,22 @@ class ScannerRepositoryImpl implements ScannerRepository {
         }
       }
 
-      await _analyticsService.logEvent(
-        name: 'scan_performed',
-        parameters: {
-          'source': 'barcode',
-          'product_name': updatedScan.productName,
-          if (updatedScan.scoreAvailable) 'score': updatedScan.score,
-        },
-      );
+      try {
+        await _analyticsService.logEvent(
+          name: 'scan_performed',
+          parameters: {
+            'source': 'barcode',
+            'product_name': updatedScan.productName,
+            if (updatedScan.scoreAvailable) 'score': updatedScan.score,
+          },
+        );
+      } catch (e) {
+        // Analytics is secondary to returning the completed analysis.
+        AppLogger.warning(
+          'ScannerRepository: barcode analytics write failed',
+          error: e,
+        );
+      }
       return result.copyWith(scan: updatedScan);
     }
 
@@ -419,11 +608,132 @@ class ScannerRepositoryImpl implements ScannerRepository {
       servedModel: _aiService.lastServedModel,
     );
 
+    // The dedicated label scanner must leave a history record even when the
+    // model follows the conversational label contract and omits its scan
+    // object. Preserve the analysis text and captured image, but do not infer
+    // a product name or any label facts that the model did not return.
+    if (result.scan == null &&
+        classification.imageMode == ImageMode.ingredientsLabel &&
+        result.text.trim().isNotEmpty) {
+      AppLogger.warning(
+        'ScannerRepository: label analysis omitted its structured scan; creating an unidentified label history record',
+      );
+      result = result.copyWith(
+        scan: ScanResult(
+          productName: 'Unidentified product label',
+          brand: '',
+          category: 'label',
+          score: 0,
+          scoreAvailable: false,
+          impactType: ImpactType.neutral,
+          impact: result.text.trim(),
+          summary: result.text.trim(),
+          source: 'label',
+          scanConfidence: result.confidence,
+          scanVerdict: result.verdict,
+          createdAt: DateTime.now(),
+          nutritionEstimated: false,
+        ),
+      );
+    }
+
+    if (result.scan == null &&
+        classification.imageMode == ImageMode.restaurantMenu &&
+        result.text.trim().isNotEmpty) {
+      MenuScanResult? menuDetails;
+      final rawMenu = result.menu;
+      if (rawMenu != null) {
+        try {
+          menuDetails = MenuScanResult.fromMap(rawMenu);
+        } catch (error) {
+          AppLogger.warning(
+            'ScannerRepository: invalid structured menu details; keeping the analysis text',
+            error: error,
+          );
+        }
+      }
+      final restaurantName = menuDetails?.restaurantName?.trim();
+      final usableRestaurantName = restaurantName?.isNotEmpty == true
+          ? restaurantName
+          : null;
+      AppLogger.warning(
+        'ScannerRepository: menu analysis omitted its structured scan; creating a menu history record',
+      );
+      result = result.copyWith(
+        scan: ScanResult(
+          productName: usableRestaurantName ?? 'Restaurant menu',
+          brand: usableRestaurantName ?? '',
+          category: 'menu',
+          score: 0,
+          scoreAvailable: false,
+          impactType: ImpactType.neutral,
+          impact: result.text.trim(),
+          summary: result.text.trim(),
+          source: 'menu',
+          scanConfidence: result.confidence,
+          scanVerdict: result.verdict,
+          createdAt: DateTime.now(),
+          nutritionEstimated: false,
+          menuDetails: menuDetails,
+          rawData: {
+            'analysisText': result.text.trim(),
+            'imageMode': classification.imageMode,
+            'menu': ?rawMenu,
+          },
+        ),
+      );
+    }
+
+    if (classification.imageMode == ImageMode.restaurantMenu &&
+        result.scan != null) {
+      final scan = result.scan!;
+      var menuDetails = scan.menuDetails;
+      final rawMenu = result.menu;
+      if (menuDetails == null && rawMenu != null) {
+        try {
+          menuDetails = MenuScanResult.fromMap(rawMenu);
+        } catch (error) {
+          AppLogger.warning(
+            'ScannerRepository: invalid structured menu details; keeping the analysis text',
+            error: error,
+          );
+        }
+      }
+      final restaurantName = menuDetails?.restaurantName?.trim();
+      final usableRestaurantName = restaurantName?.isNotEmpty == true
+          ? restaurantName
+          : null;
+      result = result.copyWith(
+        clearMeal: true,
+        scan: scan.copyWith(
+          productName: usableRestaurantName ?? 'Restaurant menu',
+          brand: usableRestaurantName ?? '',
+          category: 'menu',
+          score: 0,
+          scoreAvailable: false,
+          scoreEstimated: false,
+          impactType: ImpactType.neutral,
+          source: 'menu',
+          summary: result.text.trim().isNotEmpty
+              ? result.text.trim()
+              : scan.summary,
+          clearConsumed: true,
+          menuDetails: menuDetails,
+          rawData: {
+            ...?scan.rawData,
+            'analysisText': result.text.trim(),
+            'imageMode': classification.imageMode,
+            'menu': ?rawMenu,
+          },
+        ),
+      );
+    }
+
     // Keep the AI's food-photo score consistent with the score shown in chat.
     // Product/barcode scans continue to use the deterministic engine.
-    final requiresGutGoodScore = UserIntent.requiresGutGoodScore(
-      classification.intent,
-    );
+    final requiresGutGoodScore =
+        classification.imageMode == ImageMode.food &&
+        UserIntent.requiresGutGoodScore(classification.intent);
     ScanResult? scoreVisionScan(ScanResult? scan) => scan == null
         ? null
         : (requiresGutGoodScore
@@ -521,7 +831,24 @@ class ScannerRepositoryImpl implements ScannerRepository {
       chatMessageId: finalScanId,
       imageUrl: userImageUrl,
       source: scan.source,
+      // This method is reached only for a completed scanner result. The
+      // upload may still be unavailable, but mode-specific label/menu
+      // normalization must not depend on Storage succeeding first.
+      hasAttachedImage: true,
     );
+    final isLabelScan =
+        (scan.category?.toLowerCase().contains('label') ?? false) ||
+        (scan.source?.toLowerCase().contains('label') ?? false);
+    if (isLabelScan && !outcome.persistedScan) {
+      throw StateError('The label scan could not be saved to History.');
+    }
+    final isMenuScan =
+        (scan.category?.toLowerCase().contains('menu') ?? false) ||
+        (scan.source?.toLowerCase().contains('menu') ?? false);
+    if (isMenuScan && !outcome.persistedScan) {
+      throw StateError('The menu analysis could not be saved to History.');
+    }
+
     final hydrated = outcome.result;
     final hydratedScan = hydrated.scan ?? scan;
 
@@ -557,7 +884,15 @@ class ScannerRepositoryImpl implements ScannerRepository {
     );
 
     await _chatFirestoreService.saveMessage(aiMsg);
-    await _streakService.markActivityToday();
+    try {
+      await _streakService.markActivityToday();
+    } catch (e) {
+      // A local streak write must not make a completed report look failed.
+      AppLogger.warning(
+        'ScannerRepository: streak update failed after completed scan',
+        error: e,
+      );
+    }
     AppLogger.info('ScannerRepository: Chat message saved and activity marked');
 
     _appStateService.notifyChatUpdated();

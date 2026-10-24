@@ -44,11 +44,11 @@ Key user pain points:
 
 ### 3.2 AI Chat Companion & Passive Logging
 * **Conversational Logging:** Users can naturally type or dictate what they ate or how they feel (e.g., *"Had a latte with oat milk and feel bloated now"*).
-* **Automated Tag Parsing:** Custom UseCases parse conversations to extract structured `[MEAL]`, `[SYMPTOM]`, and `[SCAN]` entries automatically.
+* **AI-Assisted Passive Logging:** The AI extracts structured meal and scan data as applicable and identifies symptoms or body/energy feelings from the user's own Chat message. It logs only clear reports of personally experienced symptoms, including multiple symptoms and user-stated details; questions, hypothetical examples, negated symptoms, and reports only about another person are not logged. Validated symptom records are saved in `user_profiles/{uid}/journal_logs` and shown in History → Body & Symptoms.
 * **Persistent Streaming Chat:** Real-time Server-Sent Events (SSE) streaming responses backed by OpenAI models.
 
 ### 3.3 Dynamic Insights & Daily Gut Score
-* **Gut Score Algorithm (0–100):** Daily score calculating food quality, symptom burden, fiber diversity, UPF ratio, and hydration.
+* **Gut Score Algorithm (0–100):** A weekly score built from daily averages of confirmed food-scan ratings; symptoms are tracked separately for Insights and do not adjust the score.
 * **Bento Grid Insights Dashboard:** Modular visual cards highlighting top trigger candidates, healing foods, body rhythm patterns, and active gut experiments.
 * **Symptom Correlation Engine:** Algorithmic detection of recurring symptom flare-ups following specific ingredients over a 14-day rolling window.
 

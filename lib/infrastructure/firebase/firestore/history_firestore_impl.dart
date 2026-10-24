@@ -54,21 +54,34 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       AppLogger.firestore('Saving scan history for ${scanData.productName}. Image URL present: ${bestImageUrl != null}');
 
       // P0-2: persist via toPersistenceMap (rawData blob stripped, hash kept).
-      final data = {...scanData.toPersistenceMap(), 'scanId': finalScanId, 'userId': uid, 'userImageUrl': bestImageUrl};
+      final data = {
+        ...scanData.toPersistenceMap(),
+        'scanId': finalScanId,
+        'userId': uid,
+        'userImageUrl': bestImageUrl,
+        'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes,
+      };
 
       final scanRef = doc.collection('scan_history').doc(finalScanId);
-      if (!scanData.scoreAvailable) {
+      if (!scanData.scoreAvailable || scanData.scoreEstimated) {
         final existing = await scanRef.get();
         final existingData = existing.data();
         if (existingData != null) {
           final existingScan = ScanResult.fromMap(existingData);
-          final hasPreviouslyValidScore = existingScan.scoreAvailable && (existingData['scoreAvailable'] == true || existingScan.score > 0);
+          final hasPreviouslyValidScore =
+              existingScan.scoreAvailable &&
+              (existingData['scoreAvailable'] == true ||
+                  existingScan.score > 0) &&
+              (!scanData.scoreAvailable ||
+                  (scanData.scoreEstimated && !existingScan.scoreEstimated));
           if (hasPreviouslyValidScore) {
             // A failed re-analysis must not erase a score that was already
-            // calculated. Explicitly persisted zeroes remain valid; a legacy
-            // unmarked zero is treated as the old missing-value fallback.
+            // calculated. An estimate must not replace an exact score.
+            // Explicitly persisted zeroes remain valid; a legacy unmarked zero
+            // is treated as the old missing-value fallback.
             data['score'] = existingScan.score;
             data['scoreAvailable'] = true;
+            data['scoreEstimated'] = existingScan.scoreEstimated;
             if (existingData['impact'] != null) {
               data['impact'] = existingData['impact'];
             }
@@ -347,8 +360,23 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       final doc = _userDoc;
       if (doc == null) return [];
 
-      // 🚀 Consolidated: Query scan_history with source='label'
-      var query = doc.collection('scan_history').where('source', isEqualTo: 'label').orderBy('createdAt', descending: true);
+      // New writes use the canonical `label` source. Include older mode
+      // values so label scans saved before source normalization still appear
+      // in History.
+      var query = doc
+          .collection('scan_history')
+          .where(
+            'source',
+            whereIn: const [
+              'label',
+              'LABEL',
+              'INGREDIENTS_LABEL',
+              'ingredients_label',
+              'INGREDIENT',
+              'ingredient',
+            ],
+          )
+          .orderBy('createdAt', descending: true);
 
       if (since != null) {
         query = query.where('createdAt', isGreaterThanOrEqualTo: DateTimeUtils.toTimestamp(since));
@@ -396,8 +424,20 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       final doc = _userDoc;
       if (doc == null) return [];
 
-      // 🚀 Consolidated: Query scan_history with source='menu'
-      var query = doc.collection('scan_history').where('source', isEqualTo: 'menu').orderBy('createdAt', descending: true);
+      // Canonical new writes use `menu`; include earlier mode-form source
+      // values so menu analyses saved before source normalization stay visible.
+      var query = doc
+          .collection('scan_history')
+          .where(
+            'source',
+            whereIn: const [
+              'menu',
+              'MENU',
+              'RESTAURANT_MENU',
+              'restaurant_menu',
+            ],
+          )
+          .orderBy('createdAt', descending: true);
 
       if (since != null) {
         query = query.where('createdAt', isGreaterThanOrEqualTo: DateTimeUtils.toTimestamp(since));
@@ -417,9 +457,24 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       for (final doc in snapshot.docs) {
         try {
           final data = doc.data();
-          // For menus, productName is restaurantName
-          final restaurantName = data['restaurantName'] ?? 'Unknown Restaurant';
-          results.add(ScanResult.fromMap({...data, 'id': doc.id, 'productName': restaurantName, 'userImageUrl': data['userImageUrl'] ?? data['menuImage'], 'category': 'menu', 'source': 'menu'}));
+          // Menu details live as a durable nested field. Support older docs
+          // that stored restaurantName/menuImage at the top level as well.
+          final menuDetails = data['menuDetails'] is Map
+              ? Map<String, dynamic>.from(data['menuDetails'] as Map)
+              : const <String, dynamic>{};
+          final restaurantName = data['restaurantName'] ??
+              menuDetails['restaurantName'] ??
+              data['productName'] ??
+              'Restaurant menu';
+          results.add(ScanResult.fromMap({
+            ...data,
+            'id': doc.id,
+            'productName': restaurantName,
+            'userImageUrl':
+                data['userImageUrl'] ?? data['menuImage'] ?? data['imageUrl'],
+            'category': 'menu',
+            'source': 'menu',
+          }));
         } catch (e) {
           AppLogger.error('Failed to parse menu scan document ${doc.id}', error: e);
         }
@@ -565,6 +620,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
         'source': log.source ?? 'chat',
         'createdAt': log.createdAt, // Log time (ordering clock); AI estimates live in occurredAt
         'loggedAt': FieldValue.serverTimestamp(),
+        'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes,
       };
       await docRef.set(data, SetOptions(merge: true));
       await refreshGutScore();
@@ -674,23 +730,30 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
   @override
   Future<String?> logSymptom(SymptomLog log, {String? docId}) async {
     try {
-      final doc = _userDoc;
-      if (doc == null) return null;
+      final uid = _uid;
+      if (uid == null) return null;
+      final doc = _db.collection('user_profiles').doc(uid);
       // Keep the typed meal and symptom documents queryable independently, but
       // stamp the same journalEntryId so they form one journal event. Existing
       // callers may still provide the legacy lastMealFirestoreId field.
       final canUseClockForLink = log.occurredAt != null && log.occurredAtProvenance == OccurrenceProvenance.user;
       final journalEntryId = log.journalEntryId ?? log.lastMealFirestoreId ?? (canUseClockForLink ? await _nearestMealJournalEntryId(log.eventTime) : null);
+      if (_uid != uid) return null;
       // 🚀 PRD §13 & §14: Support deterministic IDs for idempotency.
       final docRef = doc.collection('journal_logs').doc(docId);
+      final persistedLog = log.copyWith(uid: uid, firestoreId: docRef.id, journalEntryId: journalEntryId);
       final data = {
-        ...log.toMap(),
-        if (log.severity == null) 'severity': FieldValue.delete(),
-        if (log.mood == null) 'mood': FieldValue.delete(),
-        if (log.sleep == null) 'sleep': FieldValue.delete(),
-        if (log.notes == null) 'notes': FieldValue.delete(),
-        if (log.provenance == null || log.provenance!.trim().isEmpty) 'provenance': FieldValue.delete(),
+        ...persistedLog.toMap(),
+        if (persistedLog.severity == null) 'severity': FieldValue.delete(),
+        if (persistedLog.energyLevel == null) 'energyLevel': FieldValue.delete(),
+        if (persistedLog.duration == null) 'duration': FieldValue.delete(),
+        if (persistedLog.mood == null) 'mood': FieldValue.delete(),
+        if (persistedLog.sleep == null) 'sleep': FieldValue.delete(),
+        if (persistedLog.notes == null) 'notes': FieldValue.delete(),
+        if (persistedLog.originalMessage == null) 'originalMessage': FieldValue.delete(),
+        if (persistedLog.provenance == null || persistedLog.provenance!.trim().isEmpty) 'provenance': FieldValue.delete(),
         if (log.occurredAtProvenance == null) 'occurredAtProvenance': FieldValue.delete(),
+        'uid': uid,
         'firestoreId': docRef.id,
         'journalEntryId': journalEntryId,
         'lastMealFirestoreId': journalEntryId ?? log.lastMealFirestoreId,
@@ -698,9 +761,10 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
         'source': log.source ?? 'manual',
         'createdAt': log.createdAt,
         'loggedAt': FieldValue.serverTimestamp(),
+        'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes,
       };
       await docRef.set(data, SetOptions(merge: true));
-      await refreshGutScore();
+      if (_uid == uid) await refreshGutScore();
       return docRef.id;
     } catch (e) {
       AppLogger.firestore('Error logging symptom to journal_logs', error: e);
@@ -714,24 +778,13 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       final doc = _userDoc;
       if (doc == null) return [];
 
-      // 🚀 Consolidated: Query journal_logs with type='symptom'
       var query = doc.collection('journal_logs').where('type', isEqualTo: 'symptom').orderBy('createdAt', descending: true);
-
-      if (since != null) {
-        query = query.where('createdAt', isGreaterThanOrEqualTo: DateTimeUtils.toTimestamp(since));
-      }
-
-      if (before != null) {
-        query = query.where('createdAt', isLessThan: DateTimeUtils.toTimestamp(before));
-      }
-
-      if (limit != null) {
-        query = query.limit(limit);
-      }
+      if (since != null) query = query.where('createdAt', isGreaterThanOrEqualTo: DateTimeUtils.toTimestamp(since));
+      if (before != null) query = query.where('createdAt', isLessThan: DateTimeUtils.toTimestamp(before));
+      if (limit != null) query = query.limit(limit);
 
       final documents = await _historyDocuments(query, allPages: throwOnError && limit == null);
-      final results = documents.map((doc) => SymptomLog.fromMap({...doc.data(), 'id': doc.id})).toList();
-      return results;
+      return documents.map((snapshot) => SymptomLog.fromMap({...snapshot.data(), 'id': snapshot.id})).toList();
     } catch (e) {
       AppLogger.firestore('Error getting recent symptom logs', error: e);
       if (throwOnError) rethrow;
@@ -841,7 +894,15 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
   int _calculateAverage(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     if (docs.isEmpty) return 0;
 
-    final scores = docs.map((doc) => ScanResult.fromMap(doc.data())).where((s) => s.isLoggableProduct && s.scoreAvailable).map((s) => s.score).toList();
+    final scores = docs
+        .map((doc) => ScanResult.fromMap(doc.data()))
+        .where(
+          (scan) =>
+              scan.isLoggableProduct &&
+              scan.scoreAvailable,
+        )
+        .map((scan) => scan.score)
+        .toList();
 
     if (scores.isEmpty) return 0;
 

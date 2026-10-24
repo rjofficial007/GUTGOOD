@@ -3,9 +3,15 @@ part of 'chat_composer_notifier.dart';
 /// Regeneration and failed-message retry workflow.
 
 extension ChatComposerRegeneration on ChatComposerNotifier {
-  String _effectiveAiText({required String displayText, String? hiddenContext, required bool hasImages}) {
+  String _effectiveAiText({
+    required String displayText,
+    String? hiddenContext,
+    required bool hasImages,
+  }) {
     if (displayText.isNotEmpty) {
-      return hiddenContext != null && hiddenContext.isNotEmpty ? '$displayText\n\n$hiddenContext' : displayText;
+      return hiddenContext != null && hiddenContext.isNotEmpty
+          ? '$displayText\n\n$hiddenContext'
+          : displayText;
     }
     return hiddenContext ?? 'Analyze this image for gut health.';
   }
@@ -14,23 +20,39 @@ extension ChatComposerRegeneration on ChatComposerNotifier {
   /// can say so — previously a retry tap while offline silently did nothing.
   Future<ChatSendError?> regenerateLastResponse() async {
     if (_isLoading || !_hasLastRequest) return null;
-    if (!_connectionChecker.isInternetAvailable.value) return ChatSendError.offline;
+    if (!_connectionChecker.isInternetAvailable.value)
+      return ChatSendError.offline;
 
-    if (_historyNotifier.messages.isNotEmpty && _historyNotifier.messages.first.role == 'ai') {
+    if (_historyNotifier.messages.isNotEmpty &&
+        _historyNotifier.messages.first.role == 'ai') {
       final old = _historyNotifier.messages.first;
       await _historyNotifier.deleteMessage(old);
     }
 
-    final placeholder = ChatMessage(localId: const Uuid().v4(), role: 'ai', text: '', isSwap: false, source: _lastSource, createdAt: DateTime.now());
+    final placeholder = ChatMessage(
+      localId: const Uuid().v4(),
+      role: 'ai',
+      text: '',
+      isSwap: false,
+      source: _lastSource,
+      createdAt: DateTime.now(),
+    );
     _historyNotifier.addOptimisticMessage(placeholder);
     _activeAiLocalId = placeholder.localId;
 
     _generationCancelled = false;
     _isLoading = true;
     _isStreaming = false;
+    _activeRequestMetrics = AiRequestMetrics(
+      mode: _lastSource ?? 'chat',
+      hasImage: _lastSentImages.isNotEmpty,
+    );
     _notifyStateChanged();
 
-    await _analyticsService.logEvent(name: 'message_regenerated', parameters: {'has_images': _lastSentImages.isNotEmpty});
+    await _analyticsService.logEvent(
+      name: 'message_regenerated',
+      parameters: {'has_images': _lastSentImages.isNotEmpty},
+    );
 
     String? detectedMode;
     String? detectedIntent;
@@ -50,7 +72,11 @@ extension ChatComposerRegeneration on ChatComposerNotifier {
       }
     }
 
-    final aiText = _effectiveAiText(displayText: _lastUserText ?? '', hiddenContext: _lastHiddenContext, hasImages: _lastSentImages.isNotEmpty);
+    final aiText = _effectiveAiText(
+      displayText: _lastUserText ?? '',
+      hiddenContext: _lastHiddenContext,
+      hasImages: _lastSentImages.isNotEmpty,
+    );
     await _streamReply(
       userText: aiText,
       images: _lastSentImages.isEmpty ? null : _lastSentImages,

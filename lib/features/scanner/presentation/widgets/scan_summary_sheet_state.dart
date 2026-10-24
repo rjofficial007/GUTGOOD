@@ -13,23 +13,33 @@ class ScanSummarySheet extends StatefulWidget {
 
 class _ScanSummarySheetState extends State<ScanSummarySheet> {
   ScanResult? _analyzedResult;
+  late final String _analysisRequestId = const Uuid().v4();
 
   ScanResult get _headerScanData {
     if (_analyzedResult != null) return _analyzedResult!;
 
     final p = widget.product;
-    final score = p.gutScore;
-    final band = GutScoreBand.fromScore(score);
-    final impactType = (band == GutScoreBand.excellent || band == GutScoreBand.great)
+    final breakdown = p.yukaBreakdown;
+    final score = breakdown.score;
+    final band = breakdown.scoreAvailable ? GutScoreBand.fromScore(score) : null;
+    final impactType = band == null
+        ? ImpactType.neutral
+        : (band == GutScoreBand.excellent || band == GutScoreBand.great)
         ? ImpactType.positive
-        : (band == GutScoreBand.good || band == GutScoreBand.fair ? ImpactType.neutral : ImpactType.negative);
+        : (band == GutScoreBand.good || band == GutScoreBand.fair
+              ? ImpactType.neutral
+              : ImpactType.negative);
 
     return ScanResult(
       productName: p.productName,
       brand: p.brand ?? 'GutGood',
       score: score,
+      scoreAvailable: breakdown.scoreAvailable,
+      scoreEstimated: breakdown.scoreEstimated,
       impactType: impactType,
-      impact: 'Product from Open Food Facts Database',
+      impact: breakdown.scoreAvailable
+          ? 'Product from Open Food Facts Database'
+          : breakdown.explanation,
       category: p.categoryTag ?? 'food',
       imageUrl: p.imageUrl,
       nutriscore: p.nutriscore,
@@ -225,7 +235,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                       Text(
                         scanData.scoreAvailable
                             ? band.label
-                            : 'Not enough reliable evidence',
+                            : 'Not enough nutrition data',
                         style: context.body.copyWith(color: scheme.textMuted, fontSize: AppTextRole.bodySmall.fontSize, fontWeight: AppTextWeight.medium.fontWeight, height: 1.3),
                       ),
                     ],
@@ -315,7 +325,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
       label: AppStrings.getPersonalizedInsightsLabel,
       isLoading: notifier.isAnalyzing,
       onTap: () async {
-        final result = await notifier.analyzeBarcodeProduct(widget.product, capturedImage: widget.capturedImage);
+        final result = await notifier.analyzeBarcodeProduct(widget.product, capturedImage: widget.capturedImage, requestId: _analysisRequestId);
         if (!context.mounted) return;
         if (result != null) {
           Navigator.of(context).pop(result);
@@ -465,21 +475,51 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
       items.add(_HealthFactor(label: 'Caution', value: 'Alert', description: _analyzedResult!.impact, color: scheme.error, icon: AppIcons.alertTriangle, isPositive: false));
     }
 
-    // 10. Risky Additives or Information Unavailable
-    if (widget.product.areAdditivesUnreliable) {
+    // 10. Additives: distinguish absent evidence from a complete empty list.
+    final additiveStatus = widget.product.additiveDataStatus;
+    final knownAdditives = (widget.product.additives ?? const <String>[])
+        .where((additive) => additive.trim().isNotEmpty)
+        .toList();
+    final additiveCount =
+        widget.product.additivesCount ?? knownAdditives.length;
+    final riskyAdditives = widget.product.additiveConcerns
+        .where(
+          (additive) =>
+              additive.level == AdditiveConcernLevel.higher ||
+              additive.level == AdditiveConcernLevel.moderate,
+        )
+        .toList();
+
+    if (additiveStatus == AdditiveDataStatus.unknown) {
       items.add(
         _HealthFactor(
           label: 'Additives',
           value: 'Unknown',
-          description: 'Information unavailable',
+          description: widget.product.ingredientDataIncomplete
+              ? 'Ingredient information is marked incomplete'
+              : 'Ingredient information is not available',
           color: scheme.warning,
           icon: AppIcons.flaskConical,
           details: const [],
           isPositive: false,
         ),
       );
+    } else if (widget.product.areAdditivesUnreliable) {
+      final names = knownAdditives.take(3).join(', ');
+      items.add(
+        _HealthFactor(
+          label: 'Additives',
+          value: additiveCount > 0 ? '$additiveCount found' : 'Partial',
+          description: names.isEmpty
+              ? 'Ingredient data is incomplete; other additives may be unlisted'
+              : 'Found $names; ingredient data is incomplete',
+          color: scheme.warning,
+          icon: AppIcons.flaskConical,
+          details: knownAdditives,
+          isPositive: false,
+        ),
+      );
     } else {
-      final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
       if (riskyAdditives.isNotEmpty) {
         final names = riskyAdditives.map((a) => a.code.isNotEmpty ? a.code : a.name).join(', ');
         final hasHigher = riskyAdditives.any((a) => a.level == AdditiveConcernLevel.higher);
@@ -507,6 +547,19 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     final scheme = context.appColorScheme;
     final breakdown = widget.product.yukaBreakdown;
     final pts = breakdown.nutriScorePoints;
+    final additiveStatus = widget.product.additiveDataStatus;
+    final knownAdditives = (widget.product.additives ?? const <String>[])
+        .where((additive) => additive.trim().isNotEmpty)
+        .toList();
+    final additiveCount =
+        widget.product.additivesCount ?? knownAdditives.length;
+    final riskyAdditives = widget.product.additiveConcerns
+        .where(
+          (additive) =>
+              additive.level == AdditiveConcernLevel.higher ||
+              additive.level == AdditiveConcernLevel.moderate,
+        )
+        .toList();
 
     // 1. Personalized Insights (if analyzed)
     if (isAnalyzed && _analyzedResult!.impactType == ImpactType.positive) {
@@ -684,24 +737,26 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     }
 
     // 12. Additives (No Risky ones)
-    if (!widget.product.areAdditivesUnreliable) {
-      final riskyAdditives = widget.product.additiveConcerns.where((a) => a.level == AdditiveConcernLevel.higher || a.level == AdditiveConcernLevel.moderate).toList();
-      if (riskyAdditives.isEmpty) {
-        final totalCount = widget.product.additivesCount ?? 0;
-        items.add(
-          _HealthFactor(
-            label: totalCount == 0 ? 'No additives' : 'Additives',
-            value: totalCount == 0 ? '' : totalCount.toString(),
-            description: totalCount == 0 ? 'Pure product with no industrial additives' : 'Safe additives only',
-            color: scheme.success,
-            icon: totalCount == 0 ? AppIcons.shieldCheck : AppIcons.flaskConical,
-            details: widget.product.additives ?? [],
-            isPositive: true,
-            useTick: totalCount == 0,
-            expandable: totalCount > 0,
-          ),
-        );
-      }
+    if (additiveStatus != AdditiveDataStatus.unknown &&
+        !widget.product.areAdditivesUnreliable &&
+        riskyAdditives.isEmpty) {
+      final noneDetected =
+          additiveStatus == AdditiveDataStatus.noneDetected;
+      items.add(
+        _HealthFactor(
+          label: 'Additives',
+          value: noneDetected ? 'None detected' : additiveCount.toString(),
+          description: noneDetected
+              ? 'No additives detected in the available ingredient data'
+              : 'No moderate or high concern additives detected',
+          color: scheme.success,
+          icon: noneDetected ? AppIcons.shieldCheck : AppIcons.flaskConical,
+          details: knownAdditives,
+          isPositive: true,
+          useTick: noneDetected,
+          expandable: !noneDetected,
+        ),
+      );
     }
 
     return items;

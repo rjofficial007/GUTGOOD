@@ -14,7 +14,6 @@ void main() {
       expect(
         service.calculateGutScore(
           scans: const [],
-          symptoms: const [],
           meals: const [],
         ),
         0,
@@ -97,9 +96,9 @@ void main() {
         expect(zeroRecord.hasScore, isTrue);
         expect(
           zeroRecord.gutScore,
-          2,
+          0,
           reason:
-              'The genuine zero food rating remains measured; the existing consistency bonus still applies.',
+              'The genuine zero food rating remains measured without score adjustments.',
         );
       },
     );
@@ -136,10 +135,6 @@ void main() {
         );
         expect(record.hasScore, isFalse);
         expect(record.scansCount, 0);
-        expect(
-          service.calculateConsistencyBonus(meals: const [], scans: scans),
-          0,
-        );
         expect(
           service.calculateAvgScanScore(scans),
           50,
@@ -178,26 +173,12 @@ void main() {
         asOf: eatenAt,
       );
       expect(record.scoredDayIndices, [2]);
-      expect(record.gutScore, 82);
+      expect(record.gutScore, 80);
       expect(scans.single.createdAt, DateTime(2026, 10, 3));
     });
 
-    test('calculateSymptomPenalty caps at 30 points', () {
-      final symptoms = <SymptomLog>[
-        SymptomLog(
-          symptom: 'Bloating',
-          severity: 10,
-          createdAt: DateTime.now(),
-        ),
-        SymptomLog(symptom: 'Pain', severity: 10, createdAt: DateTime.now()),
-        SymptomLog(symptom: 'Gas', severity: 10, createdAt: DateTime.now()),
-        SymptomLog(symptom: 'Nausea', severity: 10, createdAt: DateTime.now()),
-      ];
-      expect(service.calculateSymptomPenalty(symptoms), 30);
-    });
-
     test(
-      'calculateGutScore combines scan avg, symptom penalty, and consistency bonus',
+      'calculateGutScore uses the average confirmed food-scan rating only',
       () {
         final now = DateTime.now();
         final scans = [
@@ -211,50 +192,15 @@ void main() {
             createdAt: now,
           ),
         ];
-        final symptoms = <SymptomLog>[
-          SymptomLog(symptom: 'Bloating', severity: 1, createdAt: now),
-        ];
         final meals = [
           MealLog(items: const ['Oats'], createdAt: now),
         ];
 
         final score = service.calculateGutScore(
           scans: scans,
-          symptoms: symptoms,
           meals: meals,
         );
-        expect(score, 84);
-      },
-    );
-
-    test(
-      'severity uses the reported 1–10 scale and positive reactions do not penalize',
-      () {
-        final at = DateTime(2026, 10, 6);
-        expect(
-          service.calculateSymptomPenalty([
-            SymptomLog(symptom: 'Bloating', severity: 3, createdAt: at),
-          ]),
-          3,
-        );
-        expect(
-          service.calculateSymptomPenalty([
-            SymptomLog(symptom: 'Bloating', severity: 6, createdAt: at),
-          ]),
-          6,
-        );
-        expect(
-          service.calculateSymptomPenalty([
-            SymptomLog(symptom: 'Bloating', severity: 10, createdAt: at),
-          ]),
-          9,
-        );
-        expect(
-          service.calculateSymptomPenalty([
-            SymptomLog(symptom: 'Energetic', createdAt: at),
-          ]),
-          0,
-        );
+        expect(score, 85);
       },
     );
 
@@ -298,9 +244,9 @@ void main() {
             SymptomLog(symptom: 'Bloating', severity: 10, createdAt: tuesday),
           ],
         );
-        expect(record.dailyScores, [0, 82, 73, 0, 0, 0, 0]);
+        expect(record.dailyScores, [0, 80, 80, 0, 0, 0, 0]);
         expect(record.id, 'weekly_2026_W41');
-        expect(record.gutScore, 78);
+        expect(record.gutScore, 80);
         expect(record.scansCount, 3);
         expect(record.mealsCount, 1);
         expect(record.symptomsCount, 1);
@@ -345,12 +291,12 @@ void main() {
         symptoms: symptoms,
         meals: const [],
       );
-      expect(record.dailyScores, [0, 0, 85, 0, 0, 0, 0]);
-      expect(record.gutScore, 43);
+      expect(record.dailyScores, [0, 1, 83, 0, 0, 0, 0]);
+      expect(record.gutScore, 42);
       expect(record.hasScore, isTrue);
       expect(record.scoredDayCount, 2);
       final restored = GutScoreRecord.fromMap(record.toMap());
-      expect(restored.gutScore, 43);
+      expect(restored.gutScore, 42);
       expect(restored.scoredDayIndices, [1, 2]);
       final recap = service.calculateWeeklyRecap(
         recentScans: scans,
@@ -359,7 +305,7 @@ void main() {
         weeklyTrend: record.dailyScores,
         scoredDayIndices: record.scoredDayIndices,
       );
-      expect(recap.avgScore, 43);
+      expect(recap.avgScore, 42);
       expect(recap.scoredDayCount, 2);
       expect(recap.scoreSub, '2 of 7 days scored');
     });
@@ -382,7 +328,7 @@ void main() {
           ),
         ],
       );
-      expect(record.gutScore, 73);
+      expect(record.gutScore, 80);
       expect(record.symptomsCount, 1);
       expect(record.scoredDayIndices, [6]);
     });

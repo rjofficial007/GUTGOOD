@@ -72,8 +72,10 @@ class ProfileNotifier with ChangeNotifier {
   StreamSubscription? _authSub;
   String? _dependentStreamsUid;
   Timer? _dayRolloverTimer;
+  int _profileStreamGeneration = 0;
 
   void _initProfileStream() {
+    final generation = ++_profileStreamGeneration;
     _profileSub?.cancel();
     _avgScoreSub?.cancel();
     _gutScoreSub?.cancel();
@@ -84,14 +86,33 @@ class ProfileNotifier with ChangeNotifier {
     _profile = null; // Clear stale profile data
     notifyListeners(); // 🟢 Notify immediately so UI can show fallback auth data
 
-    _profileSub = _firestoreService.getUserMetadataStream().listen((profile) {
+    _profileSub = _firestoreService.getUserMetadataStream().asyncMap((profile) async {
+      if (generation != _profileStreamGeneration || profile == null) return profile;
+
+      // Wait for the local cache to reconcile before projecting streak values
+      // into the profile shown by the UI.
+      try {
+        await _streakService.syncWithRemote(
+          remoteStreak: profile.streak,
+          remoteLongest: profile.longestStreak,
+          remoteLastDate: profile.lastActivityDate,
+        );
+      } catch (e) {
+        AppLogger.error('ProfileNotifier: Streak sync failed', error: e);
+      }
+      if (generation != _profileStreamGeneration) return profile;
+
+      return profile.copyWith(
+        streak: _streakService.currentStreak,
+        longestStreak: _streakService.longestStreak,
+        lastActivityDate: _streakService.lastActiveDate,
+      );
+    }).listen((profile) {
+      if (generation != _profileStreamGeneration) return;
       _isInitialized = true;
       if (profile != null) {
-        // 1. Sync local streak with remote data
-        _streakService.syncWithRemote(remoteStreak: profile.streak, remoteLongest: profile.longestStreak, remoteLastDate: profile.lastActivityDate);
-
-        // 2. Detect streak increment for celebration
-        final currentStreak = _streakService.currentStreak;
+        // The async stream transform above completed the cache sync first.
+        final currentStreak = profile.streak;
         if (_previousStreak != null && currentStreak > _previousStreak!) {
           _pendingStreakCelebration = true;
           unawaited(_analyticsService.logEvent(name: 'streak_incremented', parameters: {'streak': currentStreak}));
@@ -99,11 +120,8 @@ class ProfileNotifier with ChangeNotifier {
         }
         _previousStreak = currentStreak;
 
-        // 3. Update the profile object with localized streak data for consistent UI
-        profile = profile.copyWith(streak: currentStreak, longestStreak: _streakService.longestStreak, lastActivityDate: _streakService.lastActiveDate);
-
-        // 4. Manage Streak Saver Notification
-        final today = DateTime.now().toIso8601String().split('T')[0];
+        // Manage the Streak Saver notification using the same local-date key.
+        final today = _streakService.todayDateKey;
         if (_streakService.lastActiveDate == today) {
           _notificationService.cancel(NotificationIds.streakSaver);
         } else {
@@ -191,6 +209,14 @@ class ProfileNotifier with ChangeNotifier {
 
     _dayRolloverTimer = Timer(timeUntilMidnight + const Duration(seconds: 5), () {
       AppLogger.info('ProfileNotifier: Midnight rollover detected. Refreshing effective streak.');
+      final profile = _profile;
+      if (profile != null) {
+        _profile = profile.copyWith(
+          streak: _streakService.currentStreak,
+          longestStreak: _streakService.longestStreak,
+          lastActivityDate: _streakService.lastActiveDate,
+        );
+      }
       notifyListeners();
       unawaited(_historyFirestoreService.refreshGutScore());
       _startDayRolloverTimer();
@@ -199,6 +225,7 @@ class ProfileNotifier with ChangeNotifier {
 
   @override
   void dispose() {
+    _profileStreamGeneration++;
     _profileSub?.cancel();
     _avgScoreSub?.cancel();
     _gutScoreSub?.cancel();
@@ -210,6 +237,7 @@ class ProfileNotifier with ChangeNotifier {
   }
 
   void _onSessionReset() {
+    _profileStreamGeneration++;
     _profile = null;
     _previousStreak = null;
     _showStreakCelebration = false;

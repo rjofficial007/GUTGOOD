@@ -19,7 +19,7 @@ ScanResult _scan({String? userImageUrl}) =>
 
 MealLog _meal() => MealLog(items: const ['Pizza'], createdAt: DateTime.now());
 
-SymptomLog _symptom({int? severity}) => SymptomLog(symptom: 'Bloating', severity: severity, createdAt: DateTime.now());
+SymptomLog _symptom({int? severity}) => SymptomLog(symptom: 'Bloating', severity: severity, createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted);
 
 void main() {
   group('AiResponseValidator', () {
@@ -101,6 +101,13 @@ void main() {
       expect(out.reasons, isNotEmpty);
     });
 
+    test('out-of-range symptom energy is voided but the symptom persists', () {
+      final out = AiResponseValidator.validate(_result(symptoms: [SymptomLog(symptom: 'Fatigue', energyLevel: 99, createdAt: DateTime.now())]));
+      expect(out.persistRecords, isTrue);
+      expect(out.result.symptoms.first.energyLevel, isNull);
+      expect(out.reasons.join(' '), contains('energyLevel'));
+    });
+
     test('in-range severity passes through untouched', () {
       final out = AiResponseValidator.validate(_result(symptoms: [_symptom(severity: 1), _symptom(severity: 7)]));
 
@@ -122,7 +129,7 @@ void main() {
       }
     });
 
-    test('zero-data intents strip meal blocks but keep user symptoms', () {
+    test('zero-data intents strip meal blocks but keep AI-extracted symptoms', () {
       final out = AiResponseValidator.validate(_result(intent: UserIntent.generalFoodQuestion, meal: _meal(), symptoms: [_symptom()]));
 
       expect(out.persistRecords, isTrue);
@@ -130,11 +137,12 @@ void main() {
       expect(out.result.symptoms, hasLength(1));
     });
 
-    test('label/menu intents embargo symptoms (persister parity)', () {
+    test('label/menu intents preserve AI symptom extraction while suppressing food records', () {
       final out = AiResponseValidator.validate(_result(intent: UserIntent.ingredientAnalysis, symptoms: [_symptom()]));
 
       expect(out.persistRecords, isTrue);
-      expect(out.result.symptoms, isEmpty);
+      expect(out.result.symptoms, hasLength(1));
+      expect(out.result.symptoms.single.provenance, RecordProvenance.aiExtracted);
     });
 
     test('symptom/swap intents block invented scans but pass photo-derived ones', () {

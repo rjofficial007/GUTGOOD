@@ -34,6 +34,7 @@
  */
 import * as functions from 'firebase-functions/v1';
 import * as admin from 'firebase-admin';
+import { createHash } from 'crypto';
 import {
   MAX_IMAGE_BASE64_CHARS,
   MAX_IMAGES_PER_REQUEST,
@@ -70,6 +71,7 @@ interface ProxyRequest {
   timezoneOffset?: number;
   intent?: string;
   promptVersion?: number;
+  maxTokens?: number;
 }
 
 function setCors(res: functions.Response): void {
@@ -87,6 +89,65 @@ type OpenAIMessage =
   | { role: 'user'; content: string | Array<Record<string, unknown>> };
 
 let hasHandledAiProxyRequest = false;
+
+interface AiResponseCacheEntry {
+  content: string;
+  expiresAt: number;
+  model: string;
+  promptVersion: number | null;
+}
+
+const aiResponseCache = new Map<string, AiResponseCacheEntry>();
+const AI_RESPONSE_CACHE_TTL_MS = 15 * 60 * 1000;
+const AI_RESPONSE_CACHE_MAX_ENTRIES = 50;
+const AI_RESPONSE_CACHE_MAX_CHARS = 64 * 1024;
+
+function responseCacheKey(
+  uid: string,
+  mode: string,
+  usageType: UsageType,
+  servedModel: string,
+  body: ProxyRequest,
+  images: string[],
+  maxOutputTokens: number,
+): string {
+  const imageHashes = images.map((image) => createHash('sha256').update(image).digest('hex'));
+  const material = JSON.stringify({
+    uid,
+    mode,
+    usageType,
+    servedModel,
+    systemInstruction: body.systemInstruction ?? '',
+    messages: Array.isArray(body.messages) ? body.messages : [],
+    userText: body.userText ?? body.prompt ?? '',
+    imageHashes,
+    intent: body.intent ?? null,
+    promptVersion: body.promptVersion ?? null,
+    maxOutputTokens,
+    temperature: 0.2,
+  });
+  return createHash('sha256').update(material).digest('hex');
+}
+
+function pruneAiResponseCache(now: number): void {
+  for (const [key, entry] of aiResponseCache) {
+    if (entry.expiresAt <= now) aiResponseCache.delete(key);
+  }
+  while (aiResponseCache.size > AI_RESPONSE_CACHE_MAX_ENTRIES) {
+    const oldestKey = aiResponseCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    aiResponseCache.delete(oldestKey);
+  }
+}
+
+function findCachedAiResponse(key: string, now: number): AiResponseCacheEntry | null {
+  pruneAiResponseCache(now);
+  const entry = aiResponseCache.get(key);
+  if (!entry || entry.expiresAt <= now) return null;
+  aiResponseCache.delete(key);
+  aiResponseCache.set(key, entry);
+  return entry;
+}
 
 function buildOpenAIMessages(body: ProxyRequest): OpenAIMessage[] {
   const messages: OpenAIMessage[] = [];
@@ -134,8 +195,11 @@ async function authenticate(req: functions.Request): Promise<{ uid: string; isAn
 
 export const aiProxy = functions
   .region(REGION)
-  // Cold-start sensitivity: this endpoint is on the chat latency path.
-  .runWith({ timeoutSeconds: 300, memory: '512MB', secrets: [OPENAI_API_KEY]})
+  .runWith({
+    timeoutSeconds: 300,
+    memory: '512MB',
+    secrets: [OPENAI_API_KEY],
+  })
   .https.onRequest(async (req, res) => {
     setCors(res);
     if (req.method === 'OPTIONS') {
@@ -253,6 +317,42 @@ export const aiProxy = functions
     // J-4: hoisted so the echo below reports the model that actually served
     // (the allowlist may substitute the client's request).
     const servedModel = resolveModel(body.model);
+    const requestedMaxTokens = Number.isInteger(body.maxTokens) && (body.maxTokens ?? 0) > 0
+      ? Math.min(body.maxTokens!, MAX_OUTPUT_TOKENS)
+      : MAX_OUTPUT_TOKENS;
+    const cacheKey = streaming
+      ? responseCacheKey(auth.uid, mode, meteredType, servedModel, body, images, requestedMaxTokens)
+      : null;
+    if (cacheKey != null) {
+      const cached = findCachedAiResponse(cacheKey, Date.now());
+      if (cached != null) {
+        res.status(200);
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders();
+        const sendCached = (obj: Record<string, unknown>) => {
+          res.write(`data: ${JSON.stringify(obj)}\n\n`);
+        };
+        sendCached({
+          promptVersion: cached.promptVersion,
+          model: cached.model,
+          cacheHit: true,
+        });
+        sendCached({ d: cached.content });
+        res.write('data: [DONE]\n\n');
+        res.end();
+        functions.logger.info('AI response cache hit', {
+          uid: auth.uid,
+          model: cached.model,
+          usageType,
+          cacheHit: true,
+          totalMs: Date.now() - requestStartedAt,
+        });
+        return;
+      }
+    }
+
     const payload: Record<string, unknown> = {
       // Allowlisted: the client's model (Remote Config) can no longer select an
       // expensive model by accident or by tampering.
@@ -260,7 +360,7 @@ export const aiProxy = functions
       messages,
       stream: streaming,
       // No per-intent budget: replies are never cut short (see config.ts).
-      max_tokens: MAX_OUTPUT_TOKENS,
+      max_tokens: requestedMaxTokens,
       temperature: 0.2, // Increased consistency for JSON responses
       // Lets OpenAI flag abusive per-end-user traffic patterns.
       user: auth.uid,
@@ -356,6 +456,7 @@ export const aiProxy = functions
     let sawContent = false;
     let firstContentLogged = false;
     let firstContentMs: number | null = null;
+    let streamedContent = '';
     // Holder object: TypeScript can't see assignments made inside the SSE
     // callback, so a plain `let` would be narrowed to `null` at the read site.
     const usageBox: { value: TokenUsage | null } = { value: null };
@@ -383,6 +484,7 @@ export const aiProxy = functions
           const delta = event.choices?.[0]?.delta?.content ?? '';
           if (delta) {
             sawContent = true;
+            streamedContent += delta;
             if (!firstContentLogged) {
               firstContentLogged = true;
               firstContentMs = Date.now() - requestStartedAt;
@@ -443,6 +545,20 @@ export const aiProxy = functions
         send({ error: 'The AI service returned an empty response. Please retry.' });
       } else if (usageBox.value) {
         await recordTokens(auth.uid, timezoneOffset, usageBox.value.prompt_tokens ?? 0, usageBox.value.completion_tokens ?? 0);
+      }
+      if (
+        cacheKey != null &&
+        sawContent &&
+        !outputCut.value &&
+        streamedContent.length <= AI_RESPONSE_CACHE_MAX_CHARS
+      ) {
+        aiResponseCache.set(cacheKey, {
+          content: streamedContent,
+          expiresAt: Date.now() + AI_RESPONSE_CACHE_TTL_MS,
+          model: servedModel,
+          promptVersion: body.promptVersion ?? null,
+        });
+        pruneAiResponseCache(Date.now());
       }
       functions.logger.info('AI stream completion timing', {
         model: servedModel,

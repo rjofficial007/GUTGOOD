@@ -52,20 +52,30 @@ class NutriScoreResult {
 class YukaScoreBreakdown {
   const YukaScoreBreakdown({
     required this.hasData,
+    required this.scoreAvailable,
     required this.score,
     required this.nutritionSubscore,
     required this.additiveSubscore,
     required this.processingSubscore,
     required this.factors,
     required this.explanation,
+    this.scoreEstimated = false,
     this.grade,
     this.gradeEstimated = false,
     this.nutriScorePoints = const {},
   });
 
-  /// False when we had nothing to score — callers should then keep whatever
-  /// score the model produced rather than inventing a neutral number.
+  /// False when no structured nutrition, additive, or processing evidence was
+  /// supplied. A separate model estimate may still be retained in that case.
   final bool hasData;
+
+  /// True when the product has a complete score or a supported partial
+  /// estimate from at least two available score components.
+  final bool scoreAvailable;
+
+  /// True when missing nutrition or other score inputs required weights to be
+  /// omitted and the remaining known components were rescaled.
+  final bool scoreEstimated;
 
   /// Final score, 0–100.
   final int score;
@@ -368,12 +378,13 @@ class YukaScore {
   }) {
     if (areAdditivesUnreliable) {
       AppLogger.warning(
-        "Additives are empty because ingredients haven't been transcribed yet.",
+        'Ingredient/additive data is incomplete; applying a neutral additive baseline.',
       );
     }
 
     final concerns = additiveConcerns ?? const <AdditiveConcern>[];
     final organic = isOrganic ?? false;
+    final hasProcessingEvidence = novaGroup != null || isOrganic == true;
 
     // --- nutrition ---------------------------------------------------------
     NutriScoreGrade? grade;
@@ -415,12 +426,94 @@ class YukaScore {
 
     final hasNutrition = grade != null && points != null;
     if (!hasNutrition && concerns.isEmpty && novaGroup == null && !organic) {
-      return const YukaScoreBreakdown(hasData: false, score: 0, nutritionSubscore: 0, additiveSubscore: 0, processingSubscore: 0, factors: [], explanation: '');
+      return const YukaScoreBreakdown(
+        hasData: false,
+        scoreAvailable: false,
+        score: 0,
+        nutritionSubscore: 0,
+        additiveSubscore: 0,
+        processingSubscore: 0,
+        factors: [],
+        explanation: '',
+      );
     }
 
-    final nutrition = hasNutrition ? nutritionSubscore(grade, points) : 50; // no signal → neutral
-    final additive = areAdditivesUnreliable ? 50 : additiveSubscore(concerns);
+    final additiveEvidenceScore = additiveSubscore(concerns);
+    // Missing ingredient data must not earn the full no-additives score.
+    // Start from neutral, then still subtract penalties for additives that
+    // were positively identified in the partial data.
+    final additive = areAdditivesUnreliable
+        ? (additiveEvidenceScore - 50).clamp(0, 50).toInt()
+        : additiveEvidenceScore;
     final processing = processingSubscore(novaGroup, organic);
+
+    if (!hasNutrition) {
+      final hasAdditiveEvidence =
+          !areAdditivesUnreliable || concerns.isNotEmpty;
+      if (hasAdditiveEvidence && hasProcessingEvidence) {
+        const availableWeight = additiveWeight + processingWeight;
+        const estimatedAdditiveWeight =
+            additiveWeight * 100 ~/ availableWeight;
+        const estimatedProcessingWeight =
+            processingWeight * 100 ~/ availableWeight;
+        final estimatedAdditivePoints =
+            (additive * estimatedAdditiveWeight / 100).round();
+        final estimatedProcessingPoints =
+            (processing * estimatedProcessingWeight / 100).round();
+        final estimatedScore =
+            (estimatedAdditivePoints + estimatedProcessingPoints).clamp(
+              0,
+              100,
+            ).toInt();
+        final estimatedFactors = <ScoreFactor>[
+          ScoreFactor(
+            label:
+                'Additives · ${_additiveSummary(concerns)} · '
+                '$estimatedAdditivePoints pts',
+            delta: estimatedAdditivePoints,
+            phrase: _additivePhrase(concerns),
+          ),
+          ScoreFactor(
+            label:
+                'Processing & Ingredients · '
+                '${_processingSummary(novaGroup, organic)} · '
+                '$estimatedProcessingPoints pts',
+            delta: estimatedProcessingPoints,
+            phrase: _processingPhrase(novaGroup, organic),
+          ),
+        ];
+
+        return YukaScoreBreakdown(
+          hasData: true,
+          scoreAvailable: true,
+          scoreEstimated: true,
+          score: estimatedScore,
+          nutritionSubscore: 0,
+          additiveSubscore: additive,
+          processingSubscore: processing,
+          factors: estimatedFactors,
+          explanation:
+              'The detected additive and NOVA processing findings contribute '
+              'to this GutGood score.',
+        );
+      }
+
+      return YukaScoreBreakdown(
+        hasData: true,
+        scoreAvailable: false,
+        score: 0,
+        nutritionSubscore: 0,
+        additiveSubscore: additive,
+        processingSubscore: processing,
+        factors: const [],
+        explanation:
+            'Score unavailable: there is not enough nutrition information to '
+            'calculate a Nutri-Score. Additive and processing findings are '
+            'shown separately.',
+      );
+    }
+
+    final nutrition = nutritionSubscore(grade, points);
 
     final nutritionPts = (nutrition * nutritionWeight / 100).round();
     final additivePts = (additive * additiveWeight / 100).round();
@@ -445,10 +538,10 @@ class YukaScore {
       ),
       ScoreFactor(
         label: areAdditivesUnreliable
-            ? 'Additives · Ingredients not transcribed yet · neutral $additivePts/$additiveWeight'
+            ? 'Additives · Ingredient data incomplete · neutral baseline $additivePts/$additiveWeight'
             : 'Additives · ${_additiveSummary(concerns)} · $additivePts/$additiveWeight (${additiveWeight - additivePts} lost)',
         delta: additivePts,
-        phrase: areAdditivesUnreliable ? 'untranscribed ingredients (additives unknown)' : (concerns.isEmpty ? 'no additives detected' : _additivePhrase(concerns)),
+        phrase: areAdditivesUnreliable ? 'incomplete ingredient/additive information' : (concerns.isEmpty ? 'no additives detected' : _additivePhrase(concerns)),
       ),
       ScoreFactor(
         label: novaGroup == null && !organic
@@ -461,6 +554,7 @@ class YukaScore {
 
     return YukaScoreBreakdown(
       hasData: true,
+      scoreAvailable: true,
       score: score,
       nutritionSubscore: nutrition,
       additiveSubscore: additive,

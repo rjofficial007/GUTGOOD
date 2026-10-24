@@ -16,7 +16,10 @@ class SymptomLog extends Equatable {
     this.journalEntryId,
     required this.symptom,
     this.severity,
+    this.energyLevel,
+    this.duration,
     this.notes,
+    this.originalMessage,
     this.mood,
     this.sleep,
     this.lastMealFirestoreId,
@@ -66,7 +69,10 @@ class SymptomLog extends Equatable {
       journalEntryId: map['journalEntryId']?.toString() ?? map['journalId']?.toString(),
       symptom: symptomName,
       severity: int.tryParse(map['severity']?.toString() ?? ''),
+      energyLevel: int.tryParse(map['energyLevel']?.toString() ?? ''),
+      duration: map['duration']?.toString(),
       notes: map['notes']?.toString(),
+      originalMessage: map['originalMessage']?.toString(),
       mood: map['mood']?.toString(),
       sleep: map['sleep']?.toString(),
       lastMealFirestoreId: map['lastMealFirestoreId']?.toString() ?? map['lastMealId']?.toString() ?? map['journalEntryId']?.toString(),
@@ -105,8 +111,17 @@ class SymptomLog extends Equatable {
   /// Severity of the symptom on a scale of 1 to 10.
   final int? severity;
 
+  /// User-reported energy level on the same 1 to 10 scale.
+  final int? energyLevel;
+
+  /// Duration as stated by the user (for example, "since this morning").
+  final String? duration;
+
   /// Optional free-form user notes.
   final String? notes;
+
+  /// Exact Chat message from which this AI-extracted symptom was logged.
+  final String? originalMessage;
 
   /// Current mood identifier.
   final String? mood;
@@ -162,7 +177,10 @@ class SymptomLog extends Equatable {
     String? journalEntryId,
     String? symptom,
     int? severity,
+    int? energyLevel,
+    String? duration,
     String? notes,
+    String? originalMessage,
     String? mood,
     String? sleep,
     String? lastMealFirestoreId,
@@ -179,6 +197,7 @@ class SymptomLog extends Equatable {
     // Explicit clears: plain `?? this.x` params cannot null a field, but the
     // validator must be able to void insane numbers (out-of-range severity).
     bool clearSeverity = false,
+    bool clearEnergyLevel = false,
     bool clearMealLink = false,
   }) => SymptomLog(
     id: id ?? this.id,
@@ -188,7 +207,10 @@ class SymptomLog extends Equatable {
     journalEntryId: clearMealLink ? null : (journalEntryId ?? this.journalEntryId),
     symptom: symptom ?? this.symptom,
     severity: clearSeverity ? null : (severity ?? this.severity),
+    energyLevel: clearEnergyLevel ? null : (energyLevel ?? this.energyLevel),
+    duration: duration ?? this.duration,
     notes: notes ?? this.notes,
+    originalMessage: originalMessage ?? this.originalMessage,
     mood: mood ?? this.mood,
     sleep: sleep ?? this.sleep,
     lastMealFirestoreId: clearMealLink ? null : (lastMealFirestoreId ?? this.lastMealFirestoreId),
@@ -208,12 +230,16 @@ class SymptomLog extends Equatable {
     'v': schemaVersion,
     'promptVersion': promptVersion,
     'model': model,
+    if (uid != null) 'uid': uid,
     'firestoreId': firestoreId,
     'chatMessageId': chatMessageId,
     'journalEntryId': journalEntryId,
     'symptom': symptom,
     if (severity != null) 'severity': severity,
+    if (energyLevel != null) 'energyLevel': energyLevel,
+    if (duration != null) 'duration': duration,
     if (notes != null) 'notes': notes,
+    if (originalMessage != null) 'originalMessage': originalMessage,
     if (mood != null) 'mood': mood,
     if (sleep != null) 'sleep': sleep,
     'lastMealFirestoreId': lastMealFirestoreId,
@@ -239,6 +265,8 @@ class SymptomLog extends Equatable {
   Map<String, dynamic> toAiMap() => {
     'symptom': symptom,
     if (severity != null) 'severity': severity,
+    if (energyLevel != null) 'energyLevel': energyLevel,
+    if (duration != null) 'duration': duration,
     if (notes != null) 'notes': notes,
     if (mood != null) 'mood': mood,
     if (sleep != null) 'sleep': sleep,
@@ -253,5 +281,5 @@ class SymptomLog extends Equatable {
   };
 
   @override
-  List<Object?> get props => [id, firestoreId, chatMessageId, journalEntryId, symptom, severity, createdAt, occurredAt, occurredAtProvenance, lastMealFirestoreId, foodName, imageUrl, provenance];
+  List<Object?> get props => [id, firestoreId, uid, chatMessageId, journalEntryId, symptom, severity, energyLevel, duration, notes, originalMessage, mood, sleep, createdAt, occurredAt, occurredAtProvenance, lastMealFirestoreId, foodName, imageUrl, provenance];
 }

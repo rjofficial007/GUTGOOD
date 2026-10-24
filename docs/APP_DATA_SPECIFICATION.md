@@ -1,6 +1,6 @@
 # 📊 GutGood — Complete App Data & Information Architecture Specification
 
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-10-23
 > **Document Purpose:** Pure data models, JSON payload samples, data relationships, and information hierarchy specifications for the GutGood application.
 > **Use Case for AI/Engineers:** Feed this document into an AI or UI/UX generator to build data-driven screens with optimal information hierarchy without needing UI visual specifications.
 > **Contract rule:** Persisted Firestore keys, serialized fields, and schema/version values remain stable contracts even when source class or folder names become semantic.
@@ -375,18 +375,38 @@ When generating UI/UX from this data, structure the hierarchy based on cognitive
 ### 4.2 Symptom Log Payload
 ```json
 {
-  "symptomLog": {
-    "logId": "log_symp_55412",
-    "timestamp": "2026-03-31T15:45:00Z",
-    "symptomType": "Abdominal Bloating",
-    "symptomCategory": "DIGESTIVE",
-    "severityRating": 7,
-    "severityScale": "1 (Mild) to 10 (Severe)",
-    "onsetDelayMinutesAfterMeal": 150,
-    "userNotes": "Felt uncomfortable tightness in lower stomach shortly after lunch."
+  "journalLog": {
+    "path": "user_profiles/{uid}/journal_logs/{logId}",
+    "type": "symptom",
+    "uid": "firebase-auth-uid",
+    "firestoreId": "chat-message-id_symptom_0",
+    "chatMessageId": "chat-message-id",
+    "journalEntryId": null,
+    "symptom": "Bloating",
+    "duration": "since lunch",
+    "notes": "Felt uncomfortable tightness in lower stomach.",
+    "originalMessage": "I've felt bloated since lunch, with tightness in my lower stomach.",
+    "foodName": null,
+    "imageUrl": null,
+    "lastMealFirestoreId": null,
+    "source": "chat",
+    "provenance": "ai_extracted",
+    "createdAt": "Firestore Timestamp",
+    "loggedAt": "Firestore server timestamp",
+    "v": 1
   }
 }
 ```
+
+`severity` is optional and uses the user's explicit 1–10 rating. `duration`, `occurredAt`, and contextual fields contain only information supported by the user's message; unknown values are omitted or cleared on a merge write. `originalMessage` preserves the exact Chat text. The persisted field is `symptom`, not `symptomType`; there is no separate Chat symptom collection. The active Firebase UID scopes both anonymous and registered-user writes.
+
+#### Chat symptom extraction and History retrieval
+
+The Chat prompt asks the AI to identify symptoms and body/energy feelings from the user's latest message, using prior turns only to resolve a clear reference, across Chat intents. It logs only clear reports that the user personally experienced a symptom or feeling now or recently. Questions, educational examples, hypothetical/conditional statements, negation, and reports attributed only to another person do not qualify. Multiple distinct reported symptoms are extracted; severity, duration, event time, and notes remain absent unless supported by the message. If extraction fails or is ambiguous, the normal conversational response can still be shown without creating a symptom record. The AI's normal conversational response is retained independently from its structured data.
+
+`ProcessChatTagUseCase` parses the structured symptom data, marks its provenance as AI-extracted, and attaches the exact user message. `DomainEventPersister` validates the response and persists only AI-extracted symptom records whose persistence flag is enabled. A local keyword detector is not a symptom-logging fallback. Chat-message-based document IDs make retries idempotent, and duplicate symptom names in one response are collapsed.
+
+History queries `journal_logs` where `type == "symptom"`, ordered by `createdAt` descending. `HistoryNotifier` loads pages, exposes loading and retryable error states, and merges later pages without duplicate document IDs. The same UID-scoped path is used for anonymous Firebase users; the account-link merge carries unified `journal_logs` into the permanent UID.
 
 ---
 ### 4.3 Scan consumption and typed journal-event linking
@@ -411,35 +431,33 @@ remain absent.
 
 ## 5. AI Chat Companion Data Models
 
-### 5.1 Chat Message Payload (with Extracted Tags)
+### 5.1 Chat Message Payload (with structured analysis)
 ```json
 {
   "chatMessage": {
-    "messageId": "msg_998124",
-    "sender": "ASSISTANT",
-    "senderOptions": ["USER", "ASSISTANT"],
-    "timestamp": "2026-03-31T14:02:00Z",
-    "markdownContent": "I've logged your lunch! The **Grilled Salmon Bowl** is an excellent anti-inflammatory choice (+18 Gut Score). However, watch out for the creamy dressing if you are sensitive to seed oils.",
-    "attachmentUrl": "https://storage.googleapis.com/gutgood/chat/user_upload.jpg",
-    "extractedTags": [
+    "localId": "msg_998124",
+    "uid": "firebase-auth-uid",
+    "role": "ai",
+    "text": "I've logged your lunch! The Grilled Salmon Bowl is an excellent choice.",
+    "imageUrls": [],
+    "journalEntryIds": ["msg_998124_symptom_0"],
+    "symptomLogs": [
       {
-        "tagType": "MEAL",
-        "extractedData": {
-          "mealType": "LUNCH",
-          "items": ["Grilled Salmon Bowl", "Avocado", "Quinoa"]
-        }
-      },
-      {
-        "tagType": "SYMPTOM",
-        "extractedData": {
-          "symptomType": "Mild Gas",
-          "severity": 2
-        }
+        "symptom": "Gas",
+        "severity": 2,
+        "chatMessageId": "msg_998124",
+        "firestoreId": "msg_998124_symptom_0",
+        "provenance": "ai_extracted"
       }
-    ]
+    ],
+    "foodMentions": ["Grilled Salmon Bowl"],
+    "symptomMentions": ["Gas"],
+    "createdAt": "Firestore Timestamp"
   }
 }
 ```
+
+The embedded `symptomLogs` and `symptomMentions` fields support Chat rendering and context. They do not replace the typed `journal_logs` document described above, which is the source queried by History and Insights.
 
 ---
 

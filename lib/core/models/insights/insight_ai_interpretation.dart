@@ -10,14 +10,17 @@ class InsightAiInterpretation extends Equatable {
     required this.generatedAt,
     required this.promptVersion,
     this.model,
+    this.evidenceFingerprint,
   });
 
-  factory InsightAiInterpretation.fromMap(Map<String, dynamic> map) => InsightAiInterpretation(
-    summary: map['summary']?.toString() ?? '',
-    generatedAt: DateTimeUtils.parse(map['generatedAt']),
-    promptVersion: (map['promptVersion'] as num?)?.toInt() ?? 1,
-    model: map['model']?.toString(),
-  );
+  factory InsightAiInterpretation.fromMap(Map<String, dynamic> map) =>
+      InsightAiInterpretation(
+        summary: map['summary']?.toString() ?? '',
+        generatedAt: DateTimeUtils.parse(map['generatedAt']),
+        promptVersion: (map['promptVersion'] as num?)?.toInt() ?? 1,
+        model: map['model']?.toString(),
+        evidenceFingerprint: map['evidenceFingerprint']?.toString(),
+      );
 
   /// Cautious synthesis of multiple existing rule-based observations.
   final String summary;
@@ -25,10 +28,13 @@ class InsightAiInterpretation extends Equatable {
   final DateTime generatedAt;
   final int promptVersion;
   final String? model;
+  final String? evidenceFingerprint;
 
   bool wasGeneratedOn(DateTime localDate) {
     final generatedLocal = generatedAt.toLocal();
-    return generatedLocal.year == localDate.year && generatedLocal.month == localDate.month && generatedLocal.day == localDate.day;
+    return generatedLocal.year == localDate.year &&
+        generatedLocal.month == localDate.month &&
+        generatedLocal.day == localDate.day;
   }
 
   Map<String, dynamic> toMap() => {
@@ -36,8 +42,15 @@ class InsightAiInterpretation extends Equatable {
     'generatedAt': DateTimeUtils.toTimestamp(generatedAt),
     'promptVersion': promptVersion,
     'model': model,
+    if (evidenceFingerprint != null) 'evidenceFingerprint': evidenceFingerprint,
   };
 
   @override
-  List<Object?> get props => [summary, generatedAt, promptVersion, model];
+  List<Object?> get props => [
+    summary,
+    generatedAt,
+    promptVersion,
+    model,
+    evidenceFingerprint,
+  ];
 }

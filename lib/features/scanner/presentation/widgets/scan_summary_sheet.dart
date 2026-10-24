@@ -16,6 +16,7 @@ import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier
 import 'package:gutgood/features/scanner/presentation/widgets/scan_detail_sections.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 
 part 'scan_summary_sheet_state.dart';

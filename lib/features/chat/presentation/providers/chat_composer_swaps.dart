@@ -72,7 +72,7 @@ extension ChatComposerSwaps on ChatComposerNotifier {
         'food': foodName,
         if (scan?.brand.isNotEmpty == true) 'brand': scan!.brand,
         if (scan?.category?.isNotEmpty == true) 'category': scan!.category!,
-        'alreadyShown': existing.map((swap) => swap.title).toList(),
+        'alreadyShown': ChatPromptContext.swapPromptEntries(existing),
         if (groundedSwaps != null)
           'availableProducts': groundedSwaps
               .map(

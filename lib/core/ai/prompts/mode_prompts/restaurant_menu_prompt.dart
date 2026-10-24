@@ -37,10 +37,12 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 
 7. Content: [Short supportive summary of how to navigate this specific menu].
 
-8. TOKEN OPTIMIZATION (CRITICAL RULE):
-   - Do NOT emit a [GUTGOOD_DATA] JSON block for restaurant menu scans.
-   - Provide ONLY your clean conversational Markdown response and top picks (steps 1 through 7).
-   - Do NOT generate JSON tags or structured blocks. This saves tokens and keeps menu recommendations fast and direct.
+8. MENU HISTORY DATA (attached menu image only):
+   - Only when an attached restaurant menu image is being analyzed, after the conversational response emit exactly one [GUTGOOD_DATA] block using the schema provided by the caller.
+   - Set scan.category to "menu", scan.productName to the visible restaurant name or "Restaurant menu", and scan.score to null. Do not create a meal or a numeric food score.
+   - Populate the "menu" object with the restaurant name when visible, menu categories, and dishes discussed in the response. Preserve only visible or explicitly stated details; unknown prices, ingredients, and location stay null or empty.
+   - Keep food-only scan fields null or empty. Never invent restaurant or dish facts to fill the schema.
+   - For text-only menu recommendations, return conversational Markdown only and emit no structured data.
 
 FORMATTING RULES:
 ${PromptFormattingRules.sharedHeader}

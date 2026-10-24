@@ -39,20 +39,10 @@ class SwapCard extends StatelessWidget {
     final colorScheme = context.appColorScheme;
     final cardWidth = width ?? 160.0.w;
     final badgeText = badge?.trim();
-    final hasDisplayableBadge = badgeText?.isNotEmpty == true &&
-        badgeText!.toLowerCase() != 'string';
+    final hasDisplayableBadge = badgeText?.isNotEmpty == true && badgeText!.toLowerCase() != 'string';
     final tagText = tag.trim();
-    final hasDisplayableTag = tagText.isNotEmpty &&
-        tagText.toLowerCase() != 'string';
-    final visibleBenefitTags = benefitTags
-        .map((benefit) => benefit.trim())
-        .where(
-          (benefit) =>
-              benefit.isNotEmpty && benefit.toLowerCase() != 'string',
-        )
-        .toSet()
-        .take(3)
-        .toList();
+    final hasDisplayableTag = tagText.isNotEmpty && tagText.toLowerCase() != 'string';
+    final visibleBenefitTags = benefitTags.map((benefit) => benefit.trim()).where((benefit) => benefit.isNotEmpty && benefit.toLowerCase() != 'string').toSet().take(3).toList();
 
     return Container(
       width: cardWidth,
@@ -61,13 +51,7 @@ class SwapCard extends StatelessWidget {
         color: colorScheme.cardBackground,
         borderRadius: BorderRadius.circular(AppSizes.r20),
         border: Border.all(color: colorScheme.borderSubtle),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.surfaceSubtle,
-            blurRadius: 15,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: colorScheme.surfaceSubtle, blurRadius: 15, offset: const Offset(0, 6))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -107,47 +91,32 @@ class SwapCard extends StatelessWidget {
                         if (hasDisplayableBadge)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: colorScheme.textPrimary,
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: Text(
-                              badgeText!.toUpperCase(),
-                              style: context.captionTiny.copyWith(color: colorScheme.cardBackground),
-                            ),
+                            decoration: BoxDecoration(color: colorScheme.textPrimary, borderRadius: BorderRadius.circular(50)),
+                            child: Text(badgeText.toUpperCase(), style: context.captionTiny.copyWith(color: colorScheme.cardBackground)),
                           ),
                         if (visibleBenefitTags.isNotEmpty) ...[
                           if (hasDisplayableBadge) Gap.h4,
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
-                            children: visibleBenefitTags.map((benefit) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Container(
-                                  constraints: BoxConstraints(
-                                    maxWidth: cardWidth - AppSizes.p24,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withAlpha(220),
-                                    borderRadius: BorderRadius.circular(50),
-                                  ),
-                                  child: Text(
-                                    benefit.capitalizeFirst(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.captionTiny.copyWith(
-                                      color: Colors.white,
-                                      height: 1.2,
+                            children: visibleBenefitTags
+                                .map(
+                                  (benefit) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Container(
+                                      constraints: BoxConstraints(maxWidth: cardWidth - AppSizes.p24),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(color: Colors.black.withAlpha(220), borderRadius: BorderRadius.circular(50)),
+                                      child: Text(
+                                        benefit.capitalizeFirst(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.captionTiny.copyWith(color: Colors.white, height: 1.2),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            }).toList(),
+                                )
+                                .toList(),
                           ),
                         ],
                       ],
@@ -156,7 +125,7 @@ class SwapCard extends StatelessWidget {
               ],
             ),
           ),
-          
+
           Expanded(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: AppSizes.p12, vertical: AppSizes.p8),

@@ -33,9 +33,11 @@ class AuthStrings {
   static const String saveProfileTitle = 'Secure your gut health profile';
   static const String saveProfileSubtitle = 'Create an account to sync your data across devices and never lose your scan history. You can also sign in later from the profile section.';
   static const String createAccountPrimary = 'Create My Account';
-  static const String logoutGuestWarning = 'Wait! You are using a Guest account. Logging out will permanently delete your chat history and gut insights. Create an account to save your data.';
+  static const String logoutGuestWarning = 'Logging out permanently deletes this guest account, including its chat history, gut insights, and uploaded files. Create an account before logging out to keep your data.';
   static const String logoutConfirmMessage = 'Are you sure you want to logout from your GutGood account?';
   static const String logoutAnyway = 'Logout Anyway';
+  static const String logoutGuestAnyway = 'Delete guest data & log out';
+  static const String logoutFailed = 'Could not log you out. Please try again.';
   static const String createAccount = 'Create Account';
   static const String verifyingSignIn = 'Verifying your sign-in...';
   static const String loggingOut = 'Logging you out...';

@@ -1,3 +1,4 @@
+import 'package:gutgood/core/ai/classification/explicit_symptom_report_detector.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 
 /// Resolves only explicit, high-confidence intents without a model request.
@@ -80,6 +81,13 @@ class LocalIntentClassifier {
 
     if (matches(r'\b(?:meal plan|plan my meals|plan meals for)\b')) {
       return UserIntent.mealPlanning;
+    }
+
+    // This selects the existing symptom-focused response prompt only. Chat
+    // journal records are created exclusively from AI-structured symptom data
+    // in ProcessChatTagUseCase and validated at the persistence boundary.
+    if (ExplicitSymptomReportDetector.hasExplicitReport(userText)) {
+      return UserIntent.symptomAnalysis;
     }
 
     if (matches(r'\b(?:how can i improve|what should i change|make this healthier|improve this meal)\b')) {

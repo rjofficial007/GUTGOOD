@@ -12,6 +12,11 @@ import 'package:gutgood/core/models/scans/scan_result_details.dart';
 abstract final class ChatPromptContext {
   const ChatPromptContext._();
 
+  /// Image turns are answered from the attached item and the user's profile;
+  /// older conversation turns can distract from the current visual evidence.
+  static bool isStatelessScanMode(String? mode) =>
+      ImageMode.all.contains(mode?.trim().toUpperCase());
+
   static const Set<String> _contextualFollowUpIntents = {
     UserIntent.mealRating,
     UserIntent.healthAssessment,
@@ -43,26 +48,77 @@ abstract final class ChatPromptContext {
         caseSensitive: false,
       ).hasMatch(text ?? '');
 
+  /// True only when the user asks to see the same prior suggestions again.
+  /// A generic "show me a swap" request still means find new options.
+  static bool explicitlyRequestsSwapRepeat(String? text) {
+    final value = text?.trim() ?? '';
+    if (value.isEmpty) return false;
+    return RegExp(
+          r'\b(?:repeat|restate)\b.{0,35}\b(?:swaps?|alternatives?|options?)\b|'
+          r'\b(?:swaps?|alternatives?|options?)\b.{0,20}\b(?:again|repeat)\b|'
+          r'\b(?:show|list|remind me of|bring back|give me)\b.{0,45}\b(?:same|those|previous|earlier|existing|already suggested|you showed|you suggested)\b.{0,25}\b(?:swaps?|alternatives?|options?)\b|'
+          r'\b(?:same|those|previous|earlier|existing)\b.{0,25}\b(?:swaps?|alternatives?|options?)\b.{0,20}\b(?:again|repeat)\b|'
+          r'\bwhat\s+(?:were|are)\s+(?:the\s+)?(?:previous\s+)?(?:swaps?|alternatives?|options?)\b',
+          caseSensitive: false,
+        ).hasMatch(value);
+  }
+
+  /// Compact, grounded details for prompt context. Reasons help the model
+  /// avoid returning a close variation of an earlier recommendation.
+  static List<Map<String, Object?>> swapPromptEntries(
+    Iterable<ProductSwap> swaps,
+  ) {
+    return [
+      for (final swap in swaps)
+        if (swap.title.trim().isNotEmpty)
+          {
+            'name': swap.title.trim(),
+            if (swap.subtitle.trim().isNotEmpty)
+              'reason': swap.subtitle.trim(),
+            if (swap.alternative?.replaces?.trim().isNotEmpty == true)
+              'replaces': swap.alternative!.replaces!.trim(),
+            if ((swap.alternative?.category ?? swap.badge)
+                    ?.trim()
+                    .isNotEmpty ==
+                true)
+              'category': (swap.alternative?.category ?? swap.badge)!.trim(),
+          },
+    ];
+  }
+
   static bool hasStructuredMealAnchor(
     Iterable<ChatMessage> messages, {
     DateTime? throughTime,
-  }) =>
-      messages.any((message) {
-        if (message.isHidden ||
-            message.isSending ||
-            message.sendFailed ||
-            isPreviouslyGeneratedFollowUpRecord(message) ||
-            (throughTime != null && message.createdAt.isAfter(throughTime))) {
-          return false;
-        }
-        return (message.scanData ?? message.analysisResult?.scan) != null ||
-            message.mealLogs.isNotEmpty ||
-            message.analysisResult?.meal != null;
-      });
+  }) => messages.any((message) {
+    if (message.isHidden ||
+        message.isSending ||
+        message.sendFailed ||
+        isPreviouslyGeneratedFollowUpRecord(message) ||
+        (throughTime != null && message.createdAt.isAfter(throughTime))) {
+      return false;
+    }
+    return (message.scanData ?? message.analysisResult?.scan) != null ||
+        message.mealLogs.isNotEmpty ||
+        message.analysisResult?.meal != null;
+  });
 
   static bool isPreviouslyGeneratedFollowUpRecord(ChatMessage message) {
-    if (message.role != 'ai' || message.source?.trim().toLowerCase() != 'chat') return false;
-    final intent = message.analysisResult?.intent ?? message.scanData?.rawData?['intent']?.toString();
+    if (message.role != 'ai' || message.source?.trim().toLowerCase() != 'chat')
+      return false;
+    // An image-backed analysis remains the authoritative source meal even if
+    // the user asked for swaps in the same turn. Only text-only follow-up
+    // records should be skipped as meal anchors.
+    if ((message.scanData ?? message.analysisResult?.scan) != null ||
+        message.mealLogs.isNotEmpty ||
+        message.analysisResult?.meal != null ||
+        message.imageUrls.isNotEmpty ||
+        message.imageUrl?.isNotEmpty == true ||
+        message.localImages?.isNotEmpty == true) {
+      return false;
+    }
+    final intent =
+        message.analysisResult?.intent ??
+        message.scanData?.rawData?['intent']?.toString();
     return isContextualFollowUpIntent(intent);
   }
 
@@ -73,18 +129,32 @@ abstract final class ChatPromptContext {
     String? excludingMessageId,
     String? throughMessageId,
   }) {
-    final throughMessages = messages.where((message) => message.localId == throughMessageId).toList();
-    final throughMessage = throughMessages.isEmpty ? null : throughMessages.first;
+    final throughMessages = messages
+        .where((message) => message.localId == throughMessageId)
+        .toList();
+    final throughMessage = throughMessages.isEmpty
+        ? null
+        : throughMessages.first;
     final throughTime = throughMessage?.createdAt;
     final structuredAnchors = messages.where((message) {
-      if (message.isHidden || message.localId == excludingMessageId || isPreviouslyGeneratedFollowUpRecord(message)) return false;
-      if (throughTime != null && message.createdAt.isAfter(throughTime)) return false;
-      return (message.scanData ?? message.analysisResult?.scan) != null || message.mealLogs.isNotEmpty || message.analysisResult?.meal != null;
+      if (message.isHidden ||
+          message.isSending ||
+          message.sendFailed ||
+          message.localId == excludingMessageId ||
+          isPreviouslyGeneratedFollowUpRecord(message))
+        return false;
+      if (throughTime != null && message.createdAt.isAfter(throughTime))
+        return false;
+      return (message.scanData ?? message.analysisResult?.scan) != null ||
+          message.mealLogs.isNotEmpty ||
+          message.analysisResult?.meal != null;
     }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     var anchors = structuredAnchors;
     if (anchors.isEmpty) {
       anchors = messages.where((message) {
         if (message.isHidden ||
+            message.isSending ||
+            message.sendFailed ||
             message.localId == excludingMessageId ||
             isPreviouslyGeneratedFollowUpRecord(message) ||
             message.foodMentions.isEmpty) {
@@ -94,8 +164,7 @@ abstract final class ChatPromptContext {
           return false;
         }
         return true;
-      }).toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     }
     if (anchors.isEmpty) return const [];
     final anchorTime = anchors.first.createdAt;
@@ -106,20 +175,30 @@ abstract final class ChatPromptContext {
     void add(ProductSwap swap) {
       final name = _swapNameKey(swap);
       final barcode = swap.barcode?.trim().toLowerCase();
-      if (name.isEmpty || names.contains(name) || (barcode?.isNotEmpty == true && barcodes.contains(barcode))) return;
+      if (name.isEmpty ||
+          names.contains(name) ||
+          (barcode?.isNotEmpty == true && barcodes.contains(barcode)))
+        return;
       names.add(name);
       if (barcode?.isNotEmpty == true) barcodes.add(barcode!);
       shown.add(swap);
     }
 
     final relevantMessages = messages.where((message) {
-      if (message.isHidden || message.localId == excludingMessageId || message.role != 'ai') return false;
-      if (throughTime != null && message.createdAt.isAfter(throughTime)) return false;
-      return anchorTime == null || !message.createdAt.isBefore(anchorTime);
+      if (message.isHidden ||
+          message.localId == excludingMessageId)
+        return false;
+      if (throughTime != null && message.createdAt.isAfter(throughTime))
+        return false;
+      return !message.createdAt.isBefore(anchorTime);
     }).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
     for (final message in relevantMessages) {
       for (final swap in message.swapData ?? const <ProductSwap>[]) {
+        add(swap);
+      }
+      for (final swap in message.analysisResult?.swaps ??
+          const <ProductSwap>[]) {
         add(swap);
       }
       final scan = message.scanData ?? message.analysisResult?.scan;
@@ -135,7 +214,10 @@ abstract final class ChatPromptContext {
     Iterable<ProductSwap> candidates,
     Iterable<ProductSwap> alreadyShown,
   ) {
-    final names = alreadyShown.map(_swapNameKey).where((name) => name.isNotEmpty).toSet();
+    final names = alreadyShown
+        .map(_swapNameKey)
+        .where((name) => name.isNotEmpty)
+        .toSet();
     final barcodes = alreadyShown
         .map((swap) => swap.barcode?.trim().toLowerCase())
         .whereType<String>()
@@ -145,7 +227,10 @@ abstract final class ChatPromptContext {
     for (final swap in candidates) {
       final name = _swapNameKey(swap);
       final barcode = swap.barcode?.trim().toLowerCase();
-      if (name.isEmpty || names.contains(name) || (barcode?.isNotEmpty == true && barcodes.contains(barcode))) continue;
+      if (name.isEmpty ||
+          names.contains(name) ||
+          (barcode?.isNotEmpty == true && barcodes.contains(barcode)))
+        continue;
       names.add(name);
       if (barcode?.isNotEmpty == true) barcodes.add(barcode!);
       unseen.add(swap);
@@ -153,7 +238,11 @@ abstract final class ChatPromptContext {
     return unseen;
   }
 
-  static String _swapNameKey(ProductSwap swap) => swap.title.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
+  static String _swapNameKey(ProductSwap swap) => swap.title
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+      .trim();
 
   /// Formats entity names salvaged from windowed-out messages. Each category
   /// is capped so pinned context remains a fixed small cost regardless of
@@ -203,8 +292,22 @@ abstract final class ChatPromptContext {
 
   /// Builds the grounded "see more swaps" fragment, preserving the existing
   /// barcode/nutriscore echo instruction used by the AI prompt.
-  static String swapsGroundingFragment(String userText, List<ProductSwap> grounded) {
-    final items = jsonEncode(grounded.map((swap) => {'name': swap.title, 'barcode': swap.barcode, 'nutriscore': swap.nutriscore, 'imageUrl': swap.imageUrl}).toList());
+  static String swapsGroundingFragment(
+    String userText,
+    List<ProductSwap> grounded,
+  ) {
+    final items = jsonEncode(
+      grounded
+          .map(
+            (swap) => {
+              'name': swap.title,
+              'barcode': swap.barcode,
+              'nutriscore': swap.nutriscore,
+              'imageUrl': swap.imageUrl,
+            },
+          )
+          .toList(),
+    );
     return '$userText\n\nREAL PRODUCT DATA: $items\n'
         'Return exactly 4 distinct suitable alternatives from these candidates as a non-empty JSON array. Never return null, [], fewer than 4, null entries, or incomplete objects. '
         'Copy each selected product\'s barcode, nutriscore and imageUrl exactly; use null only when those trusted facts are absent, and never invent them. '
@@ -224,16 +327,36 @@ abstract final class ChatPromptContext {
         return byTime != 0 ? byTime : a.key.compareTo(b.key);
       });
 
-    String? formatMealContext(ChatMessage message, {bool allowFoodMentions = false}) {
-      if (message.isSending || message.sendFailed || isPreviouslyGeneratedFollowUpRecord(message)) return null;
+    String? formatMealContext(
+      ChatMessage message, {
+      bool allowFoodMentions = false,
+    }) {
+      if (message.isSending ||
+          message.sendFailed ||
+          isPreviouslyGeneratedFollowUpRecord(message))
+        return null;
 
-      final scan = message.scanData;
-      final meal = message.mealLogs.isEmpty ? null : message.mealLogs.first;
+      final scan = message.scanData ?? message.analysisResult?.scan;
+      final meal = message.mealLogs.isNotEmpty
+          ? message.mealLogs.first
+          : message.analysisResult?.meal;
       final scanName = scan?.productName.trim();
-      final mealItems = meal?.items.map((item) => item.trim()).where((item) => item.isNotEmpty).toList() ?? const <String>[];
-      final foodMentions = message.foodMentions.map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
+      final mealItems =
+          meal?.items
+              .map((item) => item.trim())
+              .where((item) => item.isNotEmpty)
+              .toList() ??
+          const <String>[];
+      final foodMentions = message.foodMentions
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
       final productName =
-          (scanName?.isNotEmpty == true ? scanName : null) ?? (mealItems.isNotEmpty ? mealItems.join(', ') : null) ?? (allowFoodMentions && foodMentions.isNotEmpty ? foodMentions.join(', ') : null);
+          (scanName?.isNotEmpty == true ? scanName : null) ??
+          (mealItems.isNotEmpty ? mealItems.join(', ') : null) ??
+          (allowFoodMentions && foodMentions.isNotEmpty
+              ? foodMentions.join(', ')
+              : null);
 
       if (productName == null) return null;
 
@@ -248,7 +371,12 @@ abstract final class ChatPromptContext {
       if (scan?.category != null && scan!.category!.trim().isNotEmpty) {
         lines.add('Category: ${scan.category!.trim()}');
       }
-      final scanItems = scan?.ingredients.map((i) => i.name.trim()).where((name) => name.isNotEmpty).toList() ?? const <String>[];
+      final scanItems =
+          scan?.ingredients
+              .map((i) => i.name.trim())
+              .where((name) => name.isNotEmpty)
+              .toList() ??
+          const <String>[];
       final items = scanItems.isNotEmpty ? scanItems : mealItems;
       if (items.isNotEmpty) {
         lines.add('Components: ${items.join(', ')}');
@@ -275,5 +403,19 @@ abstract final class ChatPromptContext {
       if (context != null) return context;
     }
     return null;
+  }
+
+  /// Extracts the canonical name from [buildLatestMealContext] for swap
+  /// validation, preventing alternatives from being anchored to an older meal.
+  static String? latestMealName(List<ChatMessage> messages) {
+    final context = buildLatestMealContext(messages);
+    if (context == null) return null;
+    final firstLine = context.split('\n').first.trim();
+    final match = RegExp(
+      r'^Latest Meal/Scan:\s*(.+)$',
+      caseSensitive: false,
+    ).firstMatch(firstLine);
+    final name = match?.group(1)?.trim();
+    return name == null || name.isEmpty ? null : name;
   }
 }

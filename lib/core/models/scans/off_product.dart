@@ -4,6 +4,8 @@ import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/utils/yuka_score.dart';
 
+enum AdditiveDataStatus { unknown, detected, noneDetected }
+
 class OffProduct extends Equatable {
   const OffProduct({
     required this.productName,
@@ -92,6 +94,7 @@ class OffProduct extends Equatable {
     comparedToCategory: map['comparedToCategory'],
     nutriscoreComponents: ModelUtils.parseModelList<NutriScoreComponent>(map['nutriscoreComponents'], NutriScoreComponent.fromMap),
     nutriscoreExplanation: map['nutriscoreExplanation'],
+    statesTags: ModelUtils.parseList<String>(map['statesTags'] ?? map['states_tags']),
   );
 
   /// Additive concerns resolved from [additives] (E-codes / additive names).
@@ -115,9 +118,37 @@ class OffProduct extends Equatable {
     isWater: YukaScore.isPlainWater(productName: productName, category: '$categoryTag $category', energyKcal: nutrients?.calories, sugarG: nutrients?.sugars),
   );
 
+  /// Whether OFF supplied any usable packaged-product evidence, even when it
+  /// is not enough to calculate the full weighted score.
+  bool get hasPackagedProductEvidence {
+    final nutrientData = nutrients;
+    final hasAnyNutrition =
+        NutriScoreGradeX.parse(nutriscore) != null ||
+        nutriscoreScore != null ||
+        nutrientData?.calories != null ||
+        nutrientData?.fat != null ||
+        nutrientData?.saturatedFat != null ||
+        nutrientData?.carbs != null ||
+        nutrientData?.sugars != null ||
+        nutrientData?.fiber != null ||
+        nutrientData?.proteins != null ||
+        nutrientData?.salt != null;
+
+    return hasAnyNutrition ||
+        yukaBreakdown.hasData ||
+        additivesCount != null ||
+        hasDetectedAdditives ||
+        (hasIngredientEvidence && additiveDataReliable);
+  }
+
   /// Returns the deterministically calculated Gut Score (0-100) for this
   /// product, using the Yuka-style engine.
-  int get gutScore => yukaBreakdown.score;
+  int? get gutScore {
+    final breakdown = yukaBreakdown;
+    return breakdown.scoreAvailable ? breakdown.score : null;
+  }
+
+  bool get gutScoreEstimated => yukaBreakdown.scoreEstimated;
 
   final String productName;
   final String? brand;
@@ -226,8 +257,41 @@ class OffProduct extends Equatable {
   /// Returns `true` if Open Food Facts reports any data point as incomplete/to-be-completed.
   bool get isDataIncomplete => statesTags?.any((tag) => tag.contains('-to-be-')) ?? false;
 
-  /// Returns `true` if ingredients have not been transcribed yet on Open Food Facts (`en:ingredients-to-be-completed`).
-  bool get areAdditivesUnreliable => statesTags?.contains('en:ingredients-to-be-completed') ?? false;
+  /// True when the ingredient list is explicitly incomplete or no usable
+  /// ingredient evidence was provided. An empty additive list alone does not
+  /// establish that the product contains no additives.
+  bool get areAdditivesUnreliable =>
+      ingredientDataIncomplete || !hasIngredientEvidence;
+
+  bool get ingredientDataIncomplete =>
+      statesTags?.any(
+        (tag) => tag.toLowerCase().contains('ingredients-to-be-completed'),
+      ) ??
+      false;
+
+  bool get hasIngredientEvidence =>
+      (ingredientsText?.trim().isNotEmpty ?? false) ||
+      (ingredients?.any((ingredient) => ingredient.trim().isNotEmpty) ??
+          false) ||
+      (ingredientsDetail?.any(
+            (ingredient) => ingredient.text.trim().isNotEmpty,
+          ) ??
+          false);
+
+  bool get hasDetectedAdditives =>
+      (additivesCount ?? 0) > 0 ||
+      (additives?.any((additive) => additive.trim().isNotEmpty) ?? false);
+
+  /// Three-way result used by the scanner UI: no evidence is kept separate
+  /// from a complete ingredient list with no detected additives.
+  AdditiveDataStatus get additiveDataStatus {
+    if (hasDetectedAdditives) return AdditiveDataStatus.detected;
+    if (areAdditivesUnreliable) return AdditiveDataStatus.unknown;
+    return AdditiveDataStatus.noneDetected;
+  }
+
+  /// Whether the additive list is complete enough to score as a full report.
+  bool get additiveDataReliable => !areAdditivesUnreliable;
 
   /// Specific missing data point tags identified by Open Food Facts.
   List<String> get missingDataTags => statesTags?.where((tag) => tag.contains('-to-be-')).toList() ?? const [];
@@ -274,6 +338,7 @@ class OffProduct extends Equatable {
     'comparedToCategory': comparedToCategory,
     'nutriscoreComponents': nutriscoreComponents?.map((e) => e.toMap()).toList(),
     'nutriscoreExplanation': nutriscoreExplanation,
+    'statesTags': statesTags,
   };
 
   @override
@@ -317,6 +382,7 @@ class OffProduct extends Equatable {
     comparedToCategory,
     nutriscoreComponents,
     nutriscoreExplanation,
+    statesTags,
   ];
 }
 

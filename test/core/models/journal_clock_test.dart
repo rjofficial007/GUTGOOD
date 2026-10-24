@@ -213,6 +213,27 @@ void main() {
   });
 
   group('symptom provenance + honest numbers (P2-4)', () {
+    test('AI symptom details and original Chat message round-trip', () {
+      final log = SymptomLog(
+        symptom: 'Headache',
+        severity: 6,
+        duration: 'since this morning',
+        notes: 'after breakfast',
+        originalMessage: 'I have had a headache since this morning after breakfast.',
+        createdAt: DateTime.now(),
+        provenance: RecordProvenance.aiExtracted,
+      );
+
+      final restored = SymptomLog.fromMap(log.toMap());
+
+      expect(restored.symptom, 'Headache');
+      expect(restored.severity, 6);
+      expect(restored.duration, 'since this morning');
+      expect(restored.notes, 'after breakfast');
+      expect(restored.originalMessage, log.originalMessage);
+      expect(restored.provenance, RecordProvenance.aiExtracted);
+    });
+
     test('provenance round-trips through toMap/fromMap', () {
       final log = SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.keywordFallback);
 

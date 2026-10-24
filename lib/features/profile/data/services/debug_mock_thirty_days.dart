@@ -90,6 +90,17 @@ extension DebugMockThirtyDays on DebugMockDataService {
             impactType: ImpactType.neutral,
             impact: 'Debug uploaded meal photo for Insights image testing.',
             consumed: true,
+            // Keep a grounded mock replacement on the scan so the Insights
+            // swap flow can render deterministically without an AI request.
+            swaps: const [
+              ProductSwap(
+                title: 'Grilled chicken & grain bowl',
+                subtitle: 'Try whole grains and vegetables for a more balanced option.',
+                imageKeyword: 'grilled chicken grain bowl',
+                imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+                tag: 'More whole foods',
+              ),
+            ],
             createdAt: time,
           ),
           scanId: scanId,

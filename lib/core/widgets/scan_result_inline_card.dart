@@ -18,6 +18,17 @@ class ScanResultInlineCard extends StatelessWidget {
   final VoidCallback? onViewFullReport;
   final bool isEmbedded;
 
+  bool get _isLabelScan =>
+      (scanData.category?.toLowerCase().contains('label') ?? false) ||
+      (scanData.source?.toLowerCase().contains('label') ?? false);
+
+  bool get _isMenuScan =>
+      (scanData.category?.toLowerCase().contains('menu') ?? false) ||
+      (scanData.source?.toLowerCase().contains('menu') ?? false);
+
+  bool get _showsGutScore =>
+      scanData.scoreAvailable && !_isLabelScan && !_isMenuScan;
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.appColorScheme;
@@ -106,28 +117,30 @@ class ScanResultInlineCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(scanData.productName.capitalizeFirst(), maxLines: 2, overflow: TextOverflow.ellipsis, style: context.bodyBold.copyWith(height: 1.2)),
-                        Gap.h4,
-                        Text.rich(
-                          TextSpan(
-                            style: context.caption.copyWith(color: scoreBand.color),
-                            children: [
-                              TextSpan(
-                                text: '${scanData.score} ',
-                                style: context.captionBold.copyWith(
-                                  color: scoreBand.color,
-                                  fontWeight: FontWeight.bold,
+                        if (_showsGutScore) ...[
+                          Gap.h4,
+                          Text.rich(
+                            TextSpan(
+                              style: context.caption.copyWith(color: scoreBand.color),
+                              children: [
+                                TextSpan(
+                                  text: '${scanData.score} ',
+                                  style: context.captionBold.copyWith(
+                                    color: scoreBand.color,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              TextSpan(
-                                text: scoreBand.label,
-                                style: context.caption.copyWith(
-                                  color: scoreBand.color,
-                                  fontWeight: FontWeight.bold,
+                                TextSpan(
+                                  text: scoreBand.label,
+                                  style: context.caption.copyWith(
+                                    color: scoreBand.color,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -196,12 +209,13 @@ class ScanResultInlineCard extends StatelessWidget {
                   spacing: AppSizes.p6,
                   runSpacing: AppSizes.p4,
                   children: [
-                    RichText(
-                      text: TextSpan(
-                        style: context.captionTiny.copyWith(color: colorScheme.textMuted),
-                        children: [TextSpan(text: scanData.score.toString(), style: context.captionBold)],
+                    if (_showsGutScore)
+                      RichText(
+                        text: TextSpan(
+                          style: context.captionTiny.copyWith(color: colorScheme.textMuted),
+                          children: [TextSpan(text: scanData.score.toString(), style: context.captionBold)],
+                        ),
                       ),
-                    ),
                     if (scanData.nutriscore != null)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),

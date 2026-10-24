@@ -21,6 +21,11 @@ function eventTimestamp(value: string): admin.firestore.Timestamp {
   return new admin.firestore.Timestamp(seconds, nanoseconds);
 }
 
+function activityTimezoneOffset(data: admin.firestore.DocumentData): number | undefined {
+  const offset = data.timezoneOffset;
+  return typeof offset === 'number' && Number.isFinite(offset) ? offset : undefined;
+}
+
 /**
  * Shared helper to update user streak based on activity time.
  */
@@ -71,7 +76,7 @@ export const onScanCreated = functions
     if (!(await userRef.get()).exists) return;
 
     // 1. Update Streak
-    await handleActivityStreak(uid, scanData.createdAt);
+    await handleActivityStreak(uid, scanData.createdAt, activityTimezoneOffset(scanData));
 
     // 1b. Bump history counters (dashboard + gating + profile average).
     // Runs for every scan, including non-processed ones (the NOVA guard below
@@ -184,7 +189,9 @@ export const onJournalEntryCreated = functions
     const { uid } = context.params;
     const data = snapshot.data();
     if (data) {
-      await handleActivityStreak(uid, data.createdAt);
+      if (data.type === 'meal' || data.type === 'symptom') {
+        await handleActivityStreak(uid, data.createdAt, activityTimezoneOffset(data));
+      }
       await onJournalWrite(uid, data, eventTimestamp(context.timestamp), context.eventId);
     }
   });

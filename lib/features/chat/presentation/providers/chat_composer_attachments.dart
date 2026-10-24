@@ -3,13 +3,20 @@ part of 'chat_composer_notifier.dart';
 /// Attachment and prompt-input operations.
 
 extension ChatComposerAttachments on ChatComposerNotifier {
-  Future<bool> handleImageAttachment(Uint8List bytes, {required String type}) async {
-    AppLogger.scanner('[MealSnapTrace] Composer received image: type=$type, bytes=${bytes.lengthInBytes}.');
+  Future<bool> handleImageAttachment(
+    Uint8List bytes, {
+    required String type,
+  }) async {
+    AppLogger.scanner(
+      '[MealSnapTrace] Composer received image: type=$type, bytes=${bytes.lengthInBytes}.',
+    );
     late final bool added;
     try {
       added = await addAttachment(bytes, source: type);
     } catch (error, stackTrace) {
-      AppLogger.scanner('[MealSnapTrace] Composer failed to process image attachment: $error\n$stackTrace');
+      AppLogger.scanner(
+        '[MealSnapTrace] Composer failed to process image attachment: $error\n$stackTrace',
+      );
       rethrow;
     }
     if (added) {
@@ -35,19 +42,42 @@ extension ChatComposerAttachments on ChatComposerNotifier {
     _ => AppStrings.galleryPhotoPrompt,
   };
 
-  Future<bool> addAttachment(Uint8List bytes, {String source = 'gallery'}) async {
+  Future<bool> addAttachment(
+    Uint8List bytes, {
+    String source = 'gallery',
+  }) async {
     if (_isLoading) {
-      AppLogger.scanner('[MealSnapTrace] Composer rejected image while loading: source=$source.');
+      AppLogger.scanner(
+        '[MealSnapTrace] Composer rejected image while loading: source=$source.',
+      );
       return false;
     }
-    AppLogger.scanner('[MealSnapTrace] Composer compressing image: source=$source, inputBytes=${bytes.lengthInBytes}.');
-    // Vision input, not a Storage thumbnail: the AI needs legible text for
-    // labels/menus, so this uses compressForAi() (~1280 px) instead of the
-    // ~320 px profile that compressImage() was written for.
-    final compressed = await _storageService.compressForAi(bytes);
+    AppLogger.scanner(
+      '[MealSnapTrace] Composer compressing image: source=$source, inputBytes=${bytes.lengthInBytes}.',
+    );
+    // Food photos need less detail than labels and menus. Use a smaller vision
+    // image for meals while retaining the OCR-friendly profile elsewhere.
+    final compressionWatch = Stopwatch()..start();
+    final compressed = _storageService is AdaptiveAiImageStorageService
+        ? await _storageService.compressForAiAtMinEdge(
+            bytes,
+            minEdge: source == 'food' ? 768 : 1280,
+          )
+        : await _storageService.compressForAi(bytes);
+    AiRequestMetrics.logStage(
+      'compression',
+      compressionWatch.elapsed,
+      mode: source,
+    );
     _attachments
       ..clear()
-      ..add(ChatAttachment(id: const Uuid().v4(), bytes: compressed, source: source));
+      ..add(
+        ChatAttachment(
+          id: const Uuid().v4(),
+          bytes: compressed,
+          source: source,
+        ),
+      );
     _notifyStateChanged();
     AppLogger.scanner(
       '[MealSnapTrace] Composer attachment stored: source=$source, '
