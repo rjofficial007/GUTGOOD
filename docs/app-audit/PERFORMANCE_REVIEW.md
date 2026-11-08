@@ -15,6 +15,8 @@ The app already uses bounded image inputs, barcode caching, a chat outbox, scan 
 
 ## Existing cost/performance controls
 
+Swap details use an on-demand Firestore cache and a bounded in-process cache, avoiding repeated AI requests when the context/prompt key still matches. Pattern-detail generation currently starts its Firestore write asynchronously; a failed or interrupted write can cause a repeated request later. This is a durability issue, not a measured latency bottleneck. See `docs/AI_DATA_PERSISTENCE.md`.
+
 - The proxy allowlists `gpt-4o-mini` and `gpt-4o`, and caps images at 4 per request and 1.6 million base64 characters each (`functions/src/config.ts`).
 - Usage requests are transactionally counted with bounded idempotency keys and upstream-failure refunds.
 - Open Food Facts responses have a local cache; chat images are compressed and pending uploads use a file-backed outbox.

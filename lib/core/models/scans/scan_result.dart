@@ -26,6 +26,7 @@ class ScanResult extends Equatable {
     required this.productName,
     required this.brand,
     this.category,
+    this.foodType = '',
     this.imageUrl,
     required this.score,
     this.scoreAvailable = true,
@@ -78,15 +79,44 @@ class ScanResult extends Equatable {
     if (it == 'positive' || it == 'healing') type = ImpactType.positive;
     if (it == 'negative' || it == 'trigger') type = ImpactType.negative;
 
-    // 🟢 FIXED: category is normalized to lowercase
-    final category = map['category']?.toString().toLowerCase();
+    // Keep the scan routing category separate from the specific food type.
+    const routingCategories = {
+      'food',
+      'meal',
+      'menu',
+      'label',
+      'packaging',
+      'non-food',
+    };
+    final rawCategory = ModelUtils.parseString(map['category'])?.trim();
+    final normalizedCategory = rawCategory?.toLowerCase().replaceAll('_', '-');
+    final category = normalizedCategory == null
+        ? null
+        : routingCategories.contains(normalizedCategory)
+        ? normalizedCategory
+        : 'food';
+    final legacyFoodType = normalizedCategory != null &&
+            !routingCategories.contains(normalizedCategory) &&
+            !{'unknown', 'null', 'generic'}.contains(normalizedCategory)
+        ? rawCategory
+        : null;
+    final foodType = _displayFoodType(
+      map['foodType'] ?? map['categoryTag'] ?? legacyFoodType,
+    );
 
     // 🟢 FIXED: novaGroup is normalized to a plain "1".."4" string
     String? normalizedNova;
     final rawNova = map['novaGroup'];
+    final rawNovaText = rawNova?.toString().trim() ?? '';
     final novaInt = rawNova is num
         ? rawNova.toInt()
-        : int.tryParse(rawNova?.toString() ?? '');
+        : int.tryParse(rawNovaText) ??
+              int.tryParse(
+                RegExp(r'\b([1-4])\b')
+                        .firstMatch(rawNovaText)
+                        ?.group(1) ??
+                    '',
+              );
     if (novaInt != null && novaInt >= 1 && novaInt <= 4) {
       normalizedNova = novaInt.toString();
     }
@@ -185,6 +215,7 @@ class ScanResult extends Equatable {
           map['restaurantName']?.toString() ??
           'GutGood',
       category: category,
+      foodType: foodType,
       imageUrl: map['imageUrl']?.toString(),
       score: score,
       scoreAvailable: scoreAvailable,
@@ -292,6 +323,9 @@ class ScanResult extends Equatable {
 
   /// The category of the scan (e.g., 'food', 'menu', 'label').
   final String? category;
+
+  /// User-facing food or dish class, separate from scan-routing [category].
+  final String foodType;
 
   /// URL to the product's image (usually front-facing).
   final String? imageUrl;
@@ -690,6 +724,7 @@ class ScanResult extends Equatable {
     String? productName,
     String? brand,
     String? category,
+    String? foodType,
     String? imageUrl,
     int? score,
     bool? scoreAvailable,
@@ -739,6 +774,7 @@ class ScanResult extends Equatable {
     productName: productName ?? this.productName,
     brand: brand ?? this.brand,
     category: category ?? this.category,
+    foodType: foodType ?? this.foodType,
     imageUrl: imageUrl ?? this.imageUrl,
     score: score != null ? score.clamp(0, 100) : this.score,
     scoreAvailable:
@@ -823,6 +859,7 @@ class ScanResult extends Equatable {
     'productName': productName,
     'brand': brand,
     'category': category,
+    'foodType': foodType,
     'imageUrl': imageUrl,
     if (menuDetails?.restaurantName != null)
       'restaurantName': menuDetails!.restaurantName,
@@ -895,6 +932,8 @@ class ScanResult extends Equatable {
   Map<String, dynamic> toAiMap() => {
     'productName': productName,
     'brand': brand,
+    'category': category,
+    'foodType': foodType,
     'score': scoreAvailable ? score : null,
     'scoreAvailable': scoreAvailable,
     'scoreEstimated': scoreEstimated,
@@ -911,6 +950,7 @@ class ScanResult extends Equatable {
     productName,
     brand,
     category,
+    foodType,
     swaps,
     foodSwap,
     menuDetails,
@@ -939,6 +979,29 @@ class ScanResult extends Equatable {
     additiveItems,
     additiveDataReliable,
   ];
+
+  /// Cleans food classification labels from AI and taxonomy sources.
+  static String _displayFoodType(Object? value) {
+    final raw = ModelUtils.parseString(value)?.trim();
+    if (raw == null ||
+        raw.isEmpty ||
+        {'unknown', 'null', 'string'}.contains(raw.toLowerCase())) {
+      return '';
+    }
+    final withoutLanguage = raw.replaceFirst(RegExp('^[a-z]{2,3}:'), '');
+    final normalized = withoutLanguage.replaceAll(RegExp('[-_]+'), ' ').trim();
+    if (normalized != withoutLanguage) {
+      return normalized
+          .split(RegExp(r'\s+'))
+          .map(
+            (word) => word.isEmpty
+                ? word
+                : '${word[0].toUpperCase()}${word.substring(1)}',
+          )
+          .join(' ');
+    }
+    return normalized;
+  }
 
   /// Stored per-additive list, or parsed from the legacy summary string.
   static List<String> _additiveItemsFrom(Map<String, dynamic> map) {

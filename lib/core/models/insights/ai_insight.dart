@@ -9,6 +9,7 @@ import 'package:gutgood/core/models/insights/insight_action.dart';
 import 'package:gutgood/core/models/insights/insight_ai_interpretation.dart';
 import 'package:gutgood/core/models/insights/insight_blocks.dart';
 import 'package:gutgood/core/models/insights/insight_evidence.dart';
+import 'package:gutgood/core/models/insights/pattern_detail_explanation.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
@@ -63,6 +64,7 @@ class AIInsight extends Equatable {
     this.watch,
     this.smartSwap,
     this.aiInterpretation,
+    this.patternDetailExplanations = const {},
   });
 
   factory AIInsight.fromMap(Map<String, dynamic> map) {
@@ -187,7 +189,19 @@ class AIInsight extends Equatable {
       watch: ModelUtils.parseNestedModel<WatchBlock>(data['watch'], WatchBlock.fromMap),
       smartSwap: ModelUtils.parseNestedModel<SmartSwap>(data['smartSwap'], SmartSwap.fromMap),
       aiInterpretation: ModelUtils.parseNestedModel<InsightAiInterpretation>(data['aiInterpretation'], InsightAiInterpretation.fromMap),
+      patternDetailExplanations: _parsePatternDetailExplanations(data['patternDetailExplanations']),
     );
+  }
+
+  static Map<String, PatternDetailExplanation> _parsePatternDetailExplanations(Object? value) {
+    if (value is! Map) return const {};
+    final explanations = <String, PatternDetailExplanation>{};
+    for (final entry in value.entries) {
+      if (entry.value is Map) {
+        explanations[entry.key.toString()] = PatternDetailExplanation.fromMap(Map<String, dynamic>.from(entry.value as Map));
+      }
+    }
+    return explanations;
   }
 
   static const String statusReady = 'ready';
@@ -240,6 +254,9 @@ class AIInsight extends Equatable {
 
   /// Optional, user-requested AI prose layered over deterministic patterns.
   final InsightAiInterpretation? aiInterpretation;
+
+  /// AI explanations cached by rule-detected pattern key.
+  final Map<String, PatternDetailExplanation> patternDetailExplanations;
 
   static TopHighlight? _normalizeHighlight(TopHighlight? highlight) {
     if (highlight == null) return null;
@@ -301,6 +318,8 @@ class AIInsight extends Equatable {
     'watch': watch?.toMap(),
     'smartSwap': smartSwap?.toMap(),
     'aiInterpretation': aiInterpretation?.toMap(),
+    if (patternDetailExplanations.isNotEmpty)
+      'patternDetailExplanations': patternDetailExplanations.map((key, value) => MapEntry(key, value.toMap())),
   };
 
   Map<String, dynamic> toJsonMap() {
@@ -355,6 +374,7 @@ class AIInsight extends Equatable {
     WatchBlock? watch,
     SmartSwap? smartSwap,
     InsightAiInterpretation? aiInterpretation,
+    Map<String, PatternDetailExplanation>? patternDetailExplanations,
   }) => AIInsight(
     id: id ?? this.id,
     firestoreId: firestoreId ?? this.firestoreId,
@@ -399,6 +419,7 @@ class AIInsight extends Equatable {
     watch: watch ?? this.watch,
     smartSwap: smartSwap ?? this.smartSwap,
     aiInterpretation: aiInterpretation ?? this.aiInterpretation,
+    patternDetailExplanations: patternDetailExplanations ?? this.patternDetailExplanations,
   );
 
   static List<BodyPattern> _synthesizeFallbackPatterns({
@@ -507,5 +528,5 @@ class AIInsight extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, firestoreId, gutScore, hasGutScore, type, confidenceLevel, status, updatedAt, aiInterpretation];
+  List<Object?> get props => [id, firestoreId, gutScore, hasGutScore, type, confidenceLevel, status, updatedAt, aiInterpretation, patternDetailExplanations];
 }

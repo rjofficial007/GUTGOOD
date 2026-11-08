@@ -220,10 +220,12 @@ class ScannerScoreService {
       additiveConcerns: additiveConcerns,
       isOrganic: resolvedOrganic,
       novaGroup: resolvedNovaGroup,
-      isBeverage: YukaScore.isBeverageCategory(scan.category),
+      isBeverage: YukaScore.isBeverageCategory(
+        '${scan.foodType} ${scan.category ?? ''}',
+      ),
       isWater: YukaScore.isPlainWater(
         productName: scan.productName,
-        category: scan.category,
+        category: '${scan.foodType} ${scan.category ?? ''}',
         energyKcal: resolvedEnergy,
         sugarG: resolvedSugar,
       ),

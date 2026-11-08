@@ -74,9 +74,7 @@ class ChatMessage extends Equatable {
       imageHashes: ModelUtils.parseList<String>(map['imageHashes']),
       // 🚀 Professional Parsing: Support both embedded data and reference previews
       scanData:
-          analysisResult?.scan ??
-          ModelUtils.parseNestedModel<ScanResult>(map['scanData'], ScanResult.fromMap) ??
-          (scanPreview != null ? ScanResult.fromMap({...scanPreview, 'scanId': scanId}) : null),
+          analysisResult?.scan ?? ModelUtils.parseNestedModel<ScanResult>(map['scanData'], ScanResult.fromMap) ?? (scanPreview != null ? ScanResult.fromMap({...scanPreview, 'scanId': scanId}) : null),
       mealLogs: analysisResult?.meal != null
           ? [analysisResult!.meal!]
           : (ModelUtils.parseModelList<MealLog>(map['mealLogs'], MealLog.fromMap).isNotEmpty ? ModelUtils.parseModelList<MealLog>(map['mealLogs'], MealLog.fromMap) : []),
@@ -289,6 +287,7 @@ class ChatMessage extends Equatable {
             'source': scanData!.source,
             'category': scanData!.category,
             'intent': scanData!.rawData?['intent'], // 🚀 Fixed: Include intent for smart routing
+            if (scanData!.cycleInsight != null) 'cycleInsight': scanData!.cycleInsight!.toMap(),
           }
         : null,
     'journalEntryIds': <String>{

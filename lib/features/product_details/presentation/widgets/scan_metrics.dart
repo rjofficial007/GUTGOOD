@@ -10,46 +10,44 @@ class ScanMetricsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final nova = NovaGroup.fromGroup(scanData.novaGroup);
     final isCupertino = AppVisualStyle.useCupertinoLook;
+    final metrics = <Widget>[
+      _MetricCard(
+        icon: _impactIcon,
+        color: _impactColor(context),
+        value: _impactWord,
+        label: 'Impact',
+      ),
+      if (nova != null)
+        _MetricCard(
+          icon: AppIcons.sparkles,
+          color: _novaColor(context, nova),
+          value: _novaWord(nova),
+          label: 'NOVA ${nova.group}',
+        ),
+      if (scanData.scoreAvailable)
+        _MetricCard(
+          icon: AppIcons.shield,
+          color: _barrierColor(context),
+          value: _barrierWord,
+          label: 'Barrier',
+        ),
+      if (scanData.foodType.trim().isNotEmpty)
+        _MetricCard(
+          icon: AppIcons.utensils,
+          color: context.bentoTheme.textSecondary,
+          value: _singleFoodType(scanData.foodType),
+          label: 'Food Type',
+        ),
+    ];
     final row = Row(
       crossAxisAlignment: isCupertino
           ? CrossAxisAlignment.stretch
           : CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: _MetricCard(
-            icon: _impactIcon,
-            color: _impactColor(context),
-            value: _impactWord,
-            label: 'Impact',
-          ),
-        ),
-        Gap.w6,
-        Expanded(
-          child: _MetricCard(
-            icon: AppIcons.sparkles,
-            color: _novaColor(context, nova),
-            value: _novaWord(nova),
-            label: nova == null ? 'Nova' : 'Nova ${nova.group}',
-          ),
-        ),
-        Gap.w6,
-        Expanded(
-          child: _MetricCard(
-            icon: AppIcons.shield,
-            color: _barrierColor(context),
-            value: _barrierWord,
-            label: 'Barrier',
-          ),
-        ),
-        Gap.w6,
-        Expanded(
-          child: _MetricCard(
-            icon: AppIcons.droplet,
-            color: _processingColor(context, nova),
-            value: _processingWord(nova),
-            label: 'Food Type',
-          ),
-        ),
+        for (var i = 0; i < metrics.length; i++) ...[
+          if (i > 0) Gap.w6,
+          Expanded(child: metrics[i]),
+        ],
       ],
     );
 
@@ -142,38 +140,12 @@ class ScanMetricsRow extends StatelessWidget {
     return t.negative;
   }
 
-  String _processingWord(NovaGroup? nova) {
-    if (nova == null) return 'Unknown';
-    switch (nova.group) {
-      case 1:
-        return 'Whole Food';
-      case 2:
-        return 'Some Processing';
-      case 3:
-        return 'Processed';
-      case 4:
-        return 'Heavy Processing';
-      default:
-        return nova.label;
-    }
-  }
+  String _singleFoodType(String value) => value
+      .split(RegExp(r'[,;|\n]'))
+      .first
+      .trim()
+      .capitalizeFirst();
 
-  Color _processingColor(BuildContext context, NovaGroup? nova) {
-    final t = context.bentoTheme;
-    if (nova == null) return t.textTertiary;
-    switch (nova.group) {
-      case 1:
-        return t.positive;
-      case 2:
-        return const Color(0xFF0284C7);
-      case 3:
-        return const Color(0xFF7C3AED);
-      case 4:
-        return const Color(0xFFE11D48);
-      default:
-        return t.textTertiary;
-    }
-  }
 }
 
 class _MetricCard extends StatelessWidget {

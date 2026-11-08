@@ -15,16 +15,20 @@ abstract final class PexelsService {
   static final Dio _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 8), receiveTimeout: const Duration(seconds: 8)));
 
   /// Returns the first matching Pexels image URL, or null if unavailable.
-  static Future<String?> getDynamicImageUrl(String? keyword) {
+  static Future<String?> getDynamicImageUrl(
+    String? keyword, {
+    bool preferHighResolution = false,
+  }) {
     final foodName = keyword?.trim();
     final query = foodName == null || foodName.isEmpty ? 'healthy food' : '$foodName food';
     if (_apiKey.isEmpty) return Future.value(null);
-    final cacheKey = query.toLowerCase();
+    final resolution = preferHighResolution ? 'high' : 'standard';
+    final cacheKey = '${query.toLowerCase()}:$resolution';
     final cached = _imageCache[cacheKey];
     if (cached != null) return Future.value(cached);
     return _imageRequests.putIfAbsent(cacheKey, () async {
       try {
-        final imageUrl = await _fetchImage(query);
+        final imageUrl = await _fetchImage(query, preferHighResolution: preferHighResolution);
         if (imageUrl != null) {
           if (_imageCache.length >= 100) _imageCache.remove(_imageCache.keys.first);
           _imageCache[cacheKey] = imageUrl;
@@ -36,7 +40,10 @@ abstract final class PexelsService {
     });
   }
 
-  static Future<String?> _fetchImage(String query) async {
+  static Future<String?> _fetchImage(
+    String query, {
+    required bool preferHighResolution,
+  }) async {
     try {
       final response = await _dio.get<Object?>(
         'https://api.pexels.com/v1/search',
@@ -54,9 +61,12 @@ abstract final class PexelsService {
       final Object? sourcesValue = firstPhoto['src'];
       if (sourcesValue is! Map<String, dynamic>) return null;
 
-      // Prefer smaller responses for quicker image loads; keep larger sizes
-      // as fallbacks for unusual API responses that omit the smaller variants.
-      for (final size in ['medium', 'small', 'tiny', 'large', 'large2x']) {
+      // Hero images need enough pixels for a full-width, edge-to-edge display.
+      // Other food images continue to prefer smaller, faster variants.
+      final sizes = preferHighResolution
+          ? ['large2x', 'large', 'medium', 'small', 'tiny']
+          : ['medium', 'small', 'tiny', 'large', 'large2x'];
+      for (final size in sizes) {
         final Object? value = sourcesValue[size];
         if (value is! String) continue;
         final uri = Uri.tryParse(value);

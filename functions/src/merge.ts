@@ -21,7 +21,6 @@ const INSIGHT_COLLECTION = 'insights';
 const GUT_SCORES_COLLECTION = 'gut_scores';
 const PATTERN_COLLECTION = 'pattern_data';
 const USAGE_COLLECTION = 'daily_usage';
-const EXPERIMENTS_COLLECTION = 'experiments';
 const FOOD_IMAGES_COLLECTION = 'food_images';
 
 const URL_FIELDS = new Set(['imageUrl', 'userImageUrl', 'photoUrl', 'downloadUrl', 'thumbUrl']);
@@ -442,7 +441,6 @@ export const mergeAnonymousAccount = functions
       ...SCAN_COLLECTIONS,
       INSIGHT_COLLECTION,
       GUT_SCORES_COLLECTION,
-      EXPERIMENTS_COLLECTION,
     ];
 
     for (const collection of collectionsToMerge) {

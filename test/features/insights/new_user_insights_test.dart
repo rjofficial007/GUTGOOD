@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -28,6 +29,8 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   final int fakeTotalMeals;
   final int fakeTotalSymptoms;
   final int fakeTotalScans;
+  final ValueNotifier<BetterFoodSwapsState> _betterFoodSwapsState =
+      ValueNotifier(const BetterFoodSwapsState());
 
   @override
   String? get errorMessage => null;
@@ -43,6 +46,10 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
 
   @override
   List<FoodSwap> get betterFoodSwaps => const [];
+
+  @override
+  ValueListenable<BetterFoodSwapsState> get betterFoodSwapsListenable =>
+      _betterFoodSwapsState;
 
   @override
   bool get isLoadingBetterFoodSwaps => false;
@@ -91,6 +98,12 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
 
   @override
   Future<void> getBetterFoodSwaps() async {}
+
+  @override
+  Future<PatternDetailExplanation?> generatePatternDetailExplanation(
+    AIInsight insight,
+    BodyPattern pattern,
+  ) async => null;
 
   @override
   Future<void> markAllAlertsAsRead() async {}

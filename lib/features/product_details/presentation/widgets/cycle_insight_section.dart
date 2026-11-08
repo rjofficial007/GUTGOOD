@@ -14,92 +14,71 @@ class CycleInsightSection extends StatelessWidget {
     final hasDescription = insight.description.trim().isNotEmpty;
 
     return Container(
-      padding: EdgeInsets.all(BentoMetrics.padding.w),
-      decoration: BoxDecoration(gradient: palette.gradient, borderRadius: BorderRadius.circular(BentoMetrics.radius.w)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          BentoCardHeader(title: AppStrings.cycleInsightLabel, icon: AppIcons.sparkles, textColor: palette.tagForeground, iconColor: palette.tagForeground),
-          Gap.h12,
-          if (hasKnownPhase)
-            Text(
-              insight.phase,
-              softWrap: true,
-              style: AppTextStyles.resolve(
-                    AppTextRole.bodySmall,
-                    weight: AppTextWeight.semibold,
-                    height: 1.3,
-                  )
-                  .copyWith(
-                    color: t.textPrimary,
-                  ),
+      constraints: BoxConstraints(minHeight: 100.w),
+      decoration: BoxDecoration(gradient: palette.gradient, borderRadius: BorderRadius.circular(22.w)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22.w),
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Positioned(
+              right: 4.w,
+              top: 4.w,
+              bottom: 4.w,
+              child: ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0.4,
+                  child: Image.asset(AppAssets.cycleSync, width: 68.w, fit: BoxFit.contain, alignment: Alignment.centerRight),
+                ),
+              ),
             ),
-          if (hasKnownPhase && hasDescription) Gap.h6,
-          if (hasDescription)
-            Text(
-              insight.description,
-              style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
-                    weight: AppTextWeight.medium,
-                    height: 1.5,
-                  )
-                  .copyWith(
-                    color: t.textSecondary,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.w),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42.w,
+                    height: 42.w,
+                    decoration: BoxDecoration(color: palette.tagBackground, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: Icon(AppIcons.flower, size: 22.w, color: palette.footForeground),
                   ),
-            ),
-          if (insight.tags != null && insight.tags!.isNotEmpty) ...[
-            Gap.h12,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: insight.tags!
-                  .map(
-                    (tag) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: palette.tagBackground, borderRadius: BorderRadius.circular(100)),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6.w,
+                  Gap.w12,
+                  Expanded(
+                    child: Padding(
+                      // Reserve space for the decorative plant while allowing
+                      // dynamic descriptions to wrap and grow the card.
+                      padding: EdgeInsets.only(right: 42.w),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(_getIcon(tag.icon), size: 12.sp, color: palette.tagForeground),
-                          Text(
-                            tag.text,
-                            softWrap: true,
-                            style: AppTextStyles.resolve(
-                                  AppTextRole.caption,
-                                  weight: AppTextWeight.semibold,
-                                  height: 1.2,
-                                )
-                                .copyWith(
-                                  color: palette.tagForeground,
-                                ),
-                          ),
+                          if (hasKnownPhase) ...[
+                            Gap.h2,
+                            Text(
+                              insight.phase.trim(),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold, height: 1.2).copyWith(color: t.textPrimary),
+                            ),
+                          ],
+                          if (hasDescription) ...[
+                            if (hasKnownPhase) Gap.h3,
+                            Text(
+                              insight.description.trim(),
+                              softWrap: true,
+                              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.35).copyWith(color: t.textSecondary),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                  )
-                  .toList(),
+                  ),
+                ],
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
-
-  IconData _getIcon(String icon) {
-    switch (icon.toLowerCase()) {
-      case 'zap':
-        return AppIcons.zap;
-      case 'leaf':
-        return AppIcons.leaf;
-      case 'sparkles':
-      case 'sparkle':
-        return AppIcons.sparkles;
-      case 'activity':
-        return AppIcons.activity;
-      default:
-        return AppIcons.sparkles;
-    }
-  }
 }
-

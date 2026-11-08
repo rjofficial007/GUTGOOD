@@ -51,7 +51,9 @@ The app exposes long-lived notifiers for theme, auth, profile, usage, chat histo
 
 ### Data and integration boundaries
 
-Primary remote data is under `user_profiles/{uid}`. Security rules define user-owned subcollections for `chat_history`, `scan_history`, `journal_logs`, `food_images`, `saved_foods`, `insights`, `swap_recommendations`, `gut_scores`, `experiments`, `daily_usage`, `pattern_data`, `counters`, `health_alerts`, and `merges`. The field contracts and model mapping are documented in `docs/APP_DATA_SPECIFICATION.md` and `docs/MODELS_AND_UI_MAPPING.md`.
+Primary remote data is under `user_profiles/{uid}`. Security rules define user-owned subcollections for `chat_history`, `scan_history`, `journal_logs`, `food_images`, `saved_foods`, `insights`, `swap_recommendations`, `gut_scores`, `daily_usage`, `pattern_data`, `counters`, `health_alerts`, and `merges`. The field contracts and model mapping are documented in `docs/APP_DATA_SPECIFICATION.md` and `docs/MODELS_AND_UI_MAPPING.md`.
+
+The current per-feature behavior for AI response fields, Firestore caches, and regeneration is documented in [`docs/AI_DATA_PERSISTENCE.md`](../AI_DATA_PERSISTENCE.md). A chat document does not store the full AI analysis envelope, and swap recommendation/detail caches share a user-scoped source-food document.
 
 Chat follows `ChatScreen → ChatComposerNotifier → SendMessageStreamUseCase/ChatRepository → AiClient → AiProxyClient → aiProxy → OpenAI`, then passes structured tags through persistence and presentation. Scanner uses `ScannerNotifier → ScannerRepository → Open Food Facts and/or AiClient → deterministic ScannerScoreService → scan history/details`. Insights uses a client-side deterministic generation path over journal and scan data, with optional user-requested AI interpretation.
 

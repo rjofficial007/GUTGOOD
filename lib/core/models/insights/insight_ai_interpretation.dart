@@ -11,6 +11,7 @@ class InsightAiInterpretation extends Equatable {
     required this.promptVersion,
     this.model,
     this.evidenceFingerprint,
+    this.personalizationFingerprint,
   });
 
   factory InsightAiInterpretation.fromMap(Map<String, dynamic> map) =>
@@ -20,6 +21,7 @@ class InsightAiInterpretation extends Equatable {
         promptVersion: (map['promptVersion'] as num?)?.toInt() ?? 1,
         model: map['model']?.toString(),
         evidenceFingerprint: map['evidenceFingerprint']?.toString(),
+        personalizationFingerprint: map['personalizationFingerprint']?.toString(),
       );
 
   /// Cautious synthesis of multiple existing rule-based observations.
@@ -29,6 +31,7 @@ class InsightAiInterpretation extends Equatable {
   final int promptVersion;
   final String? model;
   final String? evidenceFingerprint;
+  final String? personalizationFingerprint;
 
   bool wasGeneratedOn(DateTime localDate) {
     final generatedLocal = generatedAt.toLocal();
@@ -43,6 +46,8 @@ class InsightAiInterpretation extends Equatable {
     'promptVersion': promptVersion,
     'model': model,
     if (evidenceFingerprint != null) 'evidenceFingerprint': evidenceFingerprint,
+    if (personalizationFingerprint != null)
+      'personalizationFingerprint': personalizationFingerprint,
   };
 
   @override
@@ -52,5 +57,6 @@ class InsightAiInterpretation extends Equatable {
     promptVersion,
     model,
     evidenceFingerprint,
+    personalizationFingerprint,
   ];
 }

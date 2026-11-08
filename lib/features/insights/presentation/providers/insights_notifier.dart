@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
@@ -12,11 +13,19 @@ import 'package:gutgood/features/insights/application/usecases/generate_insight_
 import 'package:gutgood/features/insights/application/usecases/get_better_food_swaps_usecase.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
+import 'package:gutgood/features/insights/domain/utils/negative_food_evidence.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:rxdart/rxdart.dart';
 
-part '../../old_insight/presentation/providers/legacy_insights_notifier.dart';
+@immutable
+class BetterFoodSwapsState {
+  const BetterFoodSwapsState({this.recommendations = const [], this.isLoading = false, this.quotaExceeded = false});
+
+  final List<FoodSwap> recommendations;
+  final bool isLoading;
+  final bool quotaExceeded;
+}
 
 class InsightsNotifier with ChangeNotifier {
   InsightsNotifier(
@@ -34,7 +43,7 @@ class InsightsNotifier with ChangeNotifier {
     // emit the existing data-change pulse; generation is debounced while the
     // client is active. The dashboard stream remains the rendering source.
     _appStateService.chatUpdated.addListener(_onDataUpdated);
-    _appStateService.profileUpdated.addListener(_onDataUpdated);
+    _appStateService.profileUpdated.addListener(_onProfileUpdated);
     _appStateService.sessionReset.addListener(_onSessionReset);
 
     // 🟢 Reactive Data Loading: Restart stream whenever auth state changes
@@ -62,12 +71,13 @@ class InsightsNotifier with ChangeNotifier {
   final GetBetterFoodSwapsUseCase? _getBetterFoodSwapsUseCase;
 
   InsightsDashboardState _state = const InsightsDashboardState();
-  // Backing state used only by the legacy notifier extension in old_insight/.
-  GutExperiment? _activeExperiment;
   GutScoreRecord? _latestScoreRecord;
-  List<FoodSwap> _betterFoodSwaps = const [];
+  final ValueNotifier<BetterFoodSwapsState> _betterFoodSwapsState = ValueNotifier(const BetterFoodSwapsState());
   bool _isLoadingBetterFoodSwaps = false;
   String? _betterFoodSwapsRequestKey;
+  int _betterFoodSwapsProfileRevision = 0;
+  int _betterFoodSwapsLogRevision = 0;
+  String? _betterFoodSwapsQuotaDate;
 
   GutScoreRecord? get latestScoreRecord => _latestScoreRecord;
 
@@ -125,17 +135,11 @@ class InsightsNotifier with ChangeNotifier {
   bool _isLoading = false;
   bool _isGenerating = false;
   bool _generationRequestedWhileRunning = false;
-  bool _isGeneratingAiInterpretation = false;
-  String? _aiInterpretationError;
-  InsightAiInterpretation? _lastAiInterpretation;
-  String? _lastAiInterpretationUid;
   bool _bootstrapAttempted = false;
   bool _hasSeenDashboardState = false;
   Timer? _generationDebounce;
   Timer? _readinessCountsDebounce;
-  Timer? _interpretationDayReset;
   StreamSubscription<InsightsDashboardState>? _dashboardSub;
-  StreamSubscription<GutExperiment?>? _experimentSub;
   StreamSubscription<GutScoreRecord?>? _scoreSub;
 
   void _initDashboardStream() {
@@ -156,12 +160,18 @@ class InsightsNotifier with ChangeNotifier {
           (newState) {
             if (requestEpoch != _sessionEpoch) return;
             final oldInsight = _state.latestInsight;
+            final oldSwapKey = _betterFoodSwapsKey(oldInsight, patterns: _prioritizePatterns(_state.patterns));
+            final newInsight = newState.latestInsight;
+            final newSwapKey = _betterFoodSwapsKey(newInsight, patterns: _prioritizePatterns(newState.patterns));
             final hasNewJournalCounts =
                 _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms || newState.totalScans != _state.totalScans);
             _state = newState;
-            if (oldInsight != newState.latestInsight) {
-              _betterFoodSwaps = const [];
+            if (oldSwapKey != newSwapKey) {
+              _betterFoodSwapsRequestKey = null;
               _isLoadingBetterFoodSwaps = false;
+              if (_betterFoodSwapsState.value.isLoading) {
+                _betterFoodSwapsState.value = BetterFoodSwapsState(recommendations: _betterFoodSwapsState.value.recommendations);
+              }
             }
             _hasSeenDashboardState = true;
             _loadError = null;
@@ -220,53 +230,123 @@ class InsightsNotifier with ChangeNotifier {
   }
 
   AIInsight? get latestInsight => _state.latestInsight;
-  List<FoodSwap> get betterFoodSwaps => _betterFoodSwaps;
+
+  Future<PatternDetailExplanation?> generatePatternDetailExplanation(AIInsight insight, BodyPattern pattern) async {
+    try {
+      if (_activeUid != null && insight.uid != _activeUid) return null;
+      return await _generateInsightAiInterpretationUseCase.executeForPattern(insight, pattern);
+    } catch (error) {
+      if (error is AiQuotaExceededException) rethrow;
+      AppLogger.insights('Could not prepare the AI pattern explanation; the saved observation remains available.');
+      return null;
+    }
+  }
+
+  ValueListenable<BetterFoodSwapsState> get betterFoodSwapsListenable => _betterFoodSwapsState;
+  List<FoodSwap> get betterFoodSwaps => _betterFoodSwapsState.value.recommendations;
   bool get isLoadingBetterFoodSwaps => _isLoadingBetterFoodSwaps;
   bool get shouldGetBetterFoodSwaps {
     final insight = latestInsight;
-    return insight != null && _getBetterFoodSwapsUseCase != null && !_isLoadingBetterFoodSwaps && _betterFoodSwapsRequestKey != _betterFoodSwapsKey(insight);
+    final quotaCanRetryToday = _betterFoodSwapsState.value.quotaExceeded && _betterFoodSwapsQuotaDate != _localDateKey();
+    final hasLoggedFood = _recentMeals > 0;
+    final hasSavedSwaps = insight?.foodSwaps.isNotEmpty == true;
+    return _readinessCountsLoaded &&
+        (hasLoggedFood || hasSavedSwaps) &&
+        _getBetterFoodSwapsUseCase != null &&
+        !_isLoadingBetterFoodSwaps &&
+        (_betterFoodSwapsRequestKey != _betterFoodSwapsKey(insight) || quotaCanRetryToday);
   }
 
   Future<void> getBetterFoodSwaps() async {
     final insight = latestInsight;
     final useCase = _getBetterFoodSwapsUseCase;
-    if (insight == null || useCase == null || !shouldGetBetterFoodSwaps) return;
+    if (useCase == null || !shouldGetBetterFoodSwaps) return;
 
     final requestKey = _betterFoodSwapsKey(insight);
     final requestEpoch = _sessionEpoch;
     _betterFoodSwapsRequestKey = requestKey;
-    _betterFoodSwaps = const [];
     _isLoadingBetterFoodSwaps = true;
-    notifyListeners();
+    _betterFoodSwapsState.value = BetterFoodSwapsState(recommendations: _betterFoodSwapsState.value.recommendations, isLoading: true);
+    List<FoodSwap>? generatedSwaps;
+    var quotaExceeded = false;
     try {
       final swaps = await useCase.execute(insight, patterns: prioritizedPatterns);
       if (!_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) return;
-      _betterFoodSwaps = swaps;
+      generatedSwaps = List.unmodifiable(swaps);
     } catch (error, stackTrace) {
       if (!_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) return;
-      AppLogger.ai('Insights: Could not load better food swaps', error: error, stackTrace: stackTrace);
+      quotaExceeded = error is AiQuotaExceededException;
+      if (error is BetterFoodSwapsQuotaExceededException) {
+        generatedSwaps = error.partialRecommendations;
+      }
+      if (quotaExceeded) _betterFoodSwapsQuotaDate = _localDateKey();
+      if (quotaExceeded) {
+        AppLogger.info('Better food swaps paused because the daily AI limit was reached.');
+      } else {
+        AppLogger.ai('Insights: Could not load better food swaps', error: error, stackTrace: stackTrace);
+      }
     } finally {
       if (_isCurrentBetterFoodSwapRequest(requestEpoch, requestKey)) {
         _isLoadingBetterFoodSwaps = false;
-        notifyListeners();
+        final current = _betterFoodSwapsState.value;
+        final recommendations = generatedSwaps ?? (quotaExceeded ? const <FoodSwap>[] : current.recommendations);
+        if (current.isLoading || current.quotaExceeded != quotaExceeded || !listEquals(current.recommendations, recommendations)) {
+          _betterFoodSwapsState.value = BetterFoodSwapsState(recommendations: recommendations, quotaExceeded: quotaExceeded);
+        }
       }
     }
   }
 
-  String _betterFoodSwapsKey(AIInsight insight) => '${insight.uid ?? ''}:${insight.firestoreId ?? insight.id ?? ''}:${insight.updatedAt.toIso8601String()}';
+  String _betterFoodSwapsKey(AIInsight? insight, {Iterable<BodyPattern>? patterns}) {
+    final signals = NegativeFoodEvidence.collect(
+      insight,
+      additionalPatterns: patterns ?? prioritizedPatterns,
+    ).entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+    final evidence = [
+      for (final entry in signals) [entry.key, entry.value.sourceName, entry.value.context, entry.value.occurrenceCount, entry.value.imageUrl],
+    ];
+    final savedSwaps = [
+      for (final swap in insight?.foodSwaps ?? const <FoodSwap>[])
+        [
+          swap.source.name,
+          for (final alternative in swap.alternatives) [alternative.name, alternative.reason, alternative.whyBetterOption],
+        ],
+    ];
+
+    // updatedAt changes on ordinary snapshot refreshes, even when swap inputs
+    // are unchanged. Key on the evidence that actually drives swap generation.
+    return jsonEncode({
+      'uid': insight?.uid ?? _activeUid ?? '',
+      'insightId': insight?.firestoreId ?? insight?.id?.toString() ?? '',
+      'evidence': evidence,
+      'savedSwaps': savedSwaps,
+      'loggedFoodCount': _recentMeals,
+      'logRevision': _betterFoodSwapsLogRevision,
+      'profileRevision': _betterFoodSwapsProfileRevision,
+    });
+  }
+
+  String _localDateKey() {
+    final now = DateTime.now();
+    final month = now.month.toString().padLeft(2, '0');
+    final day = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$month-$day';
+  }
 
   bool _isCurrentBetterFoodSwapRequest(int requestEpoch, String requestKey) =>
-      requestEpoch == _sessionEpoch && _betterFoodSwapsRequestKey == requestKey && latestInsight != null && _betterFoodSwapsKey(latestInsight!) == requestKey;
+      !_disposed && requestEpoch == _sessionEpoch && _betterFoodSwapsRequestKey == requestKey && _betterFoodSwapsKey(latestInsight) == requestKey;
 
   List<AIInsight> get insightHistory => const [];
 
   /// Returns up to five observations prioritized by repeated log count and recency.
   /// 🟢 NEW: Deduplicates patterns by trigger and type before returning.
-  List<BodyPattern> get prioritizedPatterns {
+  List<BodyPattern> get prioritizedPatterns => _prioritizePatterns(_state.patterns);
+
+  List<BodyPattern> _prioritizePatterns(Iterable<BodyPattern> patterns) {
     final seenKeys = <String>{};
     final uniquePatterns = <BodyPattern>[];
 
-    final sorted = [..._state.patterns]
+    final sorted = [...patterns]
       ..sort((a, b) {
         if (a.frequency != b.frequency) return b.frequency.compareTo(a.frequency);
         return b.updatedAt.compareTo(a.updatedAt);
@@ -304,6 +384,16 @@ class InsightsNotifier with ChangeNotifier {
           .length;
       _countsError = null;
       _readinessCountsLoaded = true;
+      if (previousMeals != _recentMeals) {
+        _betterFoodSwapsLogRevision++;
+        if (_isLoadingBetterFoodSwaps) {
+          _betterFoodSwapsRequestKey = null;
+          _isLoadingBetterFoodSwaps = false;
+          if (_betterFoodSwapsState.value.isLoading) {
+            _betterFoodSwapsState.value = BetterFoodSwapsState(recommendations: _betterFoodSwapsState.value.recommendations);
+          }
+        }
+      }
       if (!hadReadinessCounts || previousMeals != _recentMeals || previousSymptoms != _recentSymptoms) {
         _scheduleGeneration();
       }
@@ -353,19 +443,17 @@ class InsightsNotifier with ChangeNotifier {
     _authSub?.cancel();
     _generationDebounce?.cancel();
     _readinessCountsDebounce?.cancel();
-    _interpretationDayReset?.cancel();
-    _interpretationDayReset = null;
     _dashboardSub?.cancel();
-    _experimentSub?.cancel();
     _scoreSub?.cancel();
+    _betterFoodSwapsState.dispose();
     _appStateService.chatUpdated.removeListener(_onDataUpdated);
-    _appStateService.profileUpdated.removeListener(_onDataUpdated);
+    _appStateService.profileUpdated.removeListener(_onProfileUpdated);
     _appStateService.sessionReset.removeListener(_onSessionReset);
     super.dispose();
   }
 
-  /// Runs the on-device deterministic pipeline. Called after journal/profile
-  /// updates, dashboard-counter changes, screen bootstrap, and manual refresh.
+  /// Runs the on-device deterministic pipeline after journal/profile updates,
+  /// dashboard-counter changes, initial bootstrap, or manual refresh.
   Future<void> generateNewInsight({bool force = false}) async {
     if (_isGenerating) {
       _generationRequestedWhileRunning = true;
@@ -415,6 +503,8 @@ class InsightsNotifier with ChangeNotifier {
       // dashboard. Classify so offline failures read as offline in logs.
       if (isOfflineError(e)) {
         AppLogger.insights('InsightsNotifier: generation skipped (offline); cached dashboard kept');
+      } else if (e is AiQuotaExceededException) {
+        AppLogger.insights('InsightsNotifier: generation skipped (quota exceeded)');
       } else {
         AppLogger.error('InsightsNotifier: generation failed', error: e);
       }
@@ -437,12 +527,26 @@ class InsightsNotifier with ChangeNotifier {
     });
   }
 
+  void _onProfileUpdated() {
+    _betterFoodSwapsProfileRevision++;
+    _betterFoodSwapsRequestKey = null;
+    _betterFoodSwapsQuotaDate = null;
+    _isLoadingBetterFoodSwaps = false;
+    _betterFoodSwapsState.value = const BetterFoodSwapsState();
+    _onDataUpdated();
+    notifyListeners();
+  }
+
   void _scheduleGeneration() {
     if (!_readinessCountsLoaded) return;
     _generationDebounce?.cancel();
     _generationDebounce = Timer(const Duration(seconds: 5), () {
       generateNewInsight().catchError((e, st) {
-        AppLogger.error('InsightsNotifier: background generation failed', error: e, stackTrace: st);
+        if (e is AiQuotaExceededException) {
+          AppLogger.insights('InsightsNotifier: background generation skipped (quota exceeded)');
+        } else if (!isOfflineError(e)) {
+          AppLogger.error('InsightsNotifier: background generation failed', error: e, stackTrace: st);
+        }
       });
     });
   }
@@ -451,8 +555,6 @@ class InsightsNotifier with ChangeNotifier {
     _sessionEpoch++;
     _generationDebounce?.cancel();
     _readinessCountsDebounce?.cancel();
-    _interpretationDayReset?.cancel();
-    _interpretationDayReset = null;
     _bootstrapAttempted = false;
     _generationRequestedWhileRunning = false;
     _hasSeenDashboardState = false;
@@ -462,20 +564,17 @@ class InsightsNotifier with ChangeNotifier {
     _recentSymptoms = 0;
     _loadError = null;
     _generationError = null;
-    _aiInterpretationError = null;
-    _isGeneratingAiInterpretation = false;
-    _lastAiInterpretation = null;
-    _lastAiInterpretationUid = null;
     _isLoading = false;
     _isGenerating = false;
     _state = const InsightsDashboardState();
-    _activeExperiment = null;
     _latestScoreRecord = null;
-    _betterFoodSwaps = const [];
+    _betterFoodSwapsState.value = const BetterFoodSwapsState();
     _isLoadingBetterFoodSwaps = false;
     _betterFoodSwapsRequestKey = null;
+    _betterFoodSwapsProfileRevision = 0;
+    _betterFoodSwapsLogRevision = 0;
+    _betterFoodSwapsQuotaDate = null;
     _dashboardSub?.cancel();
-    _experimentSub?.cancel();
     _scoreSub?.cancel();
     notifyListeners();
   }

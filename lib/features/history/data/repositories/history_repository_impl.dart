@@ -10,7 +10,8 @@ class HistoryRepositoryImpl implements HistoryRepository {
   Future<List<ChatMessage>> getMessages({int? limit, int? offset, DateTime? beforeTime}) async => []; // Re-routing history logic to use the getScanHistory instead of scanning all chat messages
 
   @override
-  Future<List<ScanResult>> getScanHistory({int? limit, DateTime? since, DateTime? before}) async => _firestoreService.getScanHistory(limit: limit, since: since, before: before);
+  Future<List<ScanResult>> getScanHistory({int? limit, DateTime? since, DateTime? before, bool throwOnError = false}) async =>
+      _firestoreService.getScanHistory(limit: limit, since: since, before: before, throwOnError: throwOnError);
 
   @override
   Future<ScanResult?> getScanById(String scanId) async => _firestoreService.getScanById(scanId);
@@ -31,7 +32,8 @@ class HistoryRepositoryImpl implements HistoryRepository {
   Future<bool> isFoodSaved(String? productName, {String? barcode}) async => _firestoreService.isFoodSaved(productName, barcode: barcode);
 
   @override
-  Future<List<MealLog>> getRecentMealLogs({int? limit, DateTime? since, DateTime? before}) async => _firestoreService.getRecentMealLogs(limit: limit, since: since, before: before);
+  Future<List<MealLog>> getRecentMealLogs({int? limit, DateTime? since, DateTime? before, bool throwOnError = false}) async =>
+      _firestoreService.getRecentMealLogs(limit: limit, since: since, before: before, throwOnError: throwOnError);
 
   @override
   Future<List<SymptomLog>> getRecentSymptomLogs({int? limit, DateTime? since, DateTime? before, bool throwOnError = false}) async =>

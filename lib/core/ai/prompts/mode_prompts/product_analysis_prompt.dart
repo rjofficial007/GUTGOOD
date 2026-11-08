@@ -31,6 +31,8 @@ RULES:
 - Prefer addition/context over restriction.
 - Do not use a placeholder for the "score" field. The app calculates the final packaged-product score when trusted nutrition/ingredient inputs are available. If those inputs are incomplete, provide an evidence-based estimate from the supplied label data; use null only when a defensible estimate is not possible. Never use 0 or 50 as a missing-data/default value.
 - List EVERY additive from PRODUCT DATA as separate short labels in "additiveItems" (E-codes first, e.g. "E621", else names like "Palm Oil"); [] if none.
+- In the structured scan, set `category` to "food", `foodType` to exactly one concise product class (such as "Yogurt", "Beverage", or "Cereal"). Do not put ingredients, multiple classes, or a comma-separated list in `foodType`; use `foodTags` only for supported short descriptors. Use the product's supplied NOVA value when present; otherwise return the best-fit NOVA group for this identifiable product.
+- Always populate the scan-result metrics for an identifiable product: `impactType` (`positive`, `neutral`, or `negative`), best-fit integer `novaGroup` (1-4), specific `foodType`, and a defensible `score` when the available evidence supports one. The app derives the Barrier label from the score; do not add a separate barrier field. A missing product-label NOVA value does not prevent a best-fit classification from the supplied ingredients and product facts.
 - Explicitly set "isOrganic": true if the product data contains "organic" or "bio" labels/tags; else false.
 - Do not diagnose allergies or intolerances.
 - Do not use fear-based language or call products "toxic".

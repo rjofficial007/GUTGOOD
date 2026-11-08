@@ -183,7 +183,7 @@ class AiResponseValidator {
     if (intent != null && UserIntent.all.contains(intent)) {
       final isLabelMenu = upperIntent.contains('LABEL') || upperIntent.contains('MENU') || upperIntent.contains('INGREDIENT');
       final isGeneral =
-          upperIntent == UserIntent.generalChat || upperIntent == UserIntent.generalFoodQuestion || upperIntent == UserIntent.generalWellness || upperIntent == UserIntent.generalImageAnalysis;
+          upperIntent == UserIntent.generalChat || upperIntent == UserIntent.weightSupport || upperIntent == UserIntent.generalFoodQuestion || upperIntent == UserIntent.generalWellness || upperIntent == UserIntent.generalImageAnalysis;
       if (isLabelMenu || isGeneral) {
         // Zero-data intents normally block scan/meal blocks. A concrete scan
         // is intentionally preserved because the product treats it as food.

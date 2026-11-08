@@ -30,23 +30,39 @@ Future<void> setUsePexelsFoodImages(bool enabled) async {
 }
 
 /// Resolves a food image from Pexels, falling back to the existing image search.
-Future<String> getDynamicImageUrl(String? keyword) async {
+Future<String> getDynamicImageUrl(
+  String? keyword, {
+  int fallbackWidth = 400,
+  int fallbackHeight = 400,
+  bool preferHighResolution = false,
+}) async {
   await loadImageSourcePreference();
   if (usePexelsFoodImages.value) {
-    final pexelsUrl = await PexelsService.getDynamicImageUrl(keyword);
+    final pexelsUrl = await PexelsService.getDynamicImageUrl(
+      keyword,
+      preferHighResolution: preferHighResolution,
+    );
     if (pexelsUrl != null) return pexelsUrl;
   }
-  return getFallbackDynamicImageUrl(keyword);
+  return getFallbackDynamicImageUrl(
+    keyword,
+    width: fallbackWidth,
+    height: fallbackHeight,
+  );
 }
 
 /// Synchronous legacy URL fallback for non-widget callers.
 String getFallbackFoodImageUrl(String? keyword) => getFallbackDynamicImageUrl(keyword);
 
 /// Existing search URL retained as a graceful fallback if Pexels is unavailable.
-String getFallbackDynamicImageUrl(String? keyword) {
+String getFallbackDynamicImageUrl(
+  String? keyword, {
+  int width = 400,
+  int height = 400,
+}) {
   final query = (keyword ?? 'healthy food').trim();
-  if (query.isEmpty) return 'https://placehold.co/400x400/EEE/31343C?text=No+Image';
-  return 'https://tse2.mm.bing.net/th?q=${Uri.encodeComponent(query)}&w=400&h=400&c=7&rs=1&p=0&dpr=2&pid=1.7';
+  if (query.isEmpty) return 'https://placehold.co/${width}x$height/EEE/31343C?text=No+Image';
+  return 'https://tse2.mm.bing.net/th?q=${Uri.encodeComponent(query)}&w=$width&h=$height&c=7&rs=1&p=0&dpr=2&pid=1.7';
 }
 
 /// Loads a supplied food image first, otherwise resolves one through Pexels.
@@ -59,6 +75,10 @@ class DynamicFoodImage extends StatefulWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
+    this.filterQuality = FilterQuality.low,
+    this.fallbackWidth = 400,
+    this.fallbackHeight = 400,
+    this.preferHighResolution = false,
     this.placeholder,
     this.errorWidget,
   });
@@ -69,6 +89,10 @@ class DynamicFoodImage extends StatefulWidget {
   final double? height;
   final BoxFit fit;
   final Alignment alignment;
+  final FilterQuality filterQuality;
+  final int fallbackWidth;
+  final int fallbackHeight;
+  final bool preferHighResolution;
   final Widget? placeholder;
   final Widget? errorWidget;
 
@@ -89,7 +113,13 @@ class _DynamicFoodImageState extends State<DynamicFoodImage> {
   @override
   void didUpdateWidget(covariant DynamicFoodImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.keyword != widget.keyword || oldWidget.imageUrl != widget.imageUrl) _refreshImageUrlIfNeeded();
+    if (oldWidget.keyword != widget.keyword ||
+        oldWidget.imageUrl != widget.imageUrl ||
+        oldWidget.fallbackWidth != widget.fallbackWidth ||
+        oldWidget.fallbackHeight != widget.fallbackHeight ||
+        oldWidget.preferHighResolution != widget.preferHighResolution) {
+      _refreshImageUrlIfNeeded();
+    }
   }
 
   @override
@@ -103,7 +133,14 @@ class _DynamicFoodImageState extends State<DynamicFoodImage> {
   }
 
   void _refreshImageUrlIfNeeded() {
-    _imageUrlFuture = _hasUsableImageUrl(widget.imageUrl) ? null : getDynamicImageUrl(widget.keyword);
+    _imageUrlFuture = _hasUsableImageUrl(widget.imageUrl)
+        ? null
+        : getDynamicImageUrl(
+            widget.keyword,
+            fallbackWidth: widget.fallbackWidth,
+            fallbackHeight: widget.fallbackHeight,
+            preferHighResolution: widget.preferHighResolution,
+          );
   }
 
   @override
@@ -117,7 +154,14 @@ class _DynamicFoodImageState extends State<DynamicFoodImage> {
       future: _imageUrlFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return _placeholder();
-        return _networkImage(snapshot.data ?? getFallbackDynamicImageUrl(widget.keyword));
+        return _networkImage(
+          snapshot.data ??
+              getFallbackDynamicImageUrl(
+                widget.keyword,
+                width: widget.fallbackWidth,
+                height: widget.fallbackHeight,
+              ),
+        );
       },
     );
   }
@@ -128,6 +172,7 @@ class _DynamicFoodImageState extends State<DynamicFoodImage> {
     height: widget.height,
     fit: widget.fit,
     alignment: widget.alignment,
+    filterQuality: widget.filterQuality,
     fadeInDuration: Duration.zero,
     placeholderFadeInDuration: Duration.zero,
     placeholder: (_, _) => _placeholder(),

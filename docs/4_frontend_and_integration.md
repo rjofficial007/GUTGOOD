@@ -3,7 +3,7 @@
 > **Design System Basis:** Apple Human Interface Guidelines (HIG), iPhone-first
 > **Theme Engine:** `AppPalette` + `AppColorScheme` (`ThemeExtension`)
 > **Typography:** Poppins across the app, with one shared semantic scale and Flutter text scaling enabled
-> **Current source alignment:** 2026-10-16
+> **Current source alignment:** 2026-11-02
 > **Document Purpose:** Complete frontend design tokens, component ownership, layout specifications, and external integration contracts.
 
 ---
@@ -84,6 +84,10 @@ Compact and accessibility text sizes, long strings, dense cards, chat, controls,
 
 ## 3. Core Component Architecture
 
+### AI-backed screen loading and cached content
+
+Screens should render a valid saved result when its feature-specific cache key still matches, and request AI only for a cache miss or stale/incomplete result. A generated response may be shown even if its optional Firestore cache write fails; keep that persistence failure distinct from generation failure and don't imply that the response is guaranteed to survive an app restart. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for current screen behavior and known write reliability differences.
+
 ### 3.0 Shared visual system and platform-native behavior
 
 - Existing `AppVisualStyle`, Material/Cupertino widget selection, GoRouter route stacks, platform transition builders, and system-back behavior are preserved. The shared logical-point type scale applies across platforms without introducing platform-specific text sizes or layout changes.
@@ -122,7 +126,7 @@ Compact and accessibility text sizes, long strings, dense cards, chat, controls,
 * **Feed shell:** `lib/features/insights/presentation/widgets/insight_feed/insights_feed.dart` and `insights_feed_shell.dart` own the current semantic Insights feed.
 * **Deterministic view models:** `InsightFeedDerivations` builds improving/watch data and applies deterministic fallbacks before widgets render.
 * **Bento surfaces:** `lib/features/insights/presentation/widgets/bento/` owns the separate Bento cards, charts, recap, history, and pattern screens.
-* **Grid spans:** Supports compact metrics, horizontal patterns, and hero Gut Score/experiment blocks.
+* **Grid spans:** Supports compact metrics, horizontal patterns, and hero Gut Score blocks.
 * **Theme styling:** Uses the shared Poppins family through `InsightTheme` / `InsightBentoTheme`, with semantic point sizes and ambient text scaling. No standalone legacy-version widget path is retained.
 
 ### 3.5 `ScannerOverlay`

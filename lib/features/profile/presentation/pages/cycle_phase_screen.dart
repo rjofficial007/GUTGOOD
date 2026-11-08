@@ -26,7 +26,7 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
   final List<SelectionOption> _phaseOptions = const [
     SelectionOption(label: AppStrings.phaseMenstrual, icon: AppIcons.droplet),
     SelectionOption(label: AppStrings.phaseFollicular, icon: AppIcons.flower),
-    SelectionOption(label: AppStrings.phaseOvulatory, icon: AppIcons.sparkles),
+    SelectionOption(label: AppStrings.phaseOvulatory, icon: AppIcons.sun),
     SelectionOption(label: AppStrings.phaseLuteal, icon: AppIcons.moon),
   ];
 
@@ -45,10 +45,7 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
     final phase = _selectedPhase.first;
 
     final notifier = context.read<ProfileNotifier>();
-    if (notifier.profile != null) {
-      final updatedProfile = notifier.profile!.copyWith(cyclePhase: phase, updatedAt: DateTime.now());
-      await notifier.updateUserProfile(updatedProfile);
-    }
+    await notifier.updateCyclePhase(phase);
 
     if (mounted) {
       setState(() => _isSaving = false);
@@ -66,7 +63,7 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const GutAppBar(title: AppStrings.cyclePhase, centerTitle: true),
+    appBar: const GutAppBar(title: '', centerTitle: true),
     body: Column(
       children: [
         Expanded(
@@ -76,10 +73,10 @@ class _CyclePhaseScreenState extends State<CyclePhaseScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ProfileSelectionHeader(title: AppStrings.bodyRhythm, subtitle: AppStrings.bodyRhythmSubtitle),
-                Gap.h24,
+                Gap.h32,
                 Text(AppStrings.selectCyclePhase, style: context.bodyBold),
-                Gap.h12,
-                for (final option in _phaseOptions) ...[SelectionOptionCard(option: option, selected: _selectedPhase.contains(option.label), onTap: () => _togglePhase(option.label)), Gap.h10],
+                Gap.h16,
+                SelectionWrap(options: _phaseOptions, selectedValues: _selectedPhase, onToggle: _togglePhase),
                 Gap.h10,
                 Container(
                   padding: EdgeInsets.all(AppSizes.p14),

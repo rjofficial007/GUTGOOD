@@ -60,7 +60,6 @@ void main() {
       calories: 120,
       protein: '4 g',
       carbohydrates: '21 g',
-      fiber: '3 g',
       basis: 'per serving',
     ),
   );

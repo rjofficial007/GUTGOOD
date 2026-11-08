@@ -58,7 +58,7 @@ class _LifestyleScreenState extends State<LifestyleScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    appBar: const GutAppBar(title: AppStrings.lifestyle, centerTitle: true),
+    appBar: const GutAppBar(title: '', centerTitle: true),
     body: Column(
       children: [
         Expanded(
@@ -68,7 +68,7 @@ class _LifestyleScreenState extends State<LifestyleScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ProfileSelectionHeader(title: AppStrings.onboardingLifestyleTitle, subtitle: AppStrings.updatePreferencesSubtitle),
-                Gap.h20,
+                Gap.h32,
                 ProfileSelectionOptions(options: _lifestyleOptions, selectedValues: _selectedLifestyle, onToggle: _toggleLifestyle),
               ],
             ),

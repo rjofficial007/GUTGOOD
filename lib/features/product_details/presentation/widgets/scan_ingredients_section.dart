@@ -27,51 +27,22 @@ class ScanIngredientsSection extends StatelessWidget {
             ),
             Gap.w12,
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.ingredientsTitle,
-                          style: AppTextStyles.resolve(
-                                AppTextRole.bodySmall,
-                                weight: AppTextWeight.semibold,
-                              )
-                              .copyWith(
-                                color: t.textPrimary,
-                              ),
-                        ),
-                      ),
-                      if (hasItems)
-                        _ScanSeeAllAction(
-                          onTap: () => context.push(
-                            AppRoutes.scanListDetail,
-                            extra: ScanListDetailArgs(kind: ScanListKind.ingredients, scan: scanData),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    'Tap an ingredient to see details.',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
-                  ),
-                ],
+              child: _ScanHeaderWithSeeAll(
+                title: AppStrings.ingredientsTitle,
+                subtitle: 'Tap an ingredient to see details.',
+                showAction: hasItems,
+                onTap: () => context.push(
+                  AppRoutes.scanListDetail,
+                  extra: ScanListDetailArgs(kind: ScanListKind.ingredients, scan: scanData),
+                ),
               ),
             ),
           ],
         ),
         Gap.h16,
         ...visible.map((ing) {
-          final isPos = ['green', 'low', 'positive'].contains(ing.colorName.toLowerCase());
-          final color = ingredientSignalColor(context, ing.colorName);
+          final isPos = ingredientImpactTone(ing.impact) == IngredientImpactTone.positive;
+          final color = ingredientImpactColor(context, ing.impact);
           return _buildModernFactorCard(
             context,
             _ScanFactor(

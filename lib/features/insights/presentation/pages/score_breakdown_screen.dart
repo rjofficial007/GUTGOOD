@@ -1,160 +1,380 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
-import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/utils/gut_score_utils.dart';
-import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
-import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
-import 'package:gutgood/features/insights/presentation/widgets/genz_gut_score_card.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-class ScoreBreakdownScreen extends StatelessWidget {
+class ScoreBreakdownScreen extends StatefulWidget {
   const ScoreBreakdownScreen({super.key, this.insight});
 
   final AIInsight? insight;
 
   @override
+  State<ScoreBreakdownScreen> createState() => _ScoreBreakdownScreenState();
+}
+
+class _ScoreBreakdownScreenState extends State<ScoreBreakdownScreen> {
+  HistoryNotifier? _scanQueryNotifier;
+  DateTime? _scanQueryFrom;
+  DateTime? _scanQueryThrough;
+  Future<List<ScanResult>>? _confirmedScansFuture;
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final data = insight ?? AIInsight(gutScore: 0, hasGutScore: false, updatedAt: DateTime.now(), status: AIInsight.statusInsufficientData);
+    final colors = context.appColorScheme;
+    final data = widget.insight ?? AIInsight(gutScore: 0, hasGutScore: false, updatedAt: DateTime.now(), status: AIInsight.statusInsufficientData);
     final historyNotifier = _tryGetHistoryNotifier(context);
     final scoreRecord = ScoreDataResolver.resolveRecord(context);
     final score = ScoreDataResolver.resolveScore(context, data);
     final hasScore = ScoreDataResolver.hasScore(context, data);
-    final scoredFoods = _scoredFoods(historyNotifier: historyNotifier, scoreRecord: scoreRecord);
-    final helping = scoredFoods.where((food) => food.score >= GutScoreBand.good.minScore).toList()..sort((a, b) => b.score.compareTo(a.score));
-    final watch = scoredFoods.where((food) => food.score < GutScoreBand.good.minScore).toList()..sort((a, b) => a.score.compareTo(b.score));
-    final loadedFoodScanCount = scoredFoods.fold<int>(0, (count, food) => count + food.scanCount);
-    final expectedFoodScanCount = scoreRecord?.scansCount;
-    final hasCompleteFoodHistory = expectedFoodScanCount == null || loadedFoodScanCount >= expectedFoodScanCount;
-    final sampleSizes = data.evidence?.sampleSizes;
+    final (periodFrom, periodThrough) = _resolveScoreFactorPeriod(scoreRecord: scoreRecord, insight: data);
+    final confirmedScansFuture = _getConfirmedScansFuture(historyNotifier: historyNotifier, from: periodFrom, through: periodThrough);
+    final recap = data.weeklyRecap;
+    final recapWeekStart = recap?.periodFrom == null ? null : _scoreWeekStart(recap!.periodFrom!.toLocal());
+    final currentWeekStart = _scoreWeekStart(DateTime.now());
+    final hasPreviousWeekScore = recapWeekStart != null && recapWeekStart.isBefore(currentWeekStart) && (recap?.scoredDayCount ?? 0) > 0 && recap?.avgScore != null;
+    final scoreTag = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, scoreDiff: data.scoreDiff, hasPreviousWeekScore: hasPreviousWeekScore);
+    final background = isDark ? colors.screenBackground : const Color(0xFFFBF8F4);
 
-    final scans = scoreRecord?.scansCount ?? sampleSizes?.scans ?? 0;
-    final meals = scoreRecord?.mealsCount ?? sampleSizes?.meals ?? 0;
-    final symptoms = scoreRecord?.symptomsCount ?? sampleSizes?.symptoms ?? 0;
-    final scoreTag = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, scoreDiff: data.scoreDiff);
-
-    return Scaffold(
-      backgroundColor: context.appColorScheme.cardBackground,
-      appBar: const GutAppBar(title: '', automaticallyImplyLeading: true, actions: []),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(16.w, 8.w, 16.w, 32.w),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: background,
+        body: Stack(
           children: [
-            // Header Eyebrow & Headline Motion
-            _GenzStaggeredEntrance(
-              index: 0,
+            _BlurredBackground(isDark: isDark),
+            SafeArea(
+              bottom: false,
+              child: Stack(
+                children: [
+                  ListView(
+                    padding: EdgeInsets.only(top: 72.w, bottom: 32.w),
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 20.w),
+                        child: Text(
+                          'Why this score?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 32.w, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: -1.2.w, color: colors.textPrimary),
+                        ),
+                      ),
+                      Gap.h10,
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 54.w),
+                        child: Text(
+                          'Here’s what’s influencing your GutGood Score right now.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 18.w, height: 1.3, fontWeight: FontWeight.w400, color: colors.textSecondary),
+                        ),
+                      ),
+                      SizedBox(height: 18.w),
+                      _ScoreCard(score: score, hasScore: hasScore, label: scoreTag.text, tagTone: scoreTag.tone, isDark: isDark),
+                      Gap.h14,
+                      FutureBuilder<List<ScanResult>>(
+                        future: confirmedScansFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState != ConnectionState.done) {
+                            return Column(
+                              children: [
+                                for (var index = 0; index < 4; index++) _FactorLoadingCard(isDark: isDark),
+                                Gap.h4,
+                                _ImproveCard(description: 'Loading recent food details…', isDark: isDark),
+                              ],
+                            );
+                          }
+
+                          final failed = snapshot.hasError;
+                          final confirmedScans = snapshot.data ?? const <ScanResult>[];
+                          final factors = failed ? _unavailableFactorInsights() : _buildScoreFactorInsights(confirmedScans);
+                          final improvementCopy = failed
+                              ? 'Recent food details could not be loaded. Reopen this screen to try again.'
+                              : _resolveImprovementCopy(factors: factors, scanCount: confirmedScans.length, hasScore: hasScore);
+                          return Column(
+                            children: [
+                              for (final factor in factors) _FactorCard(factor: factor, isDark: isDark),
+                              Gap.h4,
+                              _ImproveCard(description: improvementCopy, isDark: isDark),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    left: 14.w,
+                    top: 8.w,
+                    child: _BackButton(isDark: isDark),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<List<ScanResult>> _getConfirmedScansFuture({required HistoryNotifier? historyNotifier, required DateTime from, required DateTime through}) {
+    if (identical(_scanQueryNotifier, historyNotifier) && _scanQueryFrom?.isAtSameMomentAs(from) == true && _scanQueryThrough?.isAtSameMomentAs(through) == true && _confirmedScansFuture != null) {
+      return _confirmedScansFuture!;
+    }
+
+    _scanQueryNotifier = historyNotifier;
+    _scanQueryFrom = from;
+    _scanQueryThrough = through;
+    _confirmedScansFuture = historyNotifier == null ? Future.value(const <ScanResult>[]) : historyNotifier.loadConfirmedFoodScansForPeriod(from: from, through: through);
+    return _confirmedScansFuture!;
+  }
+}
+
+class _BlurredBackground extends StatelessWidget {
+  const _BlurredBackground({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final base = isDark ? context.appColorScheme.screenBackground : const Color(0xFFFBF8F4);
+    final opacity = isDark ? 0.12 : 0.72;
+
+    Widget blob(double x, double y, double diameter, Color color) => Positioned(
+      left: x,
+      top: y,
+      child: Container(
+        width: diameter,
+        height: diameter,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color.withValues(alpha: opacity),
+        ),
+      ),
+    );
+
+    return Positioned.fill(
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: isDark ? 10 : 15, sigmaY: isDark ? 10 : 15, tileMode: TileMode.decal),
+        child: Stack(
+          children: [
+            Container(color: base),
+            blob(-70.w, size.height * 0.16, 190.w, const Color(0xFFC9D2FA)),
+            blob(-60.w, size.height * 0.34, 170.w, const Color(0xFFF9C6D8)),
+            blob(size.width - 70.w, size.height * 0.10, 150.w, const Color(0xFFFFD6BE)),
+            blob(size.width - 40.w, size.height * 0.22, 150.w, const Color(0xFFD3DDFB)),
+            blob(size.width * 0.3, size.height * 0.85, 260.w, const Color(0xFFE3E6FA)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    return Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Container(
+          width: 46.w,
+          height: 46.w,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isDark ? colors.elevatedSurface.withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.92),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.05),
+                blurRadius: 12.w,
+                offset: Offset(0, 3.w),
+              ),
+            ],
+          ),
+          child: Icon(LucideIcons.arrowLeft, size: 22.w, color: colors.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreCard extends StatelessWidget {
+  const _ScoreCard({required this.score, required this.hasScore, required this.label, required this.tagTone, required this.isDark});
+
+  final int score;
+  final bool hasScore;
+  final String label;
+  final GenzTone tagTone;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final (tagBackground, tagForeground) = switch (tagTone) {
+      GenzTone.lime => (const Color(0xFFC9FF3B), const Color(0xFF0B0B12)),
+      GenzTone.ink => (const Color(0xFF0B0B12), const Color(0xFFC9FF3B)),
+      GenzTone.blue => (Colors.white, const Color(0xFF0B0B12)),
+      GenzTone.pink => (const Color(0xFFFF5E8C), Colors.white),
+      GenzTone.lilac => (const Color(0xFFE7DFFF), const Color(0xFF0B0B12)),
+    };
+    final tagBorder = tagTone == GenzTone.blue ? colors.borderSubtle : Colors.white.withValues(alpha: isDark ? 0.18 : 0.5);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32.w),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14.w, sigmaY: 14.w),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(14.w, 17.w, 14.w, 15.w),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32.w),
+              color: isDark ? colors.elevatedSurface.withValues(alpha: 0.68) : Colors.white.withValues(alpha: 0.35),
+              border: Border.all(color: isDark ? colors.borderSubtle.withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.85), width: 1.5.w),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+                  blurRadius: 20.w,
+                  offset: Offset(0, 6.w),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'Your GutGood Score',
+                  style: TextStyle(fontSize: 17.w, color: colors.textSecondary, fontWeight: FontWeight.w400),
+                ),
+                Gap.h4,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      hasScore ? '$score' : '—',
+                      style: TextStyle(fontSize: 78.w, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -4.w, color: colors.textPrimary),
+                    ),
+                    if (hasScore) ...[
+                      Gap.w4,
+                      Text(
+                        '/100',
+                        style: TextStyle(fontSize: 25.w, fontWeight: FontWeight.w400, color: colors.textMuted),
+                      ),
+                    ],
+                  ],
+                ),
+                Gap.h6,
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 280.w),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 7.w),
+                    decoration: BoxDecoration(
+                      color: tagBackground,
+                      borderRadius: BorderRadius.circular(30.w),
+                      border: Border.all(color: tagBorder, width: 1.w),
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, color: tagForeground),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FactorCard extends StatelessWidget {
+  const _FactorCard({required this.factor, required this.isDark});
+
+  final _ScoreFactorInsight factor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final (accent, softAccent) = switch (factor.tone) {
+      _FactorTone.concern => (colors.error, colors.softError),
+      _FactorTone.moderate => (colors.warning, colors.softWarning),
+      _FactorTone.positive => (colors.success, colors.softSuccess),
+      _FactorTone.neutral => (colors.info, colors.softInfo),
+    };
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 7.w),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(10.w, 10.w, 10.w, 10.w),
+        decoration: BoxDecoration(
+          color: isDark ? colors.elevatedSurface.withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.82),
+          borderRadius: BorderRadius.circular(26.w),
+          border: isDark ? Border.all(color: colors.borderSubtle) : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+              blurRadius: 16.w,
+              offset: Offset(0, 4.w),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Image.asset(factor.iconAsset, width: 52.w, height: 52.w, fit: BoxFit.contain),
+            Gap.w12,
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'SCORE BREAKDOWN · OVERVIEW',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: context.appColorScheme.textMuted),
+                    factor.title,
+                    style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, letterSpacing: -0.3.w, color: colors.textPrimary),
                   ),
-                  Gap.h6,
-                  RichText(
-                    text: TextSpan(
-                      style: AppTextStyles.genzHeroTitle.copyWith(color: context.appColorScheme.textPrimary),
-                      children: [
-                        const TextSpan(text: "here's the "),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Transform.rotate(
-                            angle: -0.026,
-                            child: Container(
-                              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.w),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFC9FF3B), // GenZ Lime
-                                borderRadius: BorderRadius.circular(10.w),
-                              ),
-                              child: Text('receipts', style: AppTextStyles.genzHeroTitle.copyWith(color: const Color(0xFF0B0B12), height: 1.0)),
-                            ),
-                          ),
-                        ),
-                        const TextSpan(text: ' behind your score'),
-                      ],
-                    ),
+                  Gap.h2,
+                  Text(
+                    factor.description,
+                    style: TextStyle(fontSize: 14.w, height: 1.25, color: colors.textSecondary),
                   ),
                 ],
               ),
             ),
-            Gap.h16,
-
-            // 1. Hero Gut Score Card Motion
-            _GenzStaggeredEntrance(
-              index: 1,
-              child: GenzGutScoreCard(
-                score: score,
-                hasScore: hasScore,
-                tagResult: scoreTag,
-                content: Text(
-                  hasScore ? 'from confirmed food scan ratings this week. The score averages days with available scan ratings.' : 'your score will update automatically as you log confirmed food scans.',
-                  style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.88)),
-                ),
-              ),
-            ),
-            Gap.h12,
-            _GenzStaggeredEntrance(
-              index: 2,
-              child: _GenzScoreMetricsRow(scans: scans, meals: meals, symptoms: symptoms),
-            ),
-            if (!hasCompleteFoodHistory) ...[
-              Gap.h8,
-              _GenzStaggeredEntrance(
-                index: 3,
-                child: Text(
-                  'Showing $loadedFoodScanCount of $expectedFoodScanCount confirmed food scans from this score period.',
-                  style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: context.appColorScheme.textMuted),
-                ),
-              ),
-            ],
-            Gap.h12,
-
-            // 2. What's Helping Section Motion
-            _GenzStaggeredEntrance(
-              index: 4,
-              child: _GenzFoodSignalSection(
-                title: "what's helping",
-                subtitle: 'top confirmed food scans rated Good or higher · food score out of 100',
-                items: helping,
-                isPositive: true,
-                emptyCopy: scoreRecord == null ? 'food scores for this snapshot are not available.' : 'no confirmed food scans rated Good or higher in this score period.',
-              ),
-            ),
-            Gap.h20,
-
-            // 3. What to Watch Section Motion
-            _GenzStaggeredEntrance(
-              index: 5,
-              child: _GenzFoodSignalSection(
-                title: 'what to watch',
-                subtitle: 'lowest confirmed food scans rated Fair or Trigger · food score out of 100',
-                items: watch,
-                isPositive: false,
-                emptyCopy: scoreRecord == null ? 'food scores for this snapshot are not available.' : 'no confirmed food scans rated Fair or Trigger in this score period.',
-              ),
-            ),
-            Gap.h20,
-
-            // 4. Calculation Explanation Card Motion
-            const _GenzStaggeredEntrance(index: 6, child: _GenzCalculationCard()),
-            Gap.h24,
-
-            // Footnote Motion
-            _GenzStaggeredEntrance(
-              index: 7,
-              child: Center(
-                child: Text(
-                  'just vibes from your logs. not medical advice.',
-                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6C6C7C)),
-                ),
+            Gap.w8,
+            Container(
+              constraints: BoxConstraints(minWidth: 68.w, maxWidth: 88.w),
+              padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 7.w),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: softAccent, borderRadius: BorderRadius.circular(20.w)),
+              child: Text(
+                factor.badge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.w, fontWeight: FontWeight.w600, color: accent),
               ),
             ),
           ],
@@ -164,357 +384,302 @@ class ScoreBreakdownScreen extends StatelessWidget {
   }
 }
 
-/// Motion Helper: Staggered entrance animation
-class _GenzStaggeredEntrance extends StatefulWidget {
-  const _GenzStaggeredEntrance({required this.index, required this.child});
+class _FactorLoadingCard extends StatelessWidget {
+  const _FactorLoadingCard({required this.isDark});
 
-  final int index;
-  final Widget child;
-  static const int delayMs = 80;
+  final bool isDark;
 
   @override
-  State<_GenzStaggeredEntrance> createState() => _GenzStaggeredEntranceState();
-}
-
-class _GenzStaggeredEntranceState extends State<_GenzStaggeredEntrance> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<Offset> _slideAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-
-    _slideAnimation = Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-    Future.delayed(Duration(milliseconds: widget.index * _GenzStaggeredEntrance.delayMs), () {
-      if (mounted) {
-        _controller.forward();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _fadeAnimation,
-    child: SlideTransition(position: _slideAnimation, child: widget.child),
-  );
-}
-
-class _GenzScoreMetricsRow extends StatelessWidget {
-  const _GenzScoreMetricsRow({required this.scans, required this.meals, required this.symptoms});
-
-  final int scans;
-  final int meals;
-  final int symptoms;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: _GenzScoreMetricCard(value: scans, label: 'scans', icon: LucideIcons.qrCode, color: const Color(0xFF4F6BFF)),
-      ),
-      Gap.w8,
-      Expanded(
-        child: _GenzScoreMetricCard(value: meals, label: 'meals', icon: LucideIcons.utensils, color: const Color(0xFFC9FF3B)),
-      ),
-      Gap.w8,
-      Expanded(
-        child: _GenzScoreMetricCard(value: symptoms, label: 'symptoms', icon: LucideIcons.activity, color: const Color(0xFFFF5FA8)),
-      ),
-    ],
-  );
-}
-
-class _GenzScoreMetricCard extends StatelessWidget {
-  const _GenzScoreMetricCard({required this.value, required this.label, required this.icon, required this.color});
-
-  final int value;
-  final String label;
-  final IconData icon;
-  final Color color;
-
-  bool get isBlue => color == const Color(0xFF4F6BFF);
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    label: '$value ${value == 1 ? label.substring(0, label.length - 1) : label}',
-    child: ExcludeSemantics(
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: Container(
-          padding: EdgeInsets.all(12.w),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(26.w)),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                GenzScoreCardSticker(text: label, tone: GenzTone.ink, angle: -0.04),
-                Gap.h10,
-                Icon(icon, color: isBlue ? Colors.white : const Color(0xFF0B0B12), size: 20.w),
-                Gap.h4,
-                Text('$value', style: AppTextStyles.genzMetricScoreSecondary.copyWith(color: isBlue ? Colors.white : const Color(0xFF0B0B12), fontSize: 38, height: 1.0)),
-              ],
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final placeholder = isDark ? colors.borderSubtle : const Color(0xFFECEAF0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 7.w),
+      child: Container(
+        height: 72.w,
+        padding: EdgeInsets.all(10.w),
+        decoration: BoxDecoration(
+          color: isDark ? colors.elevatedSurface : Colors.white.withValues(alpha: 0.82),
+          borderRadius: BorderRadius.circular(26.w),
+          border: isDark ? Border.all(color: colors.borderSubtle) : null,
+        ),
+        child: Row(
+          children: [
+            Container(width: 52.w, height: 52.w, decoration: BoxDecoration(shape: BoxShape.circle, color: placeholder)),
+            Gap.w12,
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(width: 104.w, height: 12.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w))),
+                  Gap.h8,
+                  Container(width: 164.w, height: 9.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w))),
+                ],
+              ),
             ),
-          ),
+            Gap.w8,
+            Container(width: 68.w, height: 28.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(20.w))),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-class _GenzFoodSignalSection extends StatelessWidget {
-  const _GenzFoodSignalSection({required this.title, required this.subtitle, required this.items, required this.isPositive, required this.emptyCopy});
+class _ImproveCard extends StatelessWidget {
+  const _ImproveCard({required this.description, required this.isDark});
+
+  final String description;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(14.w, 16.w, 16.w, 16.w),
+        decoration: BoxDecoration(
+          color: isDark ? colors.softInfo.withValues(alpha: 0.8) : const Color(0xFFE9ECFA).withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(26.w),
+          border: isDark ? Border.all(color: colors.borderSubtle) : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: 6.w),
+              child: Container(
+                width: 46.w,
+                height: 46.w,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: isDark ? colors.info.withValues(alpha: 0.18) : const Color(0xFFDCE4FA)),
+                child: Icon(Icons.signal_cellular_alt_rounded, size: 30.w, color: colors.info),
+              ),
+            ),
+            Gap.w14,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Room to improve',
+                    style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, letterSpacing: -0.3.w, color: colors.textPrimary),
+                  ),
+                  Gap.h4,
+                  Text(
+                    description,
+                    style: TextStyle(fontSize: 14.w, height: 1.25, color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _FactorTone { concern, moderate, positive, neutral }
+
+class _ScoreFactorInsight {
+  const _ScoreFactorInsight({required this.title, required this.description, required this.badge, required this.iconAsset, required this.tone});
 
   final String title;
-  final String subtitle;
-  final List<_FoodSignal> items;
-  final bool isPositive;
-  final String emptyCopy;
-
-  @override
-  Widget build(BuildContext context) {
-    final tileColor = isPositive ? const Color(0xFFC9FF3B) : const Color(0xFFFF5FA8);
-    const ink = Color(0xFF0B0B12);
-    const stickerTone = GenzTone.ink;
-    final artAsset = isPositive ? 'assets/images/a-sprout.webp' : 'assets/images/a-alert.webp';
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: tileColor,
-        borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18.w, offset: Offset(0, 8.w))],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.35), Colors.transparent], stops: const [0.0, 0.58]),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Decorative 3D Artwork
-            Positioned(
-              right: -6.w,
-              top: 8.w,
-              child: GenzScoreCardArt(asset: artAsset, width: 84.w, height: 84.w),
-            ),
-            Padding(
-              padding: EdgeInsets.all(20.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GenzScoreCardSticker(text: title, tone: stickerTone, angle: -0.04),
-                  Gap.h10,
-                  Padding(
-                    padding: const EdgeInsets.only(right: 50),
-                    child: Text(
-                      subtitle,
-                      style: AppTextStyles.genzCardDescription.copyWith(color: ink.withValues(alpha: 0.72), fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  Gap.h16,
-                  if (items.isEmpty)
-                    Container(
-                      padding: EdgeInsets.all(14.w),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18.w)),
-                      child: Text(emptyCopy, style: AppTextStyles.genzCardDescription.copyWith(color: ink, fontSize: 12.5)),
-                    )
-                  else
-                    for (var index = 0; index < items.length && index < 3; index++) ...[if (index > 0) Gap.h12, _GenzFoodSignalRow(item: items[index], isPositive: isPositive)],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GenzFoodSignalRow extends StatelessWidget {
-  const _GenzFoodSignalRow({required this.item, required this.isPositive});
-
-  final _FoodSignal item;
-  final bool isPositive;
-
-  @override
-  Widget build(BuildContext context) {
-    const fgColor = Color(0xFF0B0B12);
-
-    return Container(
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(color: isPositive ? Colors.black.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20.w)),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14.w),
-            child: SizedBox(
-              width: 52.w,
-              height: 52.w,
-              child: DynamicFoodImage(
-                keyword: item.name,
-                imageUrl: item.imageUrl,
-                fit: BoxFit.cover,
-                placeholder: Container(color: Colors.black12),
-                errorWidget: Container(
-                  color: Colors.black12,
-                  alignment: Alignment.center,
-                  child: Icon(LucideIcons.utensils, size: 20.w, color: fgColor),
-                ),
-              ),
-            ),
-          ),
-          Gap.w12,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.genzSubheading.copyWith(color: fgColor),
-                ),
-                Gap.h2,
-                Text(
-                  item.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.genzCardDescription.copyWith(color: fgColor.withValues(alpha: 0.8), fontSize: 11.5),
-                ),
-                Gap.h8,
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100.w),
-                  child: LinearProgressIndicator(
-                    value: item.score.clamp(0, 100) / 100,
-                    minHeight: 5.w,
-                    backgroundColor: Colors.black12,
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0B0B12)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GenzCalculationCard extends StatelessWidget {
-  const _GenzCalculationCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF1A1A27) : const Color(0xFF0B0B12);
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(30.w),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18.w, offset: Offset(0, 8.w))],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: Alignment.topRight, radius: 1.2, colors: [Colors.white.withValues(alpha: 0.2), Colors.transparent], stops: const [0.0, 0.58]),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Bulb Artwork in Top-Right with 3D White Outline & Blur Shadow
-            Positioned(
-              right: -4.w,
-              top: 10.w,
-              child: Transform.rotate(
-                angle: 0.17, // 10 deg
-                child: const GenzScoreCardArt(asset: 'assets/images/a-bulb.webp', width: 112, height: 112),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.all(20.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Sticker Badge
-                  const GenzScoreCardSticker(text: 'how it works', tone: GenzTone.lime, angle: -0.05),
-                  Gap.h16,
-
-                  // Title
-                  Text('the secret sauce', style: AppTextStyles.genzHeroTitle.copyWith(color: Colors.white, fontSize: 30)),
-                  Gap.h12,
-
-                  // Description
-                  Padding(
-                    padding: const EdgeInsets.only(right: 50),
-                    child: Text(
-                      'We look at ingredients, nutrition, additives, whole foods, fiber, protein, and how your foods fit together over time.',
-                      style: AppTextStyles.genzCardDescription.copyWith(color: Colors.white.withValues(alpha: 0.66), fontSize: 13.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FoodSignal {
-  const _FoodSignal({required this.name, required this.description, required this.imageUrl, required this.score, required this.scanCount});
-
-  final String name;
   final String description;
-  final String? imageUrl;
-  final int score;
-  final int scanCount;
+  final String badge;
+  final String iconAsset;
+  final _FactorTone tone;
+
+  bool get hasData => badge != 'No data';
 }
 
-List<_FoodSignal> _scoredFoods({required HistoryNotifier? historyNotifier, required GutScoreRecord? scoreRecord}) {
-  if (historyNotifier == null || scoreRecord == null) return const [];
-
+(DateTime, DateTime) _resolveScoreFactorPeriod({required GutScoreRecord? scoreRecord, required AIInsight insight}) {
   final now = DateTime.now();
-  final periodStart = scoreRecord.periodFrom;
-  final periodEnd = scoreRecord.createdAt.isAfter(now) ? now : scoreRecord.createdAt;
-  if (periodEnd.isBefore(periodStart)) return const [];
+  final periodStart = scoreRecord?.continuityPeriodFrom ?? scoreRecord?.periodFrom ?? insight.periodFrom ?? now.subtract(const Duration(days: 27));
+  final recordedEnd = scoreRecord?.continuityPeriodTo ?? scoreRecord?.createdAt ?? insight.periodTo ?? now;
+  final periodEnd = recordedEnd.isAfter(now) ? now : recordedEnd;
+  if (periodEnd.isBefore(periodStart)) return (periodEnd.subtract(const Duration(days: 27)), periodEnd);
+  return (periodStart, periodEnd);
+}
 
-  final confirmedScans = confirmedFoodScans(meals: historyNotifier.meals, scans: historyNotifier.scans).where((scan) => !scan.createdAt.isBefore(periodStart) && !scan.createdAt.isAfter(periodEnd));
-  final scansByFood = <String, List<ScanResult>>{};
-  for (final scan in confirmedScans) {
-    if (!_hasDynamicText(scan.productName)) continue;
-    final name = _cleanFoodTitle(scan.productName);
-    if (!_hasDynamicText(name)) continue;
-    scansByFood.putIfAbsent(name.toLowerCase(), () => []).add(scan);
+List<_ScoreFactorInsight> _unavailableFactorInsights() => const [
+  _ScoreFactorInsight(title: 'Added sugars', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/added_sugars_icon.png', tone: _FactorTone.neutral),
+  _ScoreFactorInsight(title: 'Additives', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/additives_icon.png', tone: _FactorTone.neutral),
+  _ScoreFactorInsight(title: 'Sodium', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/sodium_icon.png', tone: _FactorTone.neutral),
+  _ScoreFactorInsight(title: 'Fiber & whole foods', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/fiber_whole_foods_icon.png', tone: _FactorTone.neutral),
+];
+
+List<_ScoreFactorInsight> _buildScoreFactorInsights(List<ScanResult> scans) {
+  const sugarIcon = 'assets/images/score_breakdown/added_sugars_icon.png';
+  const additivesIcon = 'assets/images/score_breakdown/additives_icon.png';
+  const sodiumIcon = 'assets/images/score_breakdown/sodium_icon.png';
+  const fiberIcon = 'assets/images/score_breakdown/fiber_whole_foods_icon.png';
+  final sugars =
+      _buildNutrientLevelFactor(scans: scans, title: 'Added sugars', iconAsset: sugarIcon, valueFor: (scan) => scan.nutrientLevels?.sugars) ??
+      _noDataFactor(title: 'Added sugars', iconAsset: sugarIcon);
+  final additives = _buildAdditivesFactor(scans) ?? _noDataFactor(title: 'Additives', iconAsset: additivesIcon);
+  final sodium =
+      _buildNutrientLevelFactor(scans: scans, title: 'Sodium', iconAsset: sodiumIcon, valueFor: (scan) => scan.nutrientLevels?.salt) ?? _noDataFactor(title: 'Sodium', iconAsset: sodiumIcon);
+
+  return [sugars, additives, sodium, _buildFiberAndProcessingFactor(scans, iconAsset: fiberIcon)];
+}
+
+_ScoreFactorInsight _noDataFactor({required String title, required String iconAsset}) =>
+    _ScoreFactorInsight(title: title, description: 'Not enough recent scan data yet.', badge: 'No data', iconAsset: iconAsset, tone: _FactorTone.neutral);
+
+_ScoreFactorInsight? _buildNutrientLevelFactor({required List<ScanResult> scans, required String title, required String iconAsset, required String? Function(ScanResult scan) valueFor}) {
+  final levels = scans.map((scan) => _normalizeNutrientLevel(valueFor(scan))).where((level) => level != null).cast<_NutrientLevel>().toList();
+  if (levels.isEmpty) return null;
+
+  final highCount = levels.where((level) => level == _NutrientLevel.high).length;
+  final moderateCount = levels.where((level) => level == _NutrientLevel.moderate).length;
+  final tone = highCount > 0
+      ? _FactorTone.concern
+      : moderateCount > 0
+      ? _FactorTone.moderate
+      : _FactorTone.positive;
+  final badge = highCount > 0
+      ? 'Higher'
+      : moderateCount > 0
+      ? 'Moderate'
+      : 'Good';
+  final description = highCount > 0
+      ? 'Higher than ideal in your recent meals.'
+      : moderateCount > 0
+      ? 'Moderate amount in your recent meals.'
+      : 'Mostly low in your recent meals.';
+
+  return _ScoreFactorInsight(title: title, description: description, badge: badge, iconAsset: iconAsset, tone: tone);
+}
+
+enum _NutrientLevel { high, moderate, low }
+
+_NutrientLevel? _normalizeNutrientLevel(String? raw) {
+  final value = raw?.trim().toLowerCase().replaceAll('_', '-');
+  return switch (value) {
+    'high' || 'very-high' || 'poor' => _NutrientLevel.high,
+    'moderate' || 'medium' => _NutrientLevel.moderate,
+    'low' || 'very-low' || 'good' => _NutrientLevel.low,
+    _ => null,
+  };
+}
+
+_ScoreFactorInsight? _buildAdditivesFactor(List<ScanResult> scans) {
+  final evidence = scans.where((scan) => scan.additiveDataReliable == true || scan.additiveItems.isNotEmpty).toList();
+  if (evidence.isEmpty) return null;
+
+  final concerns = evidence.expand((scan) => scan.additiveConcerns).toList();
+  final additiveOccurrences = evidence.fold<int>(0, (count, scan) => count + scan.additiveItems.map((item) => item.trim().toUpperCase()).where((item) => item.isNotEmpty).toSet().length);
+  final higherFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.higher)).length;
+  final moderateFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.moderate)).length;
+  final hasUnknown = concerns.any((item) => item.level == AdditiveConcernLevel.unknown);
+
+  final _FactorTone tone;
+  final String badge;
+  final String description;
+  if (higherFoodCount > 0) {
+    tone = _FactorTone.concern;
+    badge = 'Higher';
+    description = 'Higher than ideal in your recent meals.';
+  } else if (moderateFoodCount > 0) {
+    tone = _FactorTone.moderate;
+    badge = 'Moderate';
+    description = 'Moderate amount in your recent meals.';
+  } else if (additiveOccurrences >= 2) {
+    // The score breakdown summarizes detected additive presence as an amount;
+    // it should remain informative when a detected additive has no curated
+    // concern profile yet.
+    tone = _FactorTone.moderate;
+    badge = 'Moderate';
+    description = 'Moderate amount in your recent meals.';
+  } else if (hasUnknown || evidence.any((scan) => scan.additiveDataReliable != true)) {
+    tone = _FactorTone.neutral;
+    badge = 'No data';
+    description = 'Additive ratings are limited for your recent foods.';
+  } else {
+    tone = _FactorTone.positive;
+    badge = 'Good';
+    description = 'Mostly low in your recent meals.';
   }
 
-  return [
-    for (final entry in scansByFood.entries)
-      _FoodSignal(
-        name: _cleanFoodTitle(entry.value.first.productName),
-        description: _resolveFoodDescription(entry.value),
-        imageUrl: entry.value.map((scan) => scan.displayImageUrl).whereType<String>().firstOrNull,
-        score: (entry.value.fold<int>(0, (total, scan) => total + scan.score) / entry.value.length).round().clamp(0, 100),
-        scanCount: entry.value.length,
-      ),
-  ];
+  return _ScoreFactorInsight(title: 'Additives', description: description, badge: badge, iconAsset: 'assets/images/score_breakdown/additives_icon.png', tone: tone);
+}
+
+_ScoreFactorInsight _buildFiberAndProcessingFactor(List<ScanResult> scans, {required String iconAsset}) {
+  final fiberCount = scans.where((scan) => scan.nutrients?.fiber != null).length;
+  final novaGroups = scans.map((scan) => int.tryParse(scan.novaGroup ?? '')).whereType<int>().where((group) => group >= 1 && group <= 4).toList();
+  if (fiberCount == 0 && novaGroups.isEmpty) {
+    return _noDataFactor(title: 'Fiber & whole foods', iconAsset: iconAsset);
+  }
+  if (novaGroups.isEmpty) {
+    return _ScoreFactorInsight(
+      title: 'Fiber & whole foods',
+      description: 'Fiber information is available, but this signal cannot be rated yet.',
+      badge: 'No data',
+      iconAsset: iconAsset,
+      tone: _FactorTone.neutral,
+    );
+  }
+
+  final simpleGroupCount = novaGroups.where((group) => group <= 2).length;
+  final ultraProcessedCount = novaGroups.where((group) => group == 4).length;
+  final _FactorTone tone;
+  final String badge;
+  if (ultraProcessedCount > simpleGroupCount) {
+    tone = _FactorTone.concern;
+    badge = 'Higher';
+  } else if (simpleGroupCount > ultraProcessedCount) {
+    tone = _FactorTone.positive;
+    badge = 'Good';
+  } else {
+    tone = _FactorTone.moderate;
+    badge = 'Moderate';
+  }
+  final description = ultraProcessedCount > simpleGroupCount
+      ? 'More highly processed foods in your recent logs.'
+      : simpleGroupCount > ultraProcessedCount
+      ? 'More whole and lightly processed foods in your recent logs.'
+      : 'A mix of processing levels in your recent foods.';
+
+  return _ScoreFactorInsight(title: 'Fiber & whole foods', description: description, badge: badge, iconAsset: iconAsset, tone: tone);
+}
+
+String _resolveImprovementCopy({required List<_ScoreFactorInsight> factors, required int scanCount, required bool hasScore}) {
+  if (scanCount == 0) {
+    return hasScore ? 'Your saved score carries forward. New confirmed food scans will add recent details here.' : 'Log and confirm food scans with scores to build your first score breakdown.';
+  }
+
+  final availableFactors = factors.where((factor) => factor.hasData).toList();
+  if (availableFactors.isEmpty) {
+    return 'Your recent scored foods do not include enough nutrition or ingredient detail for specific signals yet.';
+  }
+
+  final concerns = availableFactors.where((factor) => factor.tone == _FactorTone.concern).toList();
+  if (concerns.isNotEmpty) {
+    final labels = concerns.map((factor) => factor.title.toLowerCase()).join(' and ');
+    return 'Recent food details show higher readings for $labels. Keep logging to follow these signals over time.';
+  }
+
+  final moderate = availableFactors.where((factor) => factor.tone == _FactorTone.moderate).toList();
+  if (moderate.isNotEmpty) {
+    final labels = moderate.map((factor) => factor.title.toLowerCase()).join(' and ');
+    return 'Recent foods show moderate readings for $labels. Keep logging to follow the trend.';
+  }
+
+  final trackedSignals = availableFactors.where((factor) => factor.badge != 'No data' && {'Added sugars', 'Sodium', 'Additives'}.contains(factor.title)).toList();
+  if (trackedSignals.isEmpty) {
+    return 'Available scan details are limited. Keep logging to build a clearer picture.';
+  }
+
+  final labels = trackedSignals.map((factor) => factor.title.toLowerCase()).join(', ');
+  return 'No higher readings were recorded for $labels in the available food details. Keep logging to follow the trend.';
+}
+
+DateTime _scoreWeekStart(DateTime date) {
+  final day = DateTime(date.year, date.month, date.day);
+  return day.subtract(Duration(days: day.weekday - DateTime.monday));
 }
 
 HistoryNotifier? _tryGetHistoryNotifier(BuildContext context) {
@@ -523,30 +688,4 @@ HistoryNotifier? _tryGetHistoryNotifier(BuildContext context) {
   } on ProviderNotFoundException {
     return null;
   }
-}
-
-String _cleanFoodTitle(String raw) {
-  final name = raw.trim();
-  if (name.isEmpty) return '';
-  if (name.length > 1) {
-    return name[0].toUpperCase() + name.substring(1);
-  }
-  return name;
-}
-
-String _resolveFoodDescription(List<ScanResult> scans) {
-  for (final scan in scans) {
-    for (final candidate in [scan.impact, scan.summary]) {
-      final description = (candidate ?? '').trim();
-      if (_hasDynamicText(description)) {
-        return description[0].toUpperCase() + description.substring(1);
-      }
-    }
-  }
-  return 'Confirmed food scan included in the score average.';
-}
-
-bool _hasDynamicText(String value) {
-  final normalized = value.trim().toLowerCase();
-  return normalized.isNotEmpty && !const {'string', 'null', 'undefined', 'nan', 'infinity', 'n/a', 'not available', '—'}.contains(normalized);
 }

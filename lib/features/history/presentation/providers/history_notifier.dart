@@ -37,6 +37,10 @@ class HistoryNotifier with ChangeNotifier {
   HistoryFilter get currentFilter => _currentFilter;
 
   void setFilter(HistoryFilter filter) {
+    if (filter == HistoryFilter.barcode &&
+        !ScannerFeatureFlags.barcodeScanningEnabled) {
+      return;
+    }
     if (_currentFilter == filter) return;
     _currentFilter = filter;
     notifyListeners();
@@ -100,6 +104,13 @@ class HistoryNotifier with ChangeNotifier {
     return combined;
   }
 
+  /// Scans shown in the scan-history UI. Keep [allScans] complete for
+  /// internal links and saved meal matching, while hiding the disabled
+  /// barcode-scanning feature from user-facing history.
+  List<ScanResult> get visibleScans => ScannerFeatureFlags.barcodeScanningEnabled
+      ? allScans
+      : allScans.where((scan) => !_isBarcodeScannerRecord(scan)).toList(growable: false);
+
   bool get scansLoading => _scansLoading || _labelScansLoading || _menuScansLoading;
 
   bool get scansLoadingMore => _scansLoadingMore || _labelScansLoadingMore || _menuScansLoadingMore;
@@ -111,6 +122,33 @@ class HistoryNotifier with ChangeNotifier {
   bool get mealsHasMore => _mealsHasMore;
 
   List<SymptomLog> get symptoms => List.unmodifiable(_symptoms);
+
+  /// Loads the complete confirmed scan set for a score window without relying
+  /// on History's paginated UI lists. Recent meals can reference a scan saved
+  /// before the window, so fetch those source scans by ID as well.
+  Future<List<ScanResult>> loadConfirmedFoodScansForPeriod({required DateTime from, required DateTime through}) async {
+    final exclusiveEnd = through.add(const Duration(microseconds: 1));
+    final results = await Future.wait([
+      _repository.getScanHistory(since: from, before: exclusiveEnd, throwOnError: true),
+      _repository.getRecentMealLogs(since: from, before: exclusiveEnd, throwOnError: true),
+    ]);
+    final scans = results[0] as List<ScanResult>;
+    final meals = results[1] as List<MealLog>;
+    final foundIds = scans.map((scan) => scan.scanId).whereType<String>().toSet();
+    final missingSourceIds = meals
+        .where((meal) => meal.consumptionConfirmed == true && !meal.eventTime.isBefore(from) && !meal.eventTime.isAfter(through))
+        .map((meal) => meal.scanId?.trim())
+        .whereType<String>()
+        .where((id) => id.isNotEmpty && !foundIds.contains(id))
+        .toSet();
+    final sourceScans = await Future.wait(missingSourceIds.map(_repository.getScanById));
+    final allScans = [...scans, ...sourceScans.whereType<ScanResult>()];
+
+    return confirmedFoodScans(meals: meals, scans: allScans)
+        .where((scan) => !scan.createdAt.isBefore(from) && !scan.createdAt.isAfter(through))
+        .toList();
+  }
+
   bool get symptomsLoadFailed => _symptomsLoadFailed;
   bool get symptomsLoadingMore => _symptomsLoadingMore;
   bool get symptomsHasMore => _symptomsHasMore;
@@ -143,6 +181,10 @@ class HistoryNotifier with ChangeNotifier {
 
     if (_currentFilter == HistoryFilter.all) {
       for (final s in _scans) {
+        if (!ScannerFeatureFlags.barcodeScanningEnabled &&
+            _isBarcodeScannerRecord(s)) {
+          continue;
+        }
         final id = s.scanId ?? 'scan_${s.createdAt.millisecondsSinceEpoch}';
         entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
       }
@@ -209,6 +251,9 @@ class HistoryNotifier with ChangeNotifier {
   bool _isMenuScan(ScanResult scan) =>
       (scan.category?.toLowerCase().contains('menu') ?? false) ||
       (scan.source?.toLowerCase().contains('menu') ?? false);
+
+  bool _isBarcodeScannerRecord(ScanResult scan) =>
+      !_isLabelScan(scan) && !_isMenuScan(scan) && scan.isBarcodeScan;
 
   bool _isFoodPhotoScan(ScanResult scan) {
     final category = (scan.category ?? '').trim().toLowerCase();

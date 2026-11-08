@@ -406,6 +406,8 @@ Firestore, journal, and tag processing
 
 The pure Chat use cases and policies remain separate from the concrete AI transport.
 
+Chat history is stored as a slim `ChatMessage` in `user_profiles/{uid}/chat_history/{localId}`. The full structured `analysisResult` is not written in new chat-message documents; selected tag data and queryable scan/meal/symptom records are saved in their feature-owned Firestore paths. A current-session result can still render when a save fails, so it should not be described as guaranteed durable. See [AI Data Persistence](AI_DATA_PERSISTENCE.md).
+
 Important files:
 
 ```text
@@ -508,6 +510,8 @@ lib/features/insights/presentation/widgets/insight_feed/
 ```
 
 The former full AI Insights synthesis prompt/API and supporting journal-generation pipeline remain removed. Legacy `AIInsight` fields remain readable so previously persisted documents continue to render; new snapshots are composed deterministically and saved to Firestore. A separate optional `GenerateInsightAiInterpretationUseCase` adds only user-requested cross-pattern prose for rule findings from multiple areas, stores it under `aiInterpretation`, and merges that field without rewriting the deterministic snapshot.
+
+Pattern-detail AI copy and food-swap recommendations/details use separate on-demand cache rules; they are not part of the deterministic scoring step. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for their cache paths and the current pattern-detail write limitation.
 
 ---
 

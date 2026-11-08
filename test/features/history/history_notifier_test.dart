@@ -16,6 +16,50 @@ class MockFirebaseAuth extends Mock implements FirebaseAuth {}
 Stream<User?> _emptyAuthStateChanges(Invocation _) => const Stream<User?>.empty();
 
 void main() {
+  test('Score window includes a recent confirmed meal linked to an older scan', () async {
+    final repository = MockHistoryRepository();
+    final appState = MockAppStateService();
+    final auth = MockFirebaseAuth();
+    final through = DateTime(2026, 11, 2, 12);
+    final from = through.subtract(const Duration(days: 27));
+    final sourceScan = ScanResult(
+      productName: 'Oatmeal',
+      brand: '',
+      score: 82,
+      impactType: ImpactType.positive,
+      impact: '',
+      scanId: 'older-scan',
+      createdAt: through.subtract(const Duration(days: 60)),
+    );
+    final meal = MealLog(
+      items: const ['Oatmeal'],
+      scanId: 'older-scan',
+      consumptionConfirmed: true,
+      createdAt: through,
+    );
+
+    when(() => appState.chatUpdated).thenReturn(ValueNotifier(false));
+    when(() => appState.sessionReset).thenReturn(ValueNotifier(false));
+    when(auth.authStateChanges).thenAnswer(_emptyAuthStateChanges);
+    when(() => repository.getScanHistory(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getScanHistory(since: from, before: through.add(const Duration(microseconds: 1)), throwOnError: true)).thenAnswer((_) async => []);
+    when(() => repository.getScanById('older-scan')).thenAnswer((_) async => sourceScan);
+    when(() => repository.getLabelScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getMenuScans(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getRecentMealLogs(limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => repository.getRecentMealLogs(since: from, before: through.add(const Duration(microseconds: 1)), throwOnError: true)).thenAnswer((_) async => [meal]);
+    when(() => repository.getRecentSymptomLogs(limit: any(named: 'limit'), throwOnError: any(named: 'throwOnError'))).thenAnswer((_) async => []);
+
+    final notifier = HistoryNotifier(repository: repository, appStateService: appState, auth: auth);
+    final scans = await notifier.loadConfirmedFoodScansForPeriod(from: from, through: through);
+
+    expect(scans, hasLength(1));
+    expect(scans.single.scanId, 'older-scan');
+    expect(scans.single.createdAt, meal.eventTime);
+    expect(scans.single.consumed, isTrue);
+    notifier.dispose();
+  });
+
   test('Meals filter shows scan-linked meal logs without duplicating them in All', () async {
     final repository = MockHistoryRepository();
     final appState = MockAppStateService();

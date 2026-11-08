@@ -86,7 +86,8 @@ class ProfileNotifier with ChangeNotifier {
     _profile = null; // Clear stale profile data
     notifyListeners(); // 🟢 Notify immediately so UI can show fallback auth data
 
-    _profileSub = _firestoreService.getUserMetadataStream().asyncMap((profile) async {
+    final profileStream = _firestoreService.getUserMetadataStream(requireServerAcknowledgement: true);
+    _profileSub = profileStream.asyncMap((profile) async {
       if (generation != _profileStreamGeneration || profile == null) return profile;
 
       // Wait for the local cache to reconcile before projecting streak values
@@ -162,8 +163,27 @@ class ProfileNotifier with ChangeNotifier {
   UserProfile? get profile => _profile;
   int get avgFoodScore => _avgFoodScore;
   GutScoreRecord? get latestScoreRecord => _latestScoreRecord;
-  int get gutScore => (_latestScoreRecord?.gutScore ?? _profile?.gutScore ?? 0).clamp(0, 100);
-  bool get hasGutScore => _latestScoreRecord?.hasScore ?? ((_profile?.gutScore ?? 0) > 0);
+  int get gutScore {
+    final record = _latestScoreRecord;
+    if (record?.hasAllTimeData == true) return record!.allTimeScore.clamp(0, 100).toInt();
+    if (record != null && record.hasContinuityData && record.hasContinuityScore) {
+      return record.continuityScore.clamp(0, 100).toInt();
+    }
+
+    // Older profile documents may already hold the last ongoing score while
+    // their weekly record has no continuity fields yet. Keep that saved score
+    // visible until the next refresh migrates the account to the all-time mean.
+    final savedProfileScore = _profile?.gutScore ?? 0;
+    if (savedProfileScore > 0) return savedProfileScore.clamp(0, 100).toInt();
+    return (record?.gutScore ?? savedProfileScore).clamp(0, 100).toInt();
+  }
+
+  bool get hasGutScore {
+    final record = _latestScoreRecord;
+    if (record?.hasAllTimeData == true) return record!.hasAllTimeScore;
+    if (record?.hasContinuityScore == true || record?.hasScore == true) return true;
+    return (_profile?.gutScore ?? 0) > 0;
+  }
   bool get isLoading => _isLoading;
   bool get isInitialized => _isInitialized;
   bool get showStreakCelebration => _showStreakCelebration;
@@ -262,6 +282,33 @@ class ProfileNotifier with ChangeNotifier {
     await _firestoreService.updateUserProfile(updatedProfile);
     _profile = updatedProfile;
     notifyListeners();
+    _appStateService.notifyProfileUpdated();
+  }
+
+  Future<void> dismissCyclePhaseCheckInForToday() async {
+    final currentProfile = _profile;
+    if (currentProfile == null || currentProfile.cyclePhase?.trim().isNotEmpty != true) return;
+
+    final now = DateTime.now();
+    final updatedProfile = currentProfile.copyWith(
+      cyclePhaseCheckInDismissedAt: now,
+      updatedAt: now,
+    );
+    await _firestoreService.updateUserProfile(updatedProfile);
+    _profile = updatedProfile;
+    notifyListeners();
+  }
+
+  Future<void> updateCyclePhase(String phase) async {
+    final currentProfile = _profile;
+    if (currentProfile == null) return;
+
+    final now = DateTime.now();
+    final updatedProfile = currentProfile.copyWith(cyclePhase: phase, cyclePhaseLastConfirmedAt: now, updatedAt: now);
+    await _firestoreService.updateUserProfile(updatedProfile);
+    _profile = updatedProfile;
+    notifyListeners();
+    _appStateService.notifyProfileUpdated();
   }
 
   Future<void> uploadProfilePicture(File file) async {
@@ -326,6 +373,7 @@ class ProfileNotifier with ChangeNotifier {
       lifestyle: lifestyle,
       cycleSyncEnabled: cycleSyncEnabled,
       cyclePhase: cyclePhase,
+      cyclePhaseLastConfirmedAt: cycleSyncEnabled && cyclePhase?.trim().isNotEmpty == true ? DateTime.now() : null,
       updatedAt: DateTime.now(),
     );
 
@@ -338,11 +386,29 @@ class ProfileNotifier with ChangeNotifier {
       await _firestoreService.updateUserProfile(updatedProfile);
     }
     _profile = updatedProfile; // 🟢 Optimistic update to ensure downstream calls (like markOnboardingComplete) have fresh data.
+    _appStateService.notifyProfileUpdated();
 
-    await _analyticsService.logEvent(
-      name: 'onboarding_completed',
-      parameters: {'goals_count': goals.length, 'sensitivities_count': sensitivities.length, 'lifestyle_count': lifestyle.length, 'cycle_sync_enabled': cycleSyncEnabled},
-    );
+    // Analytics must not delay completion of onboarding; profile persistence is
+    // the required operation, while this event can be delivered in background.
+    unawaited(() async {
+      try {
+        await _analyticsService.logEvent(
+          name: 'onboarding_completed',
+          parameters: {
+            'goals_count': goals.length,
+            'sensitivities_count': sensitivities.length,
+            'lifestyle_count': lifestyle.length,
+            'cycle_sync_enabled': cycleSyncEnabled,
+          },
+        );
+      } catch (error, stackTrace) {
+        AppLogger.warning(
+          'ProfileNotifier: Failed to log onboarding completion analytics.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }());
 
     if (markOnboarded) {
       await _prefs.setBool('onboarded', true);
@@ -366,6 +432,9 @@ class ProfileNotifier with ChangeNotifier {
 
   Future<void> updateUserProfile(UserProfile profile) async {
     await _firestoreService.updateUserProfile(profile);
+    _profile = profile;
+    notifyListeners();
+    _appStateService.notifyProfileUpdated();
   }
 
   Future<void> updateDisplayName(String name) async {

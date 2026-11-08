@@ -27,7 +27,7 @@ void main() {
         impact: '',
         additiveItems: const ['E621'],
         ingredients: const [
-          Ingredient(name: 'Wheat', impact: 'Contains gluten', colorName: 'low'),
+          Ingredient(name: 'Wheat', impact: 'Contains gluten'),
         ],
         allergens: 'Milk, Soy',
         createdAt: DateTime(2026, 10, 11),

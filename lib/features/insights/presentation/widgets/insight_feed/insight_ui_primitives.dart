@@ -15,6 +15,10 @@ abstract final class InsightUiKit {
     double? height,
     BoxFit fit = BoxFit.cover,
     Alignment alignment = Alignment.center,
+    FilterQuality filterQuality = FilterQuality.low,
+    int fallbackWidth = 400,
+    int fallbackHeight = 400,
+    bool preferHighResolution = false,
     Widget? placeholder,
     Widget? errorWidget,
   }) => DynamicFoodImage(
@@ -24,6 +28,10 @@ abstract final class InsightUiKit {
     height: height,
     fit: fit,
     alignment: alignment,
+    filterQuality: filterQuality,
+    fallbackWidth: fallbackWidth,
+    fallbackHeight: fallbackHeight,
+    preferHighResolution: preferHighResolution,
     placeholder: placeholder,
     errorWidget: errorWidget,
   );

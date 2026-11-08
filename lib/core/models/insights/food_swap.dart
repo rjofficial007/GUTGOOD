@@ -57,10 +57,6 @@ class SwapNutrition extends Equatable {
     this.protein,
     this.totalFat,
     this.carbohydrates,
-    this.fiber,
-    this.sugars,
-    this.saturatedFat,
-    this.sodium,
     this.servingSize,
     this.basis,
   });
@@ -74,10 +70,6 @@ class SwapNutrition extends Equatable {
     carbohydrates:
         (map['carbohydrates'] ?? map['carbs'] ?? map['totalCarbohydrate'])
             ?.toString(),
-    fiber: map['fiber']?.toString(),
-    sugars: (map['sugars'] ?? map['sugar'])?.toString(),
-    saturatedFat: (map['saturatedFat'] ?? map['saturated_fat'])?.toString(),
-    sodium: map['sodium']?.toString(),
     servingSize: (map['servingSize'] ?? map['serving_size'])?.toString(),
     basis: map['basis']?.toString(),
   );
@@ -86,10 +78,6 @@ class SwapNutrition extends Equatable {
   final String? protein;
   final String? totalFat;
   final String? carbohydrates;
-  final String? fiber;
-  final String? sugars;
-  final String? saturatedFat;
-  final String? sodium;
   final String? servingSize;
   final String? basis;
 
@@ -98,10 +86,6 @@ class SwapNutrition extends Equatable {
         protein,
         totalFat,
         carbohydrates,
-        fiber,
-        sugars,
-        saturatedFat,
-        sodium,
         servingSize,
       ].any((value) => value?.trim().isNotEmpty == true) ||
       calories != null;
@@ -111,10 +95,6 @@ class SwapNutrition extends Equatable {
     'protein': protein,
     'totalFat': totalFat,
     'carbohydrates': carbohydrates,
-    'fiber': fiber,
-    'sugars': sugars,
-    'saturatedFat': saturatedFat,
-    'sodium': sodium,
     'servingSize': servingSize,
     'basis': basis,
   };
@@ -125,13 +105,98 @@ class SwapNutrition extends Equatable {
     protein,
     totalFat,
     carbohydrates,
-    fiber,
-    sugars,
-    saturatedFat,
-    sodium,
     servingSize,
     basis,
   ];
+}
+
+class SwapIngredient extends Equatable {
+  const SwapIngredient({
+    required this.name,
+    this.description = '',
+    this.imageKeyword,
+  });
+
+  factory SwapIngredient.fromMap(Map<String, dynamic> map) => SwapIngredient(
+    name: (map['name'] ?? '').toString().trim(),
+    description: (map['description'] ?? map['benefit'] ?? '')
+        .toString()
+        .trim(),
+    imageKeyword: map['imageKeyword']?.toString().trim(),
+  );
+
+  final String name;
+  final String description;
+  final String? imageKeyword;
+
+  Map<String, dynamic> toMap() => {
+    'name': name,
+    'description': description,
+    'imageKeyword': imageKeyword,
+  };
+
+  @override
+  List<Object?> get props => [name, description, imageKeyword];
+}
+
+/// AI-enriched benefits, ingredients, nutrition, and a contextual tip cached
+/// separately from the lightweight swap-card recommendation.
+class SwapDetailEnrichment extends Equatable {
+  const SwapDetailEnrichment({
+    this.benefits = const [],
+    this.ingredients = const [],
+    this.nutrition = const SwapNutrition(),
+    this.gutGoodTip = '',
+  });
+
+  factory SwapDetailEnrichment.fromMap(Map<String, dynamic> map) =>
+      SwapDetailEnrichment(
+        benefits: ModelUtils.parseModelList<SwapBenefit>(
+          map['benefits'] ?? map['structuredBenefits'],
+          SwapBenefit.fromMap,
+        ).where((benefit) =>
+          benefit.title.trim().isNotEmpty &&
+          benefit.description.trim().isNotEmpty,
+        ).take(3).toList(),
+        ingredients: _parseIngredients(map['ingredients']),
+        nutrition: map['nutrition'] is Map
+            ? SwapNutrition.fromMap(ModelUtils.parseMap(map['nutrition']))
+            : const SwapNutrition(),
+        gutGoodTip: (map['gutGoodTip'] ?? map['tip'] ?? '').toString().trim(),
+      );
+
+  static List<SwapIngredient> _parseIngredients(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map(
+          (item) => SwapIngredient.fromMap(Map<String, dynamic>.from(item)),
+        )
+        .where((ingredient) => ingredient.name.isNotEmpty)
+        .take(6)
+        .toList();
+  }
+
+  final List<SwapBenefit> benefits;
+  final List<SwapIngredient> ingredients;
+  final SwapNutrition nutrition;
+  final String gutGoodTip;
+
+  bool get hasIngredients => ingredients.isNotEmpty;
+  bool get hasBenefits => benefits.length >= 3;
+  bool get hasGutGoodTip => gutGoodTip.trim().isNotEmpty;
+
+  Map<String, dynamic> toMap() => {
+    'benefits': benefits.map((benefit) => benefit.toMap()).toList(),
+    'ingredients': ingredients
+        .map((ingredient) => ingredient.toMap())
+        .toList(),
+    'nutrition': nutrition.toMap(),
+    'gutGoodTip': gutGoodTip,
+  };
+
+  @override
+  List<Object?> get props => [benefits, ingredients, nutrition, gutGoodTip];
 }
 
 class SwapAlternative extends Equatable {
@@ -168,7 +233,7 @@ class SwapAlternative extends Equatable {
     imageUrl: map['imageUrl']?.toString(),
     imageKeyword: map['imageKeyword']?.toString(),
     reason: (map['reason'] ?? map['subtitle'])?.toString(),
-    tag: map['tag']?.toString(),
+    tag: 'TRY THIS',
     badge: map['badge']?.toString(),
     isBlackBadge: ModelUtils.parseBool(map['isBlackBadge']),
     barcode: map['barcode']?.toString(),
@@ -208,13 +273,17 @@ class SwapAlternative extends Equatable {
   final String? whyBetterOption;
   final SwapNutrition nutrition;
 
-  Map<String, dynamic> toMap() => {
+  /// Compact representation persisted with chat/scan swap cards. Detail-only
+  /// data belongs in [SwapDetailEnrichment] and is loaded on demand.
+  Map<String, dynamic> toCardMap() => {
     'foodId': foodId,
     'name': name,
+    'title': name,
     'imageUrl': imageUrl,
     'imageKeyword': imageKeyword,
     'reason': reason,
-    'tag': tag,
+    'subtitle': reason,
+    'tag': 'TRY THIS',
     'badge': badge,
     'isBlackBadge': isBlackBadge,
     'barcode': barcode,
@@ -222,11 +291,11 @@ class SwapAlternative extends Equatable {
     'impactLevel': impactLevel,
     'category': category,
     'benefitTags': benefitTags,
-    'structuredBenefits': benefits.map((e) => e.toMap()).toList(),
     if (replaces?.trim().isNotEmpty == true) 'replaces': replaces,
-    'whyBetterOption': whyBetterOption,
-    'nutrition': nutrition.toMap(),
+    'whyBetterOption': whyBetterOption ?? reason,
   };
+
+  Map<String, dynamic> toMap() => toCardMap();
 
   @override
   List<Object?> get props => [
@@ -282,7 +351,7 @@ class FoodSwap extends Equatable {
   Map<String, dynamic> toMap() => {
     'id': id,
     'source': source.toMap(),
-    'alternatives': alternatives.map((e) => e.toMap()).toList(),
+    'alternatives': alternatives.map((e) => e.toCardMap()).toList(),
     'relatedPatternId': relatedPatternId,
   };
 

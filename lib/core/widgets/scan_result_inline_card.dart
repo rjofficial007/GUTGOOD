@@ -69,7 +69,6 @@ class ScanResultInlineCard extends StatelessWidget {
 
   Widget _buildCompactChatCard(BuildContext context) {
     final colorScheme = context.appColorScheme;
-    final imageUrl = scanData.displayImageUrl;
     final scoreBand = GutScoreBand.fromScore(scanData.score);
     final borderRadius = BorderRadius.circular(AppSizes.r20);
 
@@ -100,14 +99,7 @@ class ScanResultInlineCard extends StatelessWidget {
                     dimension: 64,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(AppSizes.r14),
-                      child: imageUrl == null
-                          ? _buildImagePlaceholder(colorScheme)
-                          : CachedNetworkImage(
-                              imageUrl: imageUrl,
-                              fit: BoxFit.cover,
-                              placeholder: (_, _) => _buildImagePlaceholder(colorScheme),
-                              errorWidget: (_, _, _) => _buildImagePlaceholder(colorScheme),
-                            ),
+                      child: _buildCompactProductImage(colorScheme),
                     ),
                   ),
                   Gap.w10,
@@ -158,6 +150,38 @@ class ScanResultInlineCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCompactProductImage(AppColorScheme colorScheme) {
+    final productImageUrl = scanData.displayImageUrl?.trim();
+    final capturedBarcodeImageUrl = scanData.isBarcodeScan
+        ? scanData.userImageUrl?.trim()
+        : null;
+    final capturedFallbackUrl = capturedBarcodeImageUrl?.isNotEmpty == true &&
+            capturedBarcodeImageUrl != productImageUrl
+        ? capturedBarcodeImageUrl
+        : null;
+
+    Widget capturedFallback() {
+      if (capturedFallbackUrl == null) {
+        return _buildImagePlaceholder(colorScheme);
+      }
+      return CachedNetworkImage(
+        imageUrl: capturedFallbackUrl,
+        fit: BoxFit.cover,
+        placeholder: (_, _) => _buildImagePlaceholder(colorScheme),
+        errorWidget: (_, _, _) => _buildImagePlaceholder(colorScheme),
+      );
+    }
+
+    if (productImageUrl?.isNotEmpty != true) return capturedFallback();
+
+    return CachedNetworkImage(
+      imageUrl: productImageUrl!,
+      fit: BoxFit.cover,
+      placeholder: (_, _) => _buildImagePlaceholder(colorScheme),
+      errorWidget: (_, _, _) => capturedFallback(),
     );
   }
 

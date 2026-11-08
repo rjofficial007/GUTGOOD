@@ -34,22 +34,25 @@ abstract final class ScoreDataResolver {
 
   static int resolveScore(BuildContext context, AIInsight insight) {
     try {
-      return context.watch<ProfileNotifier>().gutScore.clamp(0, 100).toInt();
+      final profile = context.watch<ProfileNotifier>();
+      if (profile.hasGutScore) {
+        return profile.gutScore.clamp(0, 100).toInt();
+      }
     } on ProviderNotFoundException {
       // Fall back to the most recent score record or this insight snapshot.
     }
     final record = resolveRecord(context);
-    if (record != null) return record.gutScore.clamp(0, 100).toInt();
+    if (record != null) return record.allTimeScore.clamp(0, 100).toInt();
     return insight.gutScore.clamp(0, 100).toInt();
   }
 
   static bool hasScore(BuildContext context, AIInsight insight) {
     try {
-      return context.watch<ProfileNotifier>().hasGutScore;
+      if (context.watch<ProfileNotifier>().hasGutScore) return true;
     } on ProviderNotFoundException {
       // Fall back to the record or snapshot when profile state is unavailable.
     }
-    return resolveRecord(context)?.hasScore ?? insight.hasGutScore;
+    return resolveRecord(context)?.hasAllTimeScore ?? insight.hasGutScore;
   }
 
   /// Resolves a contextual, user-friendly badge tag for the Gut Score Card.
@@ -59,16 +62,29 @@ abstract final class ScoreDataResolver {
   /// - `-3 vs yesterday` (when last scored day decreased vs yesterday)
   /// - `same vs yesterday` (when last scored day remained equal to yesterday)
   /// - `+4 vs prev scored day` (when previous scored day was >1 day ago)
-  /// - `starting baseline` (when <=1 day has been scored or no score exists)
-  static GutScoreTagResult resolveTag({required bool hasScore, GutScoreRecord? scoreRecord, List<double> series = const [], int? delta, String? scoreDiff}) {
+  /// - `starting baseline` for a user's first scored period
+  /// - `new week` only for legacy weekly records without continuity data
+  static GutScoreTagResult resolveTag({required bool hasScore, GutScoreRecord? scoreRecord, List<double> series = const [], int? delta, String? scoreDiff, bool hasPreviousWeekScore = false}) {
     if (!hasScore) {
       return const GutScoreTagResult(text: 'starting baseline', tone: GenzTone.lime);
+    }
+
+    if (scoreRecord?.hasAllTimeData == true && scoreRecord!.hasContinuityData) {
+      if (scoreRecord.continuityScoredDayCount == 0) {
+        return const GutScoreTagResult(text: 'no recent scores', tone: GenzTone.blue);
+      }
+      if (scoreRecord.continuityScoredDayCount == 1) {
+        return const GutScoreTagResult(text: '1 recent day', tone: GenzTone.blue);
+      }
     }
 
     var dailyScores = const <int>[];
     var scoredIndices = const <int>[];
 
-    if (scoreRecord != null && scoreRecord.dailyScores.isNotEmpty) {
+    if (scoreRecord != null && scoreRecord.hasContinuityData) {
+      dailyScores = scoreRecord.continuityDailyScores;
+      scoredIndices = scoreRecord.continuityScoredIndices;
+    } else if (scoreRecord != null && scoreRecord.dailyScores.isNotEmpty) {
       dailyScores = scoreRecord.dailyScores;
       scoredIndices = scoreRecord.scoredIndices;
     } else if (series.isNotEmpty) {
@@ -88,11 +104,16 @@ abstract final class ScoreDataResolver {
       }
       if (scoreDiff != null && scoreDiff.trim().isNotEmpty) {
         final raw = scoreDiff.trim();
+        if (scoreRecord?.hasContinuityData != true && hasPreviousWeekScore && raw.toLowerCase().startsWith('starting baseline')) {
+          return const GutScoreTagResult(text: 'new week', tone: GenzTone.blue);
+        }
         final text = raw.contains('vs') ? raw : '$raw vs yesterday';
         final tone = raw.startsWith('-') ? GenzTone.pink : GenzTone.lime;
         return GutScoreTagResult(text: text, tone: tone);
       }
-      return const GutScoreTagResult(text: 'starting baseline', tone: GenzTone.lime);
+      return scoreRecord?.hasContinuityData != true && hasPreviousWeekScore
+          ? const GutScoreTagResult(text: 'new week', tone: GenzTone.blue)
+          : const GutScoreTagResult(text: 'starting baseline', tone: GenzTone.lime);
     }
 
     final lastIdx = scoredIndices.last;

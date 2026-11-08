@@ -113,40 +113,23 @@ class _SwapItContainerState extends State<SwapItContainer> {
                       final swap = entry.value;
                       final benefitTags = <String>[
                         ...swap.benefits,
-                        if (swap.alternative != null)
-                          ...swap.alternative!.benefitTags,
-                        if (swap.alternative != null)
-                          ...swap.alternative!.benefits.map(
-                            (benefit) => benefit.title,
-                          ),
-                      ]
-                          .map((benefit) => benefit.trim())
-                          .where(
-                            (benefit) =>
-                                benefit.isNotEmpty &&
-                                benefit.toLowerCase() != 'string',
-                          )
-                          .toSet()
-                          .take(3)
-                          .toList();
+                        if (swap.alternative != null) ...swap.alternative!.benefitTags,
+                        if (swap.alternative != null) ...swap.alternative!.benefits.map((benefit) => benefit.title),
+                      ].map((benefit) => benefit.trim()).where((benefit) => benefit.isNotEmpty && benefit.toLowerCase() != 'string').toSet().take(3).toList();
                       return Padding(
                         padding: EdgeInsets.only(right: idx == swaps.length - 1 ? 0 : AppSizes.p12),
                         child: InkWell(
                           onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
                           child: SwapCard(
                             title: swap.title,
-                            subtitle: swap.subtitle,
+                            subtitle: swap.whyBetterOption,
                             imageKeyword: swap.imageKeyword,
                             imageUrl: swap.imageUrl,
                             tag: swap.tag,
                             benefitTags: benefitTags,
                             badge: swap.badge,
-                            width: isOnlyEmbeddedSwap
-                                ? constraints.maxWidth
-                                : (isEmbedded ? 200 : 140),
-                            imageHeight: isOnlyEmbeddedSwap
-                                ? 148
-                                : (isEmbedded ? 120 : null),
+                            width: isOnlyEmbeddedSwap ? constraints.maxWidth : (isEmbedded ? 200 : 140),
+                            imageHeight: isOnlyEmbeddedSwap ? 148 : (isEmbedded ? 120 : null),
                             cardHeight: isOnlyEmbeddedSwap ? 250 : 230,
                           ),
                         ),
@@ -158,13 +141,7 @@ class _SwapItContainerState extends State<SwapItContainer> {
             ),
           ),
 
-          FooterActionButton(
-            label: AppStrings.seeMoreSwaps,
-            onTap: widget.onSeeMore == null ? null : _handleShowMore,
-            isEmbedded: isEmbedded,
-            icon: AppIcons.refreshCcw,
-            isLoading: widget.isLoading,
-          ),
+          FooterActionButton(label: AppStrings.seeMoreSwaps, onTap: widget.onSeeMore == null ? null : _handleShowMore, isEmbedded: isEmbedded, icon: AppIcons.refreshCcw, isLoading: widget.isLoading),
         ],
       ),
     );

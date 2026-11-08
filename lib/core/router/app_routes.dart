@@ -13,16 +13,10 @@ class AppRoutes {
   static const String profile = '/home/profile';
 
   // Insights Sub-routes
-  static const String insightDetail = '/insight-detail';
   static const String insightDetails = '/insight-details';
   static const String scoreBreakdown = '/insight-score-breakdown';
   static const String highlightDetail = '/highlight-detail';
 
-  static const String patternDetail = '/pattern-detail';
-  static const String smartInsightDetail = '/smart-insight-detail';
-  static const String fiberSynergyDetail = '/fiber-synergy-detail';
-  static const String foodIntelligence = '/food-intelligence';
-  static const String topFoods = '/top-foods';
   static const String notificationArchive = '/notification-archive';
 
   // History Sub-routes
@@ -43,7 +37,6 @@ class AppRoutes {
   static const String notifications = '/notifications';
   static const String cyclePhase = '/cycle-phase';
   static const String cycleSyncDetails = '/cycle-sync';
-  static const String genzInsight = '/genz-insight';
 
   // Overlays
   static const String scanner = '/scanner/:mode';

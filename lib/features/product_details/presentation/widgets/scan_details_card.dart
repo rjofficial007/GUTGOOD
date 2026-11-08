@@ -12,6 +12,14 @@ class ScanDetailsCard extends StatelessWidget {
     final neutralSurface = Color.alphaBlend(t.border.withValues(alpha: 0.35), t.cardBackground);
     final neutralIcon = t.textTertiary;
     final date = DateFormat('MMM d • h:mm a').format(scanData.createdAt);
+    final scanSource = (scanData.source ?? '').toLowerCase();
+    final scanCategory = (scanData.category ?? '').toLowerCase();
+    final isBarcodeScanRecord =
+        scanData.isBarcodeScan &&
+        !scanSource.contains('label') &&
+        !scanCategory.contains('label') &&
+        !scanSource.contains('menu') &&
+        !scanCategory.contains('menu');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,8 +52,8 @@ class ScanDetailsCard extends StatelessWidget {
         Gap.h16,
         _detailRow(context, AppStrings.analyzedOn, date, AppIcons.calendar),
         if (!_isEstimatedTypicalServing(scanData.servingSize)) _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
-        _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
-        _detailRow(context, AppStrings.nutritionFactsLabel, scanData.nutritionEstimated ? 'Estimated' : 'Reported', AppIcons.fileText),
+        if (ScannerFeatureFlags.barcodeScanningEnabled || !isBarcodeScanRecord)
+          _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
       ],
     );
   }

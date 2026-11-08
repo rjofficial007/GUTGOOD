@@ -17,32 +17,27 @@ class _MetricCard extends StatelessWidget {
     final isNumber = RegExp(r'^\d+').hasMatch(value);
     final valueRole = isNumber ? AppTextRole.bodySmall : AppTextRole.caption;
 
-    final bgStart = color.withValues(alpha: isDark ? 0.22 : 0.12);
-    final bgEnd = color.withValues(alpha: isDark ? 0.12 : 0.04);
-
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bgStart, bgEnd]),
-        borderRadius: BorderRadius.circular(14.r),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: isDark ? 0.12 : 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: t.cardBackground,
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(color: t.border.withValues(alpha: isDark ? 0.9 : 0.65)),
       ),
-      padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 4.w),
+      padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 6.w),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            width: 36.w,
+            height: 36.w,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: isDark ? 0.28 : 0.18),
+              color: isDark
+                  ? Color.alphaBlend(color.withValues(alpha: 0.22), t.cardBackground)
+                  : color.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 20.sp, color: color),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 18.sp, color: color),
           ),
           Gap.h8,
           Center(
@@ -50,11 +45,11 @@ class _MetricCard extends StatelessWidget {
               value,
               style: AppTextStyles.resolve(
                     valueRole,
-                    weight: AppTextWeight.semibold,
+                    weight: AppTextWeight.bold,
                     height: 1.25,
                   )
                   .copyWith(
-                    color: color,
+                    color: t.textPrimary,
                   ),
               textAlign: TextAlign.center,
               softWrap: true,
@@ -65,7 +60,7 @@ class _MetricCard extends StatelessWidget {
             label,
             style: AppTextStyles.resolve(
                   AppTextRole.caption,
-                  weight: AppTextWeight.semibold,
+                  weight: AppTextWeight.medium,
                   height: 1.25,
                 )
                 .copyWith(

@@ -1,9 +1,11 @@
 # 📊 GutGood — Complete App Data & Information Architecture Specification
 
-> **Current source alignment:** 2026-10-23
+> **Current source alignment:** 2026-11-02 (AI persistence paths reviewed)
 > **Document Purpose:** Pure data models, JSON payload samples, data relationships, and information hierarchy specifications for the GutGood application.
 > **Use Case for AI/Engineers:** Feed this document into an AI or UI/UX generator to build data-driven screens with optimal information hierarchy without needing UI visual specifications.
 > **Contract rule:** Persisted Firestore keys, serialized fields, and schema/version values remain stable contracts even when source class or folder names become semantic.
+
+> **Example warning:** Payloads in this specification are illustrative data examples, not a promise that each field is currently stored in one Firestore document. For actual AI response persistence, cache keys, and fetch/regeneration behavior, use [AI Data Persistence](AI_DATA_PERSISTENCE.md) and verify the source mapping below.
 
 ---
 
@@ -167,34 +169,6 @@ When generating UI/UX from this data, structure the hierarchy based on cognitive
   - **Tertiary:** Category & Reasoning Narrative.
 
 ---
-
-### 2.4 Active Gut Experiments Data Payload
-* **Purpose:** Guided multi-day dietary protocols testing personal gut tolerance.
-
-```json
-{
-  "gutExperiment": {
-    "experimentId": "exp_oat_milk_test",
-    "title": "10-Day Seed Oil & Emulsifier Detox",
-    "hypothesis": "Removing Sunflower Lecithin and Carboxymethylcellulose (E466) will reduce evening abdominal distension.",
-    "durationDays": 10,
-    "currentDay": 4,
-    "status": "IN_PROGRESS",
-    "statusOptions": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "PAUSED"],
-    "dailyInstruction": "Check all plant milk and salad dressing labels for E466 or Sunflower Lecithin.",
-    "trackedMetric": "Evening Bloating Severity (1-10)",
-    "baselineAvgSeverity": 7.2,
-    "currentAvgSeverity": 3.8,
-    "severityImprovementPercentage": -47.2,
-    "dailyProgressLogs": [
-      { "day": 1, "completed": true, "symptomSeverity": 7 },
-      { "day": 2, "completed": true, "symptomSeverity": 5 },
-      { "day": 3, "completed": true, "symptomSeverity": 4 },
-      { "day": 4, "completed": true, "symptomSeverity": 3 }
-    ]
-  }
-}
-```
 
 ---
 
@@ -459,6 +433,8 @@ remain absent.
 
 The embedded `symptomLogs` and `symptomMentions` fields support Chat rendering and context. They do not replace the typed `journal_logs` document described above, which is the source queried by History and Insights.
 
+New Chat history writes are intentionally slim: `ChatMessage.toMap()` does not serialize the full `analysisResult`. It stores response text and selected compact fields such as scan preview/ID, symptom logs, swap data, prompt version, and model. Validated scan, meal, and symptom records are persisted separately when their feature rules allow it. Legacy chat documents with `analysisResult` remain readable.
+
 ---
 
 ## 6. User Profile, Cycle Sync & Quota Data Models
@@ -517,6 +493,8 @@ The embedded `symptomLogs` and `symptomMentions` fields support Chat rendering a
 ---
 
 ## 8. Canonical source mapping
+
+AI output persistence and Firestore cache semantics: [AI Data Persistence](AI_DATA_PERSISTENCE.md).
 
 | Data responsibility | Current source |
 |---|---|

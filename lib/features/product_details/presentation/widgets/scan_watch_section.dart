@@ -16,7 +16,12 @@ class ScanWatchSection extends StatelessWidget {
       }
     }
     if (scanData.allergens != null && scanData.allergens!.isNotEmpty && parseAllergenItems(scanData.allergens).isNotEmpty) return true;
-    if (scanData.ingredients.any((ing) => ['red', 'orange', 'yellow'].contains(ing.colorName.toLowerCase()))) return true;
+    if (scanData.ingredients.any((ing) {
+      final tone = ingredientImpactTone(ing.impact);
+      return tone == IngredientImpactTone.negative || tone == IngredientImpactTone.caution;
+    })) {
+      return true;
+    }
     if (scanData.additiveConcerns.any((c) => c.level == AdditiveConcernLevel.moderate || c.level == AdditiveConcernLevel.higher)) return true;
     return false;
   }
@@ -84,8 +89,9 @@ class ScanWatchSection extends StatelessWidget {
 
     // 3. Flagged ingredients
     for (final ing in scanData.ingredients) {
-      if (['red', 'orange', 'yellow'].contains(ing.colorName.toLowerCase())) {
-        final color = ing.colorName.toLowerCase() == 'red' ? t.negative : t.orange;
+      final tone = ingredientImpactTone(ing.impact);
+      if (tone == IngredientImpactTone.negative || tone == IngredientImpactTone.caution) {
+        final color = tone == IngredientImpactTone.negative ? t.negative : t.orange;
         negativeItems.add(_ScanFactor(icon: AppIcons.leaf, iconColor: color, title: ing.name, subtitle: ing.impact.isNotEmpty ? ing.impact : 'Ingredient to review', badgeColor: color));
       }
     }

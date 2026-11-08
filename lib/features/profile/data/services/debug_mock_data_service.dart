@@ -6,7 +6,6 @@ import 'package:gutgood/core/utils/yuka_score.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
-import 'package:gutgood/infrastructure/firebase/firestore/insight_firestore_service.dart';
 
 part 'debug_mock_thirty_days.dart';
 part 'debug_mock_chat_history.dart';
@@ -16,16 +15,13 @@ part 'debug_mock_showcase_scans.dart';
 class DebugMockDataService {
   DebugMockDataService({
     required HistoryFirestoreService historyFirestoreService,
-    required InsightFirestoreService insightFirestoreService,
     required ChatFirestoreService chatFirestoreService,
     required GenerateInsightUseCase generateInsightUseCase,
   }) : _historyFirestoreService = historyFirestoreService,
-       _insightFirestoreService = insightFirestoreService,
        _chatFirestoreService = chatFirestoreService,
        _generateInsightUseCase = generateInsightUseCase;
 
   final HistoryFirestoreService _historyFirestoreService;
-  final InsightFirestoreService _insightFirestoreService;
   final ChatFirestoreService _chatFirestoreService;
   final GenerateInsightUseCase _generateInsightUseCase;
 

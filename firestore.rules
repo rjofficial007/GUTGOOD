@@ -191,7 +191,7 @@ service cloud.firestore {
         allow delete: if isOwnerWithProfile(userId);
       }
 
-      /** User-scoped AI swap cache; each source food has one context-versioned document. */
+      /** User-scoped AI swap cache; source-food docs also hold nested detail enrichments. */
       match /swap_recommendations/{foodKey} {
         allow read: if isOwnerWithProfile(userId);
         allow create, update: if isOwnerWithProfile(userId)
@@ -205,13 +205,6 @@ service cloud.firestore {
 
       /** Gut Scores: Deterministically calculated daily and weekly gut scores. */
       match /gut_scores/{docId} {
-        allow read: if isOwnerWithProfile(userId);
-        allow write: if isOwnerWithProfile(userId) && request.resource.size() < 256 * 1024;
-        allow delete: if isOwnerWithProfile(userId);
-      }
-
-      /** Gut Experiments: User's active or past gut health trial protocols. */
-      match /experiments/{docId} {
         allow read: if isOwnerWithProfile(userId);
         allow write: if isOwnerWithProfile(userId) && request.resource.size() < 256 * 1024;
         allow delete: if isOwnerWithProfile(userId);

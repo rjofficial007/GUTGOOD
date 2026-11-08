@@ -52,7 +52,7 @@ ScanResult _cachedScan({DateTime? createdAt, int? promptVersion = AiVersions.vis
   isOrganic: false,
   nutrients: const NutrientData(calories: 80, saturatedFat: 1.2, sugars: 9, fiber: 0.5, proteins: 4.5, salt: 0.1),
   additiveItems: const ['E330'],
-  ingredients: const [Ingredient(name: 'Milk powder', impact: '', colorName: 'low')],
+  ingredients: const [Ingredient(name: 'Milk powder', impact: '')],
   flaggedIngredients: const ['Whey'],
   createdAt: createdAt ?? DateTime.now(),
   promptVersion: promptVersion,

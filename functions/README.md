@@ -1,5 +1,7 @@
 # GutGood Cloud Functions
 
+The `aiProxy` returns model output to the client; feature-owned Flutter code decides what to validate, display, and persist. There is no Functions-wide Firestore cache of every AI response. See [`docs/AI_DATA_PERSISTENCE.md`](../docs/AI_DATA_PERSISTENCE.md) for the current per-feature behavior.
+
 Secure backend mandated by the PRD (§3d): the OpenAI API key never ships to a
 device, and free-tier limits are enforced server-side. Privileged data writes
 (account merge, cascade delete) happen only here via the Admin SDK.

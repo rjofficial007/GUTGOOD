@@ -82,23 +82,21 @@ class ImpactDetail extends Equatable {
 }
 
 class Ingredient extends Equatable {
-  const Ingredient({required this.name, required this.impact, required this.colorName, this.confidence});
+  const Ingredient({required this.name, required this.impact, this.confidence});
 
   factory Ingredient.fromMap(Map<String, dynamic> map) => Ingredient(
     name: map['name']?.toString() ?? 'Ingredient',
     impact: map['impact']?.toString() ?? '',
-    colorName: map['colorName']?.toString() ?? 'low',
     confidence: ModelUtils.parseNum(map['confidence']),
   );
   final String name;
   final String impact;
-  final String colorName;
   final num? confidence;
 
-  Map<String, dynamic> toMap() => {'name': name, 'impact': impact, 'colorName': colorName, if (confidence != null) 'confidence': confidence};
+  Map<String, dynamic> toMap() => {'name': name, 'impact': impact, if (confidence != null) 'confidence': confidence};
 
   @override
-  List<Object?> get props => [name, impact, colorName, confidence];
+  List<Object?> get props => [name, impact, confidence];
 }
 
 class CycleInsight extends Equatable {
@@ -166,11 +164,9 @@ class ProductSwap extends Equatable {
     final title = (map['title'] ?? map['name'])?.toString() ?? '';
     final rawImageKeyword = map['imageKeyword']?.toString().trim() ?? '';
     final imageKeyword = rawImageKeyword.isEmpty || rawImageKeyword.toLowerCase() == 'string' ? title : rawImageKeyword;
-    final rawBenefits = map['benefits'] ?? map['benefitTags'];
+    final rawBenefits = map['benefitTags'] ?? map['benefits'];
     final benefits = rawBenefits is List
         ? rawBenefits.map((value) => value.toString()).toList()
-        : map['reason'] != null
-        ? [map['reason'].toString()]
         : const <String>[];
 
     return ProductSwap(
@@ -178,7 +174,7 @@ class ProductSwap extends Equatable {
       subtitle: (map['subtitle'] ?? map['reason'] ?? map['whyBetterOption'])?.toString() ?? '',
       imageKeyword: imageKeyword,
       imageUrl: map['imageUrl']?.toString(),
-      tag: (map['tag'] ?? map['impactLevel'] ?? (map['benefitTags'] is List && (map['benefitTags'] as List).isNotEmpty ? (map['benefitTags'] as List).first : null))?.toString() ?? 'GOOD OPTION',
+      tag: 'TRY THIS',
       badge: (map['badge'] ?? map['category'])?.toString(),
       isBlackBadge: ModelUtils.parseBool(map['isBlackBadge']),
       // P2-11: absent on legacy docs and LLM-invented swaps; present when the
@@ -189,6 +185,7 @@ class ProductSwap extends Equatable {
       alternative: map.containsKey('name') || map.containsKey('structuredBenefits') || map.containsKey('nutrition') ? SwapAlternative.fromMap(map) : null,
     );
   }
+
   final String title;
   final String subtitle;
   final String imageKeyword;
@@ -207,6 +204,13 @@ class ProductSwap extends Equatable {
 
   /// Retains the shared details while older chat cards use the flat fields.
   final SwapAlternative? alternative;
+
+  /// Prefer the AI's source-specific comparison; older saved cards fall back
+  /// to their existing subtitle until they are regenerated.
+  String get whyBetterOption {
+    final comparison = alternative?.whyBetterOption?.trim();
+    return comparison?.isNotEmpty == true ? comparison! : subtitle;
+  }
 
   SwapAlternative toAlternative() =>
       alternative ??
@@ -227,7 +231,7 @@ class ProductSwap extends Equatable {
       );
 
   Map<String, dynamic> toMap() => {
-    ...?alternative?.toMap(),
+    ...?alternative?.toCardMap(),
     'title': title,
     'subtitle': subtitle,
     'imageKeyword': imageKeyword,
@@ -237,7 +241,7 @@ class ProductSwap extends Equatable {
     'isBlackBadge': isBlackBadge ? 1 : 0,
     'barcode': barcode,
     'nutriscore': nutriscore,
-    'benefits': benefits,
+    'benefitTags': benefits,
   };
 
   @override

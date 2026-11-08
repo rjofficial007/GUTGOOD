@@ -64,8 +64,8 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> patchMessageImageHashes({required String localId, required List<String> imageHashes}) => _firestoreService.patchMessageImageHashes(localId: localId, imageHashes: imageHashes);
 
   @override
-  Stream<String> sendMessageStream({required String systemInstruction, required List<ChatMessage> history, required String userText, List<Uint8List>? images, String? intent, int? promptVersion}) =>
-      _aiService.sendMessageStream(systemInstruction: systemInstruction, history: history, userText: userText, images: images, intent: intent, promptVersion: promptVersion);
+  Stream<String> sendMessageStream({required String systemInstruction, required List<ChatMessage> history, required String userText, List<Uint8List>? images, String? intent, String? usageType, int? promptVersion}) =>
+      _aiService.sendMessageStream(systemInstruction: systemInstruction, history: history, userText: userText, images: images, intent: intent, usageType: usageType, promptVersion: promptVersion);
 
   @override
   bool get lastResponseTruncated => _aiService.lastResponseTruncated;

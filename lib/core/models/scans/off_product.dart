@@ -442,7 +442,7 @@ extension OffProductSwapX on OffProduct {
   ProductSwap toSwap() => ProductSwap(
     title: productName,
     subtitle: brand ?? 'Better Alternative',
-    tag: 'BETTER CHOICE',
+    tag: 'TRY THIS',
     imageKeyword: productName,
     imageUrl: imageUrl,
     isBlackBadge: true,

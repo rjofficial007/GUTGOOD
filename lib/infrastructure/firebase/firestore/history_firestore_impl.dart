@@ -119,10 +119,15 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
           if (uid == null || uid != _uid) return;
           final userDoc = _db.collection('user_profiles').doc(uid);
           final now = DateTime.now();
-          final since = DateTimeUtils.toTimestamp(GutScoreCalculatorService.startOfLocalWeek(now));
+          final continuityStart = DateTime(
+            now.year,
+            now.month,
+            now.day - 27,
+          );
+          final since = DateTimeUtils.toTimestamp(continuityStart);
           // Read directly so a failed query cannot masquerade as an empty week
           // and erase a valid score. Both queries fail before any score write.
-          // ponytail: reread this week's logs per refresh; use daily aggregates
+          // ponytail: reread the continuity window per refresh; use daily aggregates
           // if high journal volumes make these bounded reads too costly.
           final snapshots = await Future.wait([
             userDoc.collection('scan_history').where('createdAt', isGreaterThanOrEqualTo: since).get(),
@@ -136,7 +141,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
           // A product may have been scanned in an earlier week, then eaten
           // now. Resolve its source rating through the confirmed meal link.
           final missingIds = meals
-              .where((meal) => meal.consumptionConfirmed == true && !meal.eventTime.isBefore(GutScoreCalculatorService.startOfLocalWeek(now)))
+              .where((meal) => meal.consumptionConfirmed == true && !meal.eventTime.isBefore(continuityStart))
               .map((meal) => meal.scanId)
               .whereType<String>()
               .where((id) => id.isNotEmpty && !scans.any((scan) => scan.scanId == id))

@@ -47,6 +47,8 @@ class _RouteEncoder extends Converter<Object?, Object?> {
       encoded = {'__type': 'AdditiveListArgs', 'data': input.toMap()};
     } else if (input is HighlightDetailArgs) {
       encoded = {'__type': 'HighlightDetailArgs', 'data': input.toMap()};
+    } else if (input is NoticingDetailArgs) {
+      encoded = {'__type': 'NoticingDetailArgs', 'data': input.toMap()};
     } else {
       encoded = input;
     }
@@ -95,6 +97,8 @@ class _RouteDecoder extends Converter<Object?, Object?> {
           return AdditiveListArgs.fromMap(data);
         case 'HighlightDetailArgs':
           return HighlightDetailArgs.fromMap(data);
+        case 'NoticingDetailArgs':
+          return NoticingDetailArgs.fromMap(data);
         default:
           return input;
       }

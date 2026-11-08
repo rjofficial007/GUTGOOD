@@ -1,18 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:gutgood/core/constants/app_icons.dart';
+import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/utils/image_utils.dart';
-import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/responsive.dart';
-import 'package:gutgood/features/insights/presentation/widgets/genz_gut_score_card.dart';
+import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
+import 'package:gutgood/features/insights/presentation/widgets/better_food_swap_card.dart';
 import 'package:gutgood/features/insights/presentation/widgets/gutgood_score_instagram_share.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insight_ai_quota_notice.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_style.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:gutgood/features/profile/presentation/widgets/cycle_sync_summary_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
@@ -31,13 +34,7 @@ class InsightsHomeFeedSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.fromLTRB(16.w, 6.w, 16.w, 28.w),
-          child: Column(
-            children: [
-              const _GutScoreCardSkeleton(),
-              Gap.h20,
-              const _InsightsSectionsSkeleton(),
-            ],
-          ),
+          child: Column(children: [const _GutScoreCardSkeleton(), Gap.h20, const _InsightsSectionsSkeleton()]),
         ),
       ),
     ),
@@ -48,59 +45,13 @@ class _GutScoreCardSkeleton extends StatelessWidget {
   const _GutScoreCardSkeleton();
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: EdgeInsets.all(20.w),
-    decoration: BoxDecoration(
-      color: const Color(0xFF1747E8),
-      borderRadius: BorderRadius.circular(28.w),
-    ),
-    child: _InsightsShimmer(
-      baseColor: const Color(0xFF7185FF),
-      highlightColor: const Color(0xFFA9B6FF),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _InsightsPlaceholder(width: 122.w, height: 12.w),
-          Gap.h10,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _InsightsPlaceholder(width: 108.w, height: 58.w, radius: 10.w),
-                    Gap.h8,
-                    _InsightsPlaceholder(width: 104.w, height: 26.w, radius: 100.w),
-                  ],
-                ),
-              ),
-              Gap.w14,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _InsightsPlaceholder(width: 112.w, height: 13.w, radius: 6.w),
-                    Gap.h8,
-                    _InsightsPlaceholder(width: double.infinity, height: 12.w, radius: 6.w),
-                    Gap.h6,
-                    _InsightsPlaceholder(width: 92.w, height: 12.w, radius: 6.w),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Gap.h20,
-          Row(
-            children: [
-              Expanded(flex: 6, child: _InsightsPlaceholder(height: 42.w, radius: 100.w)),
-              Gap.w8,
-              Expanded(flex: 3, child: _InsightsPlaceholder(height: 42.w, radius: 100.w)),
-            ],
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => _InsightsShimmer(
+    baseColor: const Color(0xFF7185FF),
+    highlightColor: const Color(0xFFA9B6FF),
+    child: Container(
+      width: double.infinity,
+      height: 216.w,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28.w)),
     ),
   );
 }
@@ -110,86 +61,51 @@ class _InsightsSectionsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const tileColors = [Color(0xFFFFEAF0), Color(0xFFFFF2DF), Color(0xFFF0EBFF)];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [_InsightsPlaceholder(width: 184.w, height: 24.w), _InsightsPlaceholder(width: 78.w, height: 28.w, radius: 100.w)],
-        ),
-        Gap.h12,
-        Row(
-          children: [
-            for (var index = 0; index < 3; index++) ...[
-              Expanded(
-                child: Container(
-                  height: 186.w,
-                  padding: EdgeInsets.all(12.w),
-                  decoration: BoxDecoration(color: tileColors[index], borderRadius: BorderRadius.circular(22.w)),
-                  child: _InsightsShimmer(
-                    baseColor: const Color(0xFFE7E4EC),
-                    highlightColor: const Color(0xFFFAF9FC),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _InsightsPlaceholder(width: 28.w, height: 28.w, radius: 14.w),
-                        Gap.h12,
-                        _InsightsPlaceholder(width: double.infinity, height: 13.w, radius: 6.w),
-                        Gap.h6,
-                        _InsightsPlaceholder(width: 54.w, height: 13.w, radius: 6.w),
-                        Gap.h10,
-                        _InsightsPlaceholder(width: double.infinity, height: 11.w, radius: 5.w),
-                        Gap.h6,
-                        _InsightsPlaceholder(width: double.infinity, height: 11.w, radius: 5.w),
-                      ],
-                    ),
-                  ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return _InsightsShimmer(
+      baseColor: isDark ? const Color(0xFF292A30) : const Color(0xFFE7E4EC),
+      highlightColor: isDark ? const Color(0xFF3A3B43) : const Color(0xFFFAF9FC),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _InsightsPlaceholder(width: 148.w, height: 18.w, radius: 8.w),
+          Gap.h12,
+          Column(
+            children: [
+              for (var row = 0; row < 2; row++) ...[
+                Row(
+                  children: [
+                    for (var column = 0; column < 3; column++) ...[
+                      Expanded(
+                        child: _InsightsPlaceholder(height: 184.w, radius: 20.w),
+                      ),
+                      if (column < 2) Gap.w8,
+                    ],
+                  ],
                 ),
-              ),
-              if (index < 2) Gap.w8,
+                if (row == 0) Gap.h8,
+              ],
             ],
-          ],
-        ),
-        Gap.h20,
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [_InsightsPlaceholder(width: 154.w, height: 24.w), _InsightsPlaceholder(width: 78.w, height: 28.w, radius: 100.w)],
-        ),
-        Gap.h12,
-        Container(
-          height: 126.w,
-          padding: EdgeInsets.all(8.w),
-          decoration: BoxDecoration(color: const Color(0xFFF1EEFF), borderRadius: BorderRadius.circular(22.w)),
-          child: _InsightsShimmer(
-            baseColor: const Color(0xFFE0D9FA),
-            highlightColor: const Color(0xFFF8F6FF),
-            child: Row(children: [Expanded(child: _InsightsPlaceholder(height: 110.w, radius: 17.w)), SizedBox(width: 24.w), Expanded(child: _InsightsPlaceholder(height: 110.w, radius: 17.w))]),
           ),
-        ),
-      ],
+          Gap.h20,
+          _InsightsPlaceholder(width: 126.w, height: 18.w, radius: 8.w),
+          Gap.h12,
+          _InsightsPlaceholder(height: 126.w, radius: 22.w),
+        ],
+      ),
     );
   }
 }
 
 class _InsightsShimmer extends StatelessWidget {
-  const _InsightsShimmer({
-    required this.child,
-    required this.baseColor,
-    required this.highlightColor,
-  });
+  const _InsightsShimmer({required this.child, required this.baseColor, required this.highlightColor});
 
   final Widget child;
   final Color baseColor;
   final Color highlightColor;
 
   @override
-  Widget build(BuildContext context) => Shimmer.fromColors(
-    baseColor: baseColor,
-    highlightColor: highlightColor,
-    period: const Duration(milliseconds: 1400),
-    child: child,
-  );
+  Widget build(BuildContext context) => Shimmer.fromColors(baseColor: baseColor, highlightColor: highlightColor, period: const Duration(milliseconds: 1400), child: child);
 }
 
 class _InsightsPlaceholder extends StatelessWidget {
@@ -203,30 +119,60 @@ class _InsightsPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: width,
     height: height,
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius)),
+    decoration: BoxDecoration(color: context.appColorScheme.elevatedSurface, borderRadius: BorderRadius.circular(radius)),
   );
 }
 
 /// The Insights page feed built with full GenZ UI/UX cards and smooth motion effects.
 class InsightsHomeFeed extends StatelessWidget {
-  const InsightsHomeFeed({super.key, required this.data, required this.patterns, required this.series, this.swapRecommendations = const [], this.isLoadingSwaps = false});
+  const InsightsHomeFeed({super.key, required this.data, required this.patterns, required this.series});
 
   final AIInsight data;
   final List<BodyPattern> patterns;
   final List<double> series;
-  final List<FoodSwap> swapRecommendations;
-  final bool isLoadingSwaps;
 
   @override
   Widget build(BuildContext context) {
     final scoreRecord = ScoreDataResolver.resolveRecord(context);
-    final score = ScoreDataResolver.resolveScore(context, data);
-    final hasScore = ScoreDataResolver.hasScore(context, data);
+    final now = DateTime.now();
+    final currentWeekStart = _scoreWeekStart(now);
+    final scoreRecordIsCurrentWeek = scoreRecord != null && _scoreWeekStart(scoreRecord.periodFrom) == currentWeekStart;
+    final recap = data.weeklyRecap;
+    final recapWeekStart = recap?.periodFrom == null ? null : _scoreWeekStart(recap!.periodFrom!.toLocal());
+    final recapIsPreviousWeek = recapWeekStart != null && recapWeekStart.isBefore(currentWeekStart) && (recap?.scoredDayCount ?? 0) > 0 && recap?.avgScore != null;
+    final recordIsPreviousWeek = scoreRecord?.hasScore == true && !scoreRecordIsCurrentWeek;
+    final hasOngoingScore = scoreRecord == null
+        ? ScoreDataResolver.hasScore(context, data)
+        : scoreRecord.hasAllTimeData
+        ? scoreRecord.hasAllTimeScore
+        : scoreRecord.hasContinuityData
+        ? scoreRecord.hasContinuityScore
+        : scoreRecordIsCurrentWeek && scoreRecord.hasScore;
+    final showPreviousScore = !hasOngoingScore && (recapIsPreviousWeek || recordIsPreviousWeek);
+    final previousScore = recapIsPreviousWeek ? recap!.avgScore! : (scoreRecord?.hasContinuityScore == true ? scoreRecord!.continuityScore : scoreRecord?.gutScore ?? 0);
+    final previousWeekStart = recapIsPreviousWeek ? recapWeekStart : (recordIsPreviousWeek ? _scoreWeekStart(scoreRecord!.periodFrom) : null);
+    final previousScoreTag = previousWeekStart != null && _isPreviousCalendarWeek(previousWeekStart, currentWeekStart) ? 'Last week' : 'Previous score';
+    final score = showPreviousScore ? previousScore : ScoreDataResolver.resolveScore(context, data);
+    final hasScore = hasOngoingScore || showPreviousScore;
     final profile = Provider.of<ProfileNotifier?>(context)?.profile;
-    final chartValues = scoreRecord?.dailyScores.isNotEmpty == true ? scoreRecord!.dailyScores.map((value) => value.toDouble()).toList() : series;
-    final tagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, series: series);
-    final noticingItems = _resolveNoticingItems(data, patterns);
-    final swapPairs = _resolveSwapPairs(data, recommendations: swapRecommendations);
+    final chartValues = showPreviousScore && recapIsPreviousWeek && recap?.gutScoreTrend?.isNotEmpty == true
+        ? recap!.gutScoreTrend!.map((value) => value.toDouble()).toList()
+        : scoreRecord?.dailyScores.isNotEmpty == true
+        ? scoreRecord!.dailyScores.map((value) => value.toDouble()).toList()
+        : series;
+    final hasScoreBeforeToday = _hasScoredDayBeforeToday(scoreRecord);
+    final isStartingBaseline = hasScore && !hasScoreBeforeToday;
+    final dailyScoreComparison = showPreviousScore || isStartingBaseline ? null : _resolveYesterdayAndTodayComparison(scoreRecord);
+    final fallbackTagResult = ScoreDataResolver.resolveTag(hasScore: hasScore, scoreRecord: scoreRecord, series: series, hasPreviousWeekScore: recapIsPreviousWeek);
+    final tagResult = showPreviousScore
+        ? GutScoreTagResult(text: previousScoreTag, tone: GenzTone.blue)
+        : isStartingBaseline
+        ? const GutScoreTagResult(text: 'starting baseline', tone: GenzTone.lime)
+        : dailyScoreComparison != null
+        ? _dailyScoreTag(dailyScoreComparison)
+        : fallbackTagResult;
+    final noticingItems = _resolveNoticingItems(patterns);
+    final swapState = context.read<InsightsNotifier>().betterFoodSwapsListenable;
 
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(16.w, 6.w, 16.w, 28.w),
@@ -238,43 +184,28 @@ class InsightsHomeFeed extends StatelessWidget {
               score: score,
               hasScore: hasScore,
               tagResult: tagResult,
+              dailyScoreComparison: dailyScoreComparison,
               weeklyScores: chartValues,
-              onWhyTap: () => context.push(AppRoutes.scoreBreakdown, extra: data),
+              onWhyTap: showPreviousScore
+                  ? () => _showPreviousScoreDetails(context, score: score, recap: recapIsPreviousWeek ? recap : null, scoreRecord: scoreRecord)
+                  : () => context.push(AppRoutes.scoreBreakdown, extra: data),
             ),
           ),
-          Gap.h16,
-          _GenzStaggeredEntrance(
-            index: 2,
-            child: _CycleSyncCard(
-              enabled: profile?.cycleSyncEnabled ?? false,
-              phase: profile?.cyclePhase,
-              onTap: () {
-                if (profile?.cycleSyncEnabled == true) {
-                  context.push(AppRoutes.cycleSyncDetails, extra: profile?.cyclePhase);
-                } else {
-                  context.go(AppRoutes.profile);
-                }
-              },
-            ),
-          ),
-          if (noticingItems.isNotEmpty) ...[
-            Gap.h24,
+          if (profile?.cycleSyncEnabled == true) ...[
+            Gap.h16,
             _GenzStaggeredEntrance(
-              index: 3,
-              child: _NoticingSection(items: noticingItems),
+              index: 2,
+              child: CycleSyncSummaryCard(
+                phase: profile?.cyclePhase,
+                onTap: () => context.push(AppRoutes.cycleSyncDetails, extra: profile?.cyclePhase),
+              ),
             ),
           ],
-          if (swapPairs.isNotEmpty || isLoadingSwaps) Gap.h24,
+          if (noticingItems.isNotEmpty) ...[Gap.h24, _GenzStaggeredEntrance(index: 3, child: _NoticingSection(items: noticingItems))],
+          if (noticingItems.isEmpty) ...[Gap.h10, const _GenzStaggeredEntrance(index: 3, child: _KeepLoggingInsightsCard())],
           _GenzStaggeredEntrance(
             index: 4,
-            child: _BetterSwapsSection(pairs: swapPairs, isLoading: isLoadingSwaps),
-          ),
-          Gap.h20,
-          Center(
-            child: Text(
-              'just vibes from your logs. not medical advice.',
-              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textMuted),
-            ),
+            child: _BetterSwapsFeedSection(data: data, swapState: swapState),
           ),
         ]),
       ),
@@ -282,62 +213,52 @@ class InsightsHomeFeed extends StatelessWidget {
   }
 }
 
-class _CycleSyncCard extends StatelessWidget {
-  const _CycleSyncCard({required this.enabled, required this.phase, required this.onTap});
-
-  final bool enabled;
-  final String? phase;
-  final VoidCallback onTap;
+class _KeepLoggingInsightsCard extends StatelessWidget {
+  const _KeepLoggingInsightsCard();
 
   @override
   Widget build(BuildContext context) {
-    final phaseLabel = phase?.trim() ?? '';
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return _GenzPressScale(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.w),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFEFF4),
-          borderRadius: BorderRadius.circular(21.w),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44.w,
-              height: 44.w,
-              decoration: const BoxDecoration(color: Color(0xFFFFDCE8), shape: BoxShape.circle),
-              child: Icon(AppIcons.flower, size: 23.w, color: const Color(0xFFE95088)),
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: 154.w),
+      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 18.w),
+      decoration: BoxDecoration(
+        color: isDark ? colors.elevatedSurface : const Color(0xFFF0F9F4),
+        borderRadius: BorderRadius.circular(24.w),
+        border: Border.all(color: isDark ? colors.border : Colors.white, width: 1.5.w),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'YOUR INSIGHTS ARE GROWING',
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: isDark ? const Color(0xFF8FE0A0) : const Color(0xFF27894A), letterSpacing: 0.7),
+                ),
+                Gap.h6,
+                Text(
+                  'Keep logging to unlock insights',
+                  style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary, fontSize: 17.w, height: 1.2),
+                ),
+                Gap.h6,
+                Text(
+                  'More meal and symptom logs help us spot your personal patterns over time.',
+                  style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.medium).copyWith(color: colors.textSecondary, fontSize: 13.w, height: 1.4),
+                ),
+              ],
             ),
-            Gap.w12,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Cycle Sync', style: AppTextStyles.genzSubheading.copyWith(color: const Color(0xFF11111A), fontSize: 15)),
-                  if (enabled) ...[
-                    Gap.h2,
-                    Text(
-                      phaseLabel.isNotEmpty ? phaseLabel : 'Choose your cycle phase',
-                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: const Color(0xFFB13D68)),
-                    ),
-                    Text(
-                      phaseLabel.isNotEmpty ? 'Your food guidance for today' : 'Set your phase for today’s guidance',
-                      style: AppTextStyles.genzCardDescription.copyWith(color: const Color(0xFF6E6470), fontSize: 12),
-                    ),
-                  ] else ...[
-                    Gap.h2,
-                    Text('Set up for cycle-aware food guidance', style: AppTextStyles.genzCardDescription.copyWith(color: const Color(0xFF6E6470), fontSize: 12)),
-                  ],
-                ],
-              ),
-            ),
-            Gap.w8,
-            Icon(LucideIcons.chevronRight, size: 19.w, color: const Color(0xFF11111A)),
-          ],
-        ),
+          ),
+          Gap.w8,
+          ExcludeSemantics(
+            child: Image.asset(AppAssets.patternBloating, width: 68.w, height: 92.w, fit: BoxFit.contain),
+          ),
+        ],
       ),
     );
   }
@@ -414,26 +335,23 @@ class _GenzPressScaleState extends State<_GenzPressScale> {
 }
 
 class _InsightsScoreCard extends StatelessWidget {
-  const _InsightsScoreCard({required this.score, required this.hasScore, required this.tagResult, required this.weeklyScores, required this.onWhyTap});
+  const _InsightsScoreCard({required this.score, required this.hasScore, required this.tagResult, required this.dailyScoreComparison, required this.weeklyScores, required this.onWhyTap});
 
   final int score;
   final bool hasScore;
   final GutScoreTagResult tagResult;
+  final _RecentScoreComparison? dailyScoreComparison;
   final List<double> weeklyScores;
   final VoidCallback onWhyTap;
 
   @override
   Widget build(BuildContext context) {
-    final progressCopy = _scoreProgressCopy(tagResult);
+    final progressCopy = _scoreProgressCopy(score, hasScore: hasScore, tagResult: tagResult);
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.all(22.w),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1747E8), Color(0xFF2866F2)],
-        ),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1747E8), Color(0xFF2866F2)]),
         borderRadius: BorderRadius.circular(28.w),
         boxShadow: [BoxShadow(color: const Color(0xFF1648D8).withValues(alpha: 0.16), blurRadius: 18.w, offset: Offset(0, 8.w))],
       ),
@@ -455,73 +373,77 @@ class _InsightsScoreCard extends StatelessWidget {
                   child: Icon(LucideIcons.info, size: 17.w, color: Colors.white.withValues(alpha: 0.92)),
                 ),
               ),
-            ],
-          ),
-          Gap.h10,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 11,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(hasScore ? '$score' : '—', style: AppTextStyles.genzMetricScoreSecondary.copyWith(fontSize: 76, color: Colors.white)),
-                          Padding(
-                            padding: EdgeInsetsDirectional.only(start: 2.w, bottom: 7.w),
-                            child: Text('/100', style: AppTextStyles.genzMetricDenominator.copyWith(fontSize: 21, color: Colors.white.withValues(alpha: 0.78))),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Gap.h8,
-                    GenzScoreCardSticker(text: tagResult.text, tone: tagResult.tone, angle: -0.02),
-                  ],
-                ),
-              ),
-              Gap.w12,
-              Expanded(
-                flex: 10,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      progressCopy.$1,
-                      style: AppTextStyles.resolve(AppTextRole.bodyEmphasis).copyWith(color: Colors.white),
-                    ),
-                    Gap.h4,
-                    Text(
-                      progressCopy.$2,
-                      style: AppTextStyles.resolve(AppTextRole.bodySmall, height: 1.4).copyWith(color: Colors.white.withValues(alpha: 0.9)),
-                    ),
-                  ],
-                ),
-              ),
+              // if (dailyScoreComparison != null) ...[const Spacer(), _RecentScoreComparisonPill(comparison: dailyScoreComparison!)],
             ],
           ),
           Gap.h18,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(hasScore ? '$score' : '—', style: AppTextStyles.genzMetricScoreSecondary.copyWith(fontSize: 84, color: Colors.white)),
+                            Padding(
+                              padding: EdgeInsetsDirectional.only(start: 3.w, bottom: 9.w),
+                              child: Text('/100', style: AppTextStyles.genzMetricDenominator.copyWith(fontSize: 22, color: Colors.white.withValues(alpha: 0.78))),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (hasScore) ...[Gap.h6, _ScoreCategoryPill(score: score)],
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 1.w,
+                  margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 5.w),
+                  color: Colors.white.withValues(alpha: 0.42),
+                ),
+                Expanded(
+                  flex: 11,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        progressCopy.$1,
+                        style: AppTextStyles.resolve(AppTextRole.bodyEmphasis, weight: AppTextWeight.bold, height: 1.12).copyWith(color: Colors.white, fontSize: 16.w),
+                      ),
+                      Gap.h8,
+                      Text(
+                        progressCopy.$2,
+                        style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.medium, height: 1.3).copyWith(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.w),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Gap.h10,
+          _ScoreComparisonBanner(text: tagResult.text, tone: tagResult.tone),
+          Gap.h10,
           Row(
             children: [
               Expanded(
-                flex: 6,
-                child: _ScoreActionButton(
-                  label: 'Why this score?',
-                  icon: LucideIcons.arrowUpRight,
-                  background: const Color(0xFFC9FF3B),
-                  foreground: const Color(0xFF0B0B12),
-                  onTap: onWhyTap,
-                ),
+                flex: 5,
+                child: _ScoreActionButton(label: 'Why this score?', icon: LucideIcons.arrowUpRight, background: const Color(0xFFC9FF3B), foreground: const Color(0xFF0B0B12), onTap: onWhyTap),
               ),
-              Gap.w8,
+              Gap.w10,
               Expanded(
-                flex: 3,
+                flex: 4,
                 child: _ScoreActionButton(
                   label: 'Share',
                   icon: LucideIcons.upload,
@@ -534,6 +456,143 @@ class _InsightsScoreCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RecentScoreComparison {
+  const _RecentScoreComparison({required this.yesterdayScore, required this.todayScore, required this.hasYesterdayScore, required this.hasTodayScore});
+
+  final int yesterdayScore;
+  final int? todayScore;
+  final bool hasYesterdayScore;
+  final bool hasTodayScore;
+
+  int? get difference => hasYesterdayScore && hasTodayScore ? todayScore! - yesterdayScore : null;
+}
+
+bool _hasScoredDayBeforeToday(GutScoreRecord? record) {
+  if (record == null || !record.hasAllTimeScore) return false;
+
+  final periodStart = record.hasContinuityData && record.continuityPeriodFrom != null
+      ? record.continuityPeriodFrom!.toLocal()
+      : record.dailyScores.isNotEmpty
+      ? record.periodFrom.toLocal()
+      : null;
+
+  if (periodStart == null) {
+    return record.allTimeScoredDayCount != null && record.allTimeScoredDayCount! > 1;
+  }
+
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final start = DateTime(periodStart.year, periodStart.month, periodStart.day);
+  final todayIndex = today.difference(start).inDays;
+  final scores = record.hasContinuityData ? record.continuityDailyScores : record.dailyScores;
+  final scoredIndices = record.hasContinuityData ? record.continuityScoredIndices : record.scoredIndices;
+  final hasTodayScore = todayIndex >= 0 && todayIndex < scores.length && scoredIndices.contains(todayIndex);
+
+  if (record.allTimeScoredDayCount != null) {
+    return record.allTimeScoredDayCount! > (hasTodayScore ? 1 : 0);
+  }
+  return scoredIndices.any((index) => index < todayIndex);
+}
+
+_RecentScoreComparison? _resolveYesterdayAndTodayComparison(GutScoreRecord? record) {
+  if (record == null || !record.hasAllTimeScore) return null;
+
+  final List<int> scores;
+  final List<int> scoredIndices;
+  final DateTime periodStart;
+  if (record.hasContinuityData && record.continuityPeriodFrom != null) {
+    scores = record.continuityDailyScores;
+    scoredIndices = record.continuityScoredIndices;
+    periodStart = record.continuityPeriodFrom!.toLocal();
+  } else if (record.dailyScores.isNotEmpty) {
+    scores = record.dailyScores;
+    scoredIndices = record.scoredIndices;
+    periodStart = record.periodFrom.toLocal();
+  } else {
+    return null;
+  }
+
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final start = DateTime(periodStart.year, periodStart.month, periodStart.day);
+  final todayIndex = today.difference(start).inDays;
+  final yesterdayIndex = todayIndex - 1;
+  if (yesterdayIndex < 0 || todayIndex >= scores.length) {
+    return null;
+  }
+
+  final hasYesterdayScore = scoredIndices.contains(yesterdayIndex);
+  final hasTodayScore = scoredIndices.contains(todayIndex);
+  return _RecentScoreComparison(
+    yesterdayScore: hasYesterdayScore ? scores[yesterdayIndex] : 0,
+    todayScore: hasTodayScore ? scores[todayIndex] : null,
+    hasYesterdayScore: hasYesterdayScore,
+    hasTodayScore: hasTodayScore,
+  );
+}
+
+GutScoreTagResult _dailyScoreTag(_RecentScoreComparison comparison) {
+  if (!comparison.hasYesterdayScore) {
+    return const GutScoreTagResult(text: 'Log daily to compare', tone: GenzTone.blue);
+  }
+  if (!comparison.hasTodayScore) {
+    return const GutScoreTagResult(text: 'no score today', tone: GenzTone.blue);
+  }
+
+  final difference = comparison.difference!;
+  return GutScoreTagResult(
+    text: '${difference > 0 ? '+' : ''}$difference vs yesterday',
+    tone: difference > 0
+        ? GenzTone.lime
+        : difference < 0
+        ? GenzTone.pink
+        : GenzTone.blue,
+  );
+}
+
+class _RecentScoreComparisonPill extends StatelessWidget {
+  const _RecentScoreComparisonPill({required this.comparison});
+
+  final _RecentScoreComparison comparison;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 5.w),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12.w)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'YESTERDAY → TODAY',
+          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold, letterSpacing: 0.45).copyWith(color: Colors.white.withValues(alpha: 0.78), fontSize: 8),
+        ),
+        Gap.h2,
+        Text(
+          '${comparison.yesterdayScore} → ${comparison.todayScore ?? '—'}',
+          style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: Colors.white, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ScoreCategoryPill extends StatelessWidget {
+  const _ScoreCategoryPill({required this.score});
+
+  final int score;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = _scoreCategoryFor(score);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 5.w),
+      decoration: BoxDecoration(color: category.$2, borderRadius: BorderRadius.circular(100.w)),
+      child: Text(category.$1, style: AppTextStyles.genzSticker.copyWith(color: const Color(0xFF0B0B12))),
     );
   }
 }
@@ -551,7 +610,7 @@ class _ScoreActionButton extends StatelessWidget {
   Widget build(BuildContext context) => _GenzPressScale(
     onTap: onTap,
     child: Container(
-      height: 42.w,
+      height: 52.w,
       padding: EdgeInsets.symmetric(horizontal: 9.w),
       decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(100.w)),
       child: Row(
@@ -559,75 +618,190 @@ class _ScoreActionButton extends StatelessWidget {
         children: [
           Icon(icon, size: 16.w, color: foreground),
           Gap.w5,
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTextStyles.genzButtonLabelSmall.copyWith(color: foreground, fontSize: 12))),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.genzButtonLabelSmall.copyWith(color: foreground, fontSize: 15.w),
+            ),
+          ),
         ],
       ),
     ),
   );
 }
 
-(String, String) _scoreProgressCopy(GutScoreTagResult tagResult) {
-  final tag = tagResult.text.trim();
-  final lowerTag = tag.toLowerCase();
-  final changeMatch = RegExp(r'^([+-]?\d+)\s+vs\s+(.+)$', caseSensitive: false).firstMatch(tag);
-  final change = changeMatch == null ? null : int.tryParse(changeMatch.group(1)!);
+class _ScoreComparisonBanner extends StatelessWidget {
+  const _ScoreComparisonBanner({required this.text, required this.tone});
 
-  return switch (true) {
-    _ when lowerTag == 'starting baseline' => (
-        'This is your starting point.',
-        'Keep logging to see how your food choices impact your gut over time.',
+  final String text;
+  final GenzTone tone;
+
+  IconData? get _changeIcon {
+    final match = RegExp(r'^\s*([+-]?\d+)\s+vs\b', caseSensitive: false).firstMatch(text);
+    final change = int.tryParse(match?.group(1) ?? '');
+    if (change == null || change == 0) return null;
+    return change > 0 ? LucideIcons.trendingUp : LucideIcons.trendingDown;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background = switch (tone) {
+      GenzTone.lime => const Color(0xFFC9FF3B),
+      GenzTone.pink => const Color(0xFFFF5E8C),
+      GenzTone.ink => const Color(0xFF0B0B12),
+      GenzTone.blue => Colors.white.withValues(alpha: 0.92),
+      GenzTone.lilac => Colors.white.withValues(alpha: 0.92),
+    };
+    final foreground = tone == GenzTone.pink || tone == GenzTone.ink ? Colors.white : const Color(0xFF0B0B12);
+
+    return Container(
+      width: double.infinity,
+      // constraints: BoxConstraints(minHeight: 40.w),
+      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.w),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(100.w),
+        // boxShadow: [BoxShadow(color: const Color(0xFF0B0B12).withValues(alpha: 0.8), offset: Offset(0, 3.w))],
       ),
-    _ when change != null && change > 0 => (
-        'Your score is up $change points.',
-        'Keep logging to see which food choices may be supporting your gut score.',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (_changeIcon case final icon?) ...[Icon(icon, size: 17.w, color: foreground), Gap.w6],
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.genzButtonLabelSmall.copyWith(color: foreground, fontSize: 15.w, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
-    _ when change != null && change < 0 => (
-        'Your score is down ${change.abs()} points.',
-        'Keep logging to spot patterns that may be influencing your gut score.',
-      ),
-    _ when lowerTag.startsWith('same') => (
-        'Your score is holding steady.',
-        'Keep logging to build a clearer picture of how your food choices affect your gut over time.',
-      ),
-    _ => (
-        'Your score is taking shape.',
-        'Keep logging to build a clearer picture of how your food choices affect your gut over time.',
-      ),
+    );
+  }
+}
+
+(String, Color) _scoreCategoryFor(int score) {
+  final value = score.clamp(0, 100).toInt();
+  if (value >= 90) return ('Excellent', const Color(0xFFC9FF3B));
+  if (value >= 80) return ('Good', const Color(0xFFB9F0A7));
+  if (value >= 60) return ('Fair', const Color(0xFFFFD36E));
+  if (value >= 40) return ('Needs Improvement', const Color(0xFFFFB987));
+  return ('Low', const Color(0xFFFF91A5));
+}
+
+(String, String) _scoreProgressCopy(int score, {required bool hasScore, required GutScoreTagResult tagResult}) {
+  if (!hasScore) {
+    return ('Your score starts here.', 'Log meals to build your ongoing average.');
+  }
+
+  if (tagResult.text.trim().toLowerCase() == 'starting baseline') {
+    return ('Your starting point.', 'Keep logging to track your progress over time.');
+  }
+
+  final category = _scoreCategoryFor(score).$1;
+  return switch (category) {
+    'Excellent' => ('Excellent progress.', 'Your recent food choices are scoring very well.'),
+    'Good' => ("You're doing well.", 'Your recent food choices are scoring well.'),
+    'Fair' => ("You're making progress.", 'Your recent food choices have room to improve.'),
+    'Needs Improvement' => ('Small steps count.', 'A few balanced choices can help raise your score.'),
+    _ => ('A fresh start.', 'Keep logging to build your score over time.'),
   };
 }
 
+DateTime _scoreWeekStart(DateTime date) {
+  final local = date.toLocal();
+  return DateTime(local.year, local.month, local.day - local.weekday % 7);
+}
+
+bool _isPreviousCalendarWeek(DateTime previousWeekStart, DateTime currentWeekStart) {
+  final previousUtc = DateTime.utc(previousWeekStart.year, previousWeekStart.month, previousWeekStart.day);
+  final currentUtc = DateTime.utc(currentWeekStart.year, currentWeekStart.month, currentWeekStart.day);
+  return currentUtc.difference(previousUtc).inDays == 7;
+}
+
+Future<void> _showPreviousScoreDetails(BuildContext context, {required int score, WeeklyRecap? recap, GutScoreRecord? scoreRecord}) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (sheetContext) {
+    final colors = sheetContext.appColorScheme;
+    final scoredDays = recap?.scoredDayCount ?? scoreRecord?.scoredDayCount ?? 0;
+    final periodLabel = recap?.dateRange;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 24.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your previous GutGood Score',
+              style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+            ),
+            Gap.h8,
+            Text(
+              '$score/100',
+              style: AppTextStyles.resolve(AppTextRole.metricLarge, weight: AppTextWeight.heavy).copyWith(color: colors.textPrimary),
+            ),
+            if (periodLabel != null || scoredDays > 0) ...[
+              Gap.h4,
+              Text(
+                [?periodLabel, if (scoredDays > 0) '$scoredDays of 7 days scored'].join(' · '),
+                style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: colors.textMuted),
+              ),
+            ],
+            Gap.h16,
+            Text(
+              'The weekly score averages days with confirmed food scans that have a score. Days without a scored scan are left out.',
+              style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold, height: 1.45).copyWith(color: colors.textPrimary),
+            ),
+            Gap.h8,
+            Text(
+              'This week’s score will build as you log meals with scored food scans.',
+              style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold, height: 1.4).copyWith(color: colors.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
 class _NoticingItem {
-  const _NoticingItem({required this.title, required this.description, required this.summary, required this.background, required this.accent, required this.icon});
+  const _NoticingItem({required this.title, required this.description, required this.summary, required this.background, required this.accent, required this.iconAsset, required this.pattern});
 
   final String title;
   final String description;
   final InsightSummary summary;
   final Color background;
   final Color accent;
-  final IconData icon;
+  final String iconAsset;
+  final BodyPattern pattern;
 }
 
-List<_NoticingItem> _resolveNoticingItems(AIInsight data, List<BodyPattern> patterns) {
+List<_NoticingItem> _resolveNoticingItems(List<BodyPattern> patterns) {
   final items = <_NoticingItem>[];
   final seen = <String>{};
 
-  void add({required String title, required String description, required InsightSummary summary, required String kind}) {
+  void add({required String title, required String description, required InsightSummary summary, required String kind, required BodyPattern pattern}) {
     final cleanTitle = title.trim();
     if (!_hasDynamicValue(cleanTitle) || !_hasDynamicValue(description)) return;
     final key = cleanTitle.toLowerCase();
     if (!seen.add(key)) return;
-    final (background, accent, icon) = _noticingStyle(kind);
-    items.add(_NoticingItem(title: cleanTitle, description: description.trim(), summary: summary, background: background, accent: accent, icon: icon));
+    final visual = insightPatternVisual(kind);
+    items.add(_NoticingItem(title: cleanTitle, description: description.trim(), summary: summary, background: visual.background, accent: visual.accent, iconAsset: visual.iconAsset, pattern: pattern));
   }
 
   for (final pattern in patterns) {
-    if (!_hasDynamicValue(pattern.reaction) &&
-        !_hasDynamicValue(pattern.trigger) &&
-        pattern.involvedFoods.where(_hasDynamicValue).isEmpty &&
-        !_hasDynamicValue(pattern.description)) {
+    final title = insightPatternCategoryTitle(pattern.type);
+    if (title == null) continue;
+    if (!_hasDynamicValue(pattern.reaction) && !_hasDynamicValue(pattern.trigger) && pattern.involvedFoods.where(_hasDynamicValue).isEmpty && !_hasDynamicValue(pattern.description)) {
       continue;
     }
-    final title = _hasDynamicValue(pattern.reaction) ? pattern.reaction : _patternDisplayName(pattern.type);
     final trigger = pattern.trigger.trim();
     final description = _simplePatternDescription(pattern);
     final foods = pattern.involvedFoods.where(_hasDynamicValue).toList();
@@ -637,7 +811,9 @@ List<_NoticingItem> _resolveNoticingItems(AIInsight data, List<BodyPattern> patt
       title: title,
       description: description,
       kind: pattern.type,
+      pattern: pattern,
       summary: InsightSummary(
+        id: pattern.id,
         title: title,
         description: _insightText(pattern.description, fallback: description),
         observation: _hasDynamicValue(pattern.reaction) ? pattern.reaction : description,
@@ -645,6 +821,7 @@ List<_NoticingItem> _resolveNoticingItems(AIInsight data, List<BodyPattern> patt
         domain: pattern.type,
         involvedFoods: foods,
         strength: pattern.confidence,
+        nextSteps: [if (_hasDynamicValue(pattern.recommendation ?? '')) pattern.recommendation!],
         frequency: pattern.frequency > 0 ? pattern.frequency : null,
         evidenceRatio: pattern.evidenceRatio,
         positiveCount: pattern.positiveCount,
@@ -653,95 +830,35 @@ List<_NoticingItem> _resolveNoticingItems(AIInsight data, List<BodyPattern> patt
     );
   }
 
-  // If no symptom pattern is available, surface a persisted insight derived
-  // from the user's own logs before showing individual food-impact evidence.
-  if (items.isEmpty) {
-    final observation = _resolveObservation(data, const <BodyPattern>[]);
-    if (observation.isPersonalized) {
-      add(
-        title: observation.title,
-        description: _shortNoticingDescription(observation.description, fallback: 'Based on your recent food logs.'),
-        kind: observation.pattern?.type ?? observation.insightSummary?.type ?? 'observation',
-        summary: observation.insightSummary ?? _summaryFromObservation(observation),
-      );
-    }
-  }
-
-  if (items.length < 3) {
-    for (final impact in data.foodImpacts) {
-      if (items.length >= 3) break;
-      if (!_hasDynamicValue(impact.food) || !_hasDynamicValue(impact.effect)) continue;
-      add(
-        title: impact.food,
-        description: _simpleFoodImpactDescription(impact),
-        kind: impact.impactType,
-        summary: InsightSummary(title: impact.food, description: impact.effect, type: 'food impact', domain: impact.impactType, involvedFoods: [impact.food]),
-      );
-    }
-  }
-
-  return items.take(5).toList();
+  return items;
 }
 
 String _simplePatternDescription(BodyPattern pattern) {
+  final providedDescription = pattern.description.trim();
+  if (_hasDynamicValue(providedDescription)) return providedDescription;
+
   final trigger = pattern.trigger.trim();
+  final foods = pattern.involvedFoods.where(_hasDynamicValue).toList();
+  final foodLabel = foods.isNotEmpty ? foods.join(' and ') : trigger;
   final frequency = pattern.frequency;
-  if (trigger.isNotEmpty && frequency > 0) {
-    final count = switch (frequency) {
-      1 => 'once',
-      2 => 'twice',
-      _ => '$frequency times',
-    };
-    return 'You reported this after $trigger $count.';
+  final category = insightPatternCategoryTitle(pattern.type)?.toLowerCase() ?? 'response';
+  final response = pattern.reaction.trim().isNotEmpty
+      ? pattern.reaction.trim().toLowerCase()
+      : switch (category) {
+          'energy' => 'an energy dip',
+          'digestion' => 'digestive changes',
+          'fullness' => 'feeling overly full',
+          'sleep' => 'sleep changes',
+          _ => category,
+        };
+
+  if (frequency > 0) {
+    final countLabel = frequency == 1 ? '1 recent meal' : '$frequency recent meals';
+    final foodContext = foodLabel.isEmpty ? '' : ' containing $foodLabel';
+    return 'You reported $response after $countLabel$foodContext.';
   }
-  if (trigger.isNotEmpty) return 'Logged after meals containing $trigger.';
-  if (frequency > 0) return 'You reported this ${frequency == 1 ? 'once' : '$frequency times'}.';
+  if (foodLabel.isNotEmpty) return 'Logged after meals containing $foodLabel.';
   return 'Seen in your recent food logs.';
-}
-
-String _simpleFoodImpactDescription(FoodImpact impact) {
-  final effect = _shortNoticingDescription(impact.effect, fallback: 'a response');
-  final normalizedEffect = effect[0].toLowerCase() + effect.substring(1).replaceFirst(RegExp(r'[.!?]+$'), '');
-  return 'You reported $normalizedEffect after this food.';
-}
-
-String _shortNoticingDescription(String value, {required String fallback}) {
-  final normalized = value.replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (normalized.isEmpty) return fallback;
-
-  final sentence = normalized.split(RegExp(r'[.!?]')).first.trim();
-  if (sentence.isEmpty) return fallback;
-  final firstSentence = sentence.length < normalized.length ? '$sentence.' : sentence;
-  const maxLength = 96;
-  if (firstSentence.length <= maxLength) return firstSentence;
-
-  final shortened = firstSentence.substring(0, maxLength - 1);
-  final lastSpace = shortened.lastIndexOf(' ');
-  return '${shortened.substring(0, lastSpace > 0 ? lastSpace : shortened.length).trimRight()}…';
-}
-
-String _patternDisplayName(String type) {
-  final normalized = type.trim().toLowerCase();
-  return switch (normalized) {
-    'bloating' => 'Bloating',
-    'energy' => 'Energy changes',
-    'headache' => 'Headaches',
-    'digestion' => 'Digestive discomfort',
-    'fullness' => 'Fullness',
-    'sleep' => 'Sleep changes',
-    _ => normalized.isEmpty ? 'Food observation' : '${normalized[0].toUpperCase()}${normalized.substring(1)}',
-  };
-}
-
-(Color, Color, IconData) _noticingStyle(String kind) {
-  final value = kind.toLowerCase();
-  if (value.contains('digest') || value.contains('bloat') || value.contains('full')) {
-    return (const Color(0xFFFFEAF0), const Color(0xFFE95088), LucideIcons.activity);
-  }
-  if (value.contains('energy') || value.contains('positive') || value.contains('support')) {
-    return (const Color(0xFFFFF2DF), const Color(0xFFE98A18), LucideIcons.flame);
-  }
-  return (const Color(0xFFF0EBFF), const Color(0xFF8752E8), LucideIcons.sparkles);
 }
 
 class _NoticingSection extends StatelessWidget {
@@ -751,32 +868,29 @@ class _NoticingSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visibleItems = items.take(3).toList();
+    final visibleItems = items.take(6).toList();
     if (visibleItems.isEmpty) return const SizedBox.shrink();
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        const columns = 3;
         final gap = 8.w;
-        final cardWidth = (constraints.maxWidth - gap * (visibleItems.length - 1)) / visibleItems.length;
+        final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _InsightsSectionHeader(title: 'What we’re noticing', onTap: () => _showAllNoticing(context, items)),
+            const _InsightsSectionHeader(title: 'What we’re noticing'),
             Gap.h12,
-            Row(
-              // Sliver list children are unbounded vertically. Stretching a
-              // Row across that axis passes an infinite height to each card.
-              // The cards already have their own fixed height.
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
               children: [
-                for (var index = 0; index < visibleItems.length; index++) ...[
+                for (final item in visibleItems)
                   SizedBox(
                     width: cardWidth,
-                    child: _NoticingCard(item: visibleItems[index]),
+                    child: _NoticingCard(item: item),
                   ),
-                  if (index < visibleItems.length - 1) SizedBox(width: gap),
-                ],
               ],
             ),
           ],
@@ -792,57 +906,89 @@ class _NoticingCard extends StatelessWidget {
   final _NoticingItem item;
 
   @override
-  Widget build(BuildContext context) => _GenzPressScale(
-    onTap: () => context.push(AppRoutes.insightDetails, extra: item.summary),
-    child: Container(
-      height: 190.w,
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(color: item.background, borderRadius: BorderRadius.circular(24.w)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(item.icon, color: item.accent, size: 29.w),
-          Gap.h10,
-          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.genzSubheading.copyWith(color: const Color(0xFF11111A), fontSize: 14, height: 1.12)),
-          Gap.h8,
-          Expanded(
-            child: Text(item.description, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppTextStyles.genzCardDescription.copyWith(color: const Color(0xFF55566A), fontSize: 12, height: 1.3)),
+  Widget build(BuildContext context) {
+    void onTap() => _openNoticingItem(context, item);
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? Color.alphaBlend(item.accent.withValues(alpha: 0.12), colors.elevatedSurface) : item.background;
+
+    return Semantics(
+      button: true,
+      label: '${item.title}. ${item.description}',
+      onTap: onTap,
+      child: _GenzPressScale(
+        onTap: onTap,
+        child: Container(
+          height: 184.w,
+          padding: EdgeInsets.all(10.w),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20.w),
+            border: isDark ? Border.all(color: colors.border) : null,
           ),
-          Align(
-            alignment: AlignmentDirectional.bottomStart,
-            child: Container(
-              width: 28.w,
-              height: 28.w,
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-              child: Icon(LucideIcons.chevronRight, size: 16.w, color: const Color(0xFF11111A)),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Align(
+                alignment: Alignment.topCenter,
+                child: Image.asset(item.iconAsset, width: 60.w, height: 60.w, fit: BoxFit.contain),
+              ),
+              Gap.h4,
+              Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.genzSubheading.copyWith(color: colors.textPrimary, fontSize: 14, height: 1.15),
+              ),
+              Gap.h3,
+              Expanded(
+                child: Text(
+                  item.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.genzCardDescription.copyWith(color: colors.textSecondary, fontSize: 12, height: 1.4, fontWeight: FontWeight.w500),
+                ),
+              ),
+              Gap.h4,
+              Align(
+                alignment: AlignmentDirectional.bottomEnd,
+                child: Container(
+                  width: 24.w,
+                  height: 24.w,
+                  decoration: BoxDecoration(color: isDark ? colors.cardBackground : Colors.white.withValues(alpha: 0.88), shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(LucideIcons.chevronRight, size: 15.w, color: colors.textPrimary),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _InsightsSectionHeader extends StatelessWidget {
-  const _InsightsSectionHeader({required this.title, required this.onTap});
+  const _InsightsSectionHeader({required this.title, this.onTap});
 
   final String title;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(child: Text(title, style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary, fontSize: 23))),
-      _SeeAllButton(onTap: onTap),
+      Expanded(
+        child: Text(title, style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary, fontSize: 23)),
+      ),
+      if (onTap != null) _SeeAllButton(onTap: onTap!),
     ],
   );
 }
 
 class _SeeAllButton extends StatelessWidget {
-  const _SeeAllButton({required this.onTap, this.label = 'See all'});
+  const _SeeAllButton({required this.onTap});
 
   final VoidCallback onTap;
-  final String label;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -856,9 +1002,15 @@ class _SeeAllButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF244FE4))),
+            Text(
+              'See all',
+              style: AppTextStyles.resolve(
+                AppTextRole.bodySmall,
+                weight: AppTextWeight.bold,
+              ).copyWith(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9BAEFF) : const Color(0xFF244FE4)),
+            ),
             Gap.w4,
-            Icon(LucideIcons.chevronRight, size: 16.w, color: const Color(0xFF244FE4)),
+            Icon(LucideIcons.chevronRight, size: 16.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9BAEFF) : const Color(0xFF244FE4)),
           ],
         ),
       ),
@@ -866,48 +1018,10 @@ class _SeeAllButton extends StatelessWidget {
   );
 }
 
-void _showAllNoticing(BuildContext context, List<_NoticingItem> items) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.appColorScheme.cardBackground,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26.w))),
-    builder: (sheetContext) => Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 20.w, 16.w, 20.w),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('What we’re noticing', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary)),
-          Gap.h14,
-          SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * 0.68,
-            child: ListView.separated(
-              itemCount: items.length,
-              separatorBuilder: (_, _) => Gap.h10,
-              itemBuilder: (_, index) {
-                final item = items[index];
-                return Material(
-                  color: item.background,
-                  borderRadius: BorderRadius.circular(18.w),
-                  child: ListTile(
-                    leading: Icon(item.icon, color: item.accent),
-                    title: Text(item.title, style: AppTextStyles.genzSubheading.copyWith(color: const Color(0xFF11111A))),
-                    subtitle: Text(item.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppTextStyles.genzCardDescription.copyWith(color: const Color(0xFF55566A))),
-                    trailing: const Icon(LucideIcons.chevronRight, color: Color(0xFF55566A)),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      context.push(AppRoutes.insightDetails, extra: item.summary);
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    ),
+void _openNoticingItem(BuildContext context, _NoticingItem item) {
+  context.push(
+    AppRoutes.insightDetails,
+    extra: NoticingDetailArgs(summary: item.summary, pattern: item.pattern),
   );
 }
 
@@ -951,15 +1065,43 @@ List<_FoodSwapPair> _resolveSwapPairs(AIInsight data, {required List<FoodSwap> r
   return pairs;
 }
 
+class _BetterSwapsFeedSection extends StatelessWidget {
+  const _BetterSwapsFeedSection({required this.data, required this.swapState});
+
+  final AIInsight data;
+  final ValueListenable<BetterFoodSwapsState> swapState;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<BetterFoodSwapsState>(
+    valueListenable: swapState,
+    builder: (context, state, _) {
+      final pairs = _resolveSwapPairs(data, recommendations: state.recommendations);
+      if (pairs.isEmpty && !state.isLoading && !state.quotaExceeded) {
+        return const SizedBox.shrink();
+      }
+
+      return Column(
+        children: [
+          Gap.h24,
+          _BetterSwapsSection(pairs: pairs, isLoading: state.isLoading, quotaExceeded: state.quotaExceeded),
+        ],
+      );
+    },
+  );
+}
+
 class _BetterSwapsSection extends StatelessWidget {
-  const _BetterSwapsSection({required this.pairs, required this.isLoading});
+  const _BetterSwapsSection({required this.pairs, required this.isLoading, required this.quotaExceeded});
 
   final List<_FoodSwapPair> pairs;
   final bool isLoading;
+  final bool quotaExceeded;
 
   @override
   Widget build(BuildContext context) {
-    if (pairs.isEmpty && !isLoading) return const SizedBox.shrink();
+    if (pairs.isEmpty && !isLoading && !quotaExceeded) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -967,31 +1109,38 @@ class _BetterSwapsSection extends StatelessWidget {
         if (pairs.isEmpty)
           Text('Better food swaps', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary, fontSize: 23))
         else
-          _InsightsSectionHeader(title: 'Better food swaps', onTap: () => _showAllSwaps(context, pairs)),
+          _InsightsSectionHeader(title: 'Better food swaps', onTap: pairs.length > 1 ? () => _showAllSwaps(context, pairs) : null),
         Gap.h12,
         if (pairs.isNotEmpty)
-          _FoodSwapPairCard(pair: pairs.first)
-        else
+          BetterFoodSwapCard(swap: pairs.first.swap)
+        else if (isLoading)
           LayoutBuilder(
             builder: (context, constraints) {
               final tileWidth = (constraints.maxWidth - 48.w) / 2;
               final tileHeight = tileWidth / 1.55;
               return _InsightsShimmer(
-                baseColor: const Color(0xFFE0D9FA),
-                highlightColor: const Color(0xFFF8F6FF),
+                baseColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292832) : const Color(0xFFE0D9FA),
+                highlightColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3A3945) : const Color(0xFFF8F6FF),
                 child: Row(
                   children: [
-                    Expanded(child: _InsightsPlaceholder(height: tileHeight, radius: 17.w)),
+                    Expanded(
+                      child: _InsightsPlaceholder(height: tileHeight, radius: 17.w),
+                    ),
                     SizedBox(
                       width: 48.w,
-                      child: Center(child: _InsightsPlaceholder(width: 34.w, height: 34.w, radius: 100.w)),
+                      child: Center(
+                        child: _InsightsPlaceholder(width: 34.w, height: 34.w, radius: 100.w),
+                      ),
                     ),
-                    Expanded(child: _InsightsPlaceholder(height: tileHeight, radius: 17.w)),
+                    Expanded(
+                      child: _InsightsPlaceholder(height: tileHeight, radius: 17.w),
+                    ),
                   ],
                 ),
               );
             },
           ),
+        if (quotaExceeded) ...[if (pairs.isNotEmpty) Gap.h12, const InsightAiQuotaNotice()],
       ],
     );
   }
@@ -1011,204 +1160,20 @@ void _showAllSwaps(BuildContext context, List<_FoodSwapPair> pairs) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Better food swaps', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary)),
+          Text('Better food swaps', style: AppTextStyles.genzSectionTitle.copyWith(color: sheetContext.appColorScheme.textPrimary)),
           Gap.h14,
           SizedBox(
             height: MediaQuery.sizeOf(sheetContext).height * 0.68,
             child: ListView.separated(
               itemCount: pairs.length,
               separatorBuilder: (_, _) => Gap.h12,
-              itemBuilder: (_, index) => _FoodSwapPairCard(pair: pairs[index]),
+              itemBuilder: (_, index) => BetterFoodSwapCard(swap: pairs[index].swap),
             ),
           ),
         ],
       ),
     ),
   );
-}
-
-class _FoodSwapPairCard extends StatelessWidget {
-  const _FoodSwapPairCard({required this.pair});
-
-  final _FoodSwapPair pair;
-
-  @override
-  Widget build(BuildContext context) {
-    final swap = pair.swap;
-    final alt = swap.alternatives.firstOrNull;
-    final sourceName = _cleanFoodName(swap.source.name);
-    final targetName = _cleanFoodName(alt?.name ?? 'Better option');
-    final targetKeyword = alt?.imageKeyword?.trim().isNotEmpty == true ? alt!.imageKeyword! : targetName;
-
-    return Row(
-      children: [
-        Expanded(
-          child: _SwapFoodImageTile(
-            keyword: sourceName,
-            imageUrl: swap.source.imageUrl,
-            eyebrow: 'INSTEAD OF',
-            name: sourceName,
-            isRecommended: false,
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 7.w),
-          child: Container(
-            width: 34.w,
-            height: 34.w,
-            decoration: BoxDecoration(color: context.appColorScheme.lavender, shape: BoxShape.circle),
-            child: Icon(LucideIcons.arrowRight, size: 18.w, color: context.appColorScheme.textPrimary),
-          ),
-        ),
-        Expanded(
-          child: _SwapFoodImageTile(
-            keyword: targetKeyword,
-            imageUrl: alt?.imageUrl,
-            eyebrow: 'TRY THIS',
-            name: targetName,
-            isRecommended: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SwapFoodImageTile extends StatelessWidget {
-  const _SwapFoodImageTile({required this.keyword, required this.imageUrl, required this.eyebrow, required this.name, required this.isRecommended});
-
-  final String keyword;
-  final String? imageUrl;
-  final String eyebrow;
-  final String name;
-  final bool isRecommended;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(17.w),
-    child: AspectRatio(
-      aspectRatio: 1.55,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DynamicFoodImage(keyword: keyword, imageUrl: imageUrl, fit: BoxFit.cover),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x16000000), Color(0xCC000000)], stops: [0.2, 1]),
-            ),
-          ),
-          Positioned(
-            left: 9.w,
-            right: 7.w,
-            bottom: 8.w,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 5.w),
-                  decoration: BoxDecoration(
-                    color: isRecommended ? const Color(0xFFC9FF3B) : Colors.black.withValues(alpha: 0.74),
-                    borderRadius: BorderRadius.circular(100.w),
-                  ),
-                  child: Text(eyebrow, style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: isRecommended ? const Color(0xFF11111A) : Colors.white, fontSize: 12)),
-                ),
-                Gap.h6,
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.genzSubheading.copyWith(color: Colors.white, fontSize: 14, height: 1.12)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Observation {
-  const _Observation({
-    required this.tag,
-    required this.title,
-    required this.description,
-    required this.foodName,
-    required this.imageUrl,
-    required this.isPersonalized,
-    this.insightSummary,
-    this.pattern,
-    this.highlight,
-    this.highlightIsTrigger = false,
-  });
-
-  final String tag;
-  final String title;
-  final String description;
-  final String? foodName;
-  final String? imageUrl;
-  final bool isPersonalized;
-  final InsightSummary? insightSummary;
-  final BodyPattern? pattern;
-  final TopHighlight? highlight;
-  final bool highlightIsTrigger;
-}
-
-_Observation _resolveObservation(AIInsight data, List<BodyPattern> patterns) {
-  final summary = data.topInsight;
-  if (summary != null && (_hasDynamicValue(summary.title) || _hasDynamicValue(summary.description) || _hasDynamicValue(summary.observation))) {
-    final triggerFood = data.validTopTrigger?.food.trim();
-    final healingFood = data.topHealing?.food.trim();
-    final foodName = summary.involvedFoods.where(_hasDynamicValue).firstOrNull ?? (_hasDynamicValue(triggerFood) ? triggerFood : null) ?? (_hasDynamicValue(healingFood) ? healingFood : null);
-    final imageUrl = _imageForFood(data, foodName);
-    return _Observation(
-      tag: _observationTag(summary.frequency),
-      title: _insightText(summary.title, fallback: 'Your food and symptom snapshot'),
-      description: _insightText(summary.description, fallback: _insightText(summary.observation, fallback: 'More meal logs will help this observation become clearer.')),
-      foodName: foodName,
-      imageUrl: imageUrl,
-      isPersonalized: true,
-      insightSummary: summary,
-    );
-  }
-
-  final pattern = patterns.where((item) => _hasDynamicValue(item.trigger) || item.involvedFoods.any(_hasDynamicValue)).firstOrNull;
-  if (pattern != null) {
-    final foodName = pattern.involvedFoods.where(_hasDynamicValue).firstOrNull ?? (_hasDynamicValue(pattern.trigger) ? pattern.trigger : null);
-    return _Observation(
-      tag: _observationTag(pattern.frequency),
-      title: _hasDynamicValue(pattern.trigger) ? pattern.trigger : 'A pattern in your logs',
-      description: _insightText(pattern.description, fallback: 'More logs will help this observation become clearer.'),
-      foodName: foodName,
-      imageUrl: _imageForFood(data, foodName),
-      isPersonalized: true,
-      pattern: pattern,
-    );
-  }
-
-  final highlight = [data.validTopTrigger, data.topTrigger, data.topHealing].whereType<TopHighlight>().where((item) => _hasDynamicValue(item.food)).firstOrNull;
-  if (highlight != null) {
-    return _Observation(
-      tag: _observationTag(InsightValues.integer(highlight.frequency)),
-      title: highlight.food,
-      description: _insightText(highlight.effects, fallback: 'Keep logging to see how this food fits into your personal patterns.'),
-      foodName: highlight.food,
-      imageUrl: highlight.userImageUrl ?? highlight.imageUrl,
-      isPersonalized: true,
-      highlight: highlight,
-      highlightIsTrigger: highlight == data.validTopTrigger || highlight == data.topTrigger,
-    );
-  }
-
-  return const _Observation(
-    tag: 'Getting started',
-    title: 'Building your\nbaseline',
-    description: 'We’re learning from your food logs. As you add meals, your personal trends will become clearer.',
-    foodName: null,
-    imageUrl: null,
-    isPersonalized: false,
-  );
-}
-
-String _observationTag(int? frequency) {
-  if (frequency == null || frequency < 1) return 'Insight';
-  return frequency == 1 ? 'Early trend' : 'Trend noticed';
 }
 
 bool _hasDynamicValue(String? value) {
@@ -1217,65 +1182,3 @@ bool _hasDynamicValue(String? value) {
 }
 
 String _insightText(String? value, {required String fallback}) => _hasDynamicValue(value) ? value!.trim() : fallback;
-
-InsightSummary _summaryFromObservation(_Observation observation) {
-  final pattern = observation.pattern;
-  if (pattern != null) {
-    final trigger = pattern.trigger.trim();
-    final reaction = pattern.reaction.trim();
-    return InsightSummary(
-      title: reaction.isNotEmpty && trigger.isNotEmpty ? '$reaction after $trigger' : (trigger.isNotEmpty ? trigger : 'Your food and symptom snapshot'),
-      description: observation.description,
-      observation: reaction.isNotEmpty ? reaction : observation.description,
-      type: pattern.type,
-      domain: pattern.type,
-      involvedFoods: pattern.involvedFoods.isNotEmpty ? pattern.involvedFoods : (trigger.isNotEmpty ? [trigger] : const []),
-      strength: pattern.confidence,
-      frequency: pattern.frequency > 0 ? pattern.frequency : null,
-      evidenceRatio: pattern.evidenceRatio,
-      positiveCount: pattern.positiveCount,
-      negativeCount: pattern.negativeCount,
-    );
-  }
-
-  final highlight = observation.highlight;
-  if (highlight != null) {
-    final food = highlight.food.trim();
-    return InsightSummary(
-      title: food.isNotEmpty ? food : 'Your food and symptom snapshot',
-      description: observation.description,
-      observation: highlight.symptom,
-      type: observation.highlightIsTrigger ? 'trigger' : 'supportive food',
-      involvedFoods: food.isNotEmpty ? [food] : const [],
-      frequency: InsightValues.integer(highlight.frequency),
-    );
-  }
-
-  return InsightSummary(title: observation.title, description: observation.description, type: 'observation', involvedFoods: observation.foodName == null ? const [] : [observation.foodName!]);
-}
-
-String? _imageForFood(AIInsight data, String? foodName) {
-  if (!_hasDynamicValue(foodName)) return null;
-  final key = foodName!.toLowerCase().trim();
-  for (final food in data.healingFoods) {
-    if (food.name.toLowerCase().contains(key) || key.contains(food.name.toLowerCase())) {
-      return food.userImageUrl ?? food.imageUrl;
-    }
-  }
-  for (final food in data.triggerFoods) {
-    if (food.name.toLowerCase().contains(key) || key.contains(food.name.toLowerCase())) {
-      return food.userImageUrl ?? food.imageUrl;
-    }
-  }
-  for (final impact in data.foodImpacts) {
-    if (impact.food.toLowerCase().contains(key) || key.contains(impact.food.toLowerCase())) {
-      return impact.userImageUrl ?? impact.imageUrl;
-    }
-  }
-  final highlight = [
-    data.validTopTrigger,
-    data.topTrigger,
-    data.topHealing,
-  ].whereType<TopHighlight>().where((item) => item.food.toLowerCase().contains(key) || key.contains(item.food.toLowerCase())).firstOrNull;
-  return highlight?.userImageUrl ?? highlight?.imageUrl;
-}

@@ -47,12 +47,12 @@ extension DebugMockShowcaseScans on DebugMockDataService {
         additiveItems: noodlesItems,
         allergens: 'Gluten, Milk',
         ingredients: const [
-          Ingredient(name: 'Refined Wheat Flour', impact: 'High-glycemic base, low fiber', colorName: 'red'),
-          Ingredient(name: 'Palm Oil', impact: 'High in saturated fat', colorName: 'orange'),
-          Ingredient(name: 'Salt', impact: 'High sodium per serving', colorName: 'orange'),
-          Ingredient(name: 'Flavour Enhancers (E621, E631)', impact: 'Engineered umami hit', colorName: 'orange'),
-          Ingredient(name: 'Dehydrated Vegetables', impact: 'Adds color, little fiber', colorName: 'gray'),
-          Ingredient(name: 'Spices & Turmeric', impact: 'Real spice, tiny quantity', colorName: 'green'),
+          Ingredient(name: 'Refined Wheat Flour', impact: 'Negative — High-glycemic base, low fiber'),
+          Ingredient(name: 'Palm Oil', impact: 'Caution — High in saturated fat'),
+          Ingredient(name: 'Salt', impact: 'Caution — High sodium per serving'),
+          Ingredient(name: 'Flavour Enhancers (E621, E631)', impact: 'Caution — Engineered umami hit'),
+          Ingredient(name: 'Dehydrated Vegetables', impact: 'Neutral — Adds color, little fiber'),
+          Ingredient(name: 'Spices & Turmeric', impact: 'Positive — Real spice, tiny quantity'),
         ],
         impacts: const [ImpactDetail(title: 'Quick comfort energy', level: 'good', color: 'green')],
         swaps: const [
@@ -94,10 +94,10 @@ extension DebugMockShowcaseScans on DebugMockDataService {
         additiveItems: const [],
         allergens: 'Milk',
         ingredients: const [
-          Ingredient(name: 'Milk', impact: 'Fermented into gut-friendly curd', colorName: 'green'),
-          Ingredient(name: 'Live Cultures', impact: 'Probiotic strains for your microbiome', colorName: 'green'),
-          Ingredient(name: 'Blueberry Pulp', impact: 'Real fruit fiber and color', colorName: 'green'),
-          Ingredient(name: 'Sugar', impact: 'Added sugar, modest at 5g', colorName: 'orange'),
+          Ingredient(name: 'Milk', impact: 'Positive — Fermented into gut-friendly curd'),
+          Ingredient(name: 'Live Cultures', impact: 'Positive — Probiotic strains for your microbiome'),
+          Ingredient(name: 'Blueberry Pulp', impact: 'Positive — Real fruit fiber and color'),
+          Ingredient(name: 'Sugar', impact: 'Caution — Added sugar, modest at 5g'),
         ],
         impacts: const [
           ImpactDetail(title: 'Live probiotic cultures', level: 'positive', color: 'green'),

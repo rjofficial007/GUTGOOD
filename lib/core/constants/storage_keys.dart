@@ -4,6 +4,7 @@ class StorageKeys {
   static const String loginEmail = 'login_email';
   static const String loginDisplayName = 'login_display_name';
   static const String isPremium = 'is_premium';
+  static const String premiumDebugOverride = 'premium_debug_override';
   static const String onboarded = 'onboarded';
   static const String userGoals = 'user_goals';
   static const String userSensitivities = 'user_sensitivities';

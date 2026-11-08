@@ -63,52 +63,104 @@ class ScannerRepositoryImpl implements ScannerRepository {
   final DomainEventPersister _persister;
   final ScannerScoreService _scoreService;
 
+  String _foodTypeFromProduct(OffProduct product) {
+    final category = product.category?.trim();
+    if (category?.isNotEmpty == true) return category!;
+
+    final tag = product.categoryTag?.trim();
+    if (tag == null || tag.isEmpty) return '';
+    final normalized = tag
+        .replaceFirst(RegExp('^[a-z]{2,3}:'), '')
+        .replaceAll(RegExp('[-_]+'), ' ')
+        .trim();
+    return normalized
+        .split(RegExp(r'\s+'))
+        .map(
+          (word) => word.isEmpty
+              ? word
+              : '${word[0].toUpperCase()}${word.substring(1)}',
+        )
+        .join(' ');
+  }
+
+  /// Uses the exact OFF-backed breakdown shown in the barcode preview.
+  /// AI-extracted additive fields are excluded from the score and persisted
+  /// structured barcode details because they are not verified label data.
+  ScanResult _applyCanonicalBarcodeScore(ScanResult scan, OffProduct product) {
+    final breakdown = product.yukaBreakdown;
+    final trustedAdditives = product.additives ?? const <String>[];
+    final scoreAvailable = breakdown.scoreAvailable;
+    final score = scoreAvailable ? breakdown.score : 0;
+
+    return scan.copyWith(
+      score: score,
+      scoreAvailable: scoreAvailable,
+      scoreEstimated: scoreAvailable && breakdown.scoreEstimated,
+      impactType: !scoreAvailable
+          ? ImpactType.neutral
+          : score >= 70
+          ? ImpactType.positive
+          : score >= 30
+          ? ImpactType.neutral
+          : ImpactType.negative,
+      impact: breakdown.explanation.trim().isNotEmpty
+          ? breakdown.explanation
+          : scan.impact,
+      category: 'food',
+      foodType: _foodTypeFromProduct(product),
+      additives: trustedAdditives.join(', '),
+      additiveItems: trustedAdditives,
+      additiveDataReliable: product.additiveDataReliable,
+      isOrganic: product.isOrganic ?? false,
+    );
+  }
+
   Map<String, dynamic> _productFactsForAi(OffProduct product) {
     final ingredientsText = product.ingredientsText?.trim();
-    final facts = <String, dynamic>{
-      'productName': product.productName,
-      'brand': product.brand,
-      'barcode': product.barcode,
-      'category': product.category,
-      'categoryTag': product.categoryTag,
-      'quantity': product.quantity,
-      'servingSize': product.servingSize,
-      'nutrientDataPer': product.nutrientDataPer,
-      'nutriscore': product.nutriscore,
-      'nutriscoreScore': product.nutriscoreScore,
-      'novaGroup': product.novaGroup,
-      'isOrganic': product.isOrganic,
-      'ingredientsText': ingredientsText == null
-          ? null
-          : ingredientsText.substring(
-              0,
-              ingredientsText.length > 2500 ? 2500 : ingredientsText.length,
-            ),
-      'ingredients': product.ingredients?.take(15).toList(),
-      'ingredientsDetail': product.ingredientsDetail
-          ?.take(15)
-          .map((ingredient) => ingredient.toMap())
-          .toList(),
-      'additivesCount': product.additivesCount,
-      'additives': product.additives?.take(20).toList(),
-      'additiveDataReliable': product.additiveDataReliable,
-      'allergens': product.allergens?.take(15).toList(),
-      'allergensText': product.allergensText,
-      'tracesTags': product.tracesTags?.take(15).toList(),
-      'labels': product.labels?.take(20).toList(),
-      'nutrients': product.nutrients?.toMap(),
-      'servingNutrients': product.servingNutrients?.toMap(),
-      'nutrientLevels': product.nutrientLevels?.toMap(),
-      'ingredientAnalysisVegan': product.ingredientAnalysisVegan,
-      'ingredientAnalysisVegetarian': product.ingredientAnalysisVegetarian,
-      'ingredientAnalysisPalmOilFree': product.ingredientAnalysisPalmOilFree,
-    };
-    facts.removeWhere((_, value) {
-      if (value == null) return true;
-      if (value is String) return value.trim().isEmpty;
-      if (value is Iterable) return value.isEmpty;
-      return false;
-    });
+    final facts =
+        <String, dynamic>{
+          'productName': product.productName,
+          'brand': product.brand,
+          'barcode': product.barcode,
+          'category': 'food',
+          'foodType': _foodTypeFromProduct(product),
+          'categoryTag': product.categoryTag,
+          'quantity': product.quantity,
+          'servingSize': product.servingSize,
+          'nutrientDataPer': product.nutrientDataPer,
+          'nutriscore': product.nutriscore,
+          'nutriscoreScore': product.nutriscoreScore,
+          'novaGroup': product.novaGroup,
+          'isOrganic': product.isOrganic,
+          'ingredientsText': ingredientsText?.substring(
+            0,
+            ingredientsText.length > 2500 ? 2500 : ingredientsText.length,
+          ),
+          'ingredients': product.ingredients?.take(15).toList(),
+          'ingredientsDetail': product.ingredientsDetail
+              ?.take(15)
+              .map((ingredient) => ingredient.toMap())
+              .toList(),
+          'additivesCount': product.additivesCount,
+          'additives': product.additives?.take(20).toList(),
+          'additiveDataReliable': product.additiveDataReliable,
+          'allergens': product.allergens?.take(15).toList(),
+          'allergensText': product.allergensText,
+          'tracesTags': product.tracesTags?.take(15).toList(),
+          'labels': product.labels?.take(20).toList(),
+          'nutrients': product.nutrients?.toMap(),
+          'servingNutrients': product.servingNutrients?.toMap(),
+          'nutrientLevels': product.nutrientLevels?.toMap(),
+          'ingredientAnalysisVegan': product.ingredientAnalysisVegan,
+          'ingredientAnalysisVegetarian': product.ingredientAnalysisVegetarian,
+          'ingredientAnalysisPalmOilFree':
+              product.ingredientAnalysisPalmOilFree,
+        }..removeWhere((_, value) {
+          if (value == null) return true;
+          if (value is String) return value.trim().isEmpty;
+          if (value is Iterable) return value.isEmpty;
+          return false;
+        });
     return facts;
   }
 
@@ -133,9 +185,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     if (barcode.isEmpty) return null;
     ScanResult? cached;
     try {
-      cached = await _historyFirestoreService.getLatestScanByBarcode(
-        barcode,
-      );
+      cached = await _historyFirestoreService.getLatestScanByBarcode(barcode);
     } catch (e) {
       AppLogger.error(
         'ScannerRepository: barcode cache lookup failed',
@@ -157,28 +207,24 @@ class ScannerRepositoryImpl implements ScannerRepository {
     late final String stableScanId;
     late final ScanResult view;
     try {
-      // Engine inputs are persisted verbatim and the engine is deterministic,
-      // so a zero-arg re-run reproduces the original score exactly while the
-      // explanation is recomposed fresh from the same factors.
-      final rescored = _scoreService.applyEngineScore(
-        cached,
-        refreshExplanation: true,
-        onDiagnostic: AppLogger.ai,
-      );
+      // The stored barcode rating was computed from Open Food Facts. Keep it
+      // as-is on cache hits; re-scoring AI-enriched scan fields could change
+      // the score for the same product.
+      final cachedScan = cached;
       turnId = requestId?.trim().isNotEmpty == true
           ? requestId!.trim()
           : const Uuid().v4();
       // A cache hit is a new scan, but it must be confirmed before it counts
       // as a consumed meal. Keep IDs stable across retries from this sheet.
       stableScanId = '${turnId}_scan';
-      view = rescored.copyWith(
+      view = cachedScan.copyWith(
         flaggedIngredients: _scoreService.reflagWithSensitivities(
-          rescored,
+          cachedScan,
           sensitivities,
         ),
         scanId: stableScanId,
         chatMessageId: turnId,
-        source: rescored.source ?? 'barcode_cache',
+        source: cachedScan.source ?? 'barcode_cache',
         createdAt: DateTime.now(),
         clearConsumed: true,
       );
@@ -257,6 +303,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     required List<String> sensitivities,
     required List<String> lifestyle,
     required String cyclePhase,
+    String? historySummary,
     List<OffProduct>? alternatives,
   }) async {
     var alternativesText = '';
@@ -283,9 +330,11 @@ class ScannerRepositoryImpl implements ScannerRepository {
     final productMap = _productFactsForAi(product);
 
     final prompt =
-        '${Prompts.productAnalysisPrompt(productData: productMap, userGoals: goals, userSensitivities: sensitivities, userLifestyle: lifestyle, cyclePhase: cyclePhase)}$alternativesText';
+        '${Prompts.productAnalysisPrompt(productData: productMap, userGoals: goals, userSensitivities: sensitivities, userLifestyle: lifestyle, cyclePhase: cyclePhase, historySummary: historySummary)}$alternativesText';
 
-    final systemInstruction = Prompts.barcodeAnalysisSystemInstruction;
+    final systemInstruction = Prompts.barcodeAnalysisSystemInstructionForPhase(
+      cyclePhase: cyclePhase,
+    );
     final aiResultStr = await _aiService.generateContent(
       prompt: prompt,
       systemInstruction: systemInstruction,
@@ -304,6 +353,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
         return _processChatTagUseCase(
           response,
           source: 'barcode',
+          cyclePhase: cyclePhase,
+          userSensitivities: sensitivities,
           promptVersion:
               _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
           servedModel: _aiService.lastServedModel,
@@ -317,7 +368,9 @@ class ScannerRepositoryImpl implements ScannerRepository {
           error: e,
           stackTrace: st,
         );
-        return AiAnalysisResult(text: stripAiStructuredDataForDisplay(response));
+        return AiAnalysisResult(
+          text: stripAiStructuredDataForDisplay(response),
+        );
       }
     }
 
@@ -382,7 +435,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
         impact: fallbackImpact.isNotEmpty
             ? fallbackImpact
             : 'Analysis based on the available product label data.',
-        category: product.categoryTag ?? product.category ?? 'food',
+        category: 'food',
+        foodType: _foodTypeFromProduct(product),
         imageUrl: product.imageUrl,
         nutriscore: product.nutriscore,
         nutriscoreScore: product.nutriscoreScore,
@@ -408,56 +462,59 @@ class ScannerRepositoryImpl implements ScannerRepository {
       );
     }
 
+    final initialMetricIssues = ProcessChatTagUseCase.scanMetricIssues(result);
+    if (result.scan != null && initialMetricIssues.isNotEmpty) {
+      try {
+        AppLogger.ai(
+          'ScannerRepository: repairing missing barcode scan metrics: ${initialMetricIssues.join(', ')}',
+        );
+        final retryText = await _aiService.generateContent(
+          prompt: '$prompt\n\n${SchemaDefinitions.scanMetricsRetryInstruction}',
+          systemInstruction: systemInstruction,
+          usageType: 'scan',
+          mode: 'plain',
+          promptVersion: AiVersions.barcodePromptVersion,
+        );
+        final repaired = parseResponse(retryText);
+        if (ProcessChatTagUseCase.scanMetricIssues(repaired).isEmpty) {
+          result = repaired;
+        } else {
+          AppLogger.warning(
+            'ScannerRepository: barcode metric repair still omitted required fields',
+          );
+        }
+      } catch (error) {
+        AppLogger.warning(
+          'ScannerRepository: barcode metric repair failed; keeping the first response',
+          error: error,
+        );
+      }
+    }
+
     if (result.scan != null) {
       final scan = result.scan!;
-      // Merge OFF additive tags (ground-truth E-codes) with AI-extracted items
-      // so per-additive detail + concern-based scoring always have data.
-      final mergedAdditives = <String>{
-        ...scan.additiveItems,
-        ...?product.additives,
-      };
-
-      // OFF label data is ground truth, so it drives the score (not the model).
-      var updatedScan = _scoreService.applyEngineScore(
-        // Persist OFF's numeric score + organic flag so future cache hits
-        // re-run the engine on identical inputs (P0-3).
-        scan.copyWith(
-          barcode: product.barcode,
-          imageUrl: product.imageUrl,
-          category: product.categoryTag ?? product.category ?? scan.category,
-          additiveItems: mergedAdditives.toList(),
-          additiveDataReliable: product.additiveDataReliable,
-          nutriscore: product.nutriscore,
-          nutriscoreScore: product.nutriscoreScore,
-          novaGroup: product.novaGroup?.toString(),
-          isOrganic: product.isOrganic,
-          nutrients: product.nutrients,
-          nutrientLevels: product.nutrientLevels,
-          createdAt: DateTime.now(),
-        ),
+      final trustedAdditives = product.additives ?? const <String>[];
+      final productBackedScan = scan.copyWith(
+        barcode: product.barcode,
+        imageUrl: product.imageUrl,
+        category: 'food',
+        foodType: _foodTypeFromProduct(product),
+        additives: trustedAdditives.join(', '),
+        additiveItems: trustedAdditives,
+        additiveDataReliable: product.additiveDataReliable,
         nutriscore: product.nutriscore,
         nutriscoreScore: product.nutriscoreScore,
-        novaGroup: int.tryParse(product.novaGroup?.toString() ?? ''),
-        energyKcal: product.nutrients?.calories,
-        fiberG: product.nutrients?.fiber,
-        proteinG: product.nutrients?.proteins,
-        sugarG: product.nutrients?.sugars,
-        saltG: product.nutrients?.salt,
-        saturatedFatG: product.nutrients?.saturatedFat,
-        additiveItems: mergedAdditives.toList(),
-        additiveDataReliable: product.additiveDataReliable,
-        isOrganic: product.isOrganic,
-        hasPackagedProductEvidence: product.hasPackagedProductEvidence,
-        useOnlyProvidedProductData: true,
-        miscTags: product.miscTags,
-        refreshExplanation: true,
-        onDiagnostic: AppLogger.ai,
+        novaGroup: product.novaGroup?.toString(),
+        isOrganic: product.isOrganic ?? false,
+        nutrients: product.nutrients,
+        nutrientLevels: product.nutrientLevels,
+        createdAt: DateTime.now(),
       );
+      var updatedScan = _applyCanonicalBarcodeScore(productBackedScan, product);
 
       // Retry only when OFF returned no usable product evidence. If partial
       // label facts exist, an AI estimate must not fill the missing nutrition.
-      if (!updatedScan.scoreAvailable &&
-          !product.hasPackagedProductEvidence) {
+      if (!updatedScan.scoreAvailable && !product.hasPackagedProductEvidence) {
         try {
           AppLogger.ai(
             'ScannerRepository: retrying barcode analysis because no supported score was returned',
@@ -472,58 +529,37 @@ class ScannerRepositoryImpl implements ScannerRepository {
           final retried = _processChatTagUseCase(
             retryText,
             source: 'barcode',
+            cyclePhase: cyclePhase,
+            userSensitivities: sensitivities,
             promptVersion:
-                _aiService.lastPromptVersion ??
-                AiVersions.barcodePromptVersion,
+                _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
             servedModel: _aiService.lastServedModel,
             fallbackSwaps: fallbackSwaps,
           );
           final retryScan = retried.scan;
           if (retryScan != null) {
-            final retryAdditives = <String>{
-              ...retryScan.additiveItems,
-              ...?product.additives,
-            };
-            final retryUpdated = _scoreService.applyEngineScore(
-              retryScan.copyWith(
-                barcode: product.barcode,
-                imageUrl: product.imageUrl,
-                category:
-                    product.categoryTag ??
-                    product.category ??
-                    retryScan.category,
-                additiveItems: retryAdditives.toList(),
-                additiveDataReliable: product.additiveDataReliable,
-                nutriscore: product.nutriscore,
-                nutriscoreScore: product.nutriscoreScore,
-                novaGroup: product.novaGroup?.toString(),
-                isOrganic: product.isOrganic,
-                nutrients: product.nutrients,
-                nutrientLevels: product.nutrientLevels,
-                createdAt: DateTime.now(),
-              ),
+            final retryProductBackedScan = retryScan.copyWith(
+              barcode: product.barcode,
+              imageUrl: product.imageUrl,
+              category: 'food',
+              foodType: _foodTypeFromProduct(product),
+              additives: trustedAdditives.join(', '),
+              additiveItems: trustedAdditives,
+              additiveDataReliable: product.additiveDataReliable,
               nutriscore: product.nutriscore,
               nutriscoreScore: product.nutriscoreScore,
-              novaGroup: int.tryParse(product.novaGroup?.toString() ?? ''),
-              energyKcal: product.nutrients?.calories,
-              fiberG: product.nutrients?.fiber,
-              proteinG: product.nutrients?.proteins,
-              sugarG: product.nutrients?.sugars,
-              saltG: product.nutrients?.salt,
-              saturatedFatG: product.nutrients?.saturatedFat,
-              additiveItems: retryAdditives.toList(),
-              additiveDataReliable: product.additiveDataReliable,
-              isOrganic: product.isOrganic,
-              hasPackagedProductEvidence: product.hasPackagedProductEvidence,
-              useOnlyProvidedProductData: true,
-              miscTags: product.miscTags,
-              refreshExplanation: true,
-              onDiagnostic: AppLogger.ai,
+              novaGroup: product.novaGroup?.toString(),
+              isOrganic: product.isOrganic ?? false,
+              nutrients: product.nutrients,
+              nutrientLevels: product.nutrientLevels,
+              createdAt: DateTime.now(),
             );
-            if (retryUpdated.scoreAvailable) {
-              result = retried;
-              updatedScan = retryUpdated;
-            }
+            final retryUpdated = _applyCanonicalBarcodeScore(
+              retryProductBackedScan,
+              product,
+            );
+            result = retried;
+            updatedScan = retryUpdated;
           }
         } catch (error) {
           // The original analysis still remains available with its score
@@ -567,6 +603,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     required List<String> sensitivities,
     required List<String> lifestyle,
     required String cyclePhase,
+    String? historySummary,
     String? userText,
   }) async {
     // K-3: the UI entry point wins — a dedicated scanner mode already knows what
@@ -589,6 +626,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       userSensitivities: sensitivities,
       userLifestyle: lifestyle,
       cyclePhase: cyclePhase,
+      historySummary: historySummary,
     );
     final aiResultStr = await _aiService.generateContent(
       imageBytes: imageBytes,
@@ -603,6 +641,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
       aiResultStr,
       userText: userText,
       source: classification.imageMode,
+      cyclePhase: cyclePhase,
+      userSensitivities: sensitivities,
       promptVersion:
           _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
       servedModel: _aiService.lastServedModel,
@@ -746,17 +786,23 @@ class ScannerRepositoryImpl implements ScannerRepository {
               : scan.copyWith(scoreAvailable: false));
 
     var scoredVisionScan = scoreVisionScan(result.scan);
-    if (requiresGutGoodScore &&
-        classification.imageMode == ImageMode.food &&
-        (scoredVisionScan == null || !scoredVisionScan.scoreAvailable)) {
+    final initialVisionMetricIssues = ProcessChatTagUseCase.scanMetricIssues(
+      result,
+    );
+    if (classification.imageMode == ImageMode.food &&
+        (initialVisionMetricIssues.isNotEmpty ||
+            (requiresGutGoodScore &&
+                (scoredVisionScan == null ||
+                    !scoredVisionScan.scoreAvailable)))) {
       try {
         AppLogger.ai(
-          'ScannerRepository: retrying food-photo analysis because no supported score was returned',
+          'ScannerRepository: repairing incomplete food-photo metrics: ${initialVisionMetricIssues.join(', ')}',
         );
         final retryText = await _aiService.generateContent(
           imageBytes: imageBytes,
           systemInstruction: systemInstruction,
-          prompt: '$userPrompt\n\n${SchemaDefinitions.scoreRetryInstruction}',
+          prompt:
+              '$userPrompt\n\n${SchemaDefinitions.scanMetricsRetryInstruction}',
           usageType: 'scan',
           mode: 'plain',
           promptVersion: AiVersions.visionPromptVersion,
@@ -765,18 +811,38 @@ class ScannerRepositoryImpl implements ScannerRepository {
           retryText,
           userText: userText,
           source: classification.imageMode,
+          cyclePhase: cyclePhase,
+          userSensitivities: sensitivities,
           promptVersion:
               _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
           servedModel: _aiService.lastServedModel,
         );
         final retryScan = scoreVisionScan(retried.scan);
-        if (retryScan?.scoreAvailable == true) {
+        final repairedMetricIssues = ProcessChatTagUseCase.scanMetricIssues(
+          retried,
+        );
+        if (retryScan != null && repairedMetricIssues.isEmpty) {
+          final previousScan = scoredVisionScan;
+          final repairedWithScore =
+              retryScan.scoreAvailable || previousScan?.scoreAvailable != true
+              ? retryScan
+              : retryScan.copyWith(
+                  score: previousScan!.score,
+                  scoreAvailable: true,
+                  scoreEstimated: previousScan.scoreEstimated,
+                );
+          result = retried.copyWith(scan: repairedWithScore);
+          scoredVisionScan = repairedWithScore;
+        } else if (retryScan?.scoreAvailable == true &&
+            scoredVisionScan?.scoreAvailable != true) {
+          // Preserve the existing score-repair behavior if metric repair is
+          // incomplete but the retry did recover a score.
           result = retried;
           scoredVisionScan = retryScan;
         }
       } catch (error) {
         AppLogger.warning(
-          'ScannerRepository: food-photo score retry failed',
+          'ScannerRepository: food-photo metric repair failed',
           error: error,
         );
       }

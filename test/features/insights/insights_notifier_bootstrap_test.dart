@@ -30,8 +30,6 @@ void main() {
 
     when(repository.getDashboardStateStream).thenAnswer((_) => Stream.value(const InsightsDashboardState(totalMeals: 12, totalSymptoms: 4)));
     when(repository.getInsightHistory).thenAnswer((_) async => const []);
-    when(repository.getActiveExperiment).thenAnswer((_) async => null);
-    when(repository.getActiveExperimentStream).thenAnswer((_) => Stream.value(null));
     when(() => repository.getRecentMeals(any())).thenAnswer((_) async => const []);
     when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => const []);
     when(() => repository.getRecentScans(any())).thenAnswer((_) async => const []);
@@ -67,8 +65,6 @@ void main() {
 
     when(repository.getDashboardStateStream).thenAnswer((_) => Stream.value(const InsightsDashboardState()));
     when(repository.getInsightHistory).thenAnswer((_) async => const []);
-    when(repository.getActiveExperiment).thenAnswer((_) async => null);
-    when(repository.getActiveExperimentStream).thenAnswer((_) => Stream.value(null));
     when(() => repository.getRecentMeals(any())).thenAnswer((_) => meals.future);
     when(() => repository.getRecentSymptoms(any())).thenAnswer((_) => symptoms.future);
     when(() => repository.getRecentScans(any())).thenAnswer((_) => scans.future);

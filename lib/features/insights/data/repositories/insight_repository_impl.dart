@@ -1,30 +1,20 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/insight_firestore_service.dart';
 import 'package:rxdart/rxdart.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class InsightRepositoryImpl implements InsightRepository {
   InsightRepositoryImpl({
     required HistoryFirestoreService historyFirestoreService,
     required InsightFirestoreService insightFirestoreService,
-    required SharedPreferences prefs,
   }) : _historyFirestoreService = historyFirestoreService,
-       _insightFirestoreService = insightFirestoreService,
-       _prefs = prefs;
+       _insightFirestoreService = insightFirestoreService;
 
   final HistoryFirestoreService _historyFirestoreService;
   final InsightFirestoreService _insightFirestoreService;
-  final SharedPreferences _prefs;
-
-  String? get _activeExperimentCacheKey {
-    final uid = _insightFirestoreService.activeUserId?.trim();
-    return uid == null || uid.isEmpty ? null : 'active_gut_experiment_cache_$uid';
-  }
 
   @override
   Future<List<AIInsight>> getInsightHistory() async => _insightFirestoreService.getInsightsHistory();
@@ -45,6 +35,21 @@ class InsightRepositoryImpl implements InsightRepository {
   }
 
   @override
+  Future<bool> savePatternDetailExplanation(AIInsight insight, BodyPattern pattern, PatternDetailExplanation explanation) async {
+    final uid = insight.uid;
+    final insightId = insight.firestoreId;
+    final periodTo = insight.periodTo;
+    if (uid == null || uid.isEmpty || insightId == null || periodTo == null || insight.origin != AIInsight.originRuleBased) return false;
+    return _insightFirestoreService.savePatternDetailExplanation(
+      uid: uid,
+      insightId: insightId,
+      expectedPeriodTo: periodTo,
+      pattern: pattern,
+      explanation: explanation,
+    );
+  }
+
+  @override
   Future<void> markAlertsAsRead(List<String> alertIds) async {
     await _insightFirestoreService.markAlertsAsRead(alertIds);
   }
@@ -52,69 +57,6 @@ class InsightRepositoryImpl implements InsightRepository {
   @override
   Future<void> saveHealthAlert(HealthAlert alert) async {
     await _insightFirestoreService.saveHealthAlert(alert);
-  }
-
-  @override
-  Future<void> saveActiveExperiment(GutExperiment experiment) async {
-    final cacheKey = _activeExperimentCacheKey;
-    if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(experiment.toMap()));
-    await _insightFirestoreService.saveActiveExperiment(experiment);
-  }
-
-  @override
-  Future<GutExperiment?> getActiveExperiment() async {
-    final cloud = await _insightFirestoreService.getActiveExperiment();
-    if (cloud != null) {
-      final cacheKey = _activeExperimentCacheKey;
-      if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(cloud.toMap()));
-      return cloud;
-    }
-    final cacheKey = _activeExperimentCacheKey;
-    if (cacheKey == null) return null;
-    final cached = _prefs.getString(cacheKey);
-    if (cached != null) {
-      try {
-        return GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  @override
-  Stream<GutExperiment?> getActiveExperimentStream() => _insightFirestoreService.getActiveExperimentStream();
-
-  @override
-  Future<void> updateExperimentCheckIn(String experimentId, String dateKey, bool adhered, bool hadSymptoms) async {
-    await _insightFirestoreService.updateExperimentCheckIn(experimentId, dateKey, adhered, hadSymptoms);
-    // Update cache
-    final cacheKey = _activeExperimentCacheKey;
-    final cached = cacheKey == null ? null : _prefs.getString(cacheKey);
-    if (cached != null) {
-      try {
-        final exp = GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
-        final updated = exp.copyWith(
-          checkIns: {
-            ...exp.checkIns,
-            dateKey: ExperimentDailyCheckIn(date: dateKey, adhered: adhered, hadSymptoms: hadSymptoms),
-          },
-        );
-        if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(updated.toMap()));
-      } catch (_) {}
-    }
-  }
-
-  @override
-  Future<void> completeExperiment(String experimentId, String outcomeSummary) async {
-    await _insightFirestoreService.completeExperiment(experimentId, outcomeSummary);
-    final cacheKey = _activeExperimentCacheKey;
-    final cached = cacheKey == null ? null : _prefs.getString(cacheKey);
-    if (cached != null) {
-      try {
-        final exp = GutExperiment.fromMap(jsonDecode(cached) as Map<String, dynamic>);
-        final updated = exp.copyWith(status: 'completed', completedOutcome: outcomeSummary);
-        if (cacheKey != null) await _prefs.setString(cacheKey, jsonEncode(updated.toMap()));
-      } catch (_) {}
-    }
   }
 
   @override

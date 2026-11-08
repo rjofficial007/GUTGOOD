@@ -1,5 +1,7 @@
 # GutGood: changes made and how the app now works
 
+> **Historical change record:** Prepared 2026-10-08. For the current AI result persistence and swap-cache contract reviewed on 2026-11-02, see [AI Data Persistence](AI_DATA_PERSISTENCE.md). The details below preserve the scope and findings of the original change review.
+
 Prepared on October 8, 2026 from the current application code and remaining workspace changes.
 
 ## 1. Scope and current status
@@ -178,6 +180,14 @@ The current week is recalculated during Insight refresh. Previously stored histo
 
 The arithmetic is deterministic, but an input scan rating may still come from an AI food analysis. The personal score therefore is not a clinically validated measurement or a wholly AI-independent source dataset.
 
+### Score Breakdown evidence window
+
+The **Why this score?** screen builds its Added sugars, Additives, Sodium, and Fiber & whole foods cards from the confirmed food scans in the score record's continuity period. It prefers `continuityPeriodFrom` and `continuityPeriodTo`; when those are unavailable it uses the saved score or Insight period, then falls back to the most recent 28 days. The period end is capped at the current time.
+
+There is **no fixed total-log limit** for this breakdown query. It fetches matching `scan_history` records and meal journal records for the period, paging Firestore in batches of 150 until all matching documents have been read. The batch size is only a page size, not a maximum. Confirmed meal logs can link to an older scan outside the period; those source scans are fetched by ID so the meal can be evaluated at its confirmed meal time. The final set includes only confirmed, loggable food scans in the selected period, so unconfirmed scans and symptom-only or manual-meal records do not count as food-scan evidence.
+
+Each factor's summary is calculated from that qualifying set and the saved scan details; opening the screen does not call AI or write new data. A read failure is shown as unavailable data rather than being treated as a real empty history.
+
 ## 9. Weekly Recap and screen behavior
 
 The existing recap selects the previous completed Sunday–Saturday week on most days. On Saturday it uses the current week through the current time. The current score and recap therefore may cover different periods intentionally.
@@ -213,9 +223,13 @@ The existing optional AI explanation remains a user-requested operation over sav
 
 Food-photo analysis, conversational chat, and AI-generated swap recommendations retain their existing AI paths. This work does not remove those API calls or redesign their prompts.
 
+### Follow-up persistence review (2026-11-02)
+
+The swap card alternatives and the full Swap Details enrichment are stored separately in the same `swap_recommendations/{sourceHash}` document. Swap detail generation is on demand and waits for up to two cache-write attempts; valid details still display if both attempts fail. New Chat history records do not duplicate the full structured `analysisResult`. Pattern-detail AI copy is also on demand, but its Firestore write is currently asynchronous and can miss the cache if the write fails or the app closes early. These are distinct cache policies; the full behavior and code references are in [AI Data Persistence](AI_DATA_PERSISTENCE.md).
+
 ### Development mock-data button
 
-The Profile **Generate 30 Days Mock Data** action writes synthetic records to the signed-in user's Firestore profile. Its meal and symptom fixtures now include user-provenance event times, and its synthetic product scans are explicitly marked consumed. Label and menu scans remain informational. Record IDs are stable per calendar date and fixture item, and the seeded chat messages and experiment use stable IDs, so repeated taps on the same day overwrite those fixtures rather than adding another copy.
+The Profile **Generate 30 Days Mock Data** action writes synthetic records to the signed-in user's Firestore profile. Its meal and symptom fixtures now include user-provenance event times, and its synthetic product scans are explicitly marked consumed. Label and menu scans remain informational. Record IDs are stable per calendar date and fixture item, and the seeded chat messages use stable IDs, so repeated taps on the same day overwrite those fixtures rather than adding another copy.
 
 After seeding, the button invokes the regular deterministic `GenerateInsightUseCase`. The old handcrafted Patterns, fabricated score history, and canned latest Insight were removed from this flow. The sample scan-detail records remain as informational UI fixtures. This button does not call AI and no longer changes the local Pro status or toggles whichever foods happen to be most recent in the user's scan history.
 

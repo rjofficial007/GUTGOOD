@@ -29,6 +29,7 @@ GutGood is a Flutter mobile gut-health companion. It helps users record meals an
 - Current codebase guidance describes Insights as deterministic and client-refreshed, with a separate user-triggered AI interpretation path. Older PRD text describes AI-triggered insight generation and a 14-day engine; do not change this contract without product confirmation.
 - RevenueCat purchase state is mirrored to the profile and currently participates in server quota decisions. The mirror is client writable; it is not secure authorization.
 - Offline support includes Firestore cache, text/image outboxes, and cached barcode data. It does not make OpenAI analysis available offline.
+- AI results use feature-owned persistence rather than a universal archive: new chat history documents are slim and omit `analysisResult`; swap cards and swap details share a source-food recommendation document with context/prompt-aware cache entries; core Insights are rule-based; optional AI detail copy has its own cache and write behavior. Read `docs/AI_DATA_PERSISTENCE.md` before changing prompts, models, or cache behavior.
 
 Treat `docs/5_feature_ticket_list.md` as backlog/acceptance context, not proof that every ticket's security and error criteria are satisfied. Separate existing source behavior, documented plans, and new proposals in any report or implementation description.
 

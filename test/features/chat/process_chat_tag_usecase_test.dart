@@ -15,6 +15,46 @@ void main() {
   });
 
   group('ProcessChatTagUseCase', () {
+    test('weight-goal chat does not surface a model-invented scan context', () {
+      const userText = 'I\'m 229.0 trying to get 210.0 can you help me?';
+      const response = '''
+Here are a few practical ways to work toward your goal.
+[SCAN_CONTEXT]{"productName":"Weight Management Support","category":"non-food","score":0,"scoreAvailable":true,"impact":"Score unavailable"}[/SCAN_CONTEXT]
+''';
+
+      expect(LocalIntentClassifier.classify(userText), UserIntent.weightSupport);
+
+      final result = useCase.call(
+        response,
+        userText: userText,
+        expectedIntent: UserIntent.weightSupport,
+        isFinal: true,
+      );
+
+      expect(result.intent, UserIntent.weightSupport);
+      expect(result.scan, isNull);
+      expect(result.meal, isNull);
+      expect(result.swaps, isEmpty);
+      expect(result.text, contains('practical ways'));
+      expect(result.text, isNot(contains('SCAN_CONTEXT')));
+    });
+
+    test('general chat preserves a valid symptom-only structured report', () {
+      const response = 'I’m sorry you’re dealing with that. '
+          '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Headache"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
+
+      final result = useCase.call(
+        response,
+        userText: 'I have a headache.',
+        expectedIntent: UserIntent.generalChat,
+        isFinal: true,
+      );
+
+      expect(result.scan, isNull);
+      expect(result.meal, isNull);
+      expect(result.symptoms.map((item) => item.symptom), ['Headache']);
+    });
+
     test('should extract symptom when [SYMPTOM] tag is present', () {
       const text = 'I feel bad [SYMPTOM]{"symptom": "Bloating", "severity": 3, "time": "2023-01-01T12:00:00Z"}[/SYMPTOM]';
 
@@ -380,13 +420,7 @@ void main() {
         isFinal: true,
       );
 
-      expect(result.symptoms.map((item) => item.symptom).toList(), [
-        'Dizziness',
-        'Joint Pain',
-        'Cough',
-        'Nausea',
-        'Rash',
-      ]);
+      expect(result.symptoms.map((item) => item.symptom).toList(), ['Dizziness', 'Joint Pain', 'Cough', 'Nausea', 'Rash']);
       expect(result.symptoms.every((item) => item.provenance == RecordProvenance.aiExtracted), isTrue);
       expect(result.symptoms.first.severity, 5);
       expect(result.symptoms.first.duration, 'since this morning');
@@ -407,7 +441,8 @@ void main() {
     });
 
     test('keeps AI-extracted details and exact original message', () {
-      const response = '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Fatigue","severity":4,"energyLevel":2,"duration":"about two hours","time":"2026-10-23T11:30:00Z","mood":"low","notes":"after lunch"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
+      const response =
+          '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Fatigue","severity":4,"energyLevel":2,"duration":"about two hours","time":"2026-10-23T11:30:00Z","mood":"low","notes":"after lunch"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
       final result = useCase.call(response, userText: 'I feel tired', isFinal: true);
       expect(result.symptoms, hasLength(1));
       expect(result.symptoms.single.provenance, RecordProvenance.aiExtracted);
@@ -788,7 +823,7 @@ void main() {
           name: 'Chickpeas',
           whyBetterOption: 'Replace the rice with chickpeas for a different texture.',
           benefits: [SwapBenefit(title: 'Plant-based', description: 'A legume option.', icon: 'leaf')],
-          nutrition: SwapNutrition(calories: 164, fiber: '7.6 g', basis: 'per 100 g'),
+          nutrition: SwapNutrition(calories: 164, protein: '4 g', basis: 'per 100 g'),
         ),
       );
       const b = ProductSwap(title: 'B', subtitle: 'Reason B', imageKeyword: 'b', tag: 'T');
@@ -810,6 +845,29 @@ void main() {
       final result = useCase.call('Solid meal, no changes needed', isFinal: true);
 
       expect(result.swaps, isEmpty);
+    });
+
+    test('preserves food-grounded cycle insights like protein-rich taco energy claims', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Tacos with beef and toppings',
+            'category': 'meal',
+            'foodType': 'Tacos',
+            'score': 85,
+            'time': '2026-11-05T12:38:23Z',
+            'cycleInsight': {'phase': 'Ovulatory Phase', 'description': 'Protein-rich meals like these tacos can support energy needs during this phase.', 'tags': []},
+          },
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+        cyclePhase: 'Ovulatory Phase',
+      );
+
+      final scan = result.scan!;
+      expect(scan.cycleInsight, isNotNull);
+      expect(scan.cycleInsight!.phase, 'Ovulatory Phase');
+      expect(scan.cycleInsight!.description, 'Protein-rich meals like these tacos can support energy needs during this phase.');
     });
   });
 }

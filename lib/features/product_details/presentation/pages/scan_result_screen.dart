@@ -27,6 +27,7 @@ class ScanResultScreen extends StatefulWidget {
 class _ScanResultScreenState extends State<ScanResultScreen> {
   late ScanResult _currentData;
   bool _isLoading = false;
+  bool _isHydratingDetails = false;
 
   @override
   void initState() {
@@ -47,7 +48,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           _currentData.impacts.isNotEmpty ||
           _currentData.nutrients != null ||
           _currentData.swaps.isNotEmpty;
-      if (!hasDetails || _currentData.displayImageUrl == null) _refreshData();
+      if (!hasDetails || _currentData.displayImageUrl == null) {
+        _isHydratingDetails = true;
+        unawaited(_refreshData());
+      }
     }
   }
 
@@ -66,6 +70,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       }
     } catch (e) {
       AppLogger.error('ScanResultScreen: Hydration failed', error: e);
+    } finally {
+      if (mounted && _isHydratingDetails) {
+        setState(() => _isHydratingDetails = false);
+      }
     }
   }
 
@@ -117,6 +125,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 child: ScanResultView(
                   scanData: _currentData,
                   cycleSyncEnabled: cycleSyncEnabled,
+                  isLoading: _isHydratingDetails,
                 ),
               ),
             ],

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/router/app_routes.dart';
-import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/scanner/presentation/utils/scanner_route_handler.dart';
@@ -19,31 +18,16 @@ class InsightsGenzEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = context.appColorScheme;
     final hasMeal = recentMeals > 0;
     final ink = isDark ? Colors.white : const Color(0xFF0B0B12);
     final mutedInk = isDark ? Colors.white70 : ink.withValues(alpha: 0.72);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18.w, 6.w, 18.w, 28.w),
+      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 12.w),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            'let’s build your',
-            maxLines: 1,
-            style: AppTextStyles.genzHeroTitle.copyWith(color: scheme.textPrimary, fontSize: 42.w, height: 1, letterSpacing: -2.0),
-          ),
-          Container(
-            margin: EdgeInsets.only(top: 2.w),
-            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 1.w),
-            decoration: BoxDecoration(color: const Color(0xFFC9FF3B), borderRadius: BorderRadius.circular(10.w)),
-            child: Text(
-              'baseline',
-              style: AppTextStyles.genzHeroTitle.copyWith(color: const Color(0xFF0B0B12), fontSize: 42.w, height: 1, letterSpacing: -2.0),
-            ),
-          ),
-          Gap.h18,
           Container(
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(20.w, 24.w, 20.w, 28.w),
@@ -53,6 +37,7 @@ class InsightsGenzEmptyState extends StatelessWidget {
               border: isDark ? Border.all(color: const Color(0xFF3B2D55)) : null,
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 ExcludeSemantics(
                   child: SizedBox(
@@ -68,11 +53,11 @@ class InsightsGenzEmptyState extends StatelessWidget {
                             imageFilter: ImageFilter.blur(sigmaX: 12.w, sigmaY: 12.w),
                             child: ColorFiltered(
                               colorFilter: const ColorFilter.mode(Color(0x8064528E), BlendMode.srcIn),
-                              child: Image.asset('assets/images/a-bulb.webp', package: 'genz_insights', fit: BoxFit.contain),
+                              child: Image.asset('assets/images/a-bulb.webp', fit: BoxFit.contain),
                             ),
                           ),
                         ),
-                        Image.asset('assets/images/a-bulb.webp', package: 'genz_insights', fit: BoxFit.contain),
+                        Image.asset('assets/images/a-bulb.webp', fit: BoxFit.contain),
                       ],
                     ),
                   ),

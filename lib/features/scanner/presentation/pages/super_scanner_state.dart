@@ -25,10 +25,15 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
   bool _isSheetOpen = false;
   bool _isCapturingPhoto = false;
   bool _isStartingScanner = false;
+  bool _isHandlingBarcode = false;
+  String? _lastNotFoundBarcode;
+  String? _currentSheetBarcode;
+  void Function(OffProduct, Uint8List?)? _replaceSummarySheetProduct;
 
   final List<ScannerModeOption> _modes = const [
     ScannerModeOption(mode: ScannerMode.menu, label: AppStrings.restaurantMenuLabel),
-    ScannerModeOption(mode: ScannerMode.barcode, label: AppStrings.productBarcodeLabel),
+    if (ScannerFeatureFlags.barcodeScanningEnabled)
+      ScannerModeOption(mode: ScannerMode.barcode, label: AppStrings.productBarcodeLabel),
     ScannerModeOption(mode: ScannerMode.label, label: AppStrings.ingredientsLabel),
     ScannerModeOption(mode: ScannerMode.food, label: AppStrings.mealSnapLabel),
   ];
@@ -40,7 +45,9 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _currentMode = widget.initialMode ?? ScannerMode.barcode;
+    _currentMode = widget.initialMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled
+        ? ScannerMode.food
+        : widget.initialMode ?? ScannerMode.food;
     final defaultIndex = _modes.indexWhere((m) => m.mode == _currentMode);
     _modePageController = PageController(viewportFraction: 0.4, initialPage: defaultIndex != -1 ? defaultIndex : 0);
 
@@ -146,7 +153,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_currentMode != ScannerMode.barcode || _isSheetOpen) return;
+    if (_currentMode != ScannerMode.barcode || _isHandlingBarcode) return;
     if (_scanningState == ScanningState.scanning || _scanningState == ScanningState.detected || _scanningState == ScanningState.ready) return;
 
     // smooth-app scan behavior: drop QR codes / too-short values entirely
@@ -155,12 +162,23 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     final rawCode = capture.barcodes.firstOrNull?.displayValue ?? capture.barcodes.firstOrNull?.rawValue;
     final barcode = BarcodeValidator.normalizeForScan(rawCode);
     if (barcode != null) {
+      // Keep the current result sheet stable when its barcode remains in view.
+      // This check happens before changing the scan state or triggering haptics.
+      if (_isSheetOpen && _currentSheetBarcode == barcode) return;
+
+      // A code that Open Food Facts did not recognize stays in view while the
+      // camera continues scanning. Suppress repeated lookups and snackbars for
+      // that same code; a different code or an explicit shutter capture can
+      // start another lookup.
+      if (_lastNotFoundBarcode == barcode) return;
+      if (_lastNotFoundBarcode != null) _lastNotFoundBarcode = null;
+
       setState(() => _scanningState = ScanningState.detected);
       unawaited(HapticFeedback.mediumImpact());
 
       // 📸 Professional Capture: Immediately grab the frame when a barcode is locked
       _captureFrameBytes().then((imageBytes) {
-        if (mounted && _scanningState == ScanningState.detected && !_isSheetOpen) {
+        if (mounted && _scanningState == ScanningState.detected) {
           setState(() => _scanningState = ScanningState.ready);
           unawaited(_handleBarcode(barcode, capturedImage: imageBytes));
         }
@@ -169,26 +187,50 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
   }
 
   Future<void> _handleBarcode(String barcode, {Uint8List? capturedImage}) async {
-    if (!mounted || _isSheetOpen) return;
-    final notifier = context.read<ScannerNotifier>();
+    if (!mounted || _isHandlingBarcode) return;
+    _isHandlingBarcode = true;
+    try {
+      final notifier = context.read<ScannerNotifier>();
+      final product = await notifier.fetchBarcodeProduct(barcode);
 
-    final product = await notifier.fetchBarcodeProduct(barcode);
-
-    if (product != null) {
-      if (mounted) unawaited(_showSummarySheet(product, capturedImage));
-    } else {
-      if (mounted) {
+      if (product != null) {
+        if (mounted) {
+          setState(() {
+            _lastNotFoundBarcode = null;
+            _scanningState = ScanningState.searching;
+          });
+          unawaited(_showSummarySheet(product, capturedImage, barcode));
+        }
+      } else if (mounted) {
+        _lastNotFoundBarcode = barcode;
         // A null product offline means "couldn't reach the database", not
-        // "product doesn't exist" — say so.
+        // "product doesn't exist" — say so. Clear queued notices so a retry
+        // or a second detector callback cannot stack identical snackbars.
         final message = notifier.lastErrorWasOffline ? AppStrings.offlineMessage : AppStrings.productNotFound;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+        final _ = ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
       }
+    } finally {
+      _isHandlingBarcode = false;
     }
   }
 
-  Future<void> _showSummarySheet(OffProduct product, Uint8List? capturedImage) async {
-    if (_isSheetOpen) return;
-    setState(() => _isSheetOpen = true);
+  Future<void> _showSummarySheet(OffProduct product, Uint8List? capturedImage, String barcode) async {
+    if (_isSheetOpen) {
+      _currentSheetBarcode = barcode;
+      _replaceSummarySheetProduct?.call(product, capturedImage);
+      return;
+    }
+    setState(() {
+      _isSheetOpen = true;
+      _currentSheetBarcode = barcode;
+    });
+
+    final sheetData = ValueNotifier(_SummarySheetProduct(product, capturedImage));
+    _replaceSummarySheetProduct = (nextProduct, nextCapturedImage) {
+      sheetData.value = _SummarySheetProduct(nextProduct, nextCapturedImage);
+    };
 
     final result = await BottomSheetHelper.showAdaptiveModalSheet<ScanResult>(
       context: context,
@@ -196,13 +238,20 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
       isScrollControlled: true,
       extendToBottom: true,
       padContentForBottomSafeArea: false,
-      builder: (context) => ScanSummarySheet(product: product, capturedImage: capturedImage),
+      builder: (context) => ValueListenableBuilder<_SummarySheetProduct>(
+        valueListenable: sheetData,
+        builder: (context, current, _) => ScanSummarySheet(key: ValueKey('${current.product.barcode}:${current.product.productName}'), product: current.product, capturedImage: current.capturedImage),
+      ),
     );
+
+    _replaceSummarySheetProduct = null;
+    sheetData.dispose();
 
     if (!mounted) return;
 
     setState(() {
       _isSheetOpen = false;
+      _currentSheetBarcode = null;
       _scanningState = ScanningState.searching;
     });
 
@@ -295,11 +344,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     return mounted && isReady();
   }
 
-  void _returnImageToCaller(
-    Uint8List image,
-    String mode, {
-    required ScannerNotifier notifier,
-  }) {
+  void _returnImageToCaller(Uint8List image, String mode, {required ScannerNotifier notifier}) {
     if (!mounted) return;
 
     // Scanner routes are attached to the root navigator above the chat shell.
@@ -313,13 +358,8 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
     final requestId = widget.resultRequestId;
     if (requestId != null) {
-      final delivered = ScannerCaptureResultBridge.complete(requestId, {
-        'type': mode,
-        'bytes': image,
-      });
-      AppLogger.scanner(
-        '[MealSnapTrace] Delivered captured image to chat request: delivered=$delivered.',
-      );
+      final delivered = ScannerCaptureResultBridge.complete(requestId, {'type': mode, 'bytes': image});
+      AppLogger.scanner('[MealSnapTrace] Delivered captured image to chat request: delivered=$delivered.');
     }
 
     AppLogger.scanner('[MealSnapTrace] Returning scanner image to the opening route.');
@@ -478,7 +518,10 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
                   onGalleryTap: _pickFromGallery,
                   onShutterTap: _capturePhoto,
                   onModeChanged: (index) {
-                    setState(() => _currentMode = _modes[index].mode);
+                    setState(() {
+                      _currentMode = _modes[index].mode;
+                      _lastNotFoundBarcode = null;
+                    });
                     unawaited(_saveMode(_currentMode));
                   },
                 ),
@@ -489,4 +532,11 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
       },
     );
   }
+}
+
+class _SummarySheetProduct {
+  const _SummarySheetProduct(this.product, this.capturedImage);
+
+  final OffProduct product;
+  final Uint8List? capturedImage;
 }

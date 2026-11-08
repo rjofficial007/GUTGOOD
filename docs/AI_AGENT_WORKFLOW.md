@@ -4,6 +4,8 @@ This repo uses the existing `AGENTS.md`, architecture documentation, focused Flu
 
 ## For a code change
 
+For changes to prompts, AI payloads, cache keys, or Firestore persistence, trace the full feature-owned path and consult [`AI_DATA_PERSISTENCE.md`](AI_DATA_PERSISTENCE.md). Do not assume that a successful generation means the full response was saved.
+
 1. Read the relevant instructions and follow the data/state path from the user's symptom to the code that owns it. Check the working tree before editing so existing changes remain intact.
 2. Use the nearest existing implementation and tests. Identify the source of truth, the invariant that should hold, and the smallest change that fixes all affected callers.
 3. Add or adjust a focused regression test for non-trivial behavior. Use mocked AI clients and fixture responses; do not make a live model request just to test parsing, state, or rendering.

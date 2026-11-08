@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/errors/app_failure.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -54,6 +54,12 @@ class ScannerNotifier with ChangeNotifier {
       type: isNetworkFailure ? FailureType.network : FailureType.unknown,
     );
     _lastErrorWasOffline = isNetworkFailure;
+  }
+
+  String _cyclePhaseFor(UserProfile? profile) {
+    if (profile?.cycleSyncEnabled != true) return AppStrings.notSpecified;
+    final phase = profile?.cyclePhase?.trim();
+    return phase == null || phase.isEmpty ? AppStrings.notSpecified : phase;
   }
 
   /// Fetches ground-truth data from Open Food Facts without performing AI analysis.
@@ -128,17 +134,14 @@ class ScannerNotifier with ChangeNotifier {
       final goals = profile?.goals ?? [];
       final sensitivities = profile?.sensitivities ?? [];
       final lifestyle = profile?.lifestyle ?? [];
-      final cyclePhase = (profile?.cycleSyncEnabled == true)
-          ? (profile?.cyclePhase ?? 'Luteal Phase')
-          : 'Not specified';
+      final cyclePhase = _cyclePhaseFor(profile);
 
       final hasPersonalizationContext =
           goals.isNotEmpty ||
           sensitivities.isNotEmpty ||
           lifestyle.isNotEmpty ||
           cyclePhase != 'Not specified';
-      final bypassCache =
-          isExplicitInsightRequest || hasPersonalizationContext;
+      final bypassCache = isExplicitInsightRequest || hasPersonalizationContext;
       final cached = bypassCache
           ? null
           : await _repository.getCachedBarcodeScan(
@@ -172,6 +175,7 @@ class ScannerNotifier with ChangeNotifier {
         sensitivities: sensitivities,
         lifestyle: lifestyle,
         cyclePhase: cyclePhase,
+        historySummary: profile?.chatSummary,
         alternatives: alternatives,
       );
       final userImageUrl = await userImageUploadFuture;
@@ -341,10 +345,8 @@ class ScannerNotifier with ChangeNotifier {
         aiBytes,
       );
 
-      final profile = await _authFirestoreService.getUserMetadata();
-      final cyclePhase = (profile?.cycleSyncEnabled == true)
-          ? (profile?.cyclePhase ?? 'Luteal Phase')
-          : 'Not specified';
+      final profile = await _loadProfileForAnalysis();
+      final cyclePhase = _cyclePhaseFor(profile);
 
       final result = await _repository.analyzeImageWithAi(
         imageBytes: aiBytes,
@@ -353,6 +355,7 @@ class ScannerNotifier with ChangeNotifier {
         sensitivities: profile?.sensitivities ?? [],
         lifestyle: profile?.lifestyle ?? [],
         cyclePhase: cyclePhase,
+        historySummary: profile?.chatSummary,
         userText: userText,
       );
       final userImageUrl = await userImageUrlFuture;

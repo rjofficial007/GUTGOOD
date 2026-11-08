@@ -93,9 +93,13 @@ class AiClassifierServiceImpl implements AiClassifierService {
     final hintedMode = _imageModeForHint(modeHint);
     if (hintedMode != null) {
       final trimmed = userText?.trim() ?? '';
-      final intent = trimmed.isEmpty
-          ? UserIntent.completeAnalysis
-          : await classifyTextIntent(userText: userText!);
+      final hintedIntent = trimmed.isEmpty
+          ? null
+          : LocalIntentClassifier.classify(
+              userText!,
+              allowWeightGoal: false,
+            );
+      final intent = hintedIntent ?? UserIntent.completeAnalysis;
       AppLogger.ai(
         'AiClassifier: UI hint "$modeHint" → $hintedMode (vision call skipped).',
       );
@@ -109,7 +113,7 @@ class AiClassifierServiceImpl implements AiClassifierService {
 
     final localIntent = userText == null
         ? null
-        : LocalIntentClassifier.classify(userText);
+        : LocalIntentClassifier.classify(userText, allowWeightGoal: false);
     final hasText = userText?.trim().isNotEmpty == true;
     final intent = hasText
         ? (localIntent ?? UserIntent.completeAnalysis)

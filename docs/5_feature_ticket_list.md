@@ -1,7 +1,7 @@
 # 5. Feature Ticket List
 
 > **Product Name:** GutGood — AI Health Intelligence  
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-11-02 (AI persistence cross-reference added)
 > **Document Purpose:** Break down product requirements into discrete, actionable feature tickets for engineering execution.
 
 ---
@@ -51,6 +51,8 @@ The ticket descriptions remain the product acceptance baseline. The current impl
 - No standalone `v2` or export-only compatibility directories are part of the active source tree.
 
 A ticket is considered implementation-complete only after behavior, persistence, security, and loading/error flows are verified—not merely after a screen or prompt is added.
+
+For the current save/cache behavior behind Chat, scan results, Insights, Better Food Swaps, and Swap Details, see [AI Data Persistence](AI_DATA_PERSISTENCE.md). Ticket acceptance examples are not evidence that every AI field is stored in one document.
 
 ---
 

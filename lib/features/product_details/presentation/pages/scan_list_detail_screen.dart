@@ -100,7 +100,7 @@ class ScanListDetailScreen extends StatelessWidget {
   List<Widget> _rows(BuildContext context) {
     switch (args.kind) {
       case ScanListKind.ingredients:
-        return args.scan.ingredients.map((ing) => _IngredientRow(name: ing.name, impact: ing.impact, colorName: ing.colorName)).toList();
+        return args.scan.ingredients.map((ing) => _IngredientRow(name: ing.name, impact: ing.impact)).toList();
       case ScanListKind.allergens:
         return parseAllergenItems(args.scan.allergens).map((name) => _AllergenRow(name: name)).toList();
       case ScanListKind.additives:
@@ -111,16 +111,15 @@ class ScanListDetailScreen extends StatelessWidget {
 }
 
 class _IngredientRow extends StatelessWidget {
-  const _IngredientRow({required this.name, required this.impact, required this.colorName});
+  const _IngredientRow({required this.name, required this.impact});
   final String name;
   final String impact;
-  final String colorName;
 
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final signalColor = ingredientSignalColor(context, colorName);
+    final signalColor = ingredientImpactColor(context, impact);
     final cardShade = signalColor.withValues(alpha: isDark ? 0.16 : 0.08);
     final iconBgColor = signalColor.withValues(alpha: isDark ? 0.28 : 0.16);
 

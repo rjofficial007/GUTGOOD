@@ -19,21 +19,59 @@ Color additiveConcernColor(BuildContext context, AdditiveConcernLevel level) {
   }
 }
 
-/// AI ingredient colorName → UI color.
-Color ingredientSignalColor(BuildContext context, String colorName) {
-  final scheme = context.appColorScheme;
-  switch (colorName.toLowerCase()) {
-    case 'green':
-    case 'low':
+enum IngredientImpactTone { positive, caution, negative, neutral }
+
+/// Derives ingredient styling from the impact returned for the ingredient.
+/// Supports both the explicit label used by current responses and descriptive
+/// impact text saved by older scans.
+IngredientImpactTone ingredientImpactTone(String impact) {
+  final normalized = impact.trim().toLowerCase();
+  if (normalized.isEmpty) return IngredientImpactTone.neutral;
+
+  final label = RegExp(
+    r'^(positive|negative|neutral|caution|moderate|warning)\b',
+  ).firstMatch(normalized)?.group(1);
+  switch (label) {
     case 'positive':
-      return scheme.success;
-    case 'red':
-      return scheme.error;
-    case 'orange':
+      return IngredientImpactTone.positive;
+    case 'negative':
+      return IngredientImpactTone.negative;
+    case 'caution':
     case 'moderate':
-    case 'yellow':
+    case 'warning':
+      return IngredientImpactTone.caution;
+    case 'neutral':
+      return IngredientImpactTone.neutral;
+  }
+
+  if (RegExp(
+    r'\b(trigger|irritat|high-glycemic|low fiber|ultra-processed|highly processed|excessive|harmful|concern)\b',
+  ).hasMatch(normalized)) {
+    return IngredientImpactTone.negative;
+  }
+  if (RegExp(
+    r'\b(high|elevated)\s+(?:in\s+)?(?:sodium|salt|sugar|saturated fat|trans fat)\b|\b(added sugar|preservative|artificial|engineered additive)\b',
+  ).hasMatch(normalized)) {
+    return IngredientImpactTone.caution;
+  }
+  if (RegExp(
+    r'\b(gut-friendly|probiotic|prebiotic|antioxidant|whole grain|fiber|healthy|supports|source of|nutrient-rich|beneficial|high[- ]quality protein|high protein|high fiber)\b',
+  ).hasMatch(normalized)) {
+    return IngredientImpactTone.positive;
+  }
+  return IngredientImpactTone.neutral;
+}
+
+Color ingredientImpactColor(BuildContext context, String impact) {
+  final scheme = context.appColorScheme;
+  switch (ingredientImpactTone(impact)) {
+    case IngredientImpactTone.positive:
+      return scheme.success;
+    case IngredientImpactTone.negative:
+      return scheme.error;
+    case IngredientImpactTone.caution:
       return AppPalette.orange;
-    default:
+    case IngredientImpactTone.neutral:
       return scheme.textMuted;
   }
 }

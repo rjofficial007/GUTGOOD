@@ -1,4 +1,5 @@
 import 'package:gutgood/core/data/additive_concern_db.dart';
+import 'package:gutgood/core/models/insights/ai_insight_details.dart';
 import 'package:gutgood/core/models/insights/body_pattern.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 
@@ -103,4 +104,21 @@ class HighlightDetailArgs {
     'timeframe': timeframe,
     'frequency': frequency,
   };
+}
+
+/// Exact evidence selected from the Insights "What we're noticing" list.
+class NoticingDetailArgs {
+  const NoticingDetailArgs({required this.summary, this.pattern, this.foodImpact});
+
+  factory NoticingDetailArgs.fromMap(Map<String, dynamic> map) => NoticingDetailArgs(
+    summary: InsightSummary.fromMap(Map<String, dynamic>.from(map['summary'] as Map)),
+    pattern: map['pattern'] is Map ? BodyPattern.fromMap(Map<String, dynamic>.from(map['pattern'] as Map)) : null,
+    foodImpact: map['foodImpact'] is Map ? FoodImpact.fromMap(Map<String, dynamic>.from(map['foodImpact'] as Map)) : null,
+  );
+
+  final InsightSummary summary;
+  final BodyPattern? pattern;
+  final FoodImpact? foodImpact;
+
+  Map<String, dynamic> toMap() => {'summary': summary.toMap(), 'pattern': pattern?.toMap(), 'foodImpact': foodImpact?.toMap()};
 }

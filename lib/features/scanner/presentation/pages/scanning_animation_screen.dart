@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -179,7 +180,14 @@ class _ScanningAnimationScreenState extends State<ScanningAnimationScreen> with 
 }
 
 class _AnimationStack extends StatelessWidget {
-  const _AnimationStack({required this.progressAnimation, required this.rotationAnimation, required this.pulseAnimation, required this.beamAnimation, required this.loadingText, required this.reduceMotion});
+  const _AnimationStack({
+    required this.progressAnimation,
+    required this.rotationAnimation,
+    required this.pulseAnimation,
+    required this.beamAnimation,
+    required this.loadingText,
+    required this.reduceMotion,
+  });
 
   final Animation<double> progressAnimation;
   final Animation<double> rotationAnimation;
@@ -256,7 +264,7 @@ class _PulseIcon extends StatelessWidget {
       width: 100,
       height: 100,
       decoration: BoxDecoration(color: context.appColorScheme.border.withAlpha(77), shape: BoxShape.circle),
-      child: Icon(AppIcons.barcode, size: AppSizes.icon40, color: context.appColorScheme.textPrimary),
+      child: Icon(ScannerFeatureFlags.barcodeScanningEnabled ? AppIcons.barcode : AppIcons.scan, size: AppSizes.icon40, color: context.appColorScheme.textPrimary),
     ),
   );
 }

@@ -1,5 +1,7 @@
 # Code Quality Report
 
+> **Historical review note (2026-11-02):** AI-response cache behavior was checked after this audit. Swap-detail writes await a retry; pattern-detail copy is shown before its cache write completes. See [AI Data Persistence](../AI_DATA_PERSISTENCE.md). This note supplements, but does not re-date, the code-quality findings below.
+
 ## Assessment
 
 The codebase has a clear feature-first structure, shared AI contracts, explicit repositories/use cases in the core flows, and a composition root separated from `main.dart`. The project has useful lints, deterministic scoring, tests for many pure rules and widgets, and targeted outbox/lifecycle handling. A broad architecture rewrite or new state-management dependency is not justified by this audit.

@@ -90,6 +90,7 @@ class Gap {
   static Widget get w4 => SizedBox(width: 4.0.w);
   static Widget get w5 => SizedBox(width: 5.0.w);
   static Widget get w6 => SizedBox(width: 6.0.w);
+  static Widget get w7 => SizedBox(width: 7.0.w);
   static Widget get w8 => SizedBox(width: 8.0.w);
   static Widget get w10 => SizedBox(width: 10.0.w);
   static Widget get w12 => SizedBox(width: 12.0.w);
@@ -104,6 +105,7 @@ class Gap {
   static Widget get h4 => SizedBox(height: 4.0.h);
   static Widget get h5 => SizedBox(height: 5.0.h);
   static Widget get h6 => SizedBox(height: 6.0.h);
+  static Widget get h7 => SizedBox(height: 7.0.h);
   static Widget get h8 => SizedBox(height: 8.0.h);
   static Widget get h10 => SizedBox(height: 10.0.h);
   static Widget get h12 => SizedBox(height: 12.0.h);

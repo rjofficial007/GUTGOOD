@@ -36,6 +36,8 @@ These failures need triage against current source and test assumptions. Do not a
 
 ## Highest-value missing regression coverage
 
+AI cache behavior needs explicit coverage for: matching versus stale context/prompt versions; avoiding an AI call on a valid Firestore cache hit; keeping valid generated UI content when a cache write fails; ensuring swap alternatives and detail enrichments coexist on the same document; the detail write retry; and the pattern-detail asynchronous-write limitation. These cases are not verified by the audit simply because cache tests exist. See `docs/AI_DATA_PERSISTENCE.md` for current code paths.
+
 | Area | Expected inputs | Invalid/boundary cases | Failure/concurrency/recovery cases |
 |---|---|---|---|
 | AI quota and entitlement | Free, premium, guest, chat, scan requests at configured limits; preserve the intentional debug premium toggle during development | Development override remains usable; before production hardening, forged `isPremium`/`subscriptionStatus`, `usageType=system`, missing/invalid timezone, oversized text/history | Concurrent requests at N−1/N/N+1, retry with same idempotency key, upstream refund, usage-store outage; run against emulator or isolated Functions fakes. Before release, verify debug UI is absent and production authority tests deny forged entitlement. |

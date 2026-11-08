@@ -58,10 +58,9 @@ class _MessageListView extends StatelessWidget {
         return Stack(
           children: [
             CustomScrollView(
-              controller: scrollController,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(600), controller: scrollController,
               reverse: false,
               center: _centerSliverKey,
-              cacheExtent: 600,
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
@@ -382,6 +381,9 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                           .where((symptom) => symptom.firestoreId != null)
                           .toList()
                     : const [],
+                onSymptomDetailsPressed: (symptom) {
+                  ctx.push(AppRoutes.symptomDetail, extra: symptom);
+                },
                 onSymptomTimePressed: (symptom) async {
                   try {
                     final meals = await historyNotifier.recentConfirmedMeals();
@@ -486,12 +488,13 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                               meal: meal,
                               occurredAt: choice.occurredAt,
                             );
-                        if (!saved && ctx.mounted)
+                        if (!saved && ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
                             const SnackBar(
                               content: Text(AppStrings.errorGeneral),
                             ),
                           );
+                        }
                       },
                     ),
                   ),

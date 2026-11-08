@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
+import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/constants/storage_keys.dart';
@@ -98,7 +99,9 @@ class ChatHistoryNotifier with ChangeNotifier {
   bool _isSummarizing = false;
 
   StreamSubscription<List<ChatMessage>>? _chatStreamSub;
+  StreamSubscription<UserProfile?>? _profileReadySub;
   StreamSubscription<User?>? _authSub;
+  int _chatStreamGeneration = 0;
 
   List<ChatMessage> get messages {
     final combined = <ChatMessage>[..._streamedMessages, ..._paginatedMessages];
@@ -140,6 +143,7 @@ class ChatHistoryNotifier with ChangeNotifier {
   @override
   void dispose() {
     _chatStreamSub?.cancel();
+    _profileReadySub?.cancel();
     _authSub?.cancel();
     _appStateService.profileUpdated.removeListener(_onProfileUpdated);
     _appStateService.sessionReset.removeListener(clearHistory);
@@ -147,17 +151,52 @@ class ChatHistoryNotifier with ChangeNotifier {
   }
 
   void _initChatStream() {
+    final generation = ++_chatStreamGeneration;
     _chatStreamSub?.cancel();
+    _profileReadySub?.cancel();
+    _chatStreamSub = null;
+    _profileReadySub = null;
     _historyLoadFailed = false;
     if (!_isPaginationLoading && _streamedMessages.isEmpty) {
       _historyLoading = true;
     }
     notifyListeners();
 
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      _historyLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    // Child collections are protected by isOwnerWithProfile. Auth emits the
+    // new anonymous user before signInAnonymously finishes writing the parent
+    // profile, so wait for Firestore to acknowledge that root document first.
+    _profileReadySub = _authFirestoreService
+        .getUserMetadataStream(requireServerAcknowledgement: true)
+        .listen((profile) {
+          if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
+          if (profile?.uid != uid) return;
+
+          final readySubscription = _profileReadySub;
+          _profileReadySub = null;
+          if (readySubscription != null) unawaited(readySubscription.cancel());
+          _subscribeToChatStream(uid: uid, generation: generation);
+        }, onError: (Object error) {
+          if (generation != _chatStreamGeneration) return;
+          AppLogger.ai('User profile readiness stream error', error: error);
+          _historyLoading = false;
+          _historyLoadFailed = messages.isEmpty;
+          notifyListeners();
+        });
+  }
+
+  void _subscribeToChatStream({required String uid, required int generation}) {
     _chatStreamSub = _chatFirestoreService
         .getMessagesStream(limit: _liveWindowSize)
         .listen(
           (serverMessages) {
+            if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
             final serverLocalIds = serverMessages.map((m) => m.localId).toSet();
             _preserveMessagesFallingOutOfLiveWindow(serverMessages, serverLocalIds);
 
@@ -209,12 +248,18 @@ class ChatHistoryNotifier with ChangeNotifier {
             unawaited(_loadProfileData());
           },
           onError: (e) {
-            AppLogger.ai('Message stream error', error: e);
+            if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
+            if (e is AiQuotaExceededException) {
+              AppLogger.ai('Message stream quota exceeded');
+            } else {
+              AppLogger.ai('Message stream error', error: e);
+            }
             _historyLoading = false;
             _historyLoadFailed = messages.isEmpty;
             notifyListeners();
           },
           onDone: () {
+            if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
             if (!_historyLoading) return;
             _historyLoading = false;
             _historyLoadFailed = messages.isEmpty;
@@ -350,6 +395,7 @@ class ChatHistoryNotifier with ChangeNotifier {
   }
 
   void clearHistory() {
+    _chatStreamGeneration++;
     _streamedMessages.clear();
     _paginatedMessages.clear();
     _optimisticIds.clear();
@@ -365,6 +411,9 @@ class ChatHistoryNotifier with ChangeNotifier {
     _profileDataReady = false;
     _profileDataFuture = null;
     _chatStreamSub?.cancel();
+    _profileReadySub?.cancel();
+    _chatStreamSub = null;
+    _profileReadySub = null;
     notifyListeners();
   }
 
@@ -385,6 +434,14 @@ class ChatHistoryNotifier with ChangeNotifier {
     return future;
   }
 
+  String _resolveCyclePhase(String? phase) {
+    final selectedPhase = phase?.trim();
+    if (!_cycleSyncEnabled || selectedPhase == null || selectedPhase.isEmpty) {
+      return AppStrings.notSpecified;
+    }
+    return selectedPhase;
+  }
+
   Future<void> _loadProfileDataFromSource(int generation) async {
     try {
       final profile = await _authFirestoreService.getUserMetadata();
@@ -396,7 +453,7 @@ class ChatHistoryNotifier with ChangeNotifier {
         _userLifestyle = profile.lifestyle;
         _cycleSyncEnabled = profile.cycleSyncEnabled;
         final cp = profile.cyclePhase;
-        _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
+        _cyclePhase = _resolveCyclePhase(cp);
         _cachedSummary = profile.chatSummary;
       } else {
         _loadProfileFallbacks();
@@ -417,7 +474,7 @@ class ChatHistoryNotifier with ChangeNotifier {
     _userLifestyle = _prefs.getStringList(StorageKeys.userLifestyle) ?? [];
     _cycleSyncEnabled = _prefs.getBool(StorageKeys.cycleSyncEnabled) ?? false;
     final cp = _prefs.getString(StorageKeys.cyclePhase);
-    _cyclePhase = _cycleSyncEnabled ? (cp ?? AppStrings.phaseLuteal) : AppStrings.notSpecified;
+    _cyclePhase = _resolveCyclePhase(cp);
     _cachedSummary = null;
   }
 
@@ -621,7 +678,11 @@ class ChatHistoryNotifier with ChangeNotifier {
       final last = agedOut.last;
       _summarizedThroughMessageId = last.firestoreId?.toString() ?? last.localId;
     } catch (e, st) {
-      AppLogger.ai('Summary failed', error: e, stackTrace: st);
+      if (e is AiQuotaExceededException) {
+        AppLogger.ai('Summary quota exceeded');
+      } else {
+        AppLogger.ai('Summary failed', error: e, stackTrace: st);
+      }
     } finally {
       _isSummarizing = false;
     }

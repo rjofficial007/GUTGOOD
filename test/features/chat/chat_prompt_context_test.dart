@@ -28,6 +28,29 @@ void main() {
       expect(ChatPromptContext.buildLatestMealContext([]), isNull);
     });
 
+    test('does not treat a non-food scan as latest meal context', () {
+      final messages = [
+        ChatMessage(
+          localId: 'non-food',
+          role: 'ai',
+          text: 'Here is some general guidance.',
+          scanData: ScanResult(
+            productName: 'Weight Management Support',
+            brand: 'GutGood',
+            score: 0,
+            category: 'non-food',
+            impactType: ImpactType.neutral,
+            impact: 'Score unavailable',
+            createdAt: DateTime.now(),
+          ),
+          foodMentions: const ['Weight Management Support'],
+          createdAt: DateTime.now(),
+        ),
+      ];
+
+      expect(ChatPromptContext.buildLatestMealContext(messages), isNull);
+    });
+
     test(
       'returns null when no message contains scanData, mealLogs, or foodMentions',
       () {
@@ -74,12 +97,10 @@ void main() {
                 Ingredient(
                   name: 'Salmon',
                   impact: 'High protein',
-                  colorName: 'green',
                 ),
                 Ingredient(
                   name: 'Spinach',
                   impact: 'High fiber',
-                  colorName: 'green',
                 ),
               ],
               createdAt: DateTime.now().subtract(const Duration(minutes: 1)),

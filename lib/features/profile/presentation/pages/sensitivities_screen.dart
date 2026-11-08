@@ -58,7 +58,7 @@ class _SensitivitiesScreenState extends State<SensitivitiesScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    appBar: const GutAppBar(title: AppStrings.sensitivities, centerTitle: true),
+    appBar: const GutAppBar(title: '', centerTitle: true),
     body: Column(
       children: [
         Expanded(
@@ -68,7 +68,7 @@ class _SensitivitiesScreenState extends State<SensitivitiesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ProfileSelectionHeader(title: AppStrings.onboardingSensitivitiesTitle, subtitle: AppStrings.updatePreferencesSubtitle),
-                Gap.h20,
+                Gap.h32,
                 ProfileSelectionOptions(options: _sensitivityOptions, selectedValues: _selectedSensitivities, onToggle: _toggleSensitivity),
               ],
             ),

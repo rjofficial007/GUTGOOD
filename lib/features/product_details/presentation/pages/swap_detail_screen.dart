@@ -8,5 +8,8 @@ class SwapDetailScreen extends StatelessWidget {
   final ProductSwap swap;
 
   @override
-  Widget build(BuildContext context) => shared.SwapDetailScreen(alternative: swap.toAlternative());
+  Widget build(BuildContext context) => shared.SwapDetailScreen(
+    alternative: swap.toAlternative(),
+    sourceFoodName: swap.alternative?.replaces?.trim() ?? '',
+  );
 }

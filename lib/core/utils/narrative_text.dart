@@ -30,6 +30,10 @@ class NarrativeText {
     r"(GutGood Rating:[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)",
     caseSensitive: false,
   );
+  static final RegExp _swapHeading = RegExp(
+    r'(?:\*\*|__)?\s*Would I swap anything\?(?:\*\*|__)?',
+    caseSensitive: false,
+  );
 
   /// Matches whitespace + one or more emoji-ish codepoints (pictographs,
   /// ZWJ chains, variation selectors, skin tones) inside square brackets,
@@ -62,13 +66,30 @@ class NarrativeText {
   /// score format and the structured scan score shown elsewhere in the app.
   static String _mealRatingLine(int score) => '**GutGood Rating: $score/100**';
 
+  static String _ensureSwapHeadingParagraph(String text) {
+    final heading = _swapHeading.firstMatch(text);
+    if (heading == null) return text;
+
+    final before = text.substring(0, heading.start).trim();
+    final after = text.substring(heading.end).trim();
+    return <String>[
+      if (before.isNotEmpty) before,
+      '**Would I swap anything?**',
+      if (after.isNotEmpty) after,
+    ].join('\n\n');
+  }
+
   /// Keeps the scan greeting and rating visually prominent even when the
   /// model omits Markdown emphasis in its response.
   static String emphasizeScanLead(String text) {
+    // Ensure this section title has its own paragraph even when the model
+    // joins it to the previous sentence or an older saved response lacks spacing.
+    final swapFormattedText = _ensureSwapHeadingParagraph(text);
+
     // Markdown treats a single newline as a soft break, so an identification
     // that follows the rating on the same line can appear inline. Separate it
     // into its own paragraph for consistent chat rendering.
-    final normalizedText = text.replaceAllMapped(
+    final normalizedText = swapFormattedText.replaceAllMapped(
       _inlineIdentificationAfterRating,
       (match) => '${match.group(1)}\n\n${match.group(2)}',
     );
@@ -76,10 +97,10 @@ class NarrativeText {
     final ratingIndex = lines.indexWhere(
       (line) => line.contains('GutGood Rating:'),
     );
-    if (ratingIndex == -1) return text;
+    if (ratingIndex == -1) return normalizedText;
 
     final greetingIndex = lines.indexWhere((line) => line.trim().isNotEmpty);
-    if (greetingIndex == -1) return text;
+    if (greetingIndex == -1) return normalizedText;
 
     String bold(String line) {
       final trimmed = line.trim();

@@ -26,6 +26,8 @@ class UserProfile extends Equatable {
     this.lifestyle = const [],
     this.cycleSyncEnabled = false,
     this.cyclePhase,
+    this.cyclePhaseLastConfirmedAt,
+    this.cyclePhaseCheckInDismissedAt,
     this.insightsDisabled = false,
     this.notificationPreferences = const {},
     this.chatSummary,
@@ -53,6 +55,8 @@ class UserProfile extends Equatable {
     lifestyle: map['lifestyle'] is String ? List<String>.from(jsonDecode(map['lifestyle'])) : List<String>.from(map['lifestyle'] ?? []),
     cycleSyncEnabled: ModelUtils.parseBool(map['cycleSyncEnabled']),
     cyclePhase: map['cyclePhase'],
+    cyclePhaseLastConfirmedAt: map['cyclePhaseLastConfirmedAt'] == null ? null : DateTimeUtils.parse(map['cyclePhaseLastConfirmedAt']),
+    cyclePhaseCheckInDismissedAt: map['cyclePhaseCheckInDismissedAt'] == null ? null : DateTimeUtils.parse(map['cyclePhaseCheckInDismissedAt']),
     insightsDisabled: ModelUtils.parseBool(map['insightsDisabled']),
     notificationPreferences: map['notificationPreferences'] is String ? jsonDecode(map['notificationPreferences']) : Map<String, dynamic>.from(map['notificationPreferences'] ?? {}),
     chatSummary: map['chatSummary'],
@@ -105,6 +109,12 @@ class UserProfile extends Equatable {
   /// The current phase of the hormonal cycle if [cycleSyncEnabled] is true.
   final String? cyclePhase;
 
+  /// When the user last selected or changed their current cycle phase.
+  final DateTime? cyclePhaseLastConfirmedAt;
+
+  /// When the user last snoozed a due phase check-in for the current day.
+  final DateTime? cyclePhaseCheckInDismissedAt;
+
   /// C-4: per-user kill switch for server insight generation (scheduled runs
   /// and manual refresh both honor it). False/absent = enabled.
   final bool insightsDisabled;
@@ -156,6 +166,8 @@ class UserProfile extends Equatable {
     List<String>? lifestyle,
     bool? cycleSyncEnabled,
     String? cyclePhase,
+    DateTime? cyclePhaseLastConfirmedAt,
+    DateTime? cyclePhaseCheckInDismissedAt,
     bool? insightsDisabled,
     Map<String, dynamic>? notificationPreferences,
     String? chatSummary,
@@ -181,6 +193,8 @@ class UserProfile extends Equatable {
     lifestyle: lifestyle ?? this.lifestyle,
     cycleSyncEnabled: cycleSyncEnabled ?? this.cycleSyncEnabled,
     cyclePhase: cyclePhase ?? this.cyclePhase,
+    cyclePhaseLastConfirmedAt: cyclePhaseLastConfirmedAt ?? this.cyclePhaseLastConfirmedAt,
+    cyclePhaseCheckInDismissedAt: cyclePhaseCheckInDismissedAt ?? this.cyclePhaseCheckInDismissedAt,
     insightsDisabled: insightsDisabled ?? this.insightsDisabled,
     notificationPreferences: notificationPreferences ?? this.notificationPreferences,
     chatSummary: chatSummary ?? this.chatSummary,
@@ -208,6 +222,8 @@ class UserProfile extends Equatable {
     'lifestyle': lifestyle,
     'cycleSyncEnabled': cycleSyncEnabled,
     'cyclePhase': cyclePhase,
+    'cyclePhaseLastConfirmedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseLastConfirmedAt),
+    'cyclePhaseCheckInDismissedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseCheckInDismissedAt),
     'insightsDisabled': insightsDisabled,
     'notificationPreferences': notificationPreferences,
     'chatSummary': chatSummary,
@@ -237,6 +253,8 @@ class UserProfile extends Equatable {
     'lifestyle': lifestyle,
     'cycleSyncEnabled': cycleSyncEnabled,
     'cyclePhase': cyclePhase,
+    'cyclePhaseLastConfirmedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseLastConfirmedAt),
+    'cyclePhaseCheckInDismissedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseCheckInDismissedAt),
     'insightsDisabled': insightsDisabled,
     'notificationPreferences': notificationPreferences,
     'chatSummary': chatSummary,
@@ -245,5 +263,5 @@ class UserProfile extends Equatable {
   };
 
   @override
-  List<Object?> get props => [uid, onboarded, isPremium, isAnonymous, goals, sensitivities, lifestyle, chatSummary, gutScore, streak, longestStreak, lastActivityDate, timezoneOffset];
+  List<Object?> get props => [uid, onboarded, isPremium, isAnonymous, goals, sensitivities, lifestyle, cycleSyncEnabled, cyclePhase, cyclePhaseLastConfirmedAt, cyclePhaseCheckInDismissedAt, chatSummary, gutScore, streak, longestStreak, lastActivityDate, timezoneOffset];
 }

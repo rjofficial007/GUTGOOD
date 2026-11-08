@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
+import 'package:gutgood/core/constants/premium_test_config.dart';
+import 'package:gutgood/core/constants/storage_keys.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/user/user_profile.dart';
 import 'package:gutgood/core/router/app_routes.dart';
@@ -14,6 +16,7 @@ import 'package:gutgood/infrastructure/firebase/remote_config_service.dart';
 import 'package:gutgood/infrastructure/payments/purchase_service.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -46,6 +49,20 @@ class _SplashScreenState extends State<SplashScreen> {
       // 2. Parallel initializations
       await Future.wait([notificationService.init(), linkService.init(), purchaseService.initialize()]);
 
+      final prefs = sl<SharedPreferences>();
+      final premiumDebugOverride = PremiumTestConfig.isEnabled
+          ? prefs.getBool(StorageKeys.premiumDebugOverride)
+          : null;
+      if (premiumDebugOverride != null) {
+        // Keep the explicit debug switch usable without a store purchase.
+        purchaseService.setProStatusForDebug(premiumDebugOverride);
+      }
+      final shouldSyncPremiumStatus =
+          purchaseService.hasResolvedPremiumStatus || premiumDebugOverride != null;
+      if (shouldSyncPremiumStatus) {
+        await prefs.setBool(StorageKeys.isPremium, purchaseService.isPremium);
+      }
+
       // 2.5 Mark app opened (schedules daily reminder) after init
       await notificationService.markAppOpened();
 
@@ -70,6 +87,7 @@ class _SplashScreenState extends State<SplashScreen> {
             return null;
           },
         );
+        var profileReady = profile != null;
         if (profile == null && !profileReadTimedOut) {
           final now = DateTime.now();
           await firestoreService.createUserProfileIfMissing(UserProfile(
@@ -82,7 +100,23 @@ class _SplashScreenState extends State<SplashScreen> {
             updatedAt: now,
             createdAt: now,
           ));
+          profileReady = true;
           AppLogger.info('SplashScreen: Created missing profile for authenticated user.');
+        }
+
+        // Reconcile the cached profile flag with RevenueCat on every startup.
+        // This also writes false after expiry, even when the service's fresh
+        // in-memory value was already false and therefore emitted no change.
+        if (shouldSyncPremiumStatus && profileReady) {
+          try {
+            await firestoreService.updatePremiumStatus(purchaseService.isPremium);
+          } catch (error, stackTrace) {
+            AppLogger.error(
+              'SplashScreen: Premium status reconciliation failed.',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
     } catch (e) {

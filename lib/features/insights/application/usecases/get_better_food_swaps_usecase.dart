@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -13,6 +15,15 @@ import 'package:gutgood/features/insights/domain/services/better_food_swaps_prom
 import 'package:gutgood/features/insights/domain/utils/negative_food_evidence.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/swap_recommendation_firestore_service.dart';
+
+class BetterFoodSwapsQuotaExceededException extends AiQuotaExceededException {
+  BetterFoodSwapsQuotaExceededException({
+    required this.partialRecommendations,
+    required super.message,
+  }) : super(type: 'system');
+
+  final List<FoodSwap> partialRecommendations;
+}
 
 /// Retrieves and generates cached alternatives for foods in the user's meal log.
 class GetBetterFoodSwapsUseCase {
@@ -38,20 +49,38 @@ class GetBetterFoodSwapsUseCase {
   static final Map<String, Future<List<SwapAlternative>>> _inFlight = {};
 
   Future<List<FoodSwap>> execute(
-    AIInsight insight, {
+    AIInsight? insight, {
     Iterable<BodyPattern> patterns = const [],
   }) async {
-    final savedSwaps = insight.foodSwaps.where((swap) {
-      final sourceName = swap.source.name;
-      return _usableAlternatives(swap.alternatives, sourceName).isNotEmpty;
-    }).toList();
-    if (savedSwaps.isNotEmpty) return savedSwaps;
+    final savedSwaps = (insight?.foodSwaps ?? const <FoodSwap>[])
+        .map((swap) {
+          final alternatives = _usableAlternatives(
+            swap.alternatives,
+            swap.source.name,
+          );
+          return FoodSwap(
+            id: swap.id,
+            source: swap.source,
+            alternatives: alternatives,
+            relatedPatternId: swap.relatedPatternId,
+          );
+        })
+        .where((swap) => swap.alternatives.isNotEmpty)
+        .toList();
+    UserProfile? profile;
+    var profileLoaded = false;
+    if (savedSwaps.isNotEmpty) {
+      profile = await _loadProfile();
+      profileLoaded = true;
+      // Saved recommendations have no profile-context fingerprint. Reuse them
+      // only when the user has no active personalization preferences.
+      if (!_hasActivePersonalization(profile)) return savedSwaps;
+    }
 
     final negativeSignals = NegativeFoodEvidence.collect(
       insight,
       additionalPatterns: patterns,
     );
-    if (negativeSignals.isEmpty) return const [];
 
     final now = DateTime.now();
     final recentStart = now.subtract(const Duration(days: 30));
@@ -64,29 +93,33 @@ class GetBetterFoodSwapsUseCase {
         );
         return <ScanResult>[];
       }),
-      _authFirestoreService.getUserMetadata().catchError((error) {
-        AppLogger.warning('Could not load preferences for food swaps: $error');
-        return null;
-      }),
+      if (profileLoaded)
+        Future<UserProfile?>.value(profile)
+      else
+        _loadProfile(),
     ]);
     final meals = recentData[0] as List<MealLog>;
     final scans = recentData[1] as List<ScanResult>;
-    final profile = recentData[2] as UserProfile?;
+    profile = recentData[2] as UserProfile?;
 
     final allLogged = _loggedFoods(meals, scans, now);
+    final evidenceMatchedFoods = allLogged
+        .where(
+          (food) => negativeSignals.containsKey(
+            NegativeFoodEvidence.normalize(food.name),
+          ),
+        )
+        .map(
+          (food) => food.withNegativeSignal(
+            negativeSignals[NegativeFoodEvidence.normalize(food.name)]!,
+          ),
+        )
+        .toList();
+    // Prefer foods linked to a logged concern. When there is no Insight,
+    // pattern, or matching concern, recent consumed foods are still valid
+    // swap sources; do not invent an issue or imply the food caused one.
     final candidates =
-        allLogged
-            .where(
-              (food) => negativeSignals.containsKey(
-                NegativeFoodEvidence.normalize(food.name),
-              ),
-            )
-            .map(
-              (food) => food.withNegativeSignal(
-                negativeSignals[NegativeFoodEvidence.normalize(food.name)]!,
-              ),
-            )
-            .toList()
+        evidenceMatchedFoods.isNotEmpty ? evidenceMatchedFoods : allLogged
           ..sort((a, b) {
             final evidenceOrder = b.negativeImpactCount.compareTo(
               a.negativeImpactCount,
@@ -113,7 +146,9 @@ class GetBetterFoodSwapsUseCase {
       if (prioritizedCandidates.length >= 2) break;
     }
 
-    if (prioritizedCandidates.isEmpty) return const [];
+    if (prioritizedCandidates.isEmpty) {
+      return _hasActivePersonalization(profile) ? const [] : savedSwaps;
+    }
 
     final swaps = <FoodSwap>[];
     final usedTargetNames = <String>{};
@@ -155,6 +190,12 @@ class GetBetterFoodSwapsUseCase {
           ),
         );
       } catch (error, stackTrace) {
+        if (error is AiQuotaExceededException) {
+          throw BetterFoodSwapsQuotaExceededException(
+            partialRecommendations: List.unmodifiable(swaps),
+            message: error.message,
+          );
+        }
         AppLogger.ai(
           'Could not get a food swap for ${candidate.name}',
           error: error,
@@ -174,16 +215,23 @@ class GetBetterFoodSwapsUseCase {
       candidate.savedAlternatives,
       sourceName,
     );
-    if (savedAlternatives.isNotEmpty) return savedAlternatives;
+    if (!_hasActivePersonalization(profile) && savedAlternatives.isNotEmpty) {
+      return savedAlternatives;
+    }
 
     final requestContext = <String, Object?>{
       'food': sourceName,
       'source_name_parts': _sourceFoodItems(sourceName),
-      if (profile?.goals.isNotEmpty == true) 'user_goals': profile!.goals,
-      if (profile?.sensitivities.isNotEmpty == true)
-        'user_sensitivities': profile!.sensitivities,
-      if (profile?.lifestyle.isNotEmpty == true)
-        'user_lifestyle': profile!.lifestyle,
+      'selection_context': candidate.negativeImpactCount > 0
+          ? 'logged_negative_observation'
+          : 'recently_logged_food',
+      'personalization': AiPersonalizationContext(
+        goals: profile?.goals ?? const [],
+        sensitivities: profile?.sensitivities ?? const [],
+        lifestyle: profile?.lifestyle ?? const [],
+        cyclePhase: profile?.cyclePhase,
+        cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      ).toPromptMap(use: AiPersonalizationUse.recommendation),
       if (candidate.negativeImpactContext.isNotEmpty)
         'logged_negative_association': candidate.negativeImpactContext,
       if (candidate.negativeImpactCount > 0)
@@ -234,6 +282,7 @@ class GetBetterFoodSwapsUseCase {
         history: const [],
         userText: ModelUtils.safeJsonEncode(requestContext),
         intent: 'meal_swaps',
+        usageType: 'system',
         promptVersion: AiVersions.swapPromptVersion,
       )) {
         response.write(chunk);
@@ -294,6 +343,25 @@ class GetBetterFoodSwapsUseCase {
       }
     }
   }
+
+  Future<UserProfile?> _loadProfile() =>
+      _authFirestoreService.getUserMetadata().catchError((error) {
+        AppLogger.warning('Could not load preferences for food swaps: $error');
+        return null;
+      });
+
+  String? _activeCyclePhase(UserProfile? profile) {
+    if (profile?.cycleSyncEnabled != true) return null;
+    final phase = profile?.cyclePhase?.trim();
+    return phase == null || phase.isEmpty ? null : phase;
+  }
+
+  bool _hasActivePersonalization(UserProfile? profile) =>
+      profile != null &&
+      (profile.goals.any((value) => value.trim().isNotEmpty) ||
+          profile.sensitivities.any((value) => value.trim().isNotEmpty) ||
+          profile.lifestyle.any((value) => value.trim().isNotEmpty) ||
+          _activeCyclePhase(profile) != null);
 
   static void _pruneMemoryCache(DateTime now) {
     _memoryCache.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
@@ -443,7 +511,10 @@ class GetBetterFoodSwapsUseCase {
           ..add(sourceKey)
           ..add(cleanKey);
     final seen = <String>{};
-    return candidates
+    final normalizedCandidates = candidates.map(
+      (alternative) => SwapAlternative.fromMap(alternative.toCardMap()),
+    );
+    return normalizedCandidates
         .where((alternative) {
           final nameKey = _foodKey(alternative.name);
           final replacesKey = _foodKey(alternative.replaces ?? '');
@@ -481,10 +552,6 @@ class GetBetterFoodSwapsUseCase {
       return false;
     }
     if (item['benefitTags'] is List && (item['benefitTags'] as List).isEmpty) {
-      return false;
-    }
-    if (item['structuredBenefits'] is List &&
-        (item['structuredBenefits'] as List).isEmpty) {
       return false;
     }
     return true;

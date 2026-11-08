@@ -16,7 +16,11 @@ void initUseCaseDI() {
     ..registerLazySingleton(() => DomainEventPersister(historyFirestoreService: sl(), onMealPersisted: _recheckNoMealReminder))
     ..registerLazySingleton(() => PersistAiResponseUseCase(firestoreService: sl(), appStateService: sl(), streakService: sl(), onMealPersisted: _recheckNoMealReminder))
     ..registerLazySingleton(
-      () => GenerateInsightAiInterpretationUseCase(aiClient: sl(), insightRepository: sl()),
+      () => GenerateInsightAiInterpretationUseCase(
+        aiClient: sl(),
+        insightRepository: sl(),
+        authFirestoreService: sl(),
+      ),
     )
     ..registerLazySingleton(
       () => GenerateInsightUseCase(

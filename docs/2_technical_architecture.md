@@ -1,7 +1,7 @@
 # 2. Technical Architecture Document
 
 > **Project Name:** GutGood  
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-11-02 (AI result persistence reviewed)
 > **Architecture Pattern:** Practical Clean Architecture (Feature-First) + Repository & UseCase Pattern
 > **Document Purpose:** Engineering blueprint detailing the current source layout, dependency direction, database schemas, API architecture, and environment configuration.
 
@@ -217,13 +217,23 @@ Meals and symptoms are typed documents in this same collection. Chat symptom ext
 }
 ```
 
+#### Subcollection: `user_profiles/{uid}/swap_recommendations/{sourceHash}`
+
+The current document stores up to four alternative cards for a normalized source-food key, along with a `contextHash`, `promptVersion`, and `updatedAt`. Optional full swap-detail payloads are stored on the same document in a bounded `detailEnrichments` map; they are keyed by source food, alternative, request context, and prompt version. Detail entries contain the validated detail fields and cache metadata. The request profile itself is not stored in this document. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for cache misses, retries, and failure behavior.
+
+#### Insight AI copy fields
+
+The `rule_based_latest` document contains deterministic Insight data. Optional user-requested cross-pattern copy is saved in `aiInterpretation`; on-demand pattern detail copy is saved in `patternDetailExplanations`. These are versioned/fingerprinted enrichments on the same document, not AI-generated replacement scores or patterns. Pattern-detail persistence currently runs asynchronously after the valid response is returned to the UI.
+
 ### 3.2 Local persistence
 
 The checked-in Flutter application does not currently depend on `sqflite`. Firestore persistence provides the remote document cache; `shared_preferences` stores lightweight preferences, cached summaries, and outbox metadata; image bytes for pending uploads are kept in the OS temporary directory by the upload outbox.
 
 * **Firestore cache:** chat, history, profile, usage, and insights documents.
-* **`shared_preferences`:** onboarding flags, preferences, summaries, experiment cache, and serialized chat/outbox metadata.
+* **`shared_preferences`:** onboarding flags, preferences, summaries, and serialized chat/outbox metadata.
 * **Temporary upload directory:** pending image bytes; entries are expendable and are dropped gracefully if the OS purges them.
+
+Application-level AI result caches are feature-specific and separate from Firestore SDK offline persistence. See [AI Data Persistence](AI_DATA_PERSISTENCE.md); a Firestore path is not a universal archive of complete model responses.
 
 ---
 

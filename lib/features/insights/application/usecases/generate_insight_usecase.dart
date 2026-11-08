@@ -105,19 +105,6 @@ class GenerateInsightUseCase {
     }
   }
 
-  Map<String, dynamic>? getLastPatternGenerationDebugReport(String? uid) {
-    final key =
-        '$_patternGenerationReportPrefix${uid?.trim().isNotEmpty == true ? uid!.trim() : 'guest'}';
-    final json = _prefs.getString(key);
-    if (json == null || json.isEmpty) return null;
-    try {
-      final decoded = jsonDecode(json);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
   Future<void> execute({bool force = false}) async {
     final stopwatch = Stopwatch()..start();
     final nowLocal = DateTime.now();
@@ -369,7 +356,7 @@ class GenerateInsightUseCase {
 
     // Keep the current score separate from the completed-week recap. A
     // deterministic journal refresh remains the score source of truth.
-    final currentRecord = _gutScoreCalculatorService.calculateWeeklyRecord(
+    var currentRecord = _gutScoreCalculatorService.calculateWeeklyRecord(
       uid: profile?.uid ?? '',
       scans: scans,
       symptoms: symptoms,
@@ -380,7 +367,24 @@ class GenerateInsightUseCase {
         latestRecord != null &&
         latestRecord.uid == currentRecord.uid &&
         latestRecord.periodFrom.isAtSameMomentAs(currentRecord.periodFrom);
-    final scoreRecord = hasCurrentScore ? latestRecord : currentRecord;
+    final hasCurrentAllTimeScore =
+        hasCurrentScore && latestRecord.hasAllTimeData;
+    if (!hasCurrentScore && latestRecord?.hasAllTimeData == true) {
+      // Carry the persisted all-time aggregate into the new week, replacing
+      // the previous week's daily contribution with this week's values.
+      final previousWeekScores = latestRecord!.scoredScores;
+      final currentWeekScores = currentRecord.scoredScores;
+      final priorTotal = latestRecord.allTimeScoreTotal! -
+          previousWeekScores.fold<int>(0, (sum, value) => sum + value);
+      final priorDays = latestRecord.allTimeScoredDayCount! -
+          previousWeekScores.length;
+      currentRecord = currentRecord.withAllTimeAggregate(
+        scoreTotal: priorTotal +
+            currentWeekScores.fold<int>(0, (sum, value) => sum + value),
+        scoredDayCount: priorDays + currentWeekScores.length,
+      );
+    }
+    final scoreRecord = hasCurrentAllTimeScore ? latestRecord : currentRecord;
 
     var insight = _insightBuilder.build(
       uid: profile?.uid,
@@ -391,8 +395,8 @@ class GenerateInsightUseCase {
         scans: standaloneScans.length,
       ),
       weeklyRecap: weeklyRecap,
-      gutScore: scoreRecord.gutScore,
-      hasGutScore: scoreRecord.hasScore,
+      gutScore: scoreRecord.allTimeScore,
+      hasGutScore: scoreRecord.hasAllTimeScore,
       periodFrom: periodFrom.toUtc(),
       periodTo: nowLocal.toUtc(),
       updatedAt: nowLocal,
@@ -422,7 +426,7 @@ class GenerateInsightUseCase {
     // The journal writer normally refreshes this score as logs arrive. Seed a
     // missing/new-week score here as well, without overwriting a current-week
     // server snapshot that may be fresher than an offline journal read.
-    if (!hasCurrentScore &&
+    if (!hasCurrentAllTimeScore &&
         profile != null &&
         _gutScoreFirestoreService != null) {
       try {
@@ -437,13 +441,14 @@ class GenerateInsightUseCase {
     // The repository uses the stable `rule_based_latest` document ID, so
     // refreshes update one current snapshot instead of growing AI history.
     await _insightRepository.saveInsight(insight);
-    if (personalizedReady)
+    if (personalizedReady) {
       await _notifyForNewPatterns(
         profile,
         previousPatterns,
         patterns,
         nowLocal,
       );
+    }
     await _notifyForWeeklySummary(
       profile,
       weeklyRecap,
@@ -451,8 +456,8 @@ class GenerateInsightUseCase {
       nowLocal,
     );
 
-    final scoreText = scoreRecord.hasScore
-        ? scoreRecord.gutScore.toString()
+    final scoreText = scoreRecord.hasAllTimeScore
+        ? scoreRecord.allTimeScore.toString()
         : 'n/a';
     AppLogger.insights(
       'Rule-based Insights refreshed: meals=${meals.length}, symptoms=${symptoms.length}, patterns=${patterns.length}, score=$scoreText, forced=$force, elapsed=${stopwatch.elapsedMilliseconds}ms.',
@@ -469,8 +474,9 @@ class GenerateInsightUseCase {
     DateTime now,
   ) async {
     if (profile == null || profile.uid.trim().isEmpty) return;
-    if (!profile.notifPrefs.enableAll || !profile.notifPrefs.weeklySummary)
+    if (!profile.notifPrefs.enableAll || !profile.notifPrefs.weeklySummary) {
       return;
+    }
 
     // A recap is useful once it contains at least one confirmed food event or
     // a scored day. Do not notify users about an empty placeholder recap.
@@ -519,8 +525,9 @@ class GenerateInsightUseCase {
   ) async {
     if (profile == null ||
         !profile.notifPrefs.enableAll ||
-        !profile.notifPrefs.insightUpdates)
+        !profile.notifPrefs.insightUpdates) {
       return;
+    }
 
     String key(BodyPattern pattern) =>
         pattern.id ?? '${pattern.type}|${pattern.trigger}|${pattern.reaction}';

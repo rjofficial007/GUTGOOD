@@ -1,5 +1,7 @@
 # Logic and Security Audit
 
+> **Historical audit:** Findings reflect the review date and inspected source at that time. A 2026-11-02 follow-up verified AI persistence paths; see [AI Data Persistence](../AI_DATA_PERSISTENCE.md) for current behavior. That follow-up does not retroactively alter the original findings.
+
 ## Findings register
 
 | ID | Module / location | Category / severity | Evidence and root cause | Impact | Recommendation | Complexity / dependencies | Verification |

@@ -23,21 +23,35 @@ class _NutritionFactsBodyState extends State<_NutritionFactsBody> {
     final serving = product.servingNutrients;
     final active = (_perServing && serving != null) ? serving : base;
     final perLabel = _per100Label(product);
+    final knownLevels = <MapEntry<String, String>>[
+      MapEntry('Fat', levels?.fat ?? 'unknown'),
+      MapEntry('Sat. fat', levels?.saturatedFat ?? 'unknown'),
+      MapEntry('Sugars', levels?.sugars ?? 'unknown'),
+      MapEntry('Salt', levels?.salt ?? 'unknown'),
+    ].where((entry) => entry.value != 'unknown').toList();
+    final hasNutrition = active != null &&
+        [
+          active.calories,
+          active.fat,
+          active.saturatedFat,
+          active.carbs,
+          active.sugars,
+          active.fiber,
+          active.proteins,
+          active.salt,
+        ].any((value) => value != null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Traffic-light levels
-        if (levels != null && [levels.fat, levels.saturatedFat, levels.sugars, levels.salt].any((l) => l != 'unknown')) ...[
+        if (knownLevels.isNotEmpty) ...[
           Wrap(
             spacing: AppSizes.p8,
             runSpacing: AppSizes.p8,
-            children: [
-              _levelChip(context, 'Fat', levels.fat),
-              _levelChip(context, 'Sat. fat', levels.saturatedFat),
-              _levelChip(context, 'Sugars', levels.sugars),
-              _levelChip(context, 'Salt', levels.salt),
-            ],
+            children: knownLevels
+                .map((entry) => _levelChip(context, entry.key, entry.value))
+                .toList(),
           ),
           Gap.h12,
         ],
@@ -53,22 +67,27 @@ class _NutritionFactsBodyState extends State<_NutritionFactsBody> {
           Gap.h12,
         ],
 
-        if (active != null) ...[
-          _nutrientRow(context, 'Energy', _fmtKcal(active.calories), emphasis: true),
-          _nutrientRow(context, 'Fat', _fmtGrams(active.fat)),
-          _nutrientRow(context, 'of which saturated fat', _fmtGrams(active.saturatedFat), indent: true),
-          _nutrientRow(context, 'Carbohydrates', _fmtGrams(active.carbs)),
-          _nutrientRow(context, 'of which sugars', _fmtGrams(active.sugars), indent: true),
-          _nutrientRow(context, 'Fiber', _fmtGrams(active.fiber)),
-          _nutrientRow(context, 'Proteins', _fmtGrams(active.proteins)),
-          _nutrientRow(context, 'Salt', _fmtGrams(active.salt), last: true),
+        if (active != null && hasNutrition) ...[
+          if (active.calories != null)
+            _nutrientRow(context, 'Energy', _fmtKcal(active.calories), emphasis: true),
+          if (active.fat != null) _nutrientRow(context, 'Fat', _fmtGrams(active.fat)),
+          if (active.saturatedFat != null)
+            _nutrientRow(context, 'of which saturated fat', _fmtGrams(active.saturatedFat), indent: true),
+          if (active.carbs != null)
+            _nutrientRow(context, 'Carbohydrates', _fmtGrams(active.carbs)),
+          if (active.sugars != null)
+            _nutrientRow(context, 'of which sugars', _fmtGrams(active.sugars), indent: true),
+          if (active.fiber != null) _nutrientRow(context, 'Fiber', _fmtGrams(active.fiber)),
+          if (active.proteins != null)
+            _nutrientRow(context, 'Proteins', _fmtGrams(active.proteins)),
+          if (active.salt != null)
+            _nutrientRow(context, 'Salt', _fmtGrams(active.salt), last: true),
           Gap.h8,
           Text(
             _perServing && serving != null ? 'Per serving of ${product.servingSize ?? 'one portion'}.' : 'Per $perLabel, as declared on the pack.',
             style: context.bodySm.copyWith(color: scheme.textMuted),
           ),
-        ] else
-          Text('Nutrition data not available for this product yet.', style: context.bodySm),
+        ],
       ],
     );
   }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:gutgood/core/constants/premium_test_config.dart';
+import 'package:gutgood/core/constants/storage_keys.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
@@ -26,16 +28,22 @@ class PurchaseProvider extends ChangeNotifier {
        _prefs = prefs,
        _authFirestoreService = authFirestoreService,
        _analyticsService = analyticsService {
-    _isPremium = _purchaseService.isPremium;
+    final testOverride = _premiumTestOverride;
+    _isPremium = testOverride ?? _purchaseService.isPremium;
+    if (testOverride != null) {
+      _purchaseService.setProStatusForDebug(testOverride);
+    }
     fetchOfferings();
     _appStateService.sessionReset.addListener(_onSessionReset);
 
     // 🟢 Fix: Listen for live subscription updates (expiry, renewals, etc.)
     // to ensure the Firestore profile (aiProxy quota check) stays in sync.
     _premiumSubscription = _purchaseService.premiumStatusStream.listen((active) {
+      // Do not let RevenueCat replace the explicit test setting.
+      if (_premiumTestOverride != null) return;
       if (_isPremium != active) {
         _isPremium = active;
-        _persistPremiumStatus(active);
+        unawaited(_persistStorePremiumStatus(active));
         notifyListeners();
       }
     });
@@ -56,6 +64,10 @@ class PurchaseProvider extends ChangeNotifier {
   bool _isPurchasing = false;
   PurchaseActionType? _actionType;
   bool _isPremium = false;
+
+  bool? get _premiumTestOverride => PremiumTestConfig.isEnabled
+      ? _prefs.getBool(StorageKeys.premiumDebugOverride)
+      : null;
 
   List<Package> get packages => _packages;
   bool get isLoading => _isLoading;
@@ -108,6 +120,7 @@ class PurchaseProvider extends ChangeNotifier {
     try {
       final success = await _purchaseService.purchasePackage(package);
       await _analyticsService.logEvent(name: 'purchase_completed', parameters: {'package_id': package.identifier, 'success': success});
+      if (success) await _clearPremiumDebugOverride();
       await _updatePremiumStatusFromService();
       return success;
     } catch (e) {
@@ -133,6 +146,7 @@ class PurchaseProvider extends ChangeNotifier {
     try {
       final restored = await _purchaseService.restorePurchases();
       await _analyticsService.logEvent(name: 'restore_completed', parameters: {'success': restored});
+      if (restored) await _clearPremiumDebugOverride();
       await _updatePremiumStatusFromService();
       return restored;
     } catch (e) {
@@ -155,7 +169,7 @@ class PurchaseProvider extends ChangeNotifier {
   }
 
   Future<void> _updatePremiumStatusFromService() async {
-    final active = _purchaseService.isPremium;
+    final active = _premiumTestOverride ?? _purchaseService.isPremium;
     if (_isPremium != active) {
       _isPremium = active;
       await _persistPremiumStatus(active);
@@ -174,6 +188,17 @@ class PurchaseProvider extends ChangeNotifier {
     await _authFirestoreService.updatePremiumStatus(active);
   }
 
+  Future<void> _persistStorePremiumStatus(bool active) async {
+    // Store updates are ignored while an explicit test override is active.
+    await _persistPremiumStatus(active);
+  }
+
+  Future<void> _clearPremiumDebugOverride() async {
+    if (PremiumTestConfig.isEnabled) {
+      await _prefs.remove(StorageKeys.premiumDebugOverride);
+    }
+  }
+
   @override
   void dispose() {
     _appStateService.sessionReset.removeListener(_onSessionReset);
@@ -182,19 +207,24 @@ class PurchaseProvider extends ChangeNotifier {
   }
 
   void _onSessionReset() {
-    _isPremium = false;
+    final testOverride = _premiumTestOverride;
+    _isPremium = testOverride ?? false;
+    if (testOverride != null) {
+      _purchaseService.setProStatusForDebug(testOverride);
+    }
     _packages = [];
     _errorMessage = null;
     _isPurchasing = false;
     notifyListeners();
   }
 
-  void setPremiumForDebug(bool value) {
-    // if (kDebugMode) {
-      _isPremium = value;
-      _purchaseService.setProStatusForDebug(value);
-      _persistPremiumStatus(value);
-      notifyListeners();
-    // }
+  Future<void> setPremiumForDebug(bool value) async {
+    if (!PremiumTestConfig.isEnabled) return;
+
+    _isPremium = value;
+    _purchaseService.setProStatusForDebug(value);
+    await _prefs.setBool(StorageKeys.premiumDebugOverride, value);
+    await _persistPremiumStatus(value);
+    notifyListeners();
   }
 }

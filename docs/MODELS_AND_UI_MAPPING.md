@@ -1,10 +1,12 @@
 # GutGood Data Models, Mock Data & UI Mapping Guide
 
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-11-02 (persistence behavior cross-reference added)
 > **Canonical model paths:** `lib/core/models/` and `lib/core/ai/protocol/`
 > **Canonical presentation paths:** `lib/features/insights/presentation/widgets/insight_feed/` and `lib/features/insights/presentation/widgets/bento/`
 
 This document catalogs shared data models, AI protocol models, and their current presentation mapping, including proper mock data examples and source ownership.
+
+Model examples in this guide are illustrative. The actual persisted shape is feature-specific; notably, new chat-history documents omit the complete `analysisResult`, while swap-detail enrichments live inside the existing source-food recommendation document. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) before changing serialization or cache expectations.
 
 ---
 

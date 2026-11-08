@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:gutgood/core/constants/premium_test_config.dart';
+import 'package:gutgood/core/constants/storage_keys.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
@@ -61,6 +63,11 @@ class UsageServiceImpl implements UsageService {
 
   @override
   Future<bool> isPremium() async {
+    final testOverride = PremiumTestConfig.isEnabled
+        ? _prefs.getBool(StorageKeys.premiumDebugOverride)
+        : null;
+    if (testOverride != null) return testOverride;
+
     if (_purchaseService.isPremium) return true;
 
     final uid = _uid;
@@ -147,20 +154,18 @@ class UsageServiceImpl implements UsageService {
   Future<void> resetLimitsForTesting() async {
     if (!kDebugMode) return;
     if (_uid == null) return;
-    await _prefs.setBool('is_premium', false);
+    await _prefs.setBool(StorageKeys.isPremium, false);
+    await _prefs.remove(StorageKeys.premiumDebugOverride);
     _purchaseService.setProStatusForDebug(false);
   }
 
   @override
   Future<void> setPremiumForTesting(bool isPremium) async {
-    // if (!kDebugMode) return;
+    if (!PremiumTestConfig.isEnabled) return;
     if (_uid == null) return;
-    // Debug-only override: persists locally and flips the in-memory RevenueCat
-    // flag. The Firestore copy is not written because this override only
-    // affects this device's UI state. (Under the client-side premium model the
-    // profile's isPremium field is client-writable by design — not
-    // server-reserved; see docs/ACCEPTED_RISKS.md R1.)
-    await _prefs.setBool('is_premium', isPremium);
+    // Persist the selected test status across app restarts.
+    await _prefs.setBool(StorageKeys.isPremium, isPremium);
+    await _prefs.setBool(StorageKeys.premiumDebugOverride, isPremium);
     _purchaseService.setProStatusForDebug(isPremium);
   }
 }

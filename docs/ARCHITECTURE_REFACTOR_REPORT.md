@@ -4,6 +4,10 @@
 **Baseline:** `a00ccac` (`main`, clean checkout before this refactor)  
 **Scope:** Flutter application in `lib/`, tests in `test/`, Firebase Functions in `functions/`, and the checked-in product/architecture documentation.
 
+> **Follow-up (2026-10-28):** The experiment persistence path and debug fixture described in this point-in-time audit have since been removed from the application and Firestore rules. The historical findings below describe the 2026-10-03 state.
+
+> **Documentation follow-up (2026-11-02):** Current AI response storage and cache behavior is documented in [AI Data Persistence](AI_DATA_PERSISTENCE.md). This later feature-level review does not change the behavior-preserving refactor results recorded below.
+
 ## Executive summary
 
 GutGood already had a feature-oriented structure and several useful Clean Architecture seams, but the boundaries were not consistently enforced. The highest-risk issue was not a missing folder; it was responsibility leakage:

@@ -1,5 +1,7 @@
 # Implementation Prompts (Drafts Pending Approval)
 
+> **Current persistence reference (2026-11-02):** Before implementing prompt, model, cache, or Firestore changes, inspect [AI Data Persistence](../AI_DATA_PERSISTENCE.md) and verify the current source path. AI response persistence is feature-specific; a successful response does not mean its full payload was saved.
+
 These are task-specific prompts grounded in the audit. No improvement has been approved or implemented by this audit. Each prompt is an independent task; do not combine them into a broad rewrite. Resolve its stated **Needs Clarification** item before changing behavior.
 
 ## Prompt 1 — Prepare AI entitlement and usage policy for production

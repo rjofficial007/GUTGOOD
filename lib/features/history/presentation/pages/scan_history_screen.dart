@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -75,8 +76,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
-      controller: _scrollController,
-      cacheExtent: 600,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600), controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
         const GutSliverAppBar(title: AppStrings.history),

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:genz_insights/genz_insights.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -183,6 +182,14 @@ class AppRouter {
               GoRoute(
                 path: AppRoutes.insightDetails,
                 builder: (context, state) {
+                  if (state.extra is NoticingDetailArgs) {
+                    final args = state.extra as NoticingDetailArgs;
+                    return InsightDetailsScreen(
+                      insight: args.summary,
+                      selectedPattern: args.pattern,
+                      selectedFoodImpact: args.foodImpact,
+                    );
+                  }
                   final insight = state.extra is InsightSummary
                       ? state.extra as InsightSummary
                       : (context.read<InsightsNotifier>().latestInsight?.topInsight ?? const InsightSummary(title: 'Your food and symptom snapshot', description: '', type: 'Pattern'));
@@ -198,11 +205,11 @@ class AppRouter {
                   return HighlightDetailScreen(args: args);
                 },
               ),
-              GoRoute(path: AppRoutes.notificationArchive, builder: (context, state) => const NotificationArchiveScreen()),
               GoRoute(
-                path: AppRoutes.genzInsight,
-                builder: (context, state) => InsightGenzScreen(onBack: () => context.pop()),
+                path: AppRoutes.cycleSyncDetails,
+                builder: (context, state) => CycleSyncDetailsScreen(initialPhase: state.extra as String?),
               ),
+              GoRoute(path: AppRoutes.notificationArchive, builder: (context, state) => const NotificationArchiveScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -328,16 +335,21 @@ class AppRouter {
         path: AppRoutes.scanner,
         builder: (context, state) {
           final modeName = state.pathParameters['mode'];
-          final mode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
+          final requestedMode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
+          final mode = requestedMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled
+              ? ScannerMode.food
+              : requestedMode;
           return SuperScannerScreen(initialMode: mode, resultRequestId: state.uri.queryParameters['requestId']);
         },
       ),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.scanningAnimation, builder: (context, state) => const ScanningAnimationScreen()),
-      GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.productNotFound, builder: (context, state) => const ProductNotFoundScreen()),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
-        path: AppRoutes.cycleSyncDetails,
-        builder: (context, state) => CycleSyncDetailsScreen(initialPhase: state.extra as String?),
+        path: AppRoutes.productNotFound,
+        redirect: (context, state) => ScannerFeatureFlags.barcodeScanningEnabled
+            ? null
+            : AppRoutes.scannerPath(ScannerMode.food.name),
+        builder: (context, state) => const ProductNotFoundScreen(),
       ),
     ],
   );

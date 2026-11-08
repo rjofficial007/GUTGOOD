@@ -41,7 +41,7 @@ class ChatStrings {
   static const String scanIngredientsMeal = 'Scan ingredients or meal';
   static const String sendMessage = 'Send message';
   static const String thinking = 'Thinking...';
-  static const String askAnything = 'Ask anything...';
+  static const String askAnything = 'Ask about your food...';
   static const String attachPhotos = 'Attach photos';
   static const String removeAttachment = 'Remove attachment';
   static const String openImagePreview = 'Open image preview';

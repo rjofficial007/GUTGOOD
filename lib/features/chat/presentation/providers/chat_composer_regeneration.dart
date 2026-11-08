@@ -20,8 +20,9 @@ extension ChatComposerRegeneration on ChatComposerNotifier {
   /// can say so — previously a retry tap while offline silently did nothing.
   Future<ChatSendError?> regenerateLastResponse() async {
     if (_isLoading || !_hasLastRequest) return null;
-    if (!_connectionChecker.isInternetAvailable.value)
+    if (!_connectionChecker.isInternetAvailable.value) {
       return ChatSendError.offline;
+    }
 
     if (_historyNotifier.messages.isNotEmpty &&
         _historyNotifier.messages.first.role == 'ai') {

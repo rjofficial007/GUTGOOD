@@ -118,7 +118,7 @@ class GenzScoreCardArt extends StatelessWidget {
 
   Widget _tinted(Color color) => ColorFiltered(
     colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights'),
+    child: Image.asset(asset, fit: BoxFit.contain),
   );
 
   @override
@@ -137,7 +137,7 @@ class GenzScoreCardArt extends StatelessWidget {
         ),
         for (final offset in const [Offset(2, 0), Offset(-2, 0), Offset(0, 2), Offset(0, -2)])
           Positioned.fill(child: Transform.translate(offset: offset, child: _tinted(Colors.white))),
-        Positioned.fill(child: Image.asset(asset, fit: BoxFit.contain, package: 'genz_insights')),
+        Positioned.fill(child: Image.asset(asset, fit: BoxFit.contain)),
       ],
     ),
   );

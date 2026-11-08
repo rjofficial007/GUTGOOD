@@ -432,23 +432,30 @@ class DomainEventPersister {
       );
     }
 
-    List<SymptomLog> aiExtractedSymptoms(AiAnalysisResult value) {
-      // A scan's overall confidence can be low even when the AI is certain
-      // about a symptom the user explicitly reported. The validator applies
-      // the ordinary turn confidence gate when appropriate; here the
-      // symptom-specific persistence decision is provenance + the model's
-      // explicit persistence flag.
-      if (value.metadata['requiresPersistence'] == false) {
-        return const [];
-      }
+    List<SymptomLog> persistableSymptoms(AiAnalysisResult value) {
+      final allowAiExtraction = value.metadata['requiresPersistence'] != false;
       return value.symptoms
-          .where((symptom) => symptom.provenance == RecordProvenance.aiExtracted)
+          .where(
+            (symptom) =>
+                symptom.provenance == RecordProvenance.explicitChatReport ||
+                (allowAiExtraction &&
+                    symptom.provenance == RecordProvenance.aiExtracted),
+          )
           .toList();
     }
 
-    // 1. Label/menu turns remain chat-only unless the AI returned a validated
-    // structured symptom extraction from the user's message. No local
-    // keyword-derived records bypass this validation boundary.
+    List<SymptomLog> explicitUserSymptoms(AiAnalysisResult value) => value
+        .symptoms
+        .where(
+          (symptom) =>
+              symptom.provenance == RecordProvenance.explicitChatReport,
+        )
+        .toList();
+
+    // 1. Label/menu turns remain chat-only unless the user's message contains
+    // an explicit symptom report or the AI returned a validated extraction.
+    // Explicit user reports may be saved on their own if other AI facts fail
+    // validation; scan and meal facts remain blocked in that case.
     final hasScan = result.scan != null;
     final isLabelMenuOnly = !hasScan && isLabelOrMenuTurn(result, source: source);
     final ValidatedAiResponse validated;
@@ -456,46 +463,73 @@ class DomainEventPersister {
     if (isLabelMenuOnly) {
       validated = AiResponseValidator.validate(result);
       if (!validated.persistRecords) {
-        AppLogger.ai('DomainEventPersister: label/menu symptom data rejected (${validated.reasons.join('; ')})');
-        return PersistOutcome(
-          result: validated.result.copyWith(
-            clearScan: true,
-            clearMeal: true,
-            symptoms: const [],
-          ),
-          chatOnlyReason: ChatOnlyReason.validationFailed,
-          validationReasons: validated.reasons,
+        final directlyReported = explicitUserSymptoms(validated.result);
+        if (directlyReported.isEmpty) {
+          AppLogger.ai('DomainEventPersister: label/menu symptom data rejected (${validated.reasons.join('; ')})');
+          return PersistOutcome(
+            result: validated.result.copyWith(
+              clearScan: true,
+              clearMeal: true,
+              symptoms: const [],
+            ),
+            chatOnlyReason: ChatOnlyReason.validationFailed,
+            validationReasons: validated.reasons,
+          );
+        }
+        AppLogger.ai('DomainEventPersister: saving explicit user symptom despite rejected label/menu analysis; other records remain chat-only');
+        updated = validated.result.copyWith(
+          clearScan: true,
+          clearMeal: true,
+          symptoms: directlyReported,
+        );
+      } else {
+        final extractedSymptoms = persistableSymptoms(validated.result);
+        if (extractedSymptoms.isEmpty) {
+          AppLogger.ai('DomainEventPersister: label/menu turn — chat_history only');
+          return PersistOutcome(
+            result: validated.result.copyWith(
+              clearScan: true,
+              clearMeal: true,
+              symptoms: const [],
+            ),
+            chatOnlyReason: ChatOnlyReason.labelMenu,
+            validationReasons: validated.reasons,
+          );
+        }
+        updated = validated.result.copyWith(
+          clearScan: true,
+          clearMeal: true,
+          symptoms: extractedSymptoms,
         );
       }
-      final extractedSymptoms = aiExtractedSymptoms(validated.result);
-      if (extractedSymptoms.isEmpty) {
-        AppLogger.ai('DomainEventPersister: label/menu turn — chat_history only');
-        return PersistOutcome(
-          result: validated.result.copyWith(
-            clearScan: true,
-            clearMeal: true,
-            symptoms: const [],
-          ),
-          chatOnlyReason: ChatOnlyReason.labelMenu,
-          validationReasons: validated.reasons,
-        );
-      }
-      updated = validated.result.copyWith(
-        clearScan: true,
-        clearMeal: true,
-        symptoms: extractedSymptoms,
-      );
     } else {
       // 2. Validate malformed fields, but keep every scan record even when the
       // AI marks the scan low-confidence, non-food, uncertain, or chat-only.
       validated = AiResponseValidator.validate(result, preserveScanRecords: hasScan);
       if (!validated.persistRecords) {
-        AppLogger.ai('DomainEventPersister: chat-only (${validated.reasons.join('; ')})');
-        return PersistOutcome(result: validated.result, chatOnlyReason: ChatOnlyReason.validationFailed, validationReasons: validated.reasons);
+        final directlyReported = explicitUserSymptoms(validated.result);
+        if (directlyReported.isNotEmpty) {
+          AppLogger.ai('DomainEventPersister: saving explicit user symptom despite rejected AI analysis; scan and meal records remain chat-only');
+          updated = validated.result.copyWith(
+            clearScan: true,
+            clearMeal: true,
+            symptoms: directlyReported,
+          );
+        } else {
+          AppLogger.ai(
+            'DomainEventPersister: chat-only (${validated.reasons.join('; ')})',
+          );
+          return PersistOutcome(
+            result: validated.result,
+            chatOnlyReason: ChatOnlyReason.validationFailed,
+            validationReasons: validated.reasons,
+          );
+        }
+      } else {
+        updated = validated.result.copyWith(
+          symptoms: persistableSymptoms(validated.result),
+        );
       }
-      updated = validated.result.copyWith(
-        symptoms: aiExtractedSymptoms(validated.result),
-      );
     }
     final scan = updated.scan;
     final stableScanId = scan == null

@@ -2,7 +2,7 @@
 
 > **Product Name:** GutGood — AI Health Intelligence  
 > **Target Platform:** iOS & Android (Flutter)  
-> **Current implementation alignment:** 2026-10-03
+> **Current implementation alignment:** 2026-11-02 (AI persistence cross-reference added)
 > **Document Purpose:** Define what we are building, who it is for, and why it matters to align product, engineering, and design teams.
 
 ---
@@ -49,7 +49,7 @@ Key user pain points:
 
 ### 3.3 Dynamic Insights & Daily Gut Score
 * **Gut Score Algorithm (0–100):** A weekly score built from daily averages of confirmed food-scan ratings; symptoms are tracked separately for Insights and do not adjust the score.
-* **Bento Grid Insights Dashboard:** Modular visual cards highlighting top trigger candidates, healing foods, body rhythm patterns, and active gut experiments.
+* **Bento Grid Insights Dashboard:** Modular visual cards highlighting top trigger candidates, healing foods, and body rhythm patterns.
 * **Symptom Correlation Engine:** Algorithmic detection of recurring symptom flare-ups following specific ingredients over a 14-day rolling window.
 
 ### 3.4 Personalized Food Swaps
@@ -113,3 +113,4 @@ The product behavior described above is implemented through a feature-first Flut
 - Shared AI infrastructure lives under `lib/core/ai/`; the feature layers depend on the `AiClient` contract rather than a concrete provider SDK.
 - The active Insights feed uses semantic source names under `lib/features/insights/presentation/widgets/insight_feed/`. Historical `v2` schema/version values remain data terminology only.
 - Product contracts—Firestore collections, serialized fields, AI envelopes, API payloads, quotas, and user-facing flows—remain unchanged by the source naming refactor.
+- AI output persistence is feature-specific: chat history is slim, swaps and on-demand details have versioned user-scoped caches, and core Insights are deterministic. This implementation detail does not change the product requirements above; see [AI Data Persistence](AI_DATA_PERSISTENCE.md).

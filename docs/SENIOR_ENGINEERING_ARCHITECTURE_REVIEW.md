@@ -4,6 +4,10 @@
 **Repository:** GutGood Flutter application and Firebase Functions backend  
 **Review objective:** Understand the complete runtime/data flow, identify architecture, duplication, performance, scalability, and maintainability risks, and define behavior-preserving production refactoring strategies.
 
+> **Follow-up (2026-10-28):** The experiment model, persistence flow, and Firestore collection described in this point-in-time review have since been removed. The review below records the 2026-10-03 codebase state.
+
+> **Documentation follow-up (2026-11-02):** The current AI result and Firestore cache paths were reviewed separately; see [AI Data Persistence](AI_DATA_PERSISTENCE.md). The findings below remain a snapshot of the 2026-10-03 review.
+
 ## 1. Executive summary
 
 GutGood is a feature-oriented Flutter application with Firebase Authentication, Firestore, Cloud Storage, Firebase Functions, OpenAI-backed AI flows, local persistence, streaming chat, scanner orchestration, and a GoRouter shell with four authenticated branches.

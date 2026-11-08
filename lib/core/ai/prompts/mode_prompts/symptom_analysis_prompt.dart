@@ -37,6 +37,7 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 
 10. REQUIRED LOGGING: You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response. 
     - For a text-only follow-up about meals already in thread context, omit "scan" and "meal" so they are not recorded again.
+    - Always include a top-level "symptoms" array in this block. Include each symptom the user explicitly reports; use an empty array when the user is asking about symptoms without reporting their own current or recent symptom.
     - Populate the "symptoms" array for every current symptom the user directly reports (for example, "bloated", "tired", "sleepy", "dizzy", "joint pain", or "rash"). Preserve the user's meaning and do not omit symptoms because no food cause is known.
     - Ensure the "energyLevel" and "mood" fields are populated if mentioned.
     

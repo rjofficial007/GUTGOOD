@@ -112,7 +112,7 @@ class ProfileStrings {
   static const String copyFcmTokenSubtitle = 'Tap to copy your push token for testing';
   static const String fcmTokenCopied = 'FCM Token copied to clipboard!';
   static const String generateMockData = 'Generate 30 Days Mock Data';
-  static const String generateMockDataSubtitle = 'Adds 30 days of meals and symptoms, 20 scans, chat, an experiment, and refreshed Insights.';
+  static const String generateMockDataSubtitle = 'Adds 30 days of meals and symptoms, 20 scans, chat, and refreshed Insights.';
   static const String mockDataGenerating = 'Generating meals, symptoms, scans, and Insights…';
   static const String generateInsightDebug = 'Generate Insight';
   static const String generateInsightDebugSubtitle = 'Force a fresh insight from current journal data';

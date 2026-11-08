@@ -10,6 +10,7 @@ abstract interface class AiClient {
     List<Uint8List>? images,
     String mode = 'stream',
     String? intent,
+    String? usageType,
     int? promptVersion,
   });
 

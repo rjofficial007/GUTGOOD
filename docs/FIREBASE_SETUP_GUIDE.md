@@ -1,10 +1,11 @@
 # 🌿 GutGood — Firebase Setup & Deployment Guide
 
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-11-02 (AI cache rule cross-reference added)
 > **Notice:** This guide details the complete Firebase configuration, Secret Manager keys, security rules, and serverless deployment process for **GutGood**.  
 > **Related Specifications:** See [Technical Architecture](2_technical_architecture.md) and [Security & Access](3_security_and_access.md).
 > **Generated client file:** `firebase_options.dart` is created by FlutterFire for the configured environment and is intentionally not committed.
 > **Deployment files:** `firebase.json`, `.firebaserc`, `firestore.rules`, `storage.rules`, and `functions/` remain at the repository root.
+> **AI result persistence:** See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for the current user-scoped `swap_recommendations` cache, saved chat shape, and Insight enrichment behavior.
 
 ---
 
@@ -235,13 +236,6 @@ service cloud.firestore {
 
       /** Gut Scores: Deterministically calculated daily and weekly gut scores. */
       match /gut_scores/{docId} {
-        allow read: if isOwner(userId);
-        allow write: if isOwner(userId) && request.resource.size() < 256 * 1024;
-        allow delete: if isOwner(userId);
-      }
-
-      /** Gut Experiments: User's active or past gut health trial protocols. */
-      match /experiments/{docId} {
         allow read: if isOwner(userId);
         allow write: if isOwner(userId) && request.resource.size() < 256 * 1024;
         allow delete: if isOwner(userId);

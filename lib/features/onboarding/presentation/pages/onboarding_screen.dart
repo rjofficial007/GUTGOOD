@@ -128,12 +128,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         markOnboarded: false, // 🟢 Delay onboarded status until after paywall
       );
 
-      AppLogger.info('OnboardingScreen: Setting up reminders...');
-      try {
-        await sl<NotificationService>().setupDefaultReminders();
-      } catch (e) {
-        AppLogger.error('OnboardingScreen: Non-critical failure setting up reminders', error: e);
-      }
+      // Notification scheduling is non-critical to entering the app. Start it
+      // after the profile is saved, but don't make the user wait for all of the
+      // platform notification requests before seeing the paywall.
+      _setupDefaultRemindersInBackground();
 
       if (mounted) {
         AppLogger.info('OnboardingScreen: Showing paywall...');
@@ -163,6 +161,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _isFinishing = false);
       }
     }
+  }
+
+  void _setupDefaultRemindersInBackground() {
+    AppLogger.info('OnboardingScreen: Setting up reminders in background...');
+    unawaited(() async {
+      try {
+        await sl<NotificationService>().setupDefaultReminders();
+      } catch (error, stackTrace) {
+        AppLogger.error(
+          'OnboardingScreen: Non-critical failure setting up reminders',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }());
   }
 
   @override

@@ -14,14 +14,16 @@ extension ChatComposerOutbox on ChatComposerNotifier {
   /// lost or duplicated.
   Future<ChatSendError?> flushOutbox() async {
     if (_flushing || _isLoading) return null;
-    if (!_connectionChecker.isInternetAvailable.value)
+    if (!_connectionChecker.isInternetAvailable.value) {
       return ChatSendError.offline;
+    }
     if (_outbox.isEmpty) return null;
     _flushing = true;
     try {
       while (_outbox.pending.isNotEmpty) {
-        if (!_connectionChecker.isInternetAvailable.value || _isLoading)
+        if (!_connectionChecker.isInternetAvailable.value || _isLoading) {
           return null;
+        }
         final ok = await _attemptQueued(_outbox.pending.first);
         if (!ok) return null; // rolled back; stays queued for a later trigger
       }

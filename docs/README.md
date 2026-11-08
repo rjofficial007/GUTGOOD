@@ -1,6 +1,6 @@
 # 📚 GutGood Documentation Index
 
-**Status:** Current source alignment updated 2026-10-03
+**Status:** Current source alignment reviewed 2026-11-02
 **Source of truth:** The Flutter application under `lib/`, Firebase Functions under `functions/`, and Firebase deployment files at the repository root.
 
 Firebase initialization remains in `lib/app/bootstrap.dart`. Shared Firebase adapters live under `lib/infrastructure/firebase/`; feature repositories and orchestration remain under `lib/features/`.
@@ -19,6 +19,9 @@ This documentation describes the current GutGood product and implementation. The
 | [4. Frontend & Integration](4_frontend_and_integration.md) | Design tokens, component ownership, UI contracts, and external integrations. |
 | [5. Feature Ticket List](5_feature_ticket_list.md) | Feature backlog, acceptance criteria, dependencies, and implementation status. |
 | [AI Modes Overview](AI_MODES_OVERVIEW.md) | Canonical AI prompt modes, classification, validation, and scanner orchestration. |
+| [AI Data Persistence](AI_DATA_PERSISTENCE.md) | Current per-feature Firestore save, cache, reuse, and regeneration behavior for AI results. |
+| [AI Personalization Flow](AI_PERSONALIZATION_FLOW.md) | How profile context enters AI prompts, which flows use it, how outputs are handled, and where results are cached. |
+| [Subscription Flow](SUBSCRIPTION_FLOW.md) | RevenueCat purchase and restore flow, Premium status synchronization, expiry behavior, and free AI quotas. |
 | [App Data Specification](APP_DATA_SPECIFICATION.md) | Persisted data models, structured AI envelopes, and screen data requirements. |
 | [Models and UI Mapping](MODELS_AND_UI_MAPPING.md) | Domain model, mock data, and presentation mapping. |
 | [Firebase Setup Guide](FIREBASE_SETUP_GUIDE.md) | Firebase project, rules, secrets, Functions, and emulator setup. |

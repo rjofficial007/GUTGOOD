@@ -277,8 +277,9 @@ class PatternEngineServiceImpl
         'qualifiedPatternCount': 0,
         'patterns': const <Map<String, dynamic>>[],
       };
-      if (persistResults)
+      if (persistResults) {
         await _savePatterns([]); // P1-7: clear stale patterns, same as no-match
+      }
       AppLogger.data('PATTERN GENERATION OUTPUT', const <BodyPattern>[]);
       AppLogger.insights(
         'Pattern generation complete: 0 patterns; elapsed=${stopwatch.elapsedMilliseconds}ms',
@@ -320,8 +321,9 @@ class PatternEngineServiceImpl
       if (persistResults) await _savePatterns(allPatterns);
     } else {
       AppLogger.insights('No patterns reached the threshold.');
-      if (persistResults)
+      if (persistResults) {
         await _savePatterns([]); // Clear stale patterns if any
+      }
     }
 
     _lastPatternGenerationDiagnostics = {
@@ -453,8 +455,9 @@ class PatternEngineServiceImpl
   /// symptom document is unknown rather than a negative outcome. These tiers
   /// describe repeated observations only; this engine cannot assign High.
   String _getConfidence({required int frequency, required int distinctDays}) {
-    if (frequency >= 3 && distinctDays >= 3)
+    if (frequency >= 3 && distinctDays >= 3) {
       return BodyPattern.confidenceMedium;
+    }
     return BodyPattern.confidenceLow;
   }
 
@@ -584,8 +587,9 @@ class PatternEngineServiceImpl
     for (final pattern in patterns) {
       final involvedKeys = <String>[];
       for (final food in pattern.involvedFoods.map(_foodKey)) {
-        if (food.isNotEmpty && !involvedKeys.contains(food))
+        if (food.isNotEmpty && !involvedKeys.contains(food)) {
           involvedKeys.add(food);
+        }
       }
       if (involvedKeys.length < 2) {
         collapsed.add(pattern);
@@ -745,8 +749,9 @@ class PatternEngineServiceImpl
     final diff = symptomTime.difference(mealTime);
     if (diff.inHours > 0) {
       final mins = diff.inMinutes % 60;
-      if (mins >= 45)
+      if (mins >= 45) {
         return 'About ${diff.inHours + 1} hour${diff.inHours + 1 > 1 ? 's' : ''} later';
+      }
       if (mins >= 15) return 'About ${diff.inHours}.5 hours later';
       return 'About ${diff.inHours} hour${diff.inHours > 1 ? 's' : ''} later';
     }
@@ -774,8 +779,9 @@ class PatternEngineServiceImpl
           var icon = 'leaf';
           if (e.key.contains('dairy')) icon = 'milk';
           if (e.key.contains('fried')) icon = 'utensils';
-          if (e.key.contains('carb') || e.key.contains('whole_grain'))
+          if (e.key.contains('carb') || e.key.contains('whole_grain')) {
             icon = 'wheat';
+          }
           if (e.key.contains('sodium')) icon = 'droplet';
           final label = e.key.split('_').map(_capitalize).join(' ');
           return CommonFactor(label: label, icon: icon);
@@ -800,10 +806,12 @@ class PatternEngineServiceImpl
         for (final item in meal.items) {
           final key = _foodKey(item);
           if (key.isEmpty) continue;
-          if (!foodToSymptomaticMeals.containsKey(key))
+          if (!foodToSymptomaticMeals.containsKey(key)) {
             foodToSymptomaticMeals[key] = [];
-          if (!foodToSymptomaticMeals[key]!.contains(meal))
+          }
+          if (!foodToSymptomaticMeals[key]!.contains(meal)) {
             foodToSymptomaticMeals[key]!.add(meal);
+          }
         }
       }
     }
@@ -913,15 +921,19 @@ class PatternEngineServiceImpl
           final key = _foodKey(item);
           if (key.isEmpty) continue;
           if (_reportsHighEnergy(log)) {
-            if (!highEnergyTriggers.containsKey(key))
+            if (!highEnergyTriggers.containsKey(key)) {
               highEnergyTriggers[key] = [];
-            if (!highEnergyTriggers[key]!.contains(meal))
+            }
+            if (!highEnergyTriggers[key]!.contains(meal)) {
               highEnergyTriggers[key]!.add(meal);
+            }
           } else if (_reportsLowEnergy(log)) {
-            if (!lowEnergyTriggers.containsKey(key))
+            if (!lowEnergyTriggers.containsKey(key)) {
               lowEnergyTriggers[key] = [];
-            if (!lowEnergyTriggers[key]!.contains(meal))
+            }
+            if (!lowEnergyTriggers[key]!.contains(meal)) {
               lowEnergyTriggers[key]!.add(meal);
+            }
           }
         }
       }
@@ -1041,10 +1053,12 @@ class PatternEngineServiceImpl
         for (final item in meal.items) {
           final key = _foodKey(item);
           if (key.isEmpty) continue;
-          if (!foodToSymptomaticMeals.containsKey(key))
+          if (!foodToSymptomaticMeals.containsKey(key)) {
             foodToSymptomaticMeals[key] = [];
-          if (!foodToSymptomaticMeals[key]!.contains(meal))
+          }
+          if (!foodToSymptomaticMeals[key]!.contains(meal)) {
             foodToSymptomaticMeals[key]!.add(meal);
+          }
         }
       }
     }
@@ -1113,10 +1127,12 @@ class PatternEngineServiceImpl
         for (final item in meal.items) {
           final key = _foodKey(item);
           if (key.isEmpty) continue;
-          if (!foodToSymptomaticMeals.containsKey(key))
+          if (!foodToSymptomaticMeals.containsKey(key)) {
             foodToSymptomaticMeals[key] = [];
-          if (!foodToSymptomaticMeals[key]!.contains(meal))
+          }
+          if (!foodToSymptomaticMeals[key]!.contains(meal)) {
             foodToSymptomaticMeals[key]!.add(meal);
+          }
         }
       }
     }
@@ -1194,13 +1210,15 @@ class PatternEngineServiceImpl
           if (key.isEmpty) continue;
           if (isFull) {
             if (!satedTriggers.containsKey(key)) satedTriggers[key] = [];
-            if (!satedTriggers[key]!.contains(meal))
+            if (!satedTriggers[key]!.contains(meal)) {
               satedTriggers[key]!.add(meal);
+            }
           }
           if (isHungry) {
             if (!hungryTriggers.containsKey(key)) hungryTriggers[key] = [];
-            if (!hungryTriggers[key]!.contains(meal))
+            if (!hungryTriggers[key]!.contains(meal)) {
               hungryTriggers[key]!.add(meal);
+            }
           }
         }
       }
@@ -1292,8 +1310,9 @@ class PatternEngineServiceImpl
 
     for (final log in sleepLogs) {
       if (log.occurredAt == null ||
-          log.occurredAtProvenance != OccurrenceProvenance.user)
+          log.occurredAtProvenance != OccurrenceProvenance.user) {
         continue;
+      }
       final isGoodSleep =
           log.sleep!.toLowerCase().contains('good') ||
           log.sleep!.toLowerCase().contains('great');
@@ -1326,11 +1345,13 @@ class PatternEngineServiceImpl
           (a, b) => a.eventTime.isAfter(b.eventTime) ? a : b,
         );
         if (latestMeal.eventTime.hour < 20 && isGoodSleep) {
-          if (!earlyDinnerMeals.contains(latestMeal))
+          if (!earlyDinnerMeals.contains(latestMeal)) {
             earlyDinnerMeals.add(latestMeal);
+          }
         } else if (latestMeal.eventTime.hour >= 20 && isPoorSleep) {
-          if (!lateDinnerMeals.contains(latestMeal))
+          if (!lateDinnerMeals.contains(latestMeal)) {
             lateDinnerMeals.add(latestMeal);
+          }
         }
       }
     }

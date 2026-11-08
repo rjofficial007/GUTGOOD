@@ -31,21 +31,25 @@ extension HighlightHealingSections on HighlightDetailScreen {
     }
 
     final cleanSeries = InsightValues.scores(series);
-    final scoredSeries = scoreRecord?.scoredScores.map((score) => score.toDouble()).toList() ?? cleanSeries.where((score) => score > 0).toList(growable: false);
-    final hasScore = scoreRecord?.hasScore ?? profileHasScore ?? (insight?.hasGutScore == true || scoredSeries.isNotEmpty);
-    final scoredDayCount = scoreRecord?.scoredDayCount ?? (scoredSeries.isEmpty && insight?.hasGutScore == true ? 1 : scoredSeries.length);
-    final hasHistory = scoredSeries.length > 1;
-    final currentScore = scoreRecord?.gutScore ?? profileScore ?? (insight?.hasGutScore == true ? insight!.gutScore.clamp(0, 100).toInt() : (scoredSeries.isNotEmpty ? scoredSeries.last.round() : 0));
+    final scoredSeries = scoreRecord == null
+        ? cleanSeries.where((score) => score > 0).toList(growable: false)
+        : scoreRecord.continuityScoredScores.map((score) => score.toDouble()).toList();
+    final hasScore = scoreRecord?.hasAllTimeScore ?? profileHasScore ?? (insight?.hasGutScore == true || scoredSeries.isNotEmpty);
+    final scoredDayCount = scoreRecord?.allTimeDayCount ?? (scoredSeries.isEmpty && insight?.hasGutScore == true ? 1 : scoredSeries.length);
+    final recentScoredDayCount = scoreRecord?.continuityScoredDayCount ?? scoredSeries.length;
+    final hasHistory = scoredDayCount > 1;
+    final hasRecentHistory = scoredSeries.length > 1;
+    final currentScore = scoreRecord?.allTimeScore ?? profileScore ?? (insight?.hasGutScore == true ? insight!.gutScore.clamp(0, 100).toInt() : (scoredSeries.isNotEmpty ? scoredSeries.last.round() : 0));
 
     // A single score is a baseline regardless of scoreDiff. Do not turn a
     // persisted "+0" into a green progress state.
     final routedDiff = ObservationInsightData.parseScoreDelta(args.frequency);
-    final recordDiff = scoredSeries.length > 1 ? scoredSeries.last.round() - scoredSeries[scoredSeries.length - 2].round() : null;
-    final diff = hasHistory ? (recordDiff ?? routedDiff ?? scoredSeries.last.round() - scoredSeries.first.round()) : 0;
-    final isImproving = hasHistory && diff > 0;
-    final isDeclining = hasHistory && diff < 0;
+    final recordDiff = hasRecentHistory ? scoredSeries.last.round() - scoredSeries[scoredSeries.length - 2].round() : null;
+    final diff = hasRecentHistory ? (recordDiff ?? routedDiff ?? scoredSeries.last.round() - scoredSeries.first.round()) : 0;
+    final isImproving = hasRecentHistory && diff > 0;
+    final isDeclining = hasRecentHistory && diff < 0;
     final isBaseline = !hasHistory;
-    final isEarlyProgress = isImproving && scoredDayCount <= 3;
+    final isEarlyProgress = isImproving && recentScoredDayCount <= 3;
 
     final accent = isBaseline
         ? theme.success
@@ -65,6 +69,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
     final appBarTitle = isBaseline ? 'Building baseline' : 'Your progress';
     final statusLabel = isBaseline
         ? 'First baseline'
+        : !hasRecentHistory
+        ? 'Ongoing average'
         : isImproving
         ? isEarlyProgress
               ? 'Early progress'
@@ -74,6 +80,8 @@ extension HighlightHealingSections on HighlightDetailScreen {
         : 'Steady';
     final headline = isBaseline
         ? (hasScore ? 'Your starting point is here.' : 'Your baseline is taking shape.')
+        : !hasRecentHistory
+        ? 'Your score carries forward.'
         : diff != 0
         ? _scoreChangeHeadline(diff)
         : isEarlyProgress
@@ -81,15 +89,22 @@ extension HighlightHealingSections on HighlightDetailScreen {
         : (args.title.isNotEmpty ? _neutralProgressCopy(args.title) : 'Your gut score is steady.');
     final body = isBaseline
         ? hasScore
-              ? 'We have ${scoredDayCount == 1 ? 'one scored day' : '$scoredDayCount scored days'} so far. Keep logging to make the next comparison more useful.'
+              ? 'Your average includes ${scoredDayCount == 1 ? 'one scored day' : '$scoredDayCount scored days'} so far. Keep logging to build your recent trend.'
               : 'Log meals and symptoms to create your first meaningful baseline.'
+        : !hasRecentHistory
+        ? 'Your average includes all saved scored days. Log another meal to update your recent trend.'
         : hasHistory && diff != 0
-        ? 'Keep logging to see if this trend continues.'
+        ? 'Recent daily scores changed by $diff points. Your headline average still includes all saved scored days.'
         : (args.body?.trim().isNotEmpty == true ? _neutralProgressCopy(args.body!) : 'Your score is now based on more than one recorded day.');
-    final rangeLabel = hasHistory ? '${scoredSeries.reduce((a, b) => a < b ? a : b).round()} → ${scoredSeries.reduce((a, b) => a > b ? a : b).round()}' : (hasScore ? '$currentScore/100' : '0/100');
-    final coverageLabel = scoredSeries.isEmpty ? '0 / 7' : '${scoredSeries.length} / 7';
-    final coverageDetail = scoredDayCount == 1 ? '1 day scored' : '$scoredDayCount days scored';
-    final scoreDetail = hasScore ? 'Current score' : 'Awaiting first score';
+    final rangeLabel = hasRecentHistory ? '${scoredSeries.reduce((a, b) => a < b ? a : b).round()} → ${scoredSeries.reduce((a, b) => a > b ? a : b).round()}' : (hasScore ? '$currentScore/100' : '0/100');
+    final scoreWindowDays = scoreRecord?.hasContinuityData == true ? 28 : 7;
+    final coverageLabel = recentScoredDayCount == 0 ? '0 / $scoreWindowDays' : '$recentScoredDayCount / $scoreWindowDays';
+    final coverageDetail = recentScoredDayCount == 1
+        ? '1 day scored in the last $scoreWindowDays days'
+        : '$recentScoredDayCount days scored in the last $scoreWindowDays days';
+    final coverageTitle = scoreWindowDays == 28 ? '28-day coverage' : 'Weekly coverage';
+    final rangeDetail = hasRecentHistory ? 'Recent $scoreWindowDays-day range' : 'All-time average';
+    final scoreDetail = hasScore ? 'All-time average' : 'Awaiting first score';
 
     // Keep the chart on a stable seven-day coordinate system. A one-value
     // series is anchored to today instead of being drawn in the middle of the
@@ -129,7 +144,9 @@ extension HighlightHealingSections on HighlightDetailScreen {
                   body: body,
                   rangeLabel: rangeLabel,
                   coverageLabel: coverageLabel,
+                  coverageTitle: coverageTitle,
                   coverageDetail: coverageDetail,
+                  rangeDetail: rangeDetail,
                   scoreDetail: scoreDetail,
                   accent: accent,
                   accentSoft: accentSoft,
@@ -317,7 +334,9 @@ extension HighlightHealingSections on HighlightDetailScreen {
     required String body,
     required String rangeLabel,
     required String coverageLabel,
+    required String coverageTitle,
     required String coverageDetail,
+    required String rangeDetail,
     required String scoreDetail,
     required Color accent,
     required Color accentSoft,
@@ -453,7 +472,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Row(
                       children: [
                         Text(
-                          '7-day score',
+                          'Daily scores · last 7 days',
                           style: AppTextStyles.resolve(
                                 AppTextRole.caption,
                                 weight: AppTextWeight.bold,
@@ -500,7 +519,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: _BaselineMetric(label: 'Weekly coverage', value: coverageLabel, detail: coverageDetail, color: accent),
+                    child: _BaselineMetric(label: coverageTitle, value: coverageLabel, detail: coverageDetail, color: accent),
                   ),
                   Container(
                     width: 1.w,
@@ -508,7 +527,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     color: accent.withValues(alpha: 0.16),
                   ),
                   Expanded(
-                    child: _BaselineMetric(label: 'Score range', value: rangeLabel, detail: hasHistory ? '7-day low to high' : 'Starting point', color: accent),
+                    child: _BaselineMetric(label: 'Score range', value: rangeLabel, detail: rangeDetail, color: accent),
                   ),
                 ],
               ),

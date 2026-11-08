@@ -33,7 +33,10 @@ abstract final class NegativeFoodEvidence {
 
   /// Maps normalized logged-food names to the evidence that made them
   /// relevant for a swap.
-  static Map<String, NegativeFoodSignal> collect(AIInsight insight, {Iterable<BodyPattern> additionalPatterns = const []}) {
+  static Map<String, NegativeFoodSignal> collect(
+    AIInsight? insight, {
+    Iterable<BodyPattern> additionalPatterns = const [],
+  }) {
     final signals = <String, _SignalBuilder>{};
 
     _SignalBuilder signalFor(String sourceName) {
@@ -41,7 +44,7 @@ abstract final class NegativeFoodEvidence {
       return signals.putIfAbsent(key, () => _SignalBuilder(sourceName: sourceName.trim()));
     }
 
-    for (final impact in insight.foodImpacts) {
+    for (final impact in insight?.foodImpacts ?? const <FoodImpact>[]) {
       if (!_isNegativeImpact(impact)) continue;
       final name = impact.food.trim();
       if (name.isEmpty) continue;
@@ -54,7 +57,10 @@ abstract final class NegativeFoodEvidence {
 
     final patterns = <BodyPattern>[];
     final seenPatterns = <String>{};
-    for (final pattern in [...insight.detectedPatterns, ...additionalPatterns]) {
+    for (final pattern in [
+      if (insight != null) ...insight.detectedPatterns,
+      ...additionalPatterns,
+    ]) {
       final key = '${pattern.id ?? ''}:${pattern.type}:${pattern.trigger}:${pattern.reaction}';
       if (seenPatterns.add(key)) patterns.add(pattern);
     }
@@ -96,7 +102,7 @@ abstract final class NegativeFoodEvidence {
       }
     }
 
-    for (final food in insight.triggerFoods) {
+    for (final food in insight?.triggerFoods ?? const <TriggerFood>[]) {
       final name = food.name.trim();
       if (name.isEmpty) continue;
       final signal = signalFor(name);
@@ -106,7 +112,7 @@ abstract final class NegativeFoodEvidence {
         ..imageUrl ??= food.userImageUrl ?? food.imageUrl;
     }
 
-    final topTrigger = insight.validTopTrigger;
+    final topTrigger = insight?.validTopTrigger;
     if (topTrigger != null && topTrigger.food.trim().isNotEmpty) {
       final key = normalize(topTrigger.food);
       final existingSignal = signals[key];
@@ -120,11 +126,14 @@ abstract final class NegativeFoodEvidence {
     }
 
     final positiveFoodKeys = {
-      for (final food in insight.healingFoods) normalize(food.name),
-      for (final food in insight.healingSummary?.foods ?? const <InsightFood>[]) normalize(food.name),
-      for (final impact in insight.foodImpacts)
+      for (final food in insight?.healingFoods ?? const <HealingFood>[]) normalize(food.name),
+      for (final food in insight?.healingSummary?.foods ?? const <InsightFood>[]) normalize(food.name),
+      for (final impact in insight?.foodImpacts ?? const <FoodImpact>[])
         if (_positiveImpactTypes.any(impact.impactType.toLowerCase().trim().contains)) normalize(impact.food),
-    }..removeAll({for (final food in insight.triggerFoods) normalize(food.name), if (topTrigger != null) normalize(topTrigger.food)});
+    }..removeAll({
+      for (final food in insight?.triggerFoods ?? const <TriggerFood>[]) normalize(food.name),
+      if (topTrigger != null) normalize(topTrigger.food),
+    });
 
     return Map.unmodifiable({
       for (final entry in signals.entries)

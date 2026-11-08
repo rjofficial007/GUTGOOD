@@ -8,6 +8,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 abstract class PurchaseService {
   Future<void> initialize();
   bool get isPremium;
+  bool get hasResolvedPremiumStatus;
   Stream<bool> get premiumStatusStream;
   Future<List<Package>> fetchOffers();
   Future<bool> purchasePackage(Package package);
@@ -21,10 +22,14 @@ abstract class PurchaseService {
 class PurchaseServiceImpl implements PurchaseService {
   bool _isPremium = false;
   bool _isConfigured = false;
+  bool _hasResolvedPremiumStatus = false;
   final _premiumStatusController = StreamController<bool>.broadcast();
 
   @override
   bool get isPremium => _isPremium;
+
+  @override
+  bool get hasResolvedPremiumStatus => _hasResolvedPremiumStatus;
 
   @override
   Stream<bool> get premiumStatusStream => _premiumStatusController.stream;
@@ -78,6 +83,7 @@ class PurchaseServiceImpl implements PurchaseService {
 
   void _updateProStatus(CustomerInfo customerInfo) {
     final isProUser = customerInfo.entitlements.active.isNotEmpty;
+    _hasResolvedPremiumStatus = true;
     if (_isPremium != isProUser) {
       _isPremium = isProUser;
       _premiumStatusController.add(isProUser);
@@ -212,7 +218,6 @@ class PurchaseServiceImpl implements PurchaseService {
   @override
   void setProStatusForDebug(bool isPro) {
     _isPremium = isPro;
-    _premiumStatusController.add(isPro);
     AppLogger.payments('Debug status -> $_isPremium');
   }
 

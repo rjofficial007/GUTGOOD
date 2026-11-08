@@ -89,6 +89,14 @@ class _PillTab extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(100.w),
+          // The visible pill is shorter than its 44px tap target. The default
+          // Material overlay therefore bleeds beyond the pill on press. Keep
+          // the generous hit area and animated selection without the outer
+          // splash/highlight halo.
+          splashFactory: NoSplash.splashFactory,
+          overlayColor: WidgetStateProperty.resolveWith(
+            (_) => Colors.transparent,
+          ),
           child: SizedBox(
             height: 44,
             child: Center(

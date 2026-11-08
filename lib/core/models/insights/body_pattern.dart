@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/insights/pattern_occurrence.dart';
+import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
@@ -69,7 +70,7 @@ class BodyPattern extends Equatable {
       involvedFoods: (map['involvedFoods'] as List?)?.whereType<String>().toList() ?? const [],
       relatedFoodIds: (map['relatedFoodIds'] as List?)?.whereType<String>().toList() ?? (map['involvedFoods'] as List?)?.cast<String>() ?? const [],
       recommendation: (map['recommendation'] ?? (map['nextSteps'] is List ? (map['nextSteps'] as List).firstOrNull : null))?.toString(),
-      updatedAt: map['updatedAt']?.toString() ?? DateTime.now().toIso8601String(),
+      updatedAt: DateTimeUtils.tryParse(map['updatedAt'])?.toIso8601String() ?? DateTime.now().toIso8601String(),
       occurrences: ModelUtils.parseModelList<PatternOccurrence>(map['occurrences'], PatternOccurrence.fromMap),
       commonFactors: ModelUtils.parseModelList<CommonFactor>(map['commonFactors'], CommonFactor.fromMap),
       totalSimilarMeals: InsightValues.integer(map['totalSimilarMeals']) ?? 0,
@@ -171,6 +172,13 @@ class BodyPattern extends Equatable {
     'evidenceRatio': evidenceRatio,
     'positiveCount': positiveCount,
     'negativeCount': negativeCount,
+  };
+
+  /// Firestore stores nested timestamps as Timestamp values; [toMap] remains
+  /// JSON-friendly for routes and local serialization.
+  Map<String, dynamic> toFirestoreMap() => {
+    ...toMap(),
+    'updatedAt': DateTimeUtils.toTimestamp(updatedAt),
   };
 
   @override

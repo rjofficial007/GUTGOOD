@@ -60,6 +60,12 @@ class GutScoreCalculatorService {
     DateTime? recordedThrough,
   }) {
     final start = startOfLocalWeek(asOf);
+    final continuityEnd = startOfLocalDay(asOf);
+    final continuityStart = DateTime(
+      continuityEnd.year,
+      continuityEnd.month,
+      continuityEnd.day - 27,
+    );
     final logCutoff = recordedThrough ?? asOf;
     bool inWindow(DateTime time) =>
         !time.isBefore(start) && !time.isAfter(asOf);
@@ -78,6 +84,26 @@ class GutScoreCalculatorService {
           (symptom) =>
               !symptom.createdAt.isAfter(logCutoff) &&
               inWindow(symptom.eventTime),
+        )
+        .toList();
+    bool inContinuityWindow(DateTime time) =>
+        !time.isBefore(continuityStart) && !time.isAfter(asOf);
+    final continuityScans = confirmedFoodScans(
+      meals: meals,
+      scans: scans,
+    ).where((scan) => inContinuityWindow(scan.createdAt)).toList();
+    final continuityMeals = confirmedFoodMeals(meals: meals, scans: scans)
+        .where(
+          (meal) =>
+              !meal.createdAt.isAfter(logCutoff) &&
+              inContinuityWindow(meal.eventTime),
+        )
+        .toList();
+    final continuitySymptoms = symptoms
+        .where(
+          (symptom) =>
+              !symptom.createdAt.isAfter(logCutoff) &&
+              inContinuityWindow(symptom.eventTime),
         )
         .toList();
     final scoredIndices =
@@ -101,6 +127,30 @@ class GutScoreCalculatorService {
         recordedThrough: logCutoff,
       ),
       scoredDayIndices: scoredIndices,
+      continuityDailyScores: calculateContinuityTrend(
+        scans: continuityScans,
+        meals: continuityMeals,
+        startDate: continuityStart,
+        endDate: asOf,
+      ),
+      continuityScoredDayIndices: [
+        for (var i = 0; i < 28; i++)
+          if (continuityScans.any((scan) {
+            final scanDay = startOfLocalDay(scan.createdAt);
+            final targetDay = DateTime(
+              continuityStart.year,
+              continuityStart.month,
+              continuityStart.day + i,
+            );
+            return scan.scoreAvailable && scanDay == targetDay;
+          }))
+            i,
+      ],
+      continuityScansCount: continuityScans.length,
+      continuityMealsCount: continuityMeals.length,
+      continuitySymptomsCount: continuitySymptoms.length,
+      continuityPeriodFrom: continuityStart.toUtc(),
+      continuityPeriodTo: asOf.toUtc(),
       periodFrom: start.toUtc(),
       periodTo: DateTime(
         start.year,
@@ -205,6 +255,39 @@ class GutScoreCalculatorService {
         meals: dayMeals,
       );
       scores.add(score);
+    }
+    return scores;
+  }
+
+  /// Calculates 28 daily scores in chronological order for the ongoing score.
+  /// It uses the same confirmed scan ratings and daily averaging as weekly
+  /// trends; unscored days remain zero and are excluded from the mean.
+  List<int> calculateContinuityTrend({
+    required List<ScanResult> scans,
+    required List<MealLog> meals,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) {
+    final scores = <int>[];
+    final start = startOfLocalDay(startDate);
+    final consumedScans = confirmedFoodScans(meals: meals, scans: scans);
+
+    for (var i = 0; i < 28; i++) {
+      final dayStart = DateTime(start.year, start.month, start.day + i);
+      final dayEnd = DateTime(start.year, start.month, start.day + i + 1);
+      final dayScans = consumedScans.where((scan) {
+        final time = scan.createdAt.toLocal();
+        return scan.isLoggableProduct &&
+            scan.scoreAvailable &&
+            !time.isAfter(endDate) &&
+            !time.isBefore(dayStart) &&
+            time.isBefore(dayEnd);
+      }).toList();
+      scores.add(
+        dayScans.isEmpty
+            ? 0
+            : calculateAvgScanScore(dayScans),
+      );
     }
     return scores;
   }

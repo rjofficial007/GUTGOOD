@@ -4,18 +4,32 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/journal/journal_entry.dart';
+import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
+import 'package:gutgood/core/utils/image_utils.dart';
+import 'package:gutgood/core/utils/insight_pattern_visuals.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/app_pill_tab_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
+import 'package:provider/provider.dart';
 
 class JournalFilterBar extends StatelessWidget {
   const JournalFilterBar({super.key, required this.selectedFilter, required this.onFilterChanged});
+
+  static const _visibleFilters = [
+    HistoryFilter.all,
+    HistoryFilter.scans,
+    if (ScannerFeatureFlags.barcodeScanningEnabled) HistoryFilter.barcode,
+    HistoryFilter.label,
+    HistoryFilter.menu,
+    HistoryFilter.meals,
+    HistoryFilter.body,
+  ];
 
   final HistoryFilter selectedFilter;
   final ValueChanged<HistoryFilter> onFilterChanged;
@@ -41,11 +55,11 @@ class JournalFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPillTabBar(
-    tabs: HistoryFilter.values.map(_filterLabel).toList(growable: false),
+    tabs: _visibleFilters.map(_filterLabel).toList(growable: false),
     selectedTab: _filterLabel(selectedFilter),
     padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 4.w),
     onChanged: (label) {
-      for (final filter in HistoryFilter.values) {
+      for (final filter in _visibleFilters) {
         if (_filterLabel(filter) == label) {
           onFilterChanged(filter);
           break;
@@ -148,8 +162,10 @@ class JournalTimelineEntry extends StatelessWidget {
     var title = '';
     String? type;
     String? imageUrl;
+    String? foodImageKeyword;
     Widget? trailing;
     Color? typeColor;
+    InsightPatternVisual? symptomVisual;
 
     var fallbackIcon = AppIcons.salad;
 
@@ -160,11 +176,11 @@ class JournalTimelineEntry extends StatelessWidget {
         final scanSource = scan.source?.toLowerCase() ?? '';
 
         title = scan.productName;
-        // Match the image shown in chat and the scan result: barcode scans
-        // prefer the Open Food Facts product photo, while food-photo scans
-        // prefer the user's uploaded image. Keep the captured image as a
-        // fallback when the preferred image is unavailable.
-        imageUrl = scan.displayImageUrl ?? scan.userImageUrl;
+        // Never use the captured barcode photo as a product thumbnail. Use
+        // the catalog's food photo, then resolve a food image by product name.
+        final isBarcodeScan = scan.isBarcodeScan;
+        imageUrl = scan.displayImageUrl ?? (isBarcodeScan ? null : scan.userImageUrl?.trim());
+        if (isBarcodeScan && scan.productName.trim().isNotEmpty) foodImageKeyword = scan.productName.trim();
 
         if (category == 'label' || scanSource == 'label') {
           type = AppStrings.labelAudit;
@@ -189,22 +205,50 @@ class JournalTimelineEntry extends StatelessWidget {
       case JournalEntryType.meal:
         final meal = entry.meal!;
         title = meal.items.isNotEmpty ? meal.items.first : (meal.mealType ?? AppStrings.meal);
+        final linkedScan = context
+            .read<HistoryNotifier>()
+            .allScans
+            .where((scan) => meal.representsScanId(scan.scanId))
+            .firstOrNull;
+        final isBarcodeMeal = linkedScan?.isBarcodeScan == true ||
+            (meal.source?.toLowerCase().contains('barcode') ?? false) ||
+            (meal.scanCategory?.toLowerCase().contains('barcode') ?? false);
         final isSwapMeal = meal.source?.toLowerCase() == 'swap';
         type = isSwapMeal ? 'Meal logged' : AppStrings.meal;
-        imageUrl = meal.photoUrl;
+        if (isBarcodeMeal) {
+          // The saved meal photo can be the barcode capture; prefer the linked
+          // product photo and resolve by food name if the catalog has none.
+          imageUrl = linkedScan?.displayImageUrl;
+          foodImageKeyword = title.trim().isNotEmpty ? title.trim() : linkedScan?.productName;
+        } else {
+          imageUrl = meal.photoUrl?.trim().isNotEmpty == true
+              ? meal.photoUrl!.trim()
+              : (linkedScan?.displayImageUrl ?? linkedScan?.userImageUrl);
+        }
         typeColor = isSwapMeal ? AppPalette.green500 : AppPalette.orange;
         fallbackIcon = AppIcons.utensils;
         break;
       case JournalEntryType.symptom:
         final symptom = entry.symptom!;
+        final visual = insightPatternVisual(symptom.symptom);
         title = 'Felt ${symptom.symptom.toLowerCase()}';
         type = AppStrings.bodySignal;
-        typeColor = AppPalette.pink;
-        trailing = null; // Removed chevron until detail screen is implemented
+        symptomVisual = visual;
+        typeColor = visual.accent;
+        trailing = null;
         break;
     }
 
     final imageSize = AppSizes.p64;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final symptomBackground = symptomVisual == null
+        ? context.appColorScheme.errorSubtle
+        : isDark
+        ? Color.alphaBlend(
+            symptomVisual.accent.withValues(alpha: 0.18),
+            context.appColorScheme.cardBackground,
+          )
+        : symptomVisual.background;
 
     return Semantics(
       button: onTap != null,
@@ -221,13 +265,50 @@ class JournalTimelineEntry extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Image/Emoji placeholder
+              // Shared insight-pattern artwork for symptom journal entries.
               if (entry.type == JournalEntryType.symptom)
                 Container(
                   width: imageSize,
                   height: imageSize,
-                  decoration: BoxDecoration(color: context.appColorScheme.errorSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
-                  child: Center(child: Text(_getSymptomEmoji(entry.symptom?.symptom), style: AppTextStyles.resolve(AppTextRole.metricSmall))),
+                  decoration: BoxDecoration(
+                    color: symptomBackground,
+                    borderRadius: BorderRadius.circular(AppSizes.r12),
+                  ),
+                  alignment: Alignment.center,
+                  child: Image.asset(
+                    symptomVisual!.iconAsset,
+                    width: 46,
+                    height: 46,
+                    fit: BoxFit.contain,
+                  ),
+                )
+              else if (foodImageKeyword != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSizes.r12),
+                  child: DynamicFoodImage(
+                    keyword: foodImageKeyword,
+                    imageUrl: imageUrl,
+                    width: imageSize,
+                    height: imageSize,
+                    fit: BoxFit.cover,
+                    placeholder: Container(color: context.appColorScheme.borderSubtle),
+                    errorWidget: imageUrl != null
+                        ? DynamicFoodImage(
+                            keyword: foodImageKeyword,
+                            width: imageSize,
+                            height: imageSize,
+                            fit: BoxFit.cover,
+                            placeholder: Container(color: context.appColorScheme.borderSubtle),
+                            errorWidget: Container(
+                              color: context.appColorScheme.borderSubtle,
+                              child: Icon(AppIcons.salad, color: context.appColorScheme.textPrimary, size: 20),
+                            ),
+                          )
+                        : Container(
+                            color: context.appColorScheme.borderSubtle,
+                            child: Icon(AppIcons.salad, color: context.appColorScheme.textPrimary, size: 20),
+                          ),
+                  ),
                 )
               else if (imageUrl != null)
                 ClipRRect(
@@ -286,27 +367,6 @@ class JournalTimelineEntry extends StatelessWidget {
     );
   }
 
-  String _getSymptomEmoji(String? symptom) {
-    if (symptom == null) return '😐';
-    final s = symptom.toLowerCase();
-
-    // Key Pattern Symptoms
-    if (s.contains('bloat')) return '😫';
-    if (s.contains('energ')) return '⚡';
-    if (s.contains('headache')) return '🤕';
-    if (s.contains('digest')) return '🔄';
-    if (s.contains('full')) return '🫃';
-    if (s.contains('sleep')) return '😴';
-
-    // Additional Triggers & Symptoms
-    if (s.contains('gas')) return '💨';
-    if (s.contains('fatigue')) return '🪫';
-    if (s.contains('pain') || s.contains('cramp')) return '😣';
-    if (s.contains('skin')) return '✨';
-    if (s.contains('mood')) return '😊';
-
-    return '😐';
-  }
 }
 
 class _ScoreBadge extends StatelessWidget {

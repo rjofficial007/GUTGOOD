@@ -51,13 +51,13 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 
 9. Content: [Short supportive summary].
 
-10. REQUIRED LOGGING (ABSOLUTELY MANDATORY): 
+10. REQUIRED LOGGING (ABSOLUTELY MANDATORY):
    You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response.
-   
+
    For a newly attached image or newly described meal, populate the "scan" and "meal" objects as usual.
    For a text-only follow-up about an existing meal in thread context, omit both "scan" and "meal" so the existing event is not recorded twice. Include only newly reported symptoms or requested swaps.
-   Populate "symptoms" only when the user reports a current feeling. Only recommend swaps when the user asks for them; return up to 4 distinct, complete alternatives that fit the same meal role and recognizable dish family. Return fewer if fewer suitable options remain. Never return `null`, null entries, or incomplete objects. Do not use sides, toppings, ingredients, or add-ons as swaps. Fill every detail-screen field from the shared schema, including exactly 3 non-empty benefitTags and 3 matching structuredBenefits. Provide conservative typical-serving estimates for every nutrition field, label their basis as estimates, and never present them as measured or product-specific. Only imageUrl, barcode, and nutriscore may be null when no trusted value is available. If no swaps are requested, omit the "swaps" key. Also populate the "symptoms" array if the user is reporting a current feeling (either positive like "energetic/focused" or negative like "bloated/tired/sleepy"). Ensure the "energyLevel" and "mood" fields are populated if mentioned.
-   
+   Populate "symptoms" only when the user reports a current feeling. Only recommend swaps when the user asks for them; return up to 4 distinct alternatives that fit the same meal role and recognizable dish family. Return fewer if fewer suitable options remain. Never return `null`, null entries, or incomplete objects. Do not use sides, toppings, ingredients, or add-ons as swaps. Return only the card-level swap fields specified by the shared schema, including exactly 3 concise benefitTags. Do not return structuredBenefits, nutrition, or ingredient details in swap objects; those are generated and cached the first time a swap detail screen opens. Only imageUrl, barcode, and nutriscore may be null when no trusted value is available. If no swaps are requested, omit the "swaps" key. Also populate the "symptoms" array if the user is reporting a current feeling (either positive like "energetic/focused" or negative like "bloated/tired/sleepy"). Ensure the "energyLevel" and "mood" fields are populated if mentioned.
+
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 
 FORMATTING RULES:

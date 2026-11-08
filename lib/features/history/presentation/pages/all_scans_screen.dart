@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -90,13 +91,12 @@ class _AllScansScreenState extends State<AllScansScreen> {
   Widget build(BuildContext context) {
     final notifier = context.watch<HistoryNotifier>();
     final isCupertino = AppVisualStyle.useCupertinoLook;
-    final allScans = notifier.allScans;
+    final allScans = notifier.visibleScans;
 
     _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
-      controller: _scrollController,
-      cacheExtent: 600,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600), controller: _scrollController,
       physics: isCupertino ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()) : const AlwaysScrollableScrollPhysics(),
       slivers: [
         const GutSliverAppBar(title: AppStrings.aiScanHistory, showBrandingIcon: false),

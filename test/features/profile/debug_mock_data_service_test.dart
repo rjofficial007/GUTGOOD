@@ -25,15 +25,12 @@ class _ScanResult extends Fake implements ScanResult {}
 
 class _ChatMessage extends Fake implements ChatMessage {}
 
-class _GutExperiment extends Fake implements GutExperiment {}
-
 void main() {
   setUpAll(() {
     registerFallbackValue(_MealLog());
     registerFallbackValue(_SymptomLog());
     registerFallbackValue(_ScanResult());
     registerFallbackValue(_ChatMessage());
-    registerFallbackValue(_GutExperiment());
   });
 
   test('30-day fixture writes confirmed event times and refreshes real insights', () async {
@@ -49,13 +46,11 @@ void main() {
       scans.add((invocation.positionalArguments.first as ScanResult).copyWith(scanId: invocation.namedArguments[#scanId] as String));
       return true;
     });
-    when(() => insights.saveActiveExperiment(any())).thenAnswer((_) async {});
     when(() => chat.saveMessage(any())).thenAnswer((_) async => 'message');
     when(() => generateInsights.execute(force: true)).thenAnswer((_) async {});
 
     final service = DebugMockDataService(
       historyFirestoreService: history,
-      insightFirestoreService: insights,
       chatFirestoreService: chat,
       generateInsightUseCase: generateInsights,
     );

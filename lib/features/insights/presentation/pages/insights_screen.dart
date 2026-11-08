@@ -12,7 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 /// The Insights tab — presenting the GutGood Insights feed.
-class InsightsScreen extends StatefulWidget {
+class InsightsScreen extends StatelessWidget {
   const InsightsScreen({super.key});
 
   /// 7-day chart series for score cards.
@@ -33,21 +33,6 @@ class InsightsScreen extends StatefulWidget {
     } catch (_) {
       return const <double>[];
     }
-  }
-
-  @override
-  State<InsightsScreen> createState() => _InsightsScreenState();
-}
-
-class _InsightsScreenState extends State<InsightsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<InsightsNotifier>().generateNewInsight();
-      }
-    });
   }
 
   @override
@@ -79,9 +64,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 confidenceLevel: 'Building baseline',
               );
 
-          if (latestInsight != null && latestInsight.foodSwaps.isEmpty && !notifier.isLoading && notifier.shouldGetBetterFoodSwaps) {
+          if (!notifier.isLoading && notifier.shouldGetBetterFoodSwaps) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && notifier.shouldGetBetterFoodSwaps) {
+              if (context.mounted && notifier.shouldGetBetterFoodSwaps) {
                 notifier.getBetterFoodSwaps();
               }
             });
@@ -91,24 +76,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
           return CustomScrollView(
             slivers: [
-              GutSliverAppBar(
-                title: AppStrings.insightsTab,
-                actions: const [_InsightsTodayAction()],
-              ),
+              GutSliverAppBar(title: AppStrings.insightsTab, actions: const [_InsightsTodayAction()], backgroundOpacity: Theme.of(context).brightness == Brightness.dark ? 1 : 0.94),
               if (isInitialLoading)
                 const InsightsHomeFeedSkeleton()
               else if (showEmptyState)
-                SliverToBoxAdapter(
-                  child: InsightsGenzEmptyState(recentMeals: notifier.recentMeals),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: InsightsGenzEmptyState(
+                      recentMeals: notifier.recentMeals,
+                    ),
+                  ),
                 )
               else
-                InsightsHomeFeed(
-                  data: feedData,
-                  patterns: prioritizedPatterns,
-                  series: scoreSeries,
-                  swapRecommendations: notifier.betterFoodSwaps,
-                  isLoadingSwaps: notifier.isLoadingBetterFoodSwaps,
-                ),
+                InsightsHomeFeed(data: feedData, patterns: prioritizedPatterns, series: scoreSeries),
             ],
           );
         },
@@ -133,19 +114,12 @@ class _InsightsTodayAction extends StatelessWidget {
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: colors.lavender,
-              borderRadius: BorderRadius.circular(13),
-            ),
+            decoration: BoxDecoration(color: colors.lavender, borderRadius: BorderRadius.circular(13)),
             child: ExcludeSemantics(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    LucideIcons.calendarDays,
-                    size: 14,
-                    color: colors.textPrimary,
-                  ),
+                  Icon(LucideIcons.calendarDays, size: 14, color: colors.textPrimary),
                   const SizedBox(width: 7),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -153,24 +127,10 @@ class _InsightsTodayAction extends StatelessWidget {
                     children: [
                       Text(
                         'Today',
-                        style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.bold,
-                        ).copyWith(
-                          fontSize: 10,
-                          height: 1.05,
-                          color: colors.textPrimary,
-                        ),
+                        style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(fontSize: 10, height: 1.05, color: colors.textPrimary),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        dateLabel,
-                        style: AppTextStyles.resolve(AppTextRole.caption).copyWith(
-                          fontSize: 9,
-                          height: 1.05,
-                          color: colors.textSecondary,
-                        ),
-                      ),
+                      Text(dateLabel, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(fontSize: 9, height: 1.05, color: colors.textSecondary)),
                     ],
                   ),
                 ],

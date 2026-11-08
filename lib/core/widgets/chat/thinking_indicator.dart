@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:shimmer/shimmer.dart';
 
 class ThinkingIndicator extends StatefulWidget {
   const ThinkingIndicator({
@@ -135,10 +136,16 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              activeLabel,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.appColorScheme.textPrimary,
+            Shimmer.fromColors(
+              baseColor: context.appColorScheme.textMuted,
+              highlightColor: context.appColorScheme.textPrimary,
+              enabled: !_reduceMotion,
+              child: Text(
+                activeLabel,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.appColorScheme.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],

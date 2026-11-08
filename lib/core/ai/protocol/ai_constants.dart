@@ -55,6 +55,7 @@ class UserIntent {
   static const String nutritionComparison = 'NUTRITION_COMPARISON';
   static const String generalFoodQuestion = 'GENERAL_FOOD_QUESTION';
   static const String generalWellness = 'GENERAL_WELLNESS';
+  static const String weightSupport = 'WEIGHT_SUPPORT';
   static const String generalImageAnalysis = 'GENERAL_IMAGE_ANALYSIS';
   static const String symptomAnalysis = 'SYMPTOM_ANALYSIS';
   static const String mealPlanning = 'MEAL_PLANNING';
@@ -80,6 +81,7 @@ class UserIntent {
     nutritionComparison,
     generalFoodQuestion,
     generalWellness,
+    weightSupport,
     generalImageAnalysis,
     symptomAnalysis,
     mealPlanning,
@@ -111,23 +113,29 @@ class AiVersions {
 
   /// J-4 §17: chat builder (`Prompts.chatSystemInstruction`) version, stamped
   /// on ChatMessage + the scan/meal/symptom records extracted from chat turns.
-  static const int chatPromptVersion = 3;
+  static const int chatPromptVersion = 19;
 
   /// Independent version for the Better Food Swaps request/cache contract.
-  static const int swapPromptVersion = 3;
+  static const int swapPromptVersion = 12;
+
+  /// Cached benefits, ingredients, serving nutrition, and GutGood tips for swap details.
+  static const int swapDetailPromptVersion = 13;
 
   /// J-4 §17: food-photo one-shot analysis prompt version, stamped on its
   /// ScanResults. Barcode analysis uses [barcodePromptVersion] independently.
-  static const int visionPromptVersion = 2;
+  static const int visionPromptVersion = 16;
 
-  /// Barcode product analysis has its own version so formatting and latency
-  /// improvements invalidate old barcode insight cache entries without
+  /// Barcode product analysis has its own version so prompt and scoring
+  /// contract changes invalidate old barcode insight cache entries without
   /// changing food-photo prompt versions.
-  static const int barcodePromptVersion = 3;
+  static const int barcodePromptVersion = 11;
 
   /// Optional, user-requested synthesis of multiple rule-detected Insight
   /// patterns. This prompt cannot change scores, counts, or detected patterns.
-  static const int insightInterpretationPromptVersion = 1;
+  static const int insightInterpretationPromptVersion = 3;
+
+  /// Cached AI explanation for an individual rule-detected pattern detail.
+  static const int patternDetailExplanationPromptVersion = 6;
 
   /// Version key retained for the restored legacy insights prompt builder.
   static const int insightPromptVersion = insightInterpretationPromptVersion;
@@ -168,11 +176,15 @@ class OccurrenceProvenance {
 class RecordProvenance {
   RecordProvenance._();
 
-  /// Explicitly reported by the user, either in chat text or a symptom form.
+  /// Explicitly entered by the user outside automatic Chat extraction.
   static const String user = 'user';
 
   /// Extracted from a structured AI data block.
   static const String aiExtracted = 'ai_extracted';
+
+  /// Direct first-person symptom report matched from the latest user chat
+  /// message by the narrow explicit-report detector.
+  static const String explicitChatReport = 'explicit_chat_report';
 
   /// Legacy records guessed by broad keyword matching over user text.
   static const String keywordFallback = 'keyword_fallback';

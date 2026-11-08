@@ -13,7 +13,7 @@ abstract class ChatRepository {
   Future<void> updateMessageFeedback(ChatMessage message, String feedback);
   Future<void> patchMessageImageUrls({required String localId, required List<String> imageUrls});
   Future<void> patchMessageImageHashes({required String localId, required List<String> imageHashes});
-  Stream<String> sendMessageStream({required String systemInstruction, required List<ChatMessage> history, required String userText, List<Uint8List>? images, String? intent, int? promptVersion});
+  Stream<String> sendMessageStream({required String systemInstruction, required List<ChatMessage> history, required String userText, List<Uint8List>? images, String? intent, String? usageType, int? promptVersion});
 
   /// P3-4: whether the most recently completed stream was truncated
   /// (proxied from [AiClient.lastResponseTruncated]).

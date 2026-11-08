@@ -6,9 +6,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/classification/ai_classifier_service.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
-import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
+import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -38,13 +39,13 @@ import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart
 import 'package:uuid/uuid.dart';
 
 part 'chat_composer_attachments.dart';
-part 'chat_composer_send.dart';
-part 'chat_composer_uploads.dart';
-part 'chat_composer_regeneration.dart';
-part 'chat_composer_outbox.dart';
 part 'chat_composer_context.dart';
+part 'chat_composer_outbox.dart';
+part 'chat_composer_regeneration.dart';
+part 'chat_composer_send.dart';
 part 'chat_composer_stream.dart';
 part 'chat_composer_swaps.dart';
+part 'chat_composer_uploads.dart';
 
 /// [ChatSendError.queued] is not a failure: the text was accepted into the
 /// offline outbox and will auto-send on reconnect. The UI treats it like a

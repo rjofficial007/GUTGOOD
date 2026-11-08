@@ -9,38 +9,7 @@ class ScanScoreSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    if (!scanData.scoreAvailable) {
-      return Container(
-        decoration: BoxDecoration(
-          color: t.cardBackground,
-          borderRadius: BorderRadius.circular(BentoMetrics.radius.w),
-        ),
-        padding: EdgeInsets.all(BentoMetrics.padding.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'GutGood Score unavailable',
-              style: AppTextStyles.resolve(
-                AppTextRole.titleSmall,
-                weight: AppTextWeight.semibold,
-              ).copyWith(color: t.textPrimary),
-            ),
-            Gap.h6,
-            Text(
-              scanData.impact.isNotEmpty
-                  ? scanData.impact
-                  : 'There is not enough reliable nutrition information to calculate a score for this item.',
-              style: AppTextStyles.resolve(
-                AppTextRole.footnote,
-                weight: AppTextWeight.medium,
-                height: 1.4,
-              ).copyWith(color: t.textSecondary),
-            ),
-          ],
-        ),
-      );
-    }
+    if (!scanData.scoreAvailable) return const SizedBox.shrink();
     final band = GutScoreBand.fromScore(scanData.score);
 
     final recomputed = YukaScore.evaluate(
@@ -58,10 +27,12 @@ class ScanScoreSection extends StatelessWidget {
       areAdditivesUnreliable:
           scanData.additiveDataReliable == false ||
           (scanData.additiveDataReliable == null && scanData.isBarcodeScan),
-      isBeverage: YukaScore.isBeverageCategory(scanData.category),
+      isBeverage: YukaScore.isBeverageCategory(
+        '${scanData.foodType} ${scanData.category ?? ''}',
+      ),
       isWater: YukaScore.isPlainWater(
         productName: scanData.productName,
-        category: scanData.category,
+        category: '${scanData.foodType} ${scanData.category ?? ''}',
         energyKcal: scanData.nutrients?.calories,
         sugarG: scanData.nutrients?.sugars,
       ),
@@ -88,7 +59,7 @@ class ScanScoreSection extends StatelessWidget {
     var explanation = scanData.impact.isNotEmpty
         ? scanData.impact
         : isFoodPhoto
-        ? 'Estimated from the foods identified in this photo.'
+        ? 'Based on the foods shown in this photo.'
         : recomputed.explanation;
     if (explanation.startsWith('Score ')) {
       explanation = explanation.replaceFirst(

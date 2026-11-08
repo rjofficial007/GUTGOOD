@@ -21,7 +21,7 @@ class ScanWorkingSection extends StatelessWidget {
         return true;
       }
     }
-    if (scanData.ingredients.any((ing) => ['green', 'low', 'positive'].contains(ing.colorName.toLowerCase()))) return true;
+    if (scanData.ingredients.any((ing) => ingredientImpactTone(ing.impact) == IngredientImpactTone.positive)) return true;
     if (scanData.impacts.any((imp) => ['positive', 'healing', 'good', 'low'].contains(imp.level.toLowerCase()))) return true;
     return false;
   }
@@ -85,7 +85,7 @@ class ScanWorkingSection extends StatelessWidget {
 
     // 3. Positive green ingredients
     for (final ing in scanData.ingredients) {
-      if (['green', 'low', 'positive'].contains(ing.colorName.toLowerCase())) {
+      if (ingredientImpactTone(ing.impact) == IngredientImpactTone.positive) {
         addPositive(
           _ScanFactor(
             icon: AppIcons.leaf,

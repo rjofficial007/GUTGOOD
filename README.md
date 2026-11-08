@@ -19,6 +19,7 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 | [Frontend and integration](docs/4_frontend_and_integration.md) | Design tokens, component ownership, UI contracts, and external integrations. |
 | [Feature tickets](docs/5_feature_ticket_list.md) | Feature backlog and implementation acceptance criteria. |
 | [AI modes overview](docs/AI_MODES_OVERVIEW.md) | Scanner, prompt, classifier, and Insights AI modes. |
+| [AI data persistence](docs/AI_DATA_PERSISTENCE.md) | What AI results are stored, cached, fetched, regenerated, and where. |
 | [App data specification](docs/APP_DATA_SPECIFICATION.md) | Persisted models, structured AI envelopes, and screen data requirements. |
 | [Models and UI mapping](docs/MODELS_AND_UI_MAPPING.md) | Source model and presentation mapping with examples. |
 | [Firebase setup guide](docs/FIREBASE_SETUP_GUIDE.md) | Firebase, Secret Manager, Cloud Functions, rules, and emulator setup. |
@@ -35,10 +36,11 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 - **Passive logging:** AI-structured meal and scan records, plus context-aware extraction of symptoms and body/energy feelings from Chat messages. A record is saved only when the user clearly reports experiencing it; questions, hypothetical examples, negations, and mentions about someone else are not logged. Symptom records use the user's `journal_logs` collection and appear in History → Body & Symptoms.
 - **Hybrid scanner:** Barcode lookup through Open Food Facts plus AI analysis for meals, labels, products, and restaurant menus.
 - **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data.
-- **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, experiments, next steps, and evidence.
+- **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, next steps, and evidence.
 - **Cycle-aware guidance:** Optional cycle phase context for recommendations and interpretation.
+- **AI result reuse:** Chat, scans, swaps, and Insights have separate persistence rules; not every model response is saved as a complete raw response. See [AI data persistence](docs/AI_DATA_PERSISTENCE.md).
 - **Offline resilience:** Firestore persistence, SharedPreferences-backed metadata, and file-backed chat/image outboxes.
-- **Premium access:** RevenueCat entitlements and server-enforced free-tier usage limits.
+- **Premium access:** RevenueCat integration; the current client-writable premium status is intentionally available for testing without a purchase.
 
 ---
 

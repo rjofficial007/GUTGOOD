@@ -28,43 +28,14 @@ class ScanAllergensSection extends StatelessWidget {
             ),
             Gap.w12,
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.allergensLabel,
-                          style: AppTextStyles.resolve(
-                                AppTextRole.bodySmall,
-                                weight: AppTextWeight.semibold,
-                              )
-                              .copyWith(
-                                color: t.textPrimary,
-                              ),
-                        ),
-                      ),
-                      if (hasItems)
-                        _ScanSeeAllAction(
-                          onTap: () => context.push(
-                            AppRoutes.scanListDetail,
-                            extra: ScanListDetailArgs(kind: ScanListKind.allergens, scan: scanData),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
-                  ),
-                ],
+              child: _ScanHeaderWithSeeAll(
+                title: AppStrings.allergensLabel,
+                subtitle: hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
+                showAction: hasItems,
+                onTap: () => context.push(
+                  AppRoutes.scanListDetail,
+                  extra: ScanListDetailArgs(kind: ScanListKind.allergens, scan: scanData),
+                ),
               ),
             ),
           ],

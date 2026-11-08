@@ -67,8 +67,7 @@ abstract final class ChatPromptContext {
   /// avoid returning a close variation of an earlier recommendation.
   static List<Map<String, Object?>> swapPromptEntries(
     Iterable<ProductSwap> swaps,
-  ) {
-    return [
+  ) => [
       for (final swap in swaps)
         if (swap.title.trim().isNotEmpty)
           {
@@ -84,7 +83,6 @@ abstract final class ChatPromptContext {
               'category': (swap.alternative?.category ?? swap.badge)!.trim(),
           },
     ];
-  }
 
   static bool hasStructuredMealAnchor(
     Iterable<ChatMessage> messages, {
@@ -103,8 +101,9 @@ abstract final class ChatPromptContext {
   });
 
   static bool isPreviouslyGeneratedFollowUpRecord(ChatMessage message) {
-    if (message.role != 'ai' || message.source?.trim().toLowerCase() != 'chat')
+    if (message.role != 'ai' || message.source?.trim().toLowerCase() != 'chat') {
       return false;
+    }
     // An image-backed analysis remains the authoritative source meal even if
     // the user asked for swaps in the same turn. Only text-only follow-up
     // records should be skipped as meal anchors.
@@ -141,10 +140,12 @@ abstract final class ChatPromptContext {
           message.isSending ||
           message.sendFailed ||
           message.localId == excludingMessageId ||
-          isPreviouslyGeneratedFollowUpRecord(message))
+          isPreviouslyGeneratedFollowUpRecord(message)) {
         return false;
-      if (throughTime != null && message.createdAt.isAfter(throughTime))
+      }
+      if (throughTime != null && message.createdAt.isAfter(throughTime)) {
         return false;
+      }
       return (message.scanData ?? message.analysisResult?.scan) != null ||
           message.mealLogs.isNotEmpty ||
           message.analysisResult?.meal != null;
@@ -177,8 +178,9 @@ abstract final class ChatPromptContext {
       final barcode = swap.barcode?.trim().toLowerCase();
       if (name.isEmpty ||
           names.contains(name) ||
-          (barcode?.isNotEmpty == true && barcodes.contains(barcode)))
+          (barcode?.isNotEmpty == true && barcodes.contains(barcode))) {
         return;
+      }
       names.add(name);
       if (barcode?.isNotEmpty == true) barcodes.add(barcode!);
       shown.add(swap);
@@ -186,10 +188,12 @@ abstract final class ChatPromptContext {
 
     final relevantMessages = messages.where((message) {
       if (message.isHidden ||
-          message.localId == excludingMessageId)
+          message.localId == excludingMessageId) {
         return false;
-      if (throughTime != null && message.createdAt.isAfter(throughTime))
+      }
+      if (throughTime != null && message.createdAt.isAfter(throughTime)) {
         return false;
+      }
       return !message.createdAt.isBefore(anchorTime);
     }).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
@@ -229,8 +233,9 @@ abstract final class ChatPromptContext {
       final barcode = swap.barcode?.trim().toLowerCase();
       if (name.isEmpty ||
           names.contains(name) ||
-          (barcode?.isNotEmpty == true && barcodes.contains(barcode)))
+          (barcode?.isNotEmpty == true && barcodes.contains(barcode))) {
         continue;
+      }
       names.add(name);
       if (barcode?.isNotEmpty == true) barcodes.add(barcode!);
       unseen.add(swap);
@@ -310,6 +315,7 @@ abstract final class ChatPromptContext {
     );
     return '$userText\n\nREAL PRODUCT DATA: $items\n'
         'Return exactly 4 distinct suitable alternatives from these candidates as a non-empty JSON array. Never return null, [], fewer than 4, null entries, or incomplete objects. '
+        'Return only card-level swap fields from the shared schema, including exactly 3 concise benefitTags. Do not include structuredBenefits, nutrition, or ingredients; the swap detail screen generates and caches those when opened. '
         'Copy each selected product\'s barcode, nutriscore and imageUrl exactly; use null only when those trusted facts are absent, and never invent them. '
         'Use the shared swaps schema. Grades alone do not establish allergen safety or symptom benefits.';
   }
@@ -333,10 +339,13 @@ abstract final class ChatPromptContext {
     }) {
       if (message.isSending ||
           message.sendFailed ||
-          isPreviouslyGeneratedFollowUpRecord(message))
+          isPreviouslyGeneratedFollowUpRecord(message)) {
         return null;
+      }
 
       final scan = message.scanData ?? message.analysisResult?.scan;
+      final scanCategory = scan?.category?.trim().toLowerCase().replaceAll('_', '-');
+      if (scanCategory == 'non-food') return null;
       final meal = message.mealLogs.isNotEmpty
           ? message.mealLogs.first
           : message.analysisResult?.meal;

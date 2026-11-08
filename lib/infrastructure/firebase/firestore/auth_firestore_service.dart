@@ -12,7 +12,7 @@ abstract class AuthFirestoreService {
   Future<void> createUserProfileIfMissing(UserProfile profile);
   Future<void> updateUserProfile(UserProfile profile);
   Future<UserProfile?> getUserMetadata();
-  Stream<UserProfile?> getUserMetadataStream();
+  Stream<UserProfile?> getUserMetadataStream({bool requireServerAcknowledgement = false});
   Future<void> updatePremiumStatus(bool isPremium);
   Future<void> saveNotificationPreferences(NotificationPreferences prefs);
   Future<void> saveFcmToken(String token);
@@ -98,11 +98,17 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
   }
 
   @override
-  Stream<UserProfile?> getUserMetadataStream() {
+  Stream<UserProfile?> getUserMetadataStream({bool requireServerAcknowledgement = false}) {
     final doc = _userDoc;
     if (doc == null) return Stream.value(null);
-    return doc
-        .snapshots()
+    var snapshots = doc.snapshots(includeMetadataChanges: requireServerAcknowledgement);
+    if (requireServerAcknowledgement) {
+      // A local profile write is visible in snapshots before Firestore rules can
+      // see the committed parent document. Child collections require the
+      // profile to exist, so consumers can wait for this acknowledgement first.
+      snapshots = snapshots.where((snapshot) => !snapshot.metadata.hasPendingWrites);
+    }
+    return snapshots
         .handleError((e) {
           if (e.toString().contains('permission-denied')) {
             AppLogger.firestore('Metadata stream closed (permission-denied)');

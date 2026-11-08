@@ -26,43 +26,14 @@ class ScanAdditivesSection extends StatelessWidget {
             ),
             Gap.w12,
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${AppStrings.additivesLabel} (${scanData.additiveConcerns.length})',
-                          style: AppTextStyles.resolve(
-                                AppTextRole.bodySmall,
-                                weight: AppTextWeight.semibold,
-                              )
-                              .copyWith(
-                                color: t.textPrimary,
-                              ),
-                        ),
-                      ),
-                      if (sorted.isNotEmpty)
-                        _ScanSeeAllAction(
-                          onTap: () => context.push(
-                            AppRoutes.additivesList,
-                            extra: AdditiveListArgs(items: sorted, title: AppStrings.additivesLabel, subtitle: AppStrings.additivesSubtitle),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    'Tap an additive to learn more about what it is and how it may impact you.',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
-                  ),
-                ],
+              child: _ScanHeaderWithSeeAll(
+                title: '${AppStrings.additivesLabel} (${scanData.additiveConcerns.length})',
+                subtitle: 'Tap an additive to learn more about what it is and how it may impact you.',
+                showAction: sorted.isNotEmpty,
+                onTap: () => context.push(
+                  AppRoutes.additivesList,
+                  extra: AdditiveListArgs(items: sorted, title: AppStrings.additivesLabel, subtitle: AppStrings.additivesSubtitle),
+                ),
               ),
             ),
           ],

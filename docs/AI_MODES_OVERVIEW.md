@@ -1,11 +1,13 @@
 # GutGood AI & Scanner Modes Overview
 
-**Current source alignment:** 2026-10-23
+**Current source alignment:** 2026-11-02
 **Prompt source:** `lib/core/ai/prompts/` and feature-owned AI use cases
 **AI boundary:** `lib/core/ai/client/`
 **Feature orchestration:** Chat, Scanner, and Insights under `lib/features/`
 
 This document describes the AI analysis modes, scanner modes, prompt handlers, structured protocol, and validation boundary implemented in GutGood. Prompt and schema source files live under `lib/core/ai/`; feature code selects and supplies context for each mode.
+
+AI output persistence is feature-owned. A successful model response does not imply that its full structured envelope is stored; see [AI Data Persistence](AI_DATA_PERSISTENCE.md) for each feature's saved fields, cache key, and regeneration behavior.
 
 ---
 
@@ -71,7 +73,7 @@ Streaming, context-window management, persistence, outbox handling, and UI state
 **Rules:** `lib/features/insights/data/services/pattern_engine_service.dart`
 **Composer:** `lib/features/insights/domain/services/rule_based_insight_builder.dart`
 
-The core Insights refresh reads stored journal data on the client, reuses the deterministic pattern engine and gut-score calculator, and upserts one `rule_based_latest` snapshot. Refresh makes no AI request and requires no Insights-generation Cloud Function. Separately, when rule-based observations exist in at least two areas, the user may tap **Explain these patterns with AI**. That optional request sends only the detected pattern summaries through the existing `aiProxy` (`usageType: system`) and asks for a cautious cross-pattern explanation plus one neutral follow-up logging question. It cannot change scores, counts, evidence labels, or detected patterns; raw chat, journal notes, and photos are not sent. The former full AI Insights-generation pipeline remains removed, while persisted legacy Insight fields remain readable. Chat and photo/scan interpretation remain AI-backed where they add value. Client refreshes run when the app is open or a supported client lifecycle event occurs; closed-app background generation is not guaranteed without a server-side trigger.
+The core Insights refresh reads stored journal data on the client, reuses the deterministic pattern engine and gut-score calculator, and upserts one `rule_based_latest` snapshot. Refresh makes no AI request and requires no Insights-generation Cloud Function. Separately, when rule-based observations exist in at least two areas, the user may tap **Explain these patterns with AI**. That optional request sends only the detected pattern summaries through the existing `aiProxy` (`usageType: system`) and asks for a cautious cross-pattern explanation plus one neutral follow-up logging question. It cannot change scores, counts, evidence labels, or detected patterns; raw chat, journal notes, and photos are not sent. The former full AI Insights-generation pipeline remains removed, while persisted legacy Insight fields remain readable. Chat and photo/scan interpretation remain AI-backed where they add value. Client refreshes run when the app is open or a supported client lifecycle event occurs; closed-app background generation is not guaranteed without a server-side trigger. AI copy persistence and cache failure behavior are documented in [AI Data Persistence](AI_DATA_PERSISTENCE.md).
 
 ### 🩺 Health Assessment Mode
 **Source:** `lib/core/ai/prompts/mode_prompts/health_assessment_prompt.dart`

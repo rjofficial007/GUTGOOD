@@ -10,6 +10,7 @@ import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/constants/premium_test_config.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
@@ -308,6 +309,10 @@ class DebugToolsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kDebugMode && !PremiumTestConfig.isEnabled) {
+      return const SizedBox.shrink();
+    }
+
     final profileNotifier = context.read<ProfileNotifier>();
     final purchaseProvider = context.read<PurchaseProvider>();
 
@@ -317,17 +322,20 @@ class DebugToolsSection extends StatelessWidget {
         title: AppStrings.sectionDebugTools,
         showCard: true,
         children: [
-          AppSwitchTile(
-            icon: AppIcons.shieldCheck,
-            title: AppStrings.premiumStatusDebug,
-            desc: AppStrings.premiumStatusDebug,
-            value: isPremium,
-            onChanged: (val) async {
-              purchaseProvider.setPremiumForDebug(val);
-              await sl<UsageService>().setPremiumForTesting(val);
-              unawaited(profileNotifier.refresh());
-            },
-          ),
+          if (PremiumTestConfig.isEnabled) ...[
+            // TODO(release): Remove switch and clear test-granted Firestore Premium flags.
+            AppSwitchTile(
+              icon: AppIcons.shieldCheck,
+              title: AppStrings.premiumStatusDebug,
+              desc: AppStrings.premiumStatusDebug,
+              value: isPremium,
+              onChanged: (val) async {
+                await purchaseProvider.setPremiumForDebug(val);
+                await sl<UsageService>().setPremiumForTesting(val);
+                unawaited(profileNotifier.refresh());
+              },
+            ),
+          ],
           if (kDebugMode)
             FutureBuilder<void>(
               future: loadImageSourcePreference(),
@@ -363,7 +371,6 @@ class DebugToolsSection extends StatelessWidget {
             ),
           if (kDebugMode) const _RefreshInsightsDebugTile(),
           if (kDebugMode) const _GenerateMockDataTile(),
-          if (kDebugMode) const _OpenGenzInsightTile(),
           if (kDebugMode) const _DebugTextScaleTile(),
         ],
       ),
@@ -406,7 +413,11 @@ class _RefreshInsightsDebugTileState extends State<_RefreshInsightsDebugTile> {
     title: 'Refresh Insights now',
     subtitle: _isRefreshing ? 'Refreshing Insights…' : 'Rebuild the baseline from current journal data',
     trailing: _isRefreshing
-        ? SizedBox(width: 18.w, height: 18.w, child: CircularProgressIndicator(strokeWidth: 2.w))
+        ? SizedBox(
+            width: 18.w,
+            height: 18.w,
+            child: CircularProgressIndicator(strokeWidth: 2.w),
+          )
         : Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
     onTap: _refresh,
   );
@@ -456,19 +467,6 @@ class _GenerateMockDataTileState extends State<_GenerateMockDataTile> {
   );
 }
 
-class _OpenGenzInsightTile extends StatelessWidget {
-  const _OpenGenzInsightTile();
-
-  @override
-  Widget build(BuildContext context) => AppTile(
-        icon: Icons.auto_awesome_rounded,
-        title: 'View GenZ Insights UI/UX',
-        subtitle: 'Compare the standalone GenZ Insights screen and states',
-        trailing: Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
-        onTap: () => context.push(AppRoutes.genzInsight),
-      );
-}
-
 class _DebugTextScaleTile extends StatelessWidget {
   const _DebugTextScaleTile();
 
@@ -476,9 +474,7 @@ class _DebugTextScaleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeNotifier = context.watch<ThemeNotifier>();
     final currentScale = themeNotifier.customTextScaleFactor;
-    final subtitleText = currentScale == null
-        ? 'System Default (Clamped 0.85x–1.25x)'
-        : '${(currentScale * 100).toStringAsFixed(0)}% Scale (${currentScale}x)';
+    final subtitleText = currentScale == null ? 'System Default (Clamped 0.85x–1.25x)' : '${(currentScale * 100).toStringAsFixed(0)}% Scale (${currentScale}x)';
 
     return AppTile(
       icon: Icons.text_fields_rounded,
@@ -490,18 +486,12 @@ class _DebugTextScaleTile extends StatelessWidget {
     );
   }
 
-  void _showScalePickerSheet(
-    BuildContext context,
-    ThemeNotifier themeNotifier,
-    double? currentScale,
-  ) {
+  void _showScalePickerSheet(BuildContext context, ThemeNotifier themeNotifier, double? currentScale) {
     final scheme = context.appColorScheme;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: scheme.cardBackground,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.w)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24.w))),
       builder: (sheetContext) {
         final options = <({String label, double? value})>[
           (label: 'System Default (Auto Clamped)', value: null),
@@ -524,19 +514,12 @@ class _DebugTextScaleTile extends StatelessWidget {
               children: [
                 Text(
                   'DEBUG: TEST TEXT SCALE',
-                  style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.bold,
-                    letterSpacing: 1.2,
-                  ).copyWith(color: scheme.textMuted),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: scheme.textMuted),
                 ),
                 Gap.h4,
                 Text(
                   'Select a font scale to test UI fit on your device',
-                  style: AppTextStyles.resolve(
-                    AppTextRole.bodySmall,
-                    weight: AppTextWeight.regular,
-                  ).copyWith(color: scheme.textSecondary),
+                  style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.regular).copyWith(color: scheme.textSecondary),
                 ),
                 Gap.h16,
                 Flexible(
@@ -554,13 +537,9 @@ class _DebugTextScaleTile extends StatelessWidget {
                           style: AppTextStyles.resolve(
                             AppTextRole.body,
                             weight: isSelected ? AppTextWeight.bold : AppTextWeight.regular,
-                          ).copyWith(
-                            color: isSelected ? scheme.success : scheme.textPrimary,
-                          ),
+                          ).copyWith(color: isSelected ? scheme.success : scheme.textPrimary),
                         ),
-                        trailing: isSelected
-                            ? Icon(Icons.check_circle_rounded, color: scheme.success, size: 20.w)
-                            : null,
+                        trailing: isSelected ? Icon(Icons.check_circle_rounded, color: scheme.success, size: 20.w) : null,
                         onTap: () {
                           themeNotifier.setTextScaleFactor(opt.value);
                           Navigator.of(sheetContext).pop();

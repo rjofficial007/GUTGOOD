@@ -21,7 +21,7 @@ class LocalIntentClassifier {
     'perform a deep audit of these ingredients': UserIntent.ingredientAnalysis,
   };
 
-  static String? classify(String userText) {
+  static String? classify(String userText, {bool allowWeightGoal = true}) {
     final message = userText
         .toLowerCase()
         .replaceAll(RegExp('[’`´]'), "'")
@@ -103,11 +103,34 @@ class LocalIntentClassifier {
       return UserIntent.mealRecognition;
     }
 
+    // Weight-goal questions are conversational coaching requests, not food
+    // scans. Keep this text-only route separate so numbers such as a current
+    // and target weight cannot fall through to COMPLETE_ANALYSIS and produce
+    // a scan/meal data block. Image turns opt out and retain their scan intent.
+    if (allowWeightGoal && _isWeightGoalMessage(message)) {
+      return UserIntent.weightSupport;
+    }
+
     if (matches(r'^(?:hi|hello|hey)(?: there)?$') ||
         matches(r'^good (?:morning|afternoon|evening)$')) {
       return UserIntent.generalChat;
     }
 
     return null;
+  }
+
+  static bool _isWeightGoalMessage(String normalizedMessage) {
+    if (RegExp(
+      r'\b(?:weight loss|weight management|weight goal|target weight|goal weight|lose weight|losing weight|gain weight|weight gain)\b',
+    ).hasMatch(normalizedMessage)) {
+      return true;
+    }
+
+    // The user may state a current and target weight without units, e.g.
+    // "I'm 229.0 trying to get 210.0". Punctuation is normalized above, so
+    // decimal fractions appear as a second numeric token.
+    return RegExp(
+      r'\b(?:i am|i m|im)\s+\d{2,3}(?:\s+\d{1,2})?(?:\s+(?:lb|lbs|pound|pounds|kg|kgs|kilogram|kilograms))?\s+(?:(?:and|now)\s+)?(?:i m\s+)?(?:trying to|want to|hoping to|looking to)\s+(?:get(?: to)?|reach|lose|drop|weigh)\s+\d{2,3}(?:\s+\d{1,2})?\b',
+    ).hasMatch(normalizedMessage);
   }
 }

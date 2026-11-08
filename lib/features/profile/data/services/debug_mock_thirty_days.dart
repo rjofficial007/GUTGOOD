@@ -380,45 +380,6 @@ extension DebugMockThirtyDays on DebugMockDataService {
     // --- SHOWCASE SCANS: fully-detailed bad + good products for the Scan Results UI ---
     await _seedShowcaseScans(now);
 
-    // --- SEED ACTIVE GUT EXPERIMENT DATA ---
-    final expStart = now.subtract(const Duration(days: 3));
-    final mockExperiment = GutExperiment(
-      id: 'exp_mock_thirty_days',
-      actionId: 'act_01',
-      title: '7-Day Dairy-Free Trial',
-      hypothesis: 'Testing whether removing dairy for 7 days reduces skin flare-ups and bloating frequency.',
-      targetDays: 7,
-      startDate: expStart,
-      endDate: expStart.add(const Duration(days: 7)),
-      status: 'active',
-      triggerFood: 'Dairy',
-      baselineSymptomRate: 'high',
-      checkIns: {
-        '${expStart.year}-${expStart.month.toString().padLeft(2, '0')}-${expStart.day.toString().padLeft(2, '0')}': ExperimentDailyCheckIn(
-          date: '${expStart.year}-${expStart.month.toString().padLeft(2, '0')}-${expStart.day.toString().padLeft(2, '0')}',
-          adhered: true,
-          hadSymptoms: false,
-        ),
-        '${expStart.add(const Duration(days: 1)).year}-${expStart.add(const Duration(days: 1)).month.toString().padLeft(2, '0')}-${expStart.add(const Duration(days: 1)).day.toString().padLeft(2, '0')}':
-            ExperimentDailyCheckIn(
-              date:
-                  '${expStart.add(const Duration(days: 1)).year}-${expStart.add(const Duration(days: 1)).month.toString().padLeft(2, '0')}-${expStart.add(const Duration(days: 1)).day.toString().padLeft(2, '0')}',
-              adhered: true,
-              hadSymptoms: false,
-            ),
-        '${expStart.add(const Duration(days: 2)).year}-${expStart.add(const Duration(days: 2)).month.toString().padLeft(2, '0')}-${expStart.add(const Duration(days: 2)).day.toString().padLeft(2, '0')}':
-            ExperimentDailyCheckIn(
-              date:
-                  '${expStart.add(const Duration(days: 2)).year}-${expStart.add(const Duration(days: 2)).month.toString().padLeft(2, '0')}-${expStart.add(const Duration(days: 2)).day.toString().padLeft(2, '0')}',
-              adhered: false,
-              hadSymptoms: true,
-              notes: 'Had some cheese at dinner accidentally.',
-            ),
-      },
-    );
-    await _insightFirestoreService.saveActiveExperiment(mockExperiment);
-    AppLogger.mock('Seeded mock active gut experiment: ${mockExperiment.title}');
-
     // --- CHAT HISTORY SEEDING ---
     await _seedMockChatHistory(now);
 

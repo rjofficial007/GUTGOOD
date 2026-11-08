@@ -1,7 +1,7 @@
 # 3. Security & Access Document
 
 > **Product Name:** GutGood — AI Health Intelligence  
-> **Current source alignment:** 2026-10-03
+> **Current source alignment:** 2026-11-02 (AI result ownership paths reviewed)
 > **Document Purpose:** Define authentication, authorization, data access rules, permission boundaries, error handling, and security edge cases.
 
 ---
@@ -51,6 +51,8 @@ GutGood implements a multi-tiered identity architecture using Firebase Authentic
 ---
 
 ## 3. Permissions & Security Rules
+
+AI result storage remains user-scoped and feature-specific. The `swap_recommendations` rule allows the signed-in owner to read/write that owner's source-food recommendation and nested detail cache. Ownership rules do not validate the truth of AI-generated food, nutrition, or health claims. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for what is stored and which results may be regenerated.
 
 ### 3.1 Firestore Security Rules (`firestore.rules`)
 
@@ -220,13 +222,6 @@ service cloud.firestore {
 
       /** Gut Scores: Deterministically calculated daily and weekly gut scores. */
       match /gut_scores/{docId} {
-        allow read: if isOwner(userId);
-        allow write: if isOwner(userId) && request.resource.size() < 256 * 1024;
-        allow delete: if isOwner(userId);
-      }
-
-      /** Gut Experiments: User's active or past gut health trial protocols. */
-      match /experiments/{docId} {
         allow read: if isOwner(userId);
         allow write: if isOwner(userId) && request.resource.size() < 256 * 1024;
         allow delete: if isOwner(userId);

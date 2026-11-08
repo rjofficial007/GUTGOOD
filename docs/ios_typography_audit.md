@@ -4,6 +4,8 @@
 - **Status:** Shared typography system updated; static source review completed. Device rendering has not been checked.
 - **Scope:** Flutter app and embedded `genz_insights` package.
 
+> **Historical scope note (2026-11-02):** The embedded `packages/genz_insights` package referenced in this audit has since been removed from the repository. The package-specific paths and `GenzTypeScale` findings below describe the earlier audit scope; they are not current source paths. The app-wide typography observations remain historical and have not been revalidated on device in this follow-up.
+
 ## New system
 
 Poppins is the single app typeface. The app registers its regular, medium, semibold, bold, and extra-bold faces, plus regular and semibold italics, in `pubspec.yaml`. `AppTextRole` defines semantic roles; `GenzTypeScale` aligns the Insights package with the same family and most of the same size steps. `AppTextStyles` keeps aliases that existing widgets still use.

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/image_classification_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/intent_detection_prompt.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
+import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 
 void main() {
@@ -41,7 +42,8 @@ void main() {
 
       expect(instruction, contains('VISION MODE: Complete Meal Analysis'));
       expect(instruction, contains('STRUCTURE (MANDATORY ORDER)'));
-      expect(instruction, contains('Populate FULLY using the schema provided'));
+      expect(instruction, contains('For an identifiable food photo'));
+      expect(instruction, contains('nutritionEstimated to true'));
       expect(instruction, contains('GutGood Rating: X/100'));
       expect(instruction, contains('"nutrients"'));
     });
@@ -98,11 +100,7 @@ void main() {
           mode: 'FOOD',
         );
 
-        // "cycleInsight" only appears inside SchemaDefinitions.unifiedDataSchema
-        // itself (never in prose/instructions that merely reference the
-        // [GUTGOOD_DATA] tag by name), so it's a reliable marker for how many
-        // times the actual ~100-line JSON schema was interpolated.
-        final schemaBodyOccurrences = 'cycleInsight'
+        final schemaBodyOccurrences = SchemaDefinitions.unifiedDataSchema
             .allMatches(instruction)
             .length;
         expect(
@@ -128,20 +126,26 @@ void main() {
       },
     );
 
-    test('general Chat supports a symptom-only structured extraction without the full schema', () {
-      final instruction = Prompts.chatSystemInstruction(
-        userGoals: const [],
-        userSensitivities: const [],
-        intent: UserIntent.generalChat,
-      );
+    test(
+      'general Chat supports a symptom-only structured extraction without the full schema',
+      () {
+        final instruction = Prompts.chatSystemInstruction(
+          userGoals: const [],
+          userSensitivities: const [],
+          intent: UserIntent.generalChat,
+        );
 
-      expect(instruction, isNot(contains('cycleInsight')));
-      expect(instruction, contains('symptom-only exception'));
-      expect(instruction, contains('If and only if the latest user message clearly reports'));
-      expect(instruction, contains('hypothetical or conditional cases'));
-      expect(instruction, contains('metadata'));
-      expect(instruction, contains('requiresPersistence'));
-    });
+        expect(instruction, isNot(contains('cycleInsight')));
+        expect(instruction, contains('symptom-only exception'));
+        expect(
+          instruction,
+          contains('If and only if the latest user message clearly reports'),
+        );
+        expect(instruction, contains('hypothetical or conditional cases'));
+        expect(instruction, contains('metadata'));
+        expect(instruction, contains('requiresPersistence'));
+      },
+    );
 
     test(
       'includes the controlled journal tag and optional time rules for structured meal turns',
@@ -187,7 +191,10 @@ void main() {
           barcodeInstruction,
           contains('top 10 most relevant ingredients'),
         );
-        expect(barcodeInstruction, contains('Product Analysis'));
+        expect(
+          barcodeInstruction.toLowerCase(),
+          contains('open food facts product data'),
+        );
       },
     );
 
@@ -334,9 +341,16 @@ void main() {
         cyclePhase: 'Luteal',
       );
       expect(prompt, contains('PURPOSE:'));
-      expect(prompt, contains('symptom-only block'));
-      expect(prompt, contains('structured data for'));
-      expect(prompt, contains('cycleInsight'));
+      expect(prompt, contains('[GUTGOOD_DATA]'));
+      if (mode == 'LABEL') {
+        expect(prompt, contains('VISION MODE: Ingredient Label'));
+        expect(prompt, contains('ATTACHED LABEL IMAGE OUTPUT (MANDATORY)'));
+        expect(prompt, contains('scan.nutritionEstimated to false'));
+      } else {
+        expect(prompt, contains('VISION MODE: Restaurant Menu'));
+        expect(prompt, contains('MENU HISTORY DATA'));
+        expect(prompt, contains('scan.category to "menu"'));
+      }
     }
   });
 
@@ -426,7 +440,7 @@ void main() {
         isNot(contains('the number itself is not yours to author')),
         reason: 'The conflicting legacy instruction must be removed.',
       );
-      expect(instructions[1], contains('Food-photo nutrients are estimates'));
+      expect(instructions[1], contains('nutritionEstimated to true'));
       expect(
         instructions[2],
         isNot(contains('Set "score" to 50 as a placeholder')),

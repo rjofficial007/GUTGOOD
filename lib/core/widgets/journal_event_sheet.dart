@@ -27,6 +27,9 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
         final usesCupertinoLook = AppVisualStyle.useCupertinoLook;
         final isCupertinoPlatform =
             BottomSheetHelper.usesCupertinoModalRoute(context);
+        final colors = context.appColorScheme;
+        final confirmButtonColor = colors.textPrimary;
+        final confirmButtonTextColor = colors.cardBackground;
 
         void confirm() {
           if (selectedTime.isAfter(DateTime.now())) {
@@ -132,7 +135,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
         return DecoratedBox(
           decoration: usesCupertinoLook
               ? BoxDecoration(
-                  color: context.appColorScheme.cardBackground,
+                  color: colors.cardBackground,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(28),
                   ),
@@ -304,20 +307,27 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                 const SizedBox(height: 16),
                 if (usesCupertinoLook)
                   cupertino.CupertinoButton(
-                    color: const Color(0xFF111111),
+                    color: confirmButtonColor,
                     borderRadius: BorderRadius.circular(14),
                     onPressed: confirm,
                     child: Text(
                       'Confirm time',
                       style: AppTextStyles.inheritedStyle
                           .copyWith(
-                            color: context.appColorScheme.cardBackground,
+                            color: confirmButtonTextColor,
                           ),
                     ),
                   )
                 else
                   FilledButton(
                     onPressed: confirm,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: confirmButtonColor,
+                      foregroundColor: confirmButtonTextColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     child: const Text('Confirm time'),
                   ),
               ],

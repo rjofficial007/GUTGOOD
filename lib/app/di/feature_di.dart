@@ -15,6 +15,7 @@ import 'package:gutgood/features/history/presentation/providers/history_notifier
 import 'package:gutgood/features/history/presentation/providers/saved_foods_provider.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_ai_interpretation_usecase.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
+import 'package:gutgood/features/insights/application/usecases/generate_swap_detail_usecase.dart';
 import 'package:gutgood/features/insights/application/usecases/get_better_food_swaps_usecase.dart';
 import 'package:gutgood/features/insights/data/repositories/insight_repository_impl.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
@@ -115,7 +116,6 @@ void initFeatureDI() {
       () => InsightRepositoryImpl(
         historyFirestoreService: sl(),
         insightFirestoreService: sl(),
-        prefs: sl(),
       ),
     )
     ..registerLazySingleton(
@@ -123,6 +123,12 @@ void initFeatureDI() {
         insightRepository: sl<InsightRepository>(),
         chatRepository: sl<ChatRepository>(),
         authFirestoreService: sl<AuthFirestoreService>(),
+        swapCache: sl(),
+      ),
+    )
+    ..registerLazySingleton(
+      () => GenerateSwapDetailUseCase(
+        chatRepository: sl<ChatRepository>(),
         swapCache: sl(),
       ),
     )

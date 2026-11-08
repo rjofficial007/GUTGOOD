@@ -1,56 +1,119 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
-import 'package:gutgood/core/router/app_routes.dart';
+import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
-import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/gut_app_bar.dart';
+import 'package:gutgood/features/profile/presentation/data/cycle_sync_data.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:provider/provider.dart';
 
-class CycleSyncDetailsScreen extends StatelessWidget {
+class CycleSyncDetailsScreen extends StatefulWidget {
   const CycleSyncDetailsScreen({super.key, this.initialPhase});
 
   final String? initialPhase;
 
   @override
+  State<CycleSyncDetailsScreen> createState() => _CycleSyncDetailsScreenState();
+}
+
+class _CycleSyncDetailsScreenState extends State<CycleSyncDetailsScreen> with WidgetsBindingObserver {
+  Timer? _dayBoundaryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleDayBoundaryRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() {});
+      _scheduleDayBoundaryRefresh();
+    }
+  }
+
+  void _scheduleDayBoundaryRefresh() {
+    _dayBoundaryTimer?.cancel();
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _dayBoundaryTimer = Timer(nextDay.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleDayBoundaryRefresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayBoundaryTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
     final profile = Provider.of<ProfileNotifier?>(context)?.profile;
-    final phase = profile?.cyclePhase ?? initialPhase;
+    final phase = profile?.cyclePhase ?? widget.initialPhase;
     final hasPhase = phase?.trim().isNotEmpty == true;
-    final phaseIndex = hasPhase ? _phaseIndex(phase) : -1;
-    final guidance = _guidanceFor(phaseIndex);
+    final phaseIndex = hasPhase ? cyclePhaseIndex(phase) : -1;
+    final guidance = cycleGuidanceFor(phaseIndex);
+    final lastConfirmedAt = profile?.cyclePhaseLastConfirmedAt?.toLocal();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final daysSinceConfirmation = lastConfirmedAt == null ? null : today.difference(DateUtils.dateOnly(lastConfirmedAt)).inDays.clamp(0, 9999).toInt();
+    final isCheckInDue = !hasPhase || daysSinceConfirmation == null || daysSinceConfirmation >= 7;
+    final dismissedAt = profile?.cyclePhaseCheckInDismissedAt?.toLocal();
+    final isDismissedToday = dismissedAt != null && DateUtils.isSameDay(today, dismissedAt);
+    final shouldShowCheckIn = isCheckInDue && !isDismissedToday;
+    final checkInLabel = !hasPhase
+        ? 'SET YOUR PHASE'
+        : daysSinceConfirmation == null
+        ? 'PHASE CHECK-IN'
+        : 'IT’S BEEN $daysSinceConfirmation ${daysSinceConfirmation == 1 ? 'DAY' : 'DAYS'}';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFCFD),
+      backgroundColor: colors.cardBackground,
+      appBar: const GutAppBar(title: 'Cycle Sync', centerTitle: true),
       body: SafeArea(
         child: Column(
           children: [
-            _CycleSyncHeader(onBack: () => context.pop()),
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 28.h),
+                padding: EdgeInsets.fromLTRB(16.w, 18.h, 16.w, 28.h),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _CyclePhaseTimeline(activeIndex: phaseIndex),
-                    Gap.h18,
-                    _CurrentPhaseCard(phase: guidance.phase, description: guidance.description, progress: (phaseIndex + 1) / 4),
+                    _CurrentPhaseCard(
+                      phase: guidance.phase,
+                      description: guidance.description,
+                      checkInLabel: checkInLabel,
+                      hasPhase: hasPhase,
+                      showCheckIn: shouldShowCheckIn,
+                      onStillSame: () => _dismissCyclePhaseCheckIn(context),
+                      onUpdatePhase: () => _showCyclePhasePicker(context, phase),
+                    ),
+                    if (hasPhase) ...[Gap.h12, _CommonSymptomsSection(items: guidance.symptoms, phaseIndex: phaseIndex)],
                     Gap.h14,
                     _PhaseBenefits(items: guidance.benefits),
                     Gap.h20,
                     _NutritionFocusSection(items: guidance.focus),
                     Gap.h18,
-                    _FoodSection(title: 'Foods to Include', items: guidance.include, accent: const Color(0xFF159B63)),
+                    _FoodSection(title: 'Foods to Include', items: guidance.include, accent: const Color(0xFF159B63), phaseIndex: phaseIndex),
                     Gap.h18,
-                    _FoodSection(title: 'Foods to Limit', items: guidance.limit, accent: const Color(0xFFE98239)),
+                    _FoodSection(title: 'Foods to Limit', items: guidance.limit, accent: const Color(0xFFE98239), phaseIndex: phaseIndex, isLimit: true),
                     Gap.h16,
                     Text(
                       'General food guidance for your selected phase.',
                       textAlign: TextAlign.center,
-                      style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: const Color(0xFF85808A)),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: colors.textMuted),
                     ),
                   ],
                 ),
@@ -63,162 +126,377 @@ class CycleSyncDetailsScreen extends StatelessWidget {
   }
 }
 
-class _CycleSyncHeader extends StatelessWidget {
-  const _CycleSyncHeader({required this.onBack});
+class _CurrentPhaseCard extends StatelessWidget {
+  const _CurrentPhaseCard({
+    required this.phase,
+    required this.description,
+    required this.checkInLabel,
+    required this.hasPhase,
+    required this.showCheckIn,
+    required this.onStillSame,
+    required this.onUpdatePhase,
+  });
 
-  final VoidCallback onBack;
+  final String phase;
+  final String description;
+  final String checkInLabel;
+  final bool hasPhase;
+  final bool showCheckIn;
+  final VoidCallback onStillSame;
+  final VoidCallback onUpdatePhase;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 88.h,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned(
-          left: 16.w,
-          child: Material(
-            color: Colors.white,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onBack,
-              child: SizedBox(width: 44.w, height: 44.w, child: Icon(AppIcons.chevronLeft, size: 24.w, color: const Color(0xFF14131A))),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24.w),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: Theme.of(context).brightness == Brightness.dark ? const [Color(0xFF2B1D25), Color(0xFF211820)] : const [Color(0xFFFFF5F8), Color(0xFFFFEAF1)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.all(12.w),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Align(
+                      alignment: Alignment.centerRight,
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: 0.78,
+                          child: Image.asset(AppAssets.cycleSync, height: constraints.maxHeight, fit: BoxFit.fitHeight),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 40.w,
+                      height: 40.w,
+                      decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF4A2D3B) : const Color(0xFFFFDCE8), shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Icon(AppIcons.flower, size: 24.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFF8FB5) : const Color(0xFFE84B83)),
+                    ),
+                    Gap.w14,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'CYCLE SYNC',
+                            style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.bold, letterSpacing: 0.8).copyWith(color: context.appColorScheme.textSecondary),
+                          ),
+                          Text(
+                            phase,
+                            style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+                          ),
+                          Gap.h2,
+                          Padding(
+                            padding: const EdgeInsets.only(right: 85.0),
+                            child: Text(
+                              description,
+                              style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold, height: 1.45).copyWith(color: context.appColorScheme.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
+          if (showCheckIn) _CyclePhaseCheckInCard(label: checkInLabel, hasPhase: hasPhase, onStillSame: onStillSame, onUpdatePhase: onUpdatePhase),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CyclePhaseCheckInCard extends StatelessWidget {
+  const _CyclePhaseCheckInCard({required this.label, required this.hasPhase, required this.onStillSame, required this.onUpdatePhase});
+
+  final String label;
+  final bool hasPhase;
+  final VoidCallback onStillSame;
+  final VoidCallback onUpdatePhase;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: EdgeInsets.all(5.w),
+    padding: EdgeInsets.fromLTRB(14.w, 16.h, 14.w, 12.h),
+    decoration: BoxDecoration(color: context.appColorScheme.elevatedSurface, borderRadius: BorderRadius.circular(18.w)),
+    child: Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40.w,
+              height: 40.w,
+              decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF302849) : const Color(0xFFF0ECFF), shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(AppIcons.calendar, size: 24.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB6A7FF) : const Color(0xFF6545D8)),
+                  Positioned(
+                    bottom: 5.w,
+                    child: Icon(AppIcons.refreshCw, size: 9.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB6A7FF) : const Color(0xFF6545D8)),
+                  ),
+                ],
+              ),
+            ),
+            Gap.w12,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.bold, letterSpacing: 0.8).copyWith(color: context.appColorScheme.textMuted),
+                  ),
+                  Gap.h2,
+                  Text(
+                    hasPhase ? 'Has your cycle phase changed?' : 'Choose your cycle phase',
+                    style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+                  ),
+                  Gap.h2,
+                  Text(
+                    hasPhase ? 'Make sure your insights stay personalized.' : 'Choose a phase to personalize your food guidance.',
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold, height: 1.35).copyWith(color: context.appColorScheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 64.w),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+        Gap.h12,
+        if (hasPhase)
+          Row(
             children: [
-              Text('Cycle Sync', style: AppTextStyles.resolve(AppTextRole.titleLarge, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF11111A))),
-              Gap.h2,
-              Text('Food insights for your current cycle.', textAlign: TextAlign.center, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: const Color(0xFF777582))),
+              Expanded(
+                child: _CyclePhaseActionButton(label: 'Still the same', isPrimary: false, onTap: onStillSame),
+              ),
+              Gap.w8,
+              Expanded(
+                child: _CyclePhaseActionButton(label: 'Update phase', onTap: onUpdatePhase),
+              ),
             ],
+          )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: _CyclePhaseActionButton(label: 'Update phase', onTap: onUpdatePhase),
           ),
-        ),
       ],
     ),
   );
 }
 
-class _CyclePhaseTimeline extends StatelessWidget {
-  const _CyclePhaseTimeline({required this.activeIndex});
+class _CyclePhaseActionButton extends StatelessWidget {
+  const _CyclePhaseActionButton({required this.label, required this.onTap, this.isPrimary = true, this.isEnabled = true});
 
-  final int activeIndex;
-  static const _labels = ['Menstrual', 'Follicular', 'Ovulation', 'Luteal'];
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+  final bool isEnabled;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 54.h,
-    child: CustomPaint(
-      painter: _PhaseTimelinePainter(activeIndex: activeIndex),
-      child: Row(
-        children: [
-          for (var index = 0; index < _labels.length; index++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(top: 27.h),
-                child: Text(
-                  _labels[index],
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.resolve(AppTextRole.caption, weight: index == activeIndex ? AppTextWeight.bold : AppTextWeight.medium)
-                      .copyWith(color: index == activeIndex ? const Color(0xFFE84B83) : const Color(0xFF777582)),
-                ),
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(10.w);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: isPrimary && isEnabled
+            ? BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFF714BE6), Color(0xFF6844DC)]),
+                borderRadius: radius,
+              )
+            : BoxDecoration(color: isDark ? const Color(0xFF303039) : const Color(0xFFF0F0F0), borderRadius: radius),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: isEnabled ? onTap : null,
+          child: SizedBox(
+            height: 44.h,
+            child: Center(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold).copyWith(color: isPrimary && isEnabled ? Colors.white : colors.textPrimary),
               ),
             ),
-        ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-class _PhaseTimelinePainter extends CustomPainter {
-  const _PhaseTimelinePainter({required this.activeIndex});
+Future<void> _dismissCyclePhaseCheckIn(BuildContext context) async {
+  try {
+    await context.read<ProfileNotifier>().dismissCyclePhaseCheckInForToday();
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your check-in. Please try again.')));
+    }
+  }
+}
 
-  final int activeIndex;
+Future<void> _showCyclePhasePicker(BuildContext context, String? currentPhase) async {
+  final selectedPhase = await showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _CyclePhasePickerSheet(currentPhase: currentPhase),
+  );
+  if (selectedPhase == null || !context.mounted) return;
+
+  try {
+    await context.read<ProfileNotifier>().updateCyclePhase(selectedPhase);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update your phase. Please try again.')));
+    }
+  }
+}
+
+class _CyclePhasePickerSheet extends StatefulWidget {
+  const _CyclePhasePickerSheet({required this.currentPhase});
+
+  final String? currentPhase;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final y = 9.h;
-    final startX = 14.w;
-    final endX = size.width - 14.w;
-    canvas.drawLine(Offset(startX, y), Offset(endX, y), Paint()..color = const Color(0xFFECE8EB)..strokeWidth = 3.w..strokeCap = StrokeCap.round);
-    if (activeIndex >= 0) {
-      final activeX = size.width * (activeIndex + 0.5) / 4;
-      canvas.drawLine(Offset(startX, y), Offset(activeX, y), Paint()..color = const Color(0xFFF1A6C0)..strokeWidth = 3.w..strokeCap = StrokeCap.round);
-    }
-    for (var index = 0; index < 4; index++) {
-      final x = size.width * (index + 0.5) / 4;
-      final active = activeIndex >= 0 && index == activeIndex;
-      canvas.drawCircle(Offset(x, y), active ? 7.w : 6.w, Paint()..color = active ? const Color(0xFFE84B83) : const Color(0xFFE9E5E9));
+  State<_CyclePhasePickerSheet> createState() => _CyclePhasePickerSheetState();
+}
+
+class _CyclePhasePickerSheetState extends State<_CyclePhasePickerSheet> {
+  static const _phases = [AppStrings.phaseMenstrual, AppStrings.phaseFollicular, AppStrings.phaseOvulatory, AppStrings.phaseLuteal];
+
+  String? _selectedPhase;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.currentPhase?.trim().toLowerCase();
+    for (final phase in _phases) {
+      if (phase.toLowerCase() == current) {
+        _selectedPhase = phase;
+        break;
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PhaseTimelinePainter oldDelegate) => oldDelegate.activeIndex != activeIndex;
-}
-
-class _CurrentPhaseCard extends StatelessWidget {
-  const _CurrentPhaseCard({required this.phase, required this.description, required this.progress});
-
-  final String phase;
-  final String description;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(24.w),
-    child: Container(
-      padding: EdgeInsets.all(18.w),
-      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE8F0), Color(0xFFFFF3F6)])),
-      child: Stack(
-        children: [
-          Positioned(right: -14.w, top: 22.h, child: Icon(AppIcons.flower, size: 142.w, color: const Color(0xFFE84B83).withValues(alpha: 0.11))),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 54.w,
-                    height: 54.w,
-                    decoration: const BoxDecoration(color: Color(0xFFFFF8FA), shape: BoxShape.circle),
-                    child: Icon(AppIcons.flower, size: 31.w, color: const Color(0xFFE84B83)),
-                  ),
-                  Gap.w14,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('YOUR CURRENT PHASE', style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF777582), letterSpacing: 0.5)),
-                        Gap.h3,
-                        Text(phase, style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF11111A))),
-                      ],
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.appColorScheme.elevatedSurface,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24.w)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36.w,
+                height: 4.h,
+                decoration: BoxDecoration(color: context.appColorScheme.border, borderRadius: BorderRadius.circular(100.w)),
               ),
-              Gap.h16,
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(value: progress, minHeight: 7.h, backgroundColor: const Color(0xFFF9D5E1), valueColor: const AlwaysStoppedAnimation(Color(0xFFE84B83))),
-              ),
-              Gap.h14,
-              Text(description, style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.medium).copyWith(color: const Color(0xFF5D5966), height: 1.45)),
-            ],
-          ),
-        ],
+            ),
+            Gap.h16,
+            Text(
+              'Update your phase',
+              style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+            ),
+            Gap.h4,
+            Text(
+              'Choose the phase that best reflects where you are today.',
+              style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textSecondary),
+            ),
+            Gap.h14,
+            for (final phase in _phases) ...[_CyclePhaseOption(label: phase, icon: _phaseIcon(phase), selected: _selectedPhase == phase, onTap: () => setState(() => _selectedPhase = phase)), Gap.h8],
+            Gap.h6,
+            SizedBox(
+              width: double.infinity,
+              child: _CyclePhaseActionButton(label: 'Save phase', isEnabled: _selectedPhase != null, onTap: () => Navigator.of(context).pop(_selectedPhase)),
+            ),
+          ],
+        ),
       ),
     ),
   );
 }
 
+class _CyclePhaseOption extends StatelessWidget {
+  const _CyclePhaseOption({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF302849) : const Color(0xFFF2EEFF)) : context.appColorScheme.cardBackground,
+    borderRadius: BorderRadius.circular(14.w),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14.w),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14.w),
+          border: Border.all(color: selected ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB6A7FF) : const Color(0xFF6844DC)) : context.appColorScheme.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20.w, color: selected ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB6A7FF) : const Color(0xFF6844DC)) : context.appColorScheme.textMuted),
+            Gap.w10,
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+              ),
+            ),
+            if (selected) Icon(AppIcons.check, size: 18.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB6A7FF) : const Color(0xFF6844DC)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+IconData _phaseIcon(String phase) => switch (cyclePhaseIndex(phase)) {
+  0 => AppIcons.droplet,
+  1 => AppIcons.flower,
+  2 => AppIcons.sparkles,
+  _ => AppIcons.moon,
+};
+
 class _PhaseBenefits extends StatelessWidget {
   const _PhaseBenefits({required this.items});
 
-  final List<_Benefit> items;
+  final List<CycleBenefit> items;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -229,13 +507,21 @@ class _PhaseBenefits extends StatelessWidget {
           child: Container(
             height: 92.h,
             padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 10.h),
-            decoration: BoxDecoration(color: items[index].background, borderRadius: BorderRadius.circular(18.w)),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark ? _darkTint(context.appColorScheme.elevatedSurface, items[index].color) : items[index].background,
+              borderRadius: BorderRadius.circular(18.w),
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(items[index].icon, size: 24.w, color: items[index].color),
                 Gap.h6,
-                Text(items[index].label, textAlign: TextAlign.center, maxLines: 2, style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF22212A))),
+                Text(
+                  items[index].label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+                ),
               ],
             ),
           ),
@@ -245,15 +531,78 @@ class _PhaseBenefits extends StatelessWidget {
   );
 }
 
+Color _darkTint(Color surface, Color accent) => Color.alphaBlend(accent.withValues(alpha: 0.18), surface);
+
+class _CommonSymptomsSection extends StatelessWidget {
+  const _CommonSymptomsSection({required this.items, required this.phaseIndex});
+
+  final List<CycleSymptom> items;
+  final int phaseIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const accent = Color(0xFFE84B83);
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(14.w, 13.h, 14.w, 12.h),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: isDark ? const [Color(0xFF2B1D25), Color(0xFF211820)] : const [Color(0xFFFFF5F8), Color(0xFFFFEAF1)]),
+        borderRadius: BorderRadius.circular(22.w),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Common Symptoms',
+            style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+          ),
+          Gap.h10,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < items.length; index++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 2.w),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 42.w,
+                          height: 42.w,
+                          decoration: BoxDecoration(color: isDark ? _darkTint(colors.elevatedSurface, accent) : accent.withValues(alpha: 0.09), shape: BoxShape.circle),
+                          alignment: Alignment.center,
+                          child: Icon(items[index].icon, size: 22.w, color: accent),
+                        ),
+                        Gap.h6,
+                        Text(
+                          items[index].label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary, height: 1.15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NutritionFocusSection extends StatelessWidget {
   const _NutritionFocusSection({required this.items});
 
-  final List<_GuidanceItem> items;
+  final List<CycleGuidanceItem> items;
 
   @override
   Widget build(BuildContext context) => _SectionCard(
     title: 'Nutrition Focus',
-    items: items,
     child: Column(
       children: [
         for (var index = 0; index < items.length; index++) ...[
@@ -266,8 +615,14 @@ class _NutritionFocusSection extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(items[index].title, style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF17161E))),
-                    Text(items[index].description, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: const Color(0xFF777582))),
+                    Text(
+                      items[index].title,
+                      style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+                    ),
+                    Text(
+                      items[index].description,
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textSecondary),
+                    ),
                   ],
                 ),
               ),
@@ -280,22 +635,29 @@ class _NutritionFocusSection extends StatelessWidget {
 }
 
 class _FoodSection extends StatelessWidget {
-  const _FoodSection({required this.title, required this.items, required this.accent});
+  const _FoodSection({required this.title, required this.items, required this.accent, this.phaseIndex, this.isLimit = false});
 
   final String title;
-  final List<_FoodItem> items;
+  final List<CycleFoodItem> items;
   final Color accent;
+  final int? phaseIndex;
+  final bool isLimit;
 
   @override
   Widget build(BuildContext context) => _SectionCard(
     title: title,
-    foods: items,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var index = 0; index < items.length; index++) ...[
           if (index > 0) Gap.w8,
-          Expanded(child: _FoodTile(item: items[index], accent: accent)),
+          Expanded(
+            child: _FoodTile(
+              item: items[index],
+              accent: accent,
+              onTap: phaseIndex == null ? null : () => _showCycleFoodDetails(context, items[index], phaseIndex!, isLimit: isLimit),
+            ),
+          ),
         ],
       ],
     ),
@@ -303,235 +665,293 @@ class _FoodSection extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child, this.items, this.foods});
+  const _SectionCard({required this.title, required this.child});
 
   final String title;
   final Widget child;
-  final List<_GuidanceItem>? items;
-  final List<_FoodItem>? foods;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.all(14.w),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22.w), boxShadow: [BoxShadow(color: const Color(0xFF4A3440).withValues(alpha: 0.035), blurRadius: 14.w, offset: Offset(0, 4.h))]),
+    decoration: BoxDecoration(
+      color: context.appColorScheme.elevatedSurface,
+      borderRadius: BorderRadius.circular(22.w),
+      border: Border.all(color: context.appColorScheme.border.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.85 : 0.45)),
+      boxShadow: Theme.of(context).brightness == Brightness.dark ? const [] : [BoxShadow(color: const Color(0xFF4A3440).withValues(alpha: 0.035), blurRadius: 14.w, offset: Offset(0, 4.h))],
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(title, style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF17161E)))),
-            TextButton(
-              onPressed: () => _showAll(context),
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF2856CE), padding: EdgeInsets.symmetric(horizontal: 4.w), minimumSize: Size(48.w, 34.h)),
-              child: Text('See all', style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold)),
-            ),
-          ],
+        Text(
+          title,
+          style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
         ),
         Gap.h8,
         child,
       ],
     ),
   );
+}
 
-  void _showAll(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: const Color(0xFFFFFCFD),
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20.w, 8.h, 20.w, 24.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.bold)),
-              Gap.h14,
-              if (items != null)
-                for (final item in items!) ...[
-                  Row(children: [_GuidanceIcon(item: item), Gap.w12, Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(item.title, style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold)), Text(item.description, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: const Color(0xFF777582)))]))]),
-                  Gap.h12,
-                ],
-              if (foods != null)
-                for (final food in foods!) ...[
-                  Row(children: [Text(food.emoji, style: TextStyle(fontSize: 28.sp)), Gap.w12, Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(food.name, style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.bold)), Text(food.note, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: const Color(0xFF777582)))]))]),
-                  Gap.h12,
-                ],
-            ],
-          ),
+class _FoodTile extends StatelessWidget {
+  const _FoodTile({required this.item, required this.accent, this.onTap});
+
+  final CycleFoodItem item;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14.w),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 2.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              height: 68.h,
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? _darkTint(context.appColorScheme.elevatedSurface, accent) : accent.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(14.w),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: item.imageAsset == null
+                  ? Center(
+                      child: Text(item.emoji, style: TextStyle(fontSize: 34.sp)),
+                    )
+                  : Image.asset(
+                      item.imageAsset!,
+                      width: double.infinity,
+                      height: 68.h,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Text(item.emoji, style: TextStyle(fontSize: 34.sp)),
+                      ),
+                    ),
+            ),
+            Gap.h6,
+            Text(
+              item.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: context.appColorScheme.textPrimary),
+            ),
+            Text(
+              item.note,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _showCycleFoodDetails(BuildContext context, CycleFoodItem item, int phaseIndex, {bool isLimit = false}) async {
+  final details = cycleFoodDetailFor(item.name, isLimit: isLimit);
+  if (details == null) return;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _CycleFoodDetailsSheet(item: item, details: details, phase: cycleGuidanceFor(phaseIndex).phase, isLimit: isLimit),
+  );
+}
+
+class _CycleFoodDetailsSheet extends StatelessWidget {
+  const _CycleFoodDetailsSheet({required this.item, required this.details, required this.phase, this.isLimit = false});
+
+  final CycleFoodItem item;
+  final CycleFoodDetail details;
+  final String phase;
+  final bool isLimit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final imageHeight = 238.h;
+    final sheetHeight = MediaQuery.sizeOf(context).height * 0.9;
+
+    return SizedBox(
+      height: sheetHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26.w)),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: imageHeight,
+              child: item.imageAsset == null
+                  ? ColoredBox(
+                      color: colors.softSuccess,
+                      child: Center(
+                        child: Text(item.emoji, style: TextStyle(fontSize: 72.sp)),
+                      ),
+                    )
+                  : Image.asset(item.imageAsset!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            ),
+            Positioned(
+              top: imageHeight - 26.h,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.elevatedSurface,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24.w)),
+                ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 24.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: AppTextStyles.resolve(AppTextRole.titleLarge, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+                      ),
+                      Gap.h4,
+                      Text(
+                        details.descriptionFor(phase),
+                        style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold).copyWith(color: colors.textSecondary, height: 1.4),
+                      ),
+                      Gap.h12,
+                      Wrap(
+                        spacing: 8.w,
+                        runSpacing: 8.h,
+                        children: [
+                          for (final entry in details.nutrients.asMap().entries)
+                            Container(
+                              padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 7.h),
+                              decoration: BoxDecoration(color: cycleTagBackground(entry.key), borderRadius: BorderRadius.circular(100.w)),
+                              child: Text(
+                                entry.value,
+                                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: cycleTagForeground(entry.key)),
+                              ),
+                            ),
+                        ],
+                      ),
+                      Gap.h14,
+                      Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+                      Gap.h14,
+                      Text(
+                        isLimit ? 'Why to limit' : 'Why it helps',
+                        style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+                      ),
+                      Gap.h8,
+                      for (final reason in details.reasonsFor(phase)) ...[
+                        Padding(
+                          padding: EdgeInsets.only(bottom: 8.h),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: 2.h),
+                                child: Icon(isLimit ? AppIcons.x : AppIcons.check, size: 18.w, color: isLimit ? const Color(0xFFEA4778) : const Color(0xFF21A45D)),
+                              ),
+                              Gap.w10,
+                              Expanded(
+                                child: Text(
+                                  reason,
+                                  style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: colors.textSecondary, height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      Gap.h12,
+                      Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+                      Gap.h14,
+                      Text(
+                        isLimit ? 'Better alternatives' : 'Ways to enjoy',
+                        style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+                      ),
+                      Gap.h8,
+                      for (final way in details.ways)
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4.h),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 48.w,
+                                height: 48.w,
+                                decoration: BoxDecoration(color: const Color(0xFF159B63).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12.w)),
+                                alignment: Alignment.center,
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.asset(
+                                  way.imageAsset ?? item.imageAsset!,
+                                  width: 48.w,
+                                  height: 48.w,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: Text(way.emoji, style: TextStyle(fontSize: 23.sp)),
+                                  ),
+                                ),
+                              ),
+                              Gap.w12,
+                              Expanded(
+                                child: Text(
+                                  way.label,
+                                  style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: colors.textPrimary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 14.h,
+              right: 16.w,
+              child: Material(
+                color: colors.elevatedSurface,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.of(context).pop(),
+                  child: SizedBox(
+                    width: 42.w,
+                    height: 42.w,
+                    child: Icon(AppIcons.x, size: 21.w, color: colors.textPrimary),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _FoodTile extends StatelessWidget {
-  const _FoodTile({required this.item, required this.accent});
-
-  final _FoodItem item;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Container(
-        width: double.infinity,
-        height: 68.h,
-        decoration: BoxDecoration(color: accent.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(14.w)),
-        clipBehavior: Clip.antiAlias,
-        child: DynamicFoodImage(
-          keyword: item.name,
-          height: 68.h,
-          fit: BoxFit.cover,
-          placeholder: Center(child: Text(item.emoji, style: TextStyle(fontSize: 34.sp))),
-          errorWidget: Center(child: Text(item.emoji, style: TextStyle(fontSize: 34.sp))),
-        ),
-      ),
-      Gap.h6,
-      Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: const Color(0xFF17161E))),
-      Text(item.note, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: const Color(0xFF777582))),
-    ],
-  );
-}
-
 class _GuidanceIcon extends StatelessWidget {
   const _GuidanceIcon({required this.item, this.size = 46});
 
-  final _GuidanceItem item;
+  final CycleGuidanceItem item;
   final double size;
 
   @override
   Widget build(BuildContext context) => Container(
     width: size.w,
     height: size.w,
-    decoration: BoxDecoration(color: item.color.withValues(alpha: 0.1), shape: BoxShape.circle),
+    decoration: BoxDecoration(
+      color: Theme.of(context).brightness == Brightness.dark ? _darkTint(context.appColorScheme.elevatedSurface, item.color) : item.color.withValues(alpha: 0.1),
+      shape: BoxShape.circle,
+    ),
     alignment: Alignment.center,
     child: Icon(item.icon, size: (size * 0.48).w, color: item.color),
   );
-}
-
-class _PhaseGuidance {
-  const _PhaseGuidance({required this.phase, required this.description, required this.benefits, required this.focus, required this.include, required this.limit});
-
-  final String phase;
-  final String description;
-  final List<_Benefit> benefits;
-  final List<_GuidanceItem> focus;
-  final List<_FoodItem> include;
-  final List<_FoodItem> limit;
-}
-
-class _Benefit {
-  const _Benefit(this.label, this.icon, this.color, this.background);
-  final String label;
-  final IconData icon;
-  final Color color;
-  final Color background;
-}
-
-class _GuidanceItem {
-  const _GuidanceItem(this.title, this.description, this.icon, this.color);
-  final String title;
-  final String description;
-  final IconData icon;
-  final Color color;
-}
-
-class _FoodItem {
-  const _FoodItem(this.name, this.note, this.emoji);
-  final String name;
-  final String note;
-  final String emoji;
-}
-
-int _phaseIndex(String? phase) {
-  final value = phase?.toLowerCase() ?? '';
-  if (value.contains('follicular')) return 1;
-  if (value.contains('ovulat')) return 2;
-  if (value.contains('luteal')) return 3;
-  return 0;
-}
-
-_PhaseGuidance _guidanceFor(int index) {
-  const benefits = [
-    _Benefit('Gentle\nnourishment', AppIcons.heart, Color(0xFFE84B83), Color(0xFFFFF0F4)),
-    _Benefit('Energy\nsupport', AppIcons.zap, Color(0xFFECA51A), Color(0xFFFFF7E8)),
-    _Benefit('Everyday\nfocus', AppIcons.brain, Color(0xFF29A66A), Color(0xFFECF9F3)),
-    _Benefit('Strength\nsupport', AppIcons.dumbbell, Color(0xFF8060DF), Color(0xFFF3F0FF)),
-  ];
-
-  switch (index) {
-    case -1:
-      return _PhaseGuidance(
-        phase: 'Choose your cycle phase',
-        description: 'Select a phase in your profile to see food guidance tailored to that part of your cycle.',
-        benefits: benefits,
-        focus: const [
-          _GuidanceItem('Balanced meals', 'Include a mix of foods that work for you.', AppIcons.salad, Color(0xFF24A568)),
-          _GuidanceItem('Protein', 'Add a satisfying source to meals.', AppIcons.beef, Color(0xFFE84B83)),
-          _GuidanceItem('Fiber-rich plants', 'Add fruits, vegetables, beans, or grains.', AppIcons.leaf, Color(0xFF24A568)),
-        ],
-        include: const [_FoodItem('Berries', 'Colorful fruit', '🫐'), _FoodItem('Beans', 'Fiber and protein', '🫘'), _FoodItem('Whole grains', 'A satisfying staple', '🌾'), _FoodItem('Leafy greens', 'Fiber-rich veg', '🥬')],
-        limit: const [_FoodItem('Sugary drinks', 'Choose water often', '🥤'), _FoodItem('Fried foods', 'Balance with other foods', '🍟'), _FoodItem('Packaged snacks', 'Check how they suit you', '🥨'), _FoodItem('Fast food', 'Have less often', '🍔')],
-      );
-    case 1:
-      return _PhaseGuidance(
-        phase: AppStrings.phaseFollicular,
-        description: 'A good time to build balanced meals with colorful plants, satisfying protein, and foods that support steady energy.',
-        benefits: const [
-          _Benefit('Energy\nsupport', AppIcons.zap, Color(0xFFECA51A), Color(0xFFFFF7E8)),
-          _Benefit('Everyday\nfocus', AppIcons.brain, Color(0xFF29A66A), Color(0xFFECF9F3)),
-          _Benefit('Mood\nsupport', AppIcons.heart, Color(0xFFE84B83), Color(0xFFFFF0F4)),
-          _Benefit('Strength\nsupport', AppIcons.dumbbell, Color(0xFF8060DF), Color(0xFFF3F0FF)),
-        ],
-        focus: const [
-          _GuidanceItem('Lean protein', 'Supports energy and muscle maintenance.', AppIcons.beef, Color(0xFFE84B83)),
-          _GuidanceItem('Fruits and veggies', 'A simple way to add fiber and variety.', AppIcons.leaf, Color(0xFF24A568)),
-          _GuidanceItem('Complex carbs', 'Can make meals satisfying and balanced.', AppIcons.wheat, Color(0xFFE5A51D)),
-        ],
-        include: const [_FoodItem('Berries', 'Colorful fruit', '🫐'), _FoodItem('Salmon', 'Omega-3s', '🐟'), _FoodItem('Sweet potato', 'Complex carbs', '🍠'), _FoodItem('Leafy greens', 'Fiber', '🥬')],
-        limit: const [_FoodItem('Fast food', 'Have less often', '🍔'), _FoodItem('Sugary drinks', 'Choose water often', '🥤'), _FoodItem('Fried foods', 'Balance with other foods', '🍟'), _FoodItem('Packaged snacks', 'Check how they suit you', '🥨')],
-      );
-    case 2:
-      return _PhaseGuidance(
-        phase: AppStrings.phaseOvulatory,
-        description: 'Keep meals varied and balanced. Add fiber-rich plants, a protein source, and fluids throughout the day.',
-        benefits: benefits,
-        focus: const [
-          _GuidanceItem('Fiber-rich plants', 'Supports a varied, balanced plate.', AppIcons.leaf, Color(0xFF24A568)),
-          _GuidanceItem('Protein', 'Add a satisfying source to meals.', AppIcons.beef, Color(0xFFE84B83)),
-          _GuidanceItem('Hydration', 'Keep water nearby through the day.', AppIcons.droplet, Color(0xFF4B87D8)),
-        ],
-        include: const [_FoodItem('Berries', 'Colorful fruit', '🫐'), _FoodItem('Beans', 'Fiber and protein', '🫘'), _FoodItem('Broccoli', 'Fiber-rich veg', '🥦'), _FoodItem('Water', 'Stay hydrated', '💧')],
-        limit: const [_FoodItem('Sugary drinks', 'Choose water often', '🥤'), _FoodItem('Fried foods', 'Balance with other foods', '🍟'), _FoodItem('Packaged snacks', 'Check how they suit you', '🥨'), _FoodItem('Large portions', 'Tune into comfort', '🍽️')],
-      );
-    case 3:
-      return _PhaseGuidance(
-        phase: AppStrings.phaseLuteal,
-        description: 'Choose satisfying meals with fiber, protein, and complex carbohydrates to support a steady routine.',
-        benefits: benefits,
-        focus: const [
-          _GuidanceItem('Complex carbs', 'Oats and whole grains add filling fiber.', AppIcons.wheat, Color(0xFFE5A51D)),
-          _GuidanceItem('Protein', 'Pair with meals and snacks for balance.', AppIcons.beef, Color(0xFFE84B83)),
-          _GuidanceItem('Fruits and veggies', 'Add color and variety to your plate.', AppIcons.leaf, Color(0xFF24A568)),
-        ],
-        include: const [_FoodItem('Oats', 'Whole-grain carbs', '🥣'), _FoodItem('Banana', 'Fruit and fiber', '🍌'), _FoodItem('Lentils', 'Fiber and protein', '🫘'), _FoodItem('Spinach', 'Leafy greens', '🥬')],
-        limit: const [_FoodItem('Sugary snacks', 'Enjoy mindfully', '🍬'), _FoodItem('Sugary drinks', 'Choose water often', '🥤'), _FoodItem('Fast food', 'Have less often', '🍔'), _FoodItem('Salty snacks', 'Check how they suit you', '🥨')],
-      );
-    default:
-      return _PhaseGuidance(
-        phase: AppStrings.phaseMenstrual,
-        description: 'Keep meals nourishing and varied. Include fiber-rich plants, protein, and fluids in a way that feels good for you.',
-        benefits: benefits,
-        focus: const [
-          _GuidanceItem('Iron-containing foods', 'Beans and leafy greens are useful options.', AppIcons.leaf, Color(0xFF24A568)),
-          _GuidanceItem('Protein', 'Build satisfying meals with a protein source.', AppIcons.beef, Color(0xFFE84B83)),
-          _GuidanceItem('Hydration', 'Keep water nearby through the day.', AppIcons.droplet, Color(0xFF4B87D8)),
-        ],
-        include: const [_FoodItem('Lentils', 'Fiber and protein', '🫘'), _FoodItem('Spinach', 'Leafy greens', '🥬'), _FoodItem('Eggs', 'Protein', '🥚'), _FoodItem('Berries', 'Colorful fruit', '🫐')],
-        limit: const [_FoodItem('Salty snacks', 'Check how they suit you', '🥨'), _FoodItem('Sugary drinks', 'Choose water often', '🥤'), _FoodItem('Fried foods', 'Balance with other foods', '🍟'), _FoodItem('Packaged snacks', 'Have less often', '🍿')],
-      );
-  }
 }

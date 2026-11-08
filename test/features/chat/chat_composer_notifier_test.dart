@@ -381,8 +381,9 @@ void main() {
           final index = messages.indexWhere(
             (message) => message.localId == invocation.positionalArguments[0],
           );
-          if (index >= 0)
+          if (index >= 0) {
             messages[index] = invocation.positionalArguments[1] as ChatMessage;
+          }
         });
         when(() => repository.saveMessage(any())).thenAnswer(
           (invocation) async =>
@@ -618,8 +619,9 @@ void main() {
             final idx = messages.indexWhere(
               (m) => m.localId == inv.positionalArguments[0],
             );
-            if (idx != -1)
+            if (idx != -1) {
               messages[idx] = inv.positionalArguments[1] as ChatMessage;
+            }
           });
           when(
             () => historyNotifier.precomputeSummary(),
@@ -682,8 +684,9 @@ void main() {
               servedModel: any(named: 'servedModel'),
             ),
           ).thenAnswer((inv) {
-            if (failure == 'parsing')
+            if (failure == 'parsing') {
               throw const FormatException('Malformed AI data');
+            }
             final text = inv.positionalArguments[0] as String;
             if (failure == 'repair') {
               final corrected = text == 'Corrected response';
@@ -701,7 +704,6 @@ void main() {
                     Ingredient(
                       name: 'Rice',
                       impact: 'Visible',
-                      colorName: 'gray',
                     ),
                   ],
                   nutrients: corrected
@@ -727,8 +729,9 @@ void main() {
               persistedTagBlocks: any(named: 'persistedTagBlocks'),
             ),
           ).thenAnswer((inv) async {
-            if (failure == 'persistence')
+            if (failure == 'persistence') {
               throw StateError('Persistence failed');
+            }
             return inv.positionalArguments[0] as AiAnalysisResult;
           });
           when(
@@ -794,8 +797,9 @@ void main() {
           } else if (failure != 'parsing') {
             expect(reply.text, 'Hello there');
           }
-          if (failure == 'parsing' || failure == 'persistence')
+          if (failure == 'parsing' || failure == 'persistence') {
             expect(reply.errorKind, ChatErrorKind.connection);
+          }
           verifyNever(() => storageService.uploadFoodImage(any()));
         },
       );
@@ -820,8 +824,9 @@ void main() {
         final idx = messages.indexWhere(
           (m) => m.localId == inv.positionalArguments[0],
         );
-        if (idx != -1)
+        if (idx != -1) {
           messages[idx] = inv.positionalArguments[1] as ChatMessage;
+        }
       });
       when(() => repository.saveMessage(any())).thenAnswer(
         (inv) async => (inv.positionalArguments[0] as ChatMessage).copyWith(
@@ -944,8 +949,9 @@ void main() {
           final idx = messages.indexWhere(
             (m) => m.localId == inv.positionalArguments[0],
           );
-          if (idx != -1)
+          if (idx != -1) {
             messages[idx] = inv.positionalArguments[1] as ChatMessage;
+          }
         });
         when(() => repository.saveMessage(any())).thenAnswer(
           (inv) async => (inv.positionalArguments[0] as ChatMessage).copyWith(
@@ -1028,8 +1034,9 @@ void main() {
           final idx = messages.indexWhere(
             (m) => m.localId == inv.positionalArguments[0],
           );
-          if (idx != -1)
+          if (idx != -1) {
             messages[idx] = inv.positionalArguments[1] as ChatMessage;
+          }
         });
         when(
           () => historyNotifier.precomputeSummary(),
