@@ -41,7 +41,7 @@ class _WhySeverityExpanderState extends State<_WhySeverityExpander> {
           AnimatedRotation(
             turns: _open ? 0.5 : 0.0,
             duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
-            child: Icon(Icons.keyboard_arrow_down_rounded, size: 20.sp, color: t.textSecondary),
+            child: Icon(AppIcons.keyboardArrowDown, size: 20.sp, color: t.textSecondary),
           ),
         ],
       ),
@@ -92,4 +92,3 @@ class _WhySeverityExpanderState extends State<_WhySeverityExpander> {
     );
   }
 }
-

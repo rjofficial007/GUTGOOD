@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/di/di_instance.dart';
@@ -14,6 +13,7 @@ import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'symptom_detail_screen_body.dart';
 part 'symptom_details_card.dart';

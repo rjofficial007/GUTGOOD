@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 /// Loading state shared by menu and label detail screens while the saved scan
@@ -22,12 +22,7 @@ class ScanDetailLoadingSkeleton extends StatelessWidget {
       body: CustomScrollView(
         physics: const NeverScrollableScrollPhysics(),
         slivers: [
-          GutSliverAppBar(
-            title: title,
-            centerTitle: true,
-            showBrandingIcon: false,
-            backgroundColor: theme.scaffold,
-          ),
+          GutSliverAppBar(title: title, centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16.w, 4.w, 16.w, 28.w),
             sliver: SliverToBoxAdapter(
@@ -37,11 +32,7 @@ class ScanDetailLoadingSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _block(
-                      color: theme.cardSubtle,
-                      height: 190.w,
-                      radius: 20.w,
-                    ),
+                    _block(color: theme.cardSubtle, height: 190.w, radius: 20.w),
                     SizedBox(height: 20.w),
                     _block(color: theme.cardSubtle, width: 220.w, height: 24.w),
                     SizedBox(height: 12.w),
@@ -58,11 +49,7 @@ class ScanDetailLoadingSkeleton extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _block(
-                            color: theme.card,
-                            width: 155.w,
-                            height: 16.w,
-                          ),
+                          _block(color: theme.card, width: 155.w, height: 16.w),
                           SizedBox(height: 18.w),
                           _block(color: theme.card, height: 14.w),
                           SizedBox(height: 10.w),
@@ -76,10 +63,7 @@ class ScanDetailLoadingSkeleton extends StatelessWidget {
                     Container(
                       width: double.infinity,
                       height: 82.w,
-                      decoration: BoxDecoration(
-                        color: theme.cardSubtle,
-                        borderRadius: BorderRadius.circular(18.w),
-                      ),
+                      decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(18.w)),
                     ),
                   ],
                 ),
@@ -91,18 +75,9 @@ class ScanDetailLoadingSkeleton extends StatelessWidget {
     );
   }
 
-  Widget _block({
-    required Color color,
-    double? width,
-    required double height,
-    double? radius,
-  }) =>
-      Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(radius ?? 8.w),
-        ),
-      );
+  Widget _block({required Color color, double? width, required double height, double? radius}) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius ?? 8.w)),
+  );
 }

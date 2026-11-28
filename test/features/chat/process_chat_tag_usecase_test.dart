@@ -24,12 +24,7 @@ Here are a few practical ways to work toward your goal.
 
       expect(LocalIntentClassifier.classify(userText), UserIntent.weightSupport);
 
-      final result = useCase.call(
-        response,
-        userText: userText,
-        expectedIntent: UserIntent.weightSupport,
-        isFinal: true,
-      );
+      final result = useCase.call(response, userText: userText, expectedIntent: UserIntent.weightSupport, isFinal: true);
 
       expect(result.intent, UserIntent.weightSupport);
       expect(result.scan, isNull);
@@ -40,15 +35,11 @@ Here are a few practical ways to work toward your goal.
     });
 
     test('general chat preserves a valid symptom-only structured report', () {
-      const response = 'I’m sorry you’re dealing with that. '
+      const response =
+          'I’m sorry you’re dealing with that. '
           '[GUTGOOD_DATA]{"symptoms":[{"symptom":"Headache"}],"metadata":{"confidence":0.95,"requiresPersistence":true}}[/GUTGOOD_DATA]';
 
-      final result = useCase.call(
-        response,
-        userText: 'I have a headache.',
-        expectedIntent: UserIntent.generalChat,
-        isFinal: true,
-      );
+      final result = useCase.call(response, userText: 'I have a headache.', expectedIntent: UserIntent.generalChat, isFinal: true);
 
       expect(result.scan, isNull);
       expect(result.meal, isNull);
@@ -548,6 +539,73 @@ Here are a few practical ways to work toward your goal.
       final result = useCase.call(text, isFinal: true);
 
       expect(result.swaps.map((s) => s.title).toList(), ['A', 'B', 'C', 'D']);
+    });
+
+    test('broad dessert categories do not filter swaps for sugar sensitivity', () {
+      final swaps = [
+        {
+          'name': 'Frozen Yogurt',
+          'reason': 'A chilled alternative.',
+          'category': 'dessert',
+          'benefitTags': ['Lower Sugar'],
+        },
+        {
+          'name': 'Banana Nice Cream',
+          'reason': 'A fruit-based frozen option.',
+          'category': 'dessert',
+          'benefitTags': ['Naturally Sweet'],
+        },
+        {
+          'name': 'Sorbet',
+          'reason': 'A fruit-based frozen option.',
+          'category': 'dessert',
+          'benefitTags': ['Fruit-Based'],
+        },
+        {
+          'name': 'Coconut Milk Ice Cream',
+          'reason': 'A dairy-free frozen option.',
+          'category': 'dessert',
+          'benefitTags': ['Lower Sugar'],
+        },
+      ];
+
+      final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({'swaps': swaps})}[/GUTGOOD_DATA]', userSensitivities: const ['sugar'], isFinal: true);
+
+      expect(result.swaps.map((swap) => swap.title).toList(), ['Frozen Yogurt', 'Banana Nice Cream', 'Sorbet', 'Coconut Milk Ice Cream']);
+    });
+
+    test('free-from swap labels stay visible while a real sensitivity match is filtered', () {
+      final swaps = [
+        {
+          'name': 'Banana Nice Cream',
+          'reason': 'A fruit-based frozen option.',
+          'category': 'dessert',
+          'benefitTags': ['Dairy-Free', 'No Added Sugar'],
+        },
+        {
+          'name': 'Peanut-Free Berry Bites',
+          'reason': 'A berry-based snack.',
+          'category': 'snack',
+          'benefitTags': ['Peanut-Free'],
+        },
+        {
+          'name': 'Sesame-Free Rice Crackers',
+          'reason': 'A crisp snack option.',
+          'category': 'snack',
+          'benefitTags': ['Sesame-Free'],
+        },
+        {
+          'name': 'Wheat Noodles',
+          'reason': 'A noodle alternative.',
+          'category': 'noodles',
+          'benefitTags': ['Whole Grain'],
+        },
+      ];
+
+      final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({'swaps': swaps})}[/GUTGOOD_DATA]', userSensitivities: const ['dairy', 'sugar', 'peanuts', 'sesame', 'gluten'], isFinal: true);
+
+      expect(result.swaps.map((swap) => swap.title).toList(), ['Banana Nice Cream', 'Peanut-Free Berry Bites', 'Sesame-Free Rice Crackers']);
+      expect(result.metadata['sensitivityFilteredSwapCount'], 1);
     });
 
     test('swap benefit tags match structured benefit titles after normalization', () {

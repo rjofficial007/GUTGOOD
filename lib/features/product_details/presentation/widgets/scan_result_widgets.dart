@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -7,6 +6,7 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
+import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
@@ -18,30 +18,28 @@ import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/utils/yuka_score.dart';
-import 'package:gutgood/core/widgets/bento_card.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/product_detail_header_tag.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shimmer/shimmer.dart';
 
-
-part 'scan_score_gauge.dart';
-part 'scan_score_header.dart';
-part 'scan_score_section.dart';
-part 'scan_metrics.dart';
-part 'scan_working_section.dart';
-part 'scan_watch_section.dart';
-part 'scan_swaps_section.dart';
+part 'cycle_insight_section.dart';
+part 'save_button.dart';
 part 'scan_additives_section.dart';
-part 'scan_ingredients_section.dart';
 part 'scan_allergens_section.dart';
 part 'scan_details_card.dart';
 part 'scan_footer_card.dart';
-part 'cycle_insight_section.dart';
-part 'save_button.dart';
+part 'scan_ingredients_section.dart';
+part 'scan_metrics.dart';
+part 'scan_score_gauge.dart';
+part 'scan_score_header.dart';
+part 'scan_score_section.dart';
+part 'scan_swaps_section.dart';
+part 'scan_watch_section.dart';
+part 'scan_working_section.dart';
 
-bool _isEstimatedTypicalServing(String? servingSize) =>
-    servingSize?.trim().toLowerCase().startsWith('estimated typical serving:') ??
-    false;
+bool _isEstimatedTypicalServing(String? servingSize) => servingSize?.trim().toLowerCase().startsWith('estimated typical serving:') ?? false;
 
 class _ScanSeeAllAction extends StatelessWidget {
   const _ScanSeeAllAction({required this.onTap});
@@ -57,10 +55,7 @@ class _ScanSeeAllAction extends StatelessWidget {
       children: [
         Text(
           AppStrings.seeAll,
-          style: AppTextStyles.resolve(
-            AppTextRole.caption,
-            weight: AppTextWeight.semibold,
-          ).copyWith(color: theme.textSecondary),
+          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
         ),
         Icon(AppIcons.chevronRight, size: 16.sp, color: theme.textQuaternary),
       ],
@@ -87,12 +82,7 @@ class _ScanSeeAllAction extends StatelessWidget {
 /// Keeps a section's title and subtitle grouped and vertically centered beside
 /// the View all action's 44px touch target.
 class _ScanHeaderWithSeeAll extends StatelessWidget {
-  const _ScanHeaderWithSeeAll({
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.showAction = true,
-  });
+  const _ScanHeaderWithSeeAll({required this.title, required this.subtitle, required this.onTap, this.showAction = true});
 
   final String title;
   final String subtitle;
@@ -112,29 +102,18 @@ class _ScanHeaderWithSeeAll extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: AppTextStyles.resolve(
-                  AppTextRole.bodySmall,
-                  weight: AppTextWeight.semibold,
-                  height: 1.2,
-                ).copyWith(color: theme.textPrimary),
+                style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: theme.textPrimary, fontSize: 17.sp),
               ),
+              Gap.h2,
               Text(
                 subtitle,
-                style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  weight: AppTextWeight.regular,
-                  height: 1.2,
-                ).copyWith(color: theme.textSecondary),
+                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.25).copyWith(color: theme.textSecondary, fontSize: 13.sp),
               ),
             ],
           ),
         ),
-        if (showAction) ...[
-          Gap.w4,
-          _ScanSeeAllAction(onTap: onTap),
-        ],
+        if (showAction) ...[Gap.w4, _ScanSeeAllAction(onTap: onTap)],
       ],
     );
   }
 }
-

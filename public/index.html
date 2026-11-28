@@ -3,25 +3,54 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>GutGood - Sign In Completed</title>
+    <title>GutGood - Sign In</title>
     <style media="screen">
       body { background: #FFFFFF; color: #111111; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-      .container { padding: 20px; max-width: 400px; }
+      .container { padding: 24px; max-width: 420px; }
       h1 { font-size: 24px; font-weight: 800; margin-bottom: 12px; }
-      p { color: #666666; line-height: 1.5; margin-bottom: 32px; }
-      .button { background: #111111; color: white; padding: 14px 24px; border-radius: 12px; text-decoration: none; font-weight: 600; display: inline-block; }
+      p { color: #666666; line-height: 1.5; margin-bottom: 28px; font-size: 15px; }
+      .button { background: #17231E; color: white; padding: 14px 28px; border-radius: 12px; text-decoration: none; font-weight: 600; display: inline-block; font-size: 16px; }
+      .note { margin-top: 24px; font-size: 13px; color: #888888; }
       @media (prefers-color-scheme: dark) {
         body { background: #111111; color: #FFFFFF; }
         p { color: #999999; }
         .button { background: #FFFFFF; color: #111111; }
+        .note { color: #666666; }
       }
     </style>
   </head>
   <body>
     <div class="container">
-      <h1>Verification Successful!</h1>
-      <p>Your email has been verified. You can now return to the GutGood app to continue.</p>
-      <a href="https://gutgood-app-9242d.firebaseapp.com" class="button">Open GutGood</a>
+      <h1 id="title">Opening GutGood...</h1>
+      <p id="message">If the GutGood app doesn't open automatically, tap the button below on your mobile phone.</p>
+
+      <a id="appLink" href="gutgood://" class="button">Open GutGood App</a>
+
+      <p id="desktopNotice" class="note" style="display: none;">
+        <strong>Using a computer?</strong> Please open this email link on your mobile phone where the GutGood app is installed.
+      </p>
     </div>
+
+    <script>
+      (function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const appButton = document.getElementById('appLink');
+        const desktopNotice = document.getElementById('desktopNotice');
+        const title = document.getElementById('title');
+        const message = document.getElementById('message');
+
+        const deepLink = 'gutgood://auth-completed?' + urlParams.toString();
+        appButton.href = deepLink;
+
+        if (isMobile) {
+          window.location.href = deepLink;
+        } else {
+          title.textContent = "Open on Your Mobile Device";
+          message.textContent = "Sign-in requires the GutGood mobile app.";
+          desktopNotice.style.display = "block";
+        }
+      })();
+    </script>
   </body>
 </html>

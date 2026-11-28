@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/app/router/app_router.dart';
 import 'package:gutgood/core/router/notification_navigation_port.dart';
+import 'package:material_ui/material_ui.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = rootNavigatorKey;
 

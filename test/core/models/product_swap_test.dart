@@ -12,7 +12,7 @@ void main() {
 
       expect(swap.title, 'Oat Drink');
       expect(swap.subtitle, 'Oatly');
-      expect(swap.tag, 'BETTER CHOICE');
+      expect(swap.tag, 'TRY THIS');
       expect(swap.imageKeyword, 'Oat Drink');
       expect(swap.imageUrl, 'https://img/oat.jpg');
       expect(swap.isBlackBadge, isTrue);

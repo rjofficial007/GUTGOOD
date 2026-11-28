@@ -109,7 +109,14 @@ extension DebugMockShowcaseScans on DebugMockDataService {
         ],
         cycleInsight: const CycleInsight(
           phase: 'Follicular',
-          description: 'Protein-rich foods support your steady follicular-phase energy. A great post-workout choice this week.',
+          statusBadge: 'Supportive food choice',
+          headline: 'Your Greek yogurt is a protein-packed base for your follicular phase.',
+          description: 'Greek yogurt provides live probiotic cultures and high quality protein that support steady daily energy.',
+          pairings: [
+            CyclePairing(food: 'Mixed berries', nutrient: 'Fiber and antioxidants', reason: 'Adds prebiotic fiber and micronutrient variety.'),
+            CyclePairing(food: 'Pumpkin seeds', nutrient: 'Magnesium and healthy fats', reason: 'Provides magnesium and extra texture.'),
+            CyclePairing(food: 'Chia seeds', nutrient: 'Soluble fiber & omega-3s', reason: 'Adds staying power and omega-3 fatty acids.'),
+          ],
           tags: [CycleTag(text: 'Steady energy', icon: 'sun', color: 'green')],
         ),
         createdAt: now.subtract(const Duration(hours: 1)),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/router/notification_navigation_port.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -13,18 +15,40 @@ class NotificationPayloadRouter {
     if (payload == null) return;
     AppLogger.notifs('Handling tap for payload: $payload');
 
-    if (payload == 'symptom_check' || payload == 'daily_reminder' || payload == 'streak_saver') {
+    var type = payload;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map) {
+        type = decoded['type']?.toString() ?? '';
+        if (type == 'pattern_alert') {
+          final details = decoded['details'];
+          if (details is Map) {
+            final encoded = base64UrlEncode(utf8.encode(jsonEncode(Map<String, dynamic>.from(details)))).replaceAll('=', '');
+            _navigation.push(AppRoutes.insightDetailsFromNotification(encoded));
+          } else {
+            _navigation.push(AppRoutes.insights);
+          }
+          return;
+        }
+      }
+    } on FormatException {
+      // Older app notifications use the plain string payload format.
+    } catch (error) {
+      AppLogger.warning('NotificationService: Could not decode notification payload', error: error);
+    }
+
+    if (type == 'symptom_check' || type == 'daily_reminder' || type == 'streak_saver') {
       _navigation.push(AppRoutes.chat);
-    } else if (payload.startsWith('meal_reminder_') || payload == 'no_meal_logged') {
+    } else if (type.startsWith('meal_reminder_') || type == 'no_meal_logged') {
       _navigation.push(AppRoutes.chat);
-    } else if (payload == 'insight_generated' || payload == 'weekly_summary') {
+    } else if (type == 'insight_generated' || type == 'insight_summary' || type == 'weekly_summary' || type == 'pattern_alert') {
       _navigation.push(AppRoutes.insights);
-    } else if (payload == 'scan_reminder' || payload == 'restaurant_reminder') {
+    } else if (type == 'scan_reminder' || type == 'restaurant_reminder') {
       _navigation.push(AppRoutes.chat);
-    } else if (payload == 'health_alert' || payload == 'processed_food') {
+    } else if (type == 'health_alert' || type == 'processed_food') {
       _navigation.push(AppRoutes.notificationArchive);
     } else {
-      AppLogger.warning('NotificationService: Unknown payload type tapped: $payload');
+      AppLogger.warning('NotificationService: Unknown payload type tapped: $type');
       _navigation.push(AppRoutes.chat);
     }
   }

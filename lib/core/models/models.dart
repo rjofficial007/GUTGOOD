@@ -33,6 +33,8 @@ export 'scans/off_product.dart';
 export 'scans/scan_result.dart';
 export 'scans/scan_result_details.dart';
 export 'scans/scanner_mode.dart';
+export 'scans/structured_insight.dart';
+export 'user/ai_preferences.dart';
 export 'user/daily_usage.dart';
 export 'user/food_image.dart';
 export 'user/health_alert.dart';

@@ -3,16 +3,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/classification/ai_classifier_service.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
-import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/prompts/swap_recommendation_rules.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/ai/protocol/ai_telemetry.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
@@ -30,12 +29,14 @@ import 'package:gutgood/features/chat/domain/services/chat_safety_guardrails.dar
 import 'package:gutgood/features/chat/domain/usecases/process_chat_tag_usecase.dart';
 import 'package:gutgood/features/chat/domain/usecases/send_message_stream_usecase.dart';
 import 'package:gutgood/features/chat/presentation/providers/chat_history_notifier.dart';
+import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
 import 'package:gutgood/infrastructure/open_food_facts/off_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 part 'chat_composer_attachments.dart';
@@ -91,9 +92,7 @@ class ChatComposerNotifier with ChangeNotifier {
     _connectionChecker.isInternetAvailable.addListener(_onConnectivityChanged);
     _rehydrateOutbox();
     if (_connectivityWasOnline && _outbox.pending.isNotEmpty) {
-      AppLogger.ai(
-        'ChatComposer: flushing ${_outbox.pending.length} queued message(s) from a previous session',
-      );
+      AppLogger.ai('ChatComposer: flushing ${_outbox.pending.length} queued message(s) from a previous session');
       unawaited(flushOutbox());
     }
     if (_connectivityWasOnline) {
@@ -179,8 +178,7 @@ class ChatComposerNotifier with ChangeNotifier {
   List<Uint8List> _lastSentImages = const [];
   String? _lastSentImageUrl;
 
-  List<ChatAttachment> get pendingAttachments =>
-      List.unmodifiable(_attachments);
+  List<ChatAttachment> get pendingAttachments => List.unmodifiable(_attachments);
   bool get isLoading => _isLoading;
   bool get isStreaming => _isStreaming;
   String? get loadingSwapsMessageId => _loadingSwapsMessageId;
@@ -196,9 +194,7 @@ class ChatComposerNotifier with ChangeNotifier {
     _aiSubscription?.cancel();
     _streamRenderTimer?.cancel();
     _appStateService.sessionReset.removeListener(_onSessionReset);
-    _connectionChecker.isInternetAvailable.removeListener(
-      _onConnectivityChanged,
-    );
+    _connectionChecker.isInternetAvailable.removeListener(_onConnectivityChanged);
     super.dispose();
   }
 

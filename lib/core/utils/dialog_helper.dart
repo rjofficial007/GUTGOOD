@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
+import 'package:material_ui/material_ui.dart';
 
 /// Informational dialogs share one iOS-inspired surface on every platform,
 /// while the Android branch retains Flutter's Material dialog route behavior.

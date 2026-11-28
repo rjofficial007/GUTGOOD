@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum ScanningState { searching, detected, ready, scanning, error }
 
@@ -180,8 +180,7 @@ class _ScannerFrameBordersState extends State<_ScannerFrameBorders> with SingleT
                   _CornerMarker(quarterTurns: 2, color: borderColor), // Bottom Right
                   _CornerMarker(quarterTurns: 3, color: borderColor), // Bottom Left
 
-                  if (widget.state == ScanningState.scanning)
-                    _ScanningLine(height: widget.height, reduceMotion: _reduceMotion),
+                  if (widget.state == ScanningState.scanning) _ScanningLine(height: widget.height, reduceMotion: _reduceMotion),
                 ],
               ),
             ),
@@ -348,10 +347,7 @@ class _GuidanceOverlay extends StatelessWidget {
       text,
       key: ValueKey(text),
       textAlign: TextAlign.center,
-      style: AppTextStyles.resolve(
-        isBold ? AppTextRole.titleSmall : AppTextRole.body,
-        weight: isBold ? AppTextWeight.semibold : AppTextWeight.regular,
-      ).copyWith(
+      style: AppTextStyles.resolve(isBold ? AppTextRole.titleSmall : AppTextRole.body, weight: isBold ? AppTextWeight.semibold : AppTextWeight.regular).copyWith(
         color: AppPalette.white.withAlpha((255 * opacity).round()),
         shadows: [Shadow(color: AppPalette.black.withAlpha(153), blurRadius: 8, offset: const Offset(0, 1))],
       ),

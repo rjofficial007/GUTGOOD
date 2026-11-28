@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -12,7 +12,7 @@ import 'package:gutgood/features/insights/presentation/widgets/insight_section_h
 import 'package:gutgood/features/insights/presentation/widgets/observation_insight_data.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 part 'aligned_day_labels_row.dart';

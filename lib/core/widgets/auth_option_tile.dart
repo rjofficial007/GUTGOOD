@@ -1,19 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthOptionTile extends StatelessWidget {
-  const AuthOptionTile({
-    super.key,
-    this.icon,
-    this.imagePath,
-    required this.label,
-    this.onTap,
-    this.color,
-    this.textColor,
-    this.imageColor,
-  });
+  const AuthOptionTile({super.key, this.icon, this.imagePath, required this.label, this.onTap, this.color, this.textColor, this.imageColor});
 
   final IconData? icon;
   final String? imagePath;

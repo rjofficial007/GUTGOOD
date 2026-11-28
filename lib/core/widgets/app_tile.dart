@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTile extends StatelessWidget {
   const AppTile({super.key, required this.icon, required this.title, this.subtitle, this.trailing, required this.onTap, this.showBottomBorder = true, this.iconColor});

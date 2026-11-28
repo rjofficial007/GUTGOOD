@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:gutgood/app/router/app_router.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -24,7 +23,9 @@ import 'package:gutgood/features/profile/presentation/providers/profile_provider
 import 'package:gutgood/features/profile/presentation/providers/usage_notifier.dart';
 import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
+import 'package:gutgood/infrastructure/firebase/notification_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'package:provider/provider.dart';
 
 /// The application composition root.
@@ -74,6 +75,7 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
   @override
   void dispose() {
     sl<InternetConnectionChecker>().stopListening();
+    unawaited(sl<NotificationService>().dispose());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -111,21 +113,16 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeNotifier.themeMode,
+      localizationsDelegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate, cupertino.DefaultCupertinoLocalizations.delegate],
+      supportedLocales: const [Locale('en', 'US'), Locale('en')],
       builder: (context, child) {
         Responsive.init(context);
         final mediaQueryData = MediaQuery.of(context);
         final customScale = themeNotifier.customTextScaleFactor;
 
-        final textScaler = customScale != null
-            ? TextScaler.linear(customScale)
-            : mediaQueryData.textScaler.clamp(
-                minScaleFactor: 0.85,
-                maxScaleFactor: 1.25,
-              );
+        final textScaler = customScale != null ? TextScaler.linear(customScale) : mediaQueryData.textScaler.clamp(minScaleFactor: 0.85, maxScaleFactor: 1.25);
 
-        final adjustedMediaQuery = mediaQueryData.copyWith(
-          textScaler: textScaler,
-        );
+        final adjustedMediaQuery = mediaQueryData.copyWith(textScaler: textScaler);
         final materialTheme = Theme.of(context);
         final appContent = MediaQuery(
           data: adjustedMediaQuery,

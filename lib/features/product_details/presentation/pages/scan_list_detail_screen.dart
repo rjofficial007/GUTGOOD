@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -13,6 +12,7 @@ import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/product_details/presentation/pages/additive_level_colors.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Generic full-list screen for a scan's ingredients, allergens or additives.
 /// (Args + kind live in scan_result_widgets.dart to avoid an import cycle.)
@@ -54,20 +54,13 @@ class ScanListDetailScreen extends StatelessWidget {
                                 color: t.negative.withValues(alpha: isDark ? 0.25 : 0.15),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(Icons.warning_amber_rounded, size: 16.sp, color: t.negative),
+                              child: Icon(AppIcons.warningAmber, size: 16.sp, color: t.negative),
                             ),
                             Gap.w12,
                             Expanded(
                               child: Text(
                                 AppStrings.allergenCaution,
-                                style: AppTextStyles.resolve(
-                                      AppTextRole.caption,
-                                      weight: AppTextWeight.regular,
-                                      height: 1.4,
-                                    )
-                                    .copyWith(
-                                      color: t.textSecondary,
-                                    ),
+                                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular, height: 1.4).copyWith(color: t.textSecondary),
                               ),
                             ),
                           ],
@@ -141,26 +134,13 @@ class _IngredientRow extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: AppTextStyles.resolve(
-                        AppTextRole.label,
-                        weight: AppTextWeight.semibold,
-                      )
-                      .copyWith(
-                        color: t.textPrimary,
-                      ),
+                  style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                 ),
                 if (impact.isNotEmpty) ...[
                   Gap.h2,
                   Text(
                     impact,
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                          height: 1.3,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular, height: 1.3).copyWith(color: t.textSecondary),
                   ),
                 ],
               ],
@@ -193,19 +173,13 @@ class _AllergenRow extends StatelessWidget {
           Container(
             padding: EdgeInsets.all(7.w),
             decoration: BoxDecoration(color: iconBgColor, shape: BoxShape.circle),
-            child: Icon(Icons.warning_amber_rounded, size: 16.sp, color: accentColor),
+            child: Icon(AppIcons.warningAmber, size: 16.sp, color: accentColor),
           ),
           Gap.w12,
           Expanded(
             child: Text(
               name,
-              style: AppTextStyles.resolve(
-                    AppTextRole.label,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: t.textPrimary,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
             ),
           ),
           Container(
@@ -216,13 +190,7 @@ class _AllergenRow extends StatelessWidget {
             ),
             child: Text(
               'Allergen',
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: accentColor,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: accentColor),
             ),
           ),
         ],
@@ -271,27 +239,13 @@ class _ConcernRow extends StatelessWidget {
                       Text(
                         concern.displayTitle,
                         softWrap: true,
-                        style: AppTextStyles.resolve(
-                              AppTextRole.bodySmall,
-                              weight: AppTextWeight.semibold,
-                              height: 1.3,
-                            )
-                            .copyWith(
-                              color: t.textPrimary,
-                            ),
+                        style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold, height: 1.3).copyWith(color: t.textPrimary),
                       ),
                       Gap.h2,
                       Text(
                         subtitle,
                         softWrap: true,
-                        style: AppTextStyles.resolve(
-                              AppTextRole.caption,
-                              weight: AppTextWeight.regular,
-                              height: 1.35,
-                            )
-                            .copyWith(
-                              color: t.textSecondary,
-                            ),
+                        style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular, height: 1.35).copyWith(color: t.textSecondary),
                       ),
                     ],
                   ),
@@ -305,13 +259,7 @@ class _ConcernRow extends StatelessWidget {
                   ),
                   child: Text(
                     concern.level.label,
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.semibold,
-                        )
-                        .copyWith(
-                          color: accentColor,
-                        ),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: accentColor),
                   ),
                 ),
                 Gap.w8,

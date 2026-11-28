@@ -24,6 +24,7 @@ class PurchaseServiceImpl implements PurchaseService {
   bool _isConfigured = false;
   bool _hasResolvedPremiumStatus = false;
   final _premiumStatusController = StreamController<bool>.broadcast();
+  Completer<void>? _initCompleter;
 
   @override
   bool get isPremium => _isPremium;
@@ -33,7 +34,6 @@ class PurchaseServiceImpl implements PurchaseService {
 
   @override
   Stream<bool> get premiumStatusStream => _premiumStatusController.stream;
-
 
   // Intentionally iOS-only for now: the Google key is left empty, so RevenueCat
   // configuration fails (benignly — errors are caught and logged) and purchases
@@ -45,6 +45,11 @@ class PurchaseServiceImpl implements PurchaseService {
 
   @override
   Future<void> initialize() async {
+    if (_isConfigured) return;
+    if (_initCompleter != null) {
+      return _initCompleter!.future;
+    }
+    _initCompleter = Completer<void>();
     try {
       // Debug log level in all build modes is intentional for now (accepted:
       // verbose payment internals in release logs — R4, docs/ACCEPTED_RISKS.md).
@@ -61,6 +66,19 @@ class PurchaseServiceImpl implements PurchaseService {
       AppLogger.payments('Initialized');
     } catch (e, s) {
       AppLogger.error('PurchaseService: Initialization failed', error: e, stackTrace: s);
+    } finally {
+      if (!_initCompleter!.isCompleted) {
+        _initCompleter!.complete();
+      }
+    }
+  }
+
+  Future<void> _ensureInitialized() async {
+    if (_isConfigured) return;
+    if (_initCompleter == null) {
+      await initialize();
+    } else {
+      await _initCompleter!.future;
     }
   }
 
@@ -94,6 +112,11 @@ class PurchaseServiceImpl implements PurchaseService {
   @override
   Future<List<Package>> fetchOffers() async {
     try {
+      await _ensureInitialized();
+      if (!_isConfigured) {
+        AppLogger.warning('PurchaseService: Cannot fetch offerings because RevenueCat is not configured.');
+        return [];
+      }
       AppLogger.payments('Fetching offerings...');
       final offerings = await Purchases.getOfferings();
       await printAllOfferings(offerings);
@@ -167,6 +190,7 @@ class PurchaseServiceImpl implements PurchaseService {
   @override
   Future<bool> purchasePackage(Package package) async {
     try {
+      await _ensureInitialized();
       final purchase = await Purchases.purchase(PurchaseParams.package(package));
       _updateProStatus(purchase.customerInfo);
       return purchase.customerInfo.entitlements.active.isNotEmpty;
@@ -183,6 +207,7 @@ class PurchaseServiceImpl implements PurchaseService {
   @override
   Future<bool> restorePurchases() async {
     try {
+      await _ensureInitialized();
       final customerInfo = await Purchases.restorePurchases();
       _updateProStatus(customerInfo);
       return customerInfo.entitlements.active.isNotEmpty;
@@ -195,6 +220,8 @@ class PurchaseServiceImpl implements PurchaseService {
   @override
   Future<void> login(String uid) async {
     try {
+      await _ensureInitialized();
+      if (!_isConfigured) return;
       final currentAppUserId = await Purchases.appUserID;
       if (currentAppUserId == uid) return;
       final result = await Purchases.logIn(uid);
@@ -206,6 +233,7 @@ class PurchaseServiceImpl implements PurchaseService {
 
   @override
   Future<void> logout() async {
+    await _ensureInitialized();
     if (!_isConfigured) return;
     try {
       final customerInfo = await Purchases.logOut();

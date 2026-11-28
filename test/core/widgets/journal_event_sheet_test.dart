@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/widgets/journal_event_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
@@ -15,11 +15,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () async => saved = await showJournalEventSheet(
-                  context,
-                  title: 'When did you eat this?',
-                  initialTime: initialTime,
-                ),
+                onPressed: () async => saved = await showJournalEventSheet(context, title: 'When did you eat this?', initialTime: initialTime),
                 child: const Text('Open'),
               ),
             ),
@@ -42,23 +38,14 @@ void main() {
 
     testWidgets('related meal selector shares the row styling on $platform', (tester) async {
       final initialTime = DateTime.now().subtract(const Duration(days: 2));
-      final meal = MealLog(
-        journalEntryId: 'meal-1',
-        items: const ['Oats'],
-        createdAt: initialTime,
-      );
+      final meal = MealLog(journalEntryId: 'meal-1', items: const ['Oats'], createdAt: initialTime);
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: platform),
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showJournalEventSheet(
-                  context,
-                  title: 'When did you eat this?',
-                  initialTime: initialTime,
-                  meals: [meal],
-                ),
+                onPressed: () => showJournalEventSheet(context, title: 'When did you eat this?', initialTime: initialTime, meals: [meal]),
                 child: const Text('Open'),
               ),
             ),
@@ -69,12 +56,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Related meal'), findsOneWidget);
-      final dropdown = find.byWidgetPredicate(
-        (widget) => widget is DropdownButtonFormField<String>,
-      );
+      final dropdown = find.byWidgetPredicate((widget) => widget is DropdownButtonFormField<String>);
       if (platform == TargetPlatform.android) {
         expect(dropdown, findsOneWidget);
-        expect(find.byIcon(cupertino.CupertinoIcons.chevron_right), findsAtLeastNWidgets(3));
+        expect(find.byIcon(AppIcons.chevronRight), findsAtLeastNWidgets(3));
       } else {
         expect(dropdown, findsNothing);
       }

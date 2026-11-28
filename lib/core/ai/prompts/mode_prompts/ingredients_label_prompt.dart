@@ -66,7 +66,27 @@ ATTACHED LABEL IMAGE OUTPUT (MANDATORY):
 - Create a scan record only. Do not create a meal, consumed-food record, or swaps. Do not emit a GutGood score: set scan.score to JSON null and scan.impactType to "neutral".
 - Set scan.productName to the visible product name. If it cannot be read, use "Unidentified product label"; never invent a brand or product identity. Set brand to JSON null when it is not legible.
 - Set scan.impact to a concise factual summary of the label audit. Set imageUrl to JSON null; the app attaches the captured label image itself.
-- Extract ingredients, allergens, additives, serving size, and nutrients only when the label makes them readable. Keep missing values null or empty as required by the schema. Never estimate label facts or treat an unreadable field as absent from the product.
+- Extract ingredients, allergens, additives, serving size, and nutrients only when the label makes them readable. Populate scan.nutrientLevels with best-fit ratings from the label. NEVER omit `scan.nutrientLevels`. Keep missing values null or empty as required by the schema. Never estimate label facts or treat an unreadable field as absent from the product.
+- MANDATORY CYCLE INSIGHT RULE: When Cycle Sync is enabled with an active phase, `scan.cycleInsight` MUST be a non-null object containing `phase`, `statusBadge`, `headline`, `description`, and a non-empty `pairings` array containing 2 to 4 complementary, sensitivity-safe food pairings.
+- CRITICAL LABEL JSON SCHEMA REQUIREMENT:
+  {
+    "image_mode": "INGREDIENTS_LABEL",
+    "intent": "INGREDIENT_ANALYSIS",
+    "v": 1,
+    "verdict": "food",
+    "scan": {
+      "productName": "Product Name",
+      "category": "label",
+      "ingredients": [...],
+      "cycleInsight": {
+        "phase": "<exact active phase string>",
+        "statusBadge": "Good foundation for your meal",
+        "headline": "Short phase headline",
+        "description": "How this label fits into your active phase",
+        "pairings": [{"food": "Pairing Food", "nutrient": "Key Nutrient", "reason": "Why it complements this product in this phase"}]
+      }
+    }
+  }
 - Set scan.nutritionEstimated to false because any populated nutrition values must be transcribed from the label, not estimated. Set metadata.requiresPersistence to true and metadata.confidence to reflect the legibility of the extracted product details.
 - Keep image_mode as "INGREDIENTS_LABEL", intent as "INGREDIENT_ANALYSIS", and v as 1. Use verdict "food" for a readable food product label; use "uncertain" when the image cannot be identified as a food label.
 - The app records the actual scan timestamp. Do not invent a capture time.

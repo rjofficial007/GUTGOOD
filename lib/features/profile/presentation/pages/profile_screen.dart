@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -19,6 +18,7 @@ import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart'
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/features/profile/presentation/widgets/profile_sections.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -121,13 +121,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         } catch (error) {
           AppLogger.auth('Sign out failed: $error');
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(AuthStrings.logoutFailed),
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: context.appColorScheme.error,
-            ),
-          );
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text(AppStrings.logoutFailed), behavior: SnackBarBehavior.floating, backgroundColor: context.appColorScheme.error));
         }
       },
     );
@@ -295,20 +289,32 @@ class _ProfileLoadingState extends StatelessWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(children: [
-                                  Container(width: 34.w, height: 34.w, decoration: BoxDecoration(color: Colors.white.withAlpha(30), shape: BoxShape.circle)),
-                                  Gap.w8,
-                                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    _ProfileSkeletonBar(width: 68.w, height: 15.w, color: Colors.white.withAlpha(50)),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 34.w,
+                                      height: 34.w,
+                                      decoration: BoxDecoration(color: Colors.white.withAlpha(30), shape: BoxShape.circle),
+                                    ),
+                                    Gap.w8,
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        _ProfileSkeletonBar(width: 68.w, height: 15.w, color: Colors.white.withAlpha(50)),
+                                        Gap.h6,
+                                        _ProfileSkeletonBar(width: 76.w, height: 9.w, color: Colors.white.withAlpha(28)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    _ProfileSkeletonBar(width: 50.w, height: 18.w, color: Colors.white.withAlpha(50)),
                                     Gap.h6,
-                                    _ProfileSkeletonBar(width: 76.w, height: 9.w, color: Colors.white.withAlpha(28)),
-                                  ]),
-                                ]),
-                                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                  _ProfileSkeletonBar(width: 50.w, height: 18.w, color: Colors.white.withAlpha(50)),
-                                  Gap.h6,
-                                  _ProfileSkeletonBar(width: 80.w, height: 9.w, color: Colors.white.withAlpha(28)),
-                                ]),
+                                    _ProfileSkeletonBar(width: 80.w, height: 9.w, color: Colors.white.withAlpha(28)),
+                                  ],
+                                ),
                               ],
                             ),
                           ],
@@ -349,27 +355,46 @@ class _ProfileUsageSkeleton extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: EdgeInsets.all(AppSizes.p20),
-    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r28), border: Border.all(color: border)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _ProfileSkeletonBar(width: 64.w, height: 10.w, color: placeholder),
-          Gap.h6,
-          _ProfileSkeletonBar(width: 100.w, height: 14.w, color: placeholder),
-        ]),
-        _ProfileSkeletonBar(width: 72.w, height: 34.w, color: placeholder),
-      ]),
-      Gap.h24,
-      for (var i = 0; i < 2; i++) ...[
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          _ProfileSkeletonBar(width: 84.w, height: 10.w, color: placeholder),
-          _ProfileSkeletonBar(width: 34.w, height: 10.w, color: placeholder),
-        ]),
-        Gap.h8,
-        Container(height: 5.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(100))),
-        if (i == 0) Gap.h16,
+    decoration: BoxDecoration(
+      color: card,
+      borderRadius: BorderRadius.circular(AppSizes.r28),
+      border: Border.all(color: border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ProfileSkeletonBar(width: 64.w, height: 10.w, color: placeholder),
+                Gap.h6,
+                _ProfileSkeletonBar(width: 100.w, height: 14.w, color: placeholder),
+              ],
+            ),
+            _ProfileSkeletonBar(width: 72.w, height: 34.w, color: placeholder),
+          ],
+        ),
+        Gap.h24,
+        for (var i = 0; i < 2; i++) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _ProfileSkeletonBar(width: 84.w, height: 10.w, color: placeholder),
+              _ProfileSkeletonBar(width: 34.w, height: 10.w, color: placeholder),
+            ],
+          ),
+          Gap.h8,
+          Container(
+            height: 5.w,
+            decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(100)),
+          ),
+          if (i == 0) Gap.h16,
+        ],
       ],
-    ]),
+    ),
   );
 }
 
@@ -384,19 +409,35 @@ class _ProfileSectionSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(horizontal: AppSizes.p16),
-    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(AppSizes.r24), border: Border.all(color: border)),
+    decoration: BoxDecoration(
+      color: card,
+      borderRadius: BorderRadius.circular(AppSizes.r24),
+      border: Border.all(color: border),
+    ),
     child: Column(
       children: [
         for (var i = 0; i < rowCount; i++) ...[
           SizedBox(
             height: 64.w,
-            child: Row(children: [
-              Container(width: 30.w, height: 30.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r10))),
-              Gap.w12,
-              Expanded(child: _ProfileSkeletonBar(width: double.infinity, height: 12.w, color: placeholder)),
-              Gap.w12,
-              Container(width: 12.w, height: 12.w, decoration: BoxDecoration(color: placeholder, shape: BoxShape.circle)),
-            ]),
+            child: Row(
+              children: [
+                Container(
+                  width: 30.w,
+                  height: 30.w,
+                  decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(AppSizes.r10)),
+                ),
+                Gap.w12,
+                Expanded(
+                  child: _ProfileSkeletonBar(width: double.infinity, height: 12.w, color: placeholder),
+                ),
+                Gap.w12,
+                Container(
+                  width: 12.w,
+                  height: 12.w,
+                  decoration: BoxDecoration(color: placeholder, shape: BoxShape.circle),
+                ),
+              ],
+            ),
           ),
           if (i < rowCount - 1) Divider(height: 1, color: border),
         ],

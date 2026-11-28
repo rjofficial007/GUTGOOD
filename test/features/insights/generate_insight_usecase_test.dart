@@ -65,6 +65,11 @@ void main() {
     registerFallbackValue(const <MealLog>[]);
     registerFallbackValue(const <SymptomLog>[]);
     registerFallbackValue(const <ScanResult>[]);
+    registerFallbackValue(
+      const NoticingDetailArgs(
+        summary: InsightSummary(title: '', description: '', type: 'Pattern'),
+      ),
+    );
     registerFallbackValue(AIInsight(gutScore: 0, updatedAt: DateTime(2026, 1, 1)));
     registerFallbackValue(HealthAlert(id: '', title: '', message: '', type: '', createdAt: DateTime(2026, 1, 1)));
     registerFallbackValue(
@@ -118,8 +123,14 @@ void main() {
         persistResults: false,
       ),
     ).thenAnswer((_) async => const []);
-    when(() => notifications.showInsightGeneratedNotification()).thenAnswer((_) async {});
-    when(() => notifications.showWeeklySummaryNotification()).thenAnswer((_) async {});
+    when(() => notifications.showInsightSummaryNotification()).thenAnswer((_) async {});
+    when(
+      () => notifications.showPatternAlert(
+        body: any(named: 'body'),
+        details: any(named: 'details'),
+        notificationKey: any(named: 'notificationKey'),
+      ),
+    ).thenAnswer((_) async {});
     when(() => scoreStore.getLatestGutScore()).thenAnswer((_) async => null);
     when(() => scoreStore.saveGutScore(any())).thenAnswer((_) async {});
   });
@@ -157,6 +168,7 @@ void main() {
     expect(saved.weeklyRecap, isNotNull);
     expect(saved.hasGutScore, isFalse);
     expect(saved.topInsight, isNull);
+    verifyNever(() => repository.saveHealthAlert(any()));
 
     verify(
       () => patternEngine.runAnalysis(
@@ -194,6 +206,12 @@ void main() {
   });
 
   test('composes a user-facing observation from detected rules without confidence percentages', () async {
+    meals = [
+      MealLog(items: const ['Lentils'], createdAt: now.subtract(const Duration(days: 3))),
+      MealLog(items: const ['Beans'], createdAt: now.subtract(const Duration(days: 2))),
+      MealLog(items: const ['Oats'], createdAt: now.subtract(const Duration(days: 1))),
+    ];
+    scans = const [];
     when(
       () => patternEngine.runAnalysis(
         mealData: any(named: 'mealData'),
@@ -215,9 +233,45 @@ void main() {
     expect(saved.foodImpacts, hasLength(3));
     expect(saved.foodImpacts.first.food, 'Oats');
     expect(saved.foodImpactBalance?.negativePercent, 100);
-    verify(() => repository.saveHealthAlert(any())).called(2);
-    verify(() => notifications.showInsightGeneratedNotification()).called(1);
-    verify(() => notifications.showWeeklySummaryNotification()).called(1);
+    verify(
+      () => notifications.showPatternAlert(
+        body: any(named: 'body'),
+        details: any(named: 'details'),
+        notificationKey: any(named: 'notificationKey'),
+      ),
+    ).called(1);
+    verifyNever(() => notifications.showInsightSummaryNotification());
+  });
+
+  test('sends a summary for changed food patterns and suppresses unchanged refreshes', () async {
+    meals = [
+      MealLog(items: const ['Lentils'], createdAt: now.subtract(const Duration(days: 3))),
+      MealLog(items: const ['Beans'], createdAt: now.subtract(const Duration(days: 2))),
+      MealLog(items: const ['Oats'], createdAt: now.subtract(const Duration(days: 1))),
+    ];
+    scans = const [];
+    final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now, notificationPreferences: const {'patternAlerts': 0, 'insightSummaries': 1});
+    when(() => auth.getUserMetadata()).thenAnswer((_) async => profile);
+    final useCase = await createUseCase();
+
+    await useCase.execute();
+    await useCase.execute();
+
+    meals = [
+      MealLog(items: const ['Rice'], createdAt: now.subtract(const Duration(days: 3))),
+      MealLog(items: const ['Egg'], createdAt: now.subtract(const Duration(days: 2))),
+      MealLog(items: const ['Chicken'], createdAt: now.subtract(const Duration(days: 1))),
+    ];
+    await useCase.execute();
+
+    verify(() => notifications.showInsightSummaryNotification()).called(2);
+    verifyNever(
+      () => notifications.showPatternAlert(
+        body: any(named: 'body'),
+        details: any(named: 'details'),
+        notificationKey: any(named: 'notificationKey'),
+      ),
+    );
   });
 
   test('passes the fetched journal snapshot to the pattern engine for its time-window filter', () async {
@@ -262,7 +316,7 @@ void main() {
 
     verify(() => repository.saveInsight(any())).called(1);
     verifyNever(() => repository.saveHealthAlert(any()));
-    verifyNever(() => notifications.showInsightGeneratedNotification());
+    verifyNever(() => notifications.showInsightSummaryNotification());
   });
 
   test('does not generate an insight before meal and symptom readiness thresholds', () async {
@@ -290,7 +344,11 @@ void main() {
   test('requires eligible logs within the rolling seven-day readiness window', () async {
     final olderThanWindow = now.subtract(const Duration(days: 8));
     meals = [
-      for (var i = 0; i < 3; i++) MealLog(items: ['Food $i'], createdAt: olderThanWindow.add(Duration(days: i))),
+      for (var i = 0; i < 3; i++)
+        MealLog(
+          items: ['Food $i'],
+          createdAt: olderThanWindow.add(Duration(days: i)),
+        ),
     ];
     symptoms = [SymptomLog(symptom: 'Bloating', severity: 3, createdAt: olderThanWindow.add(const Duration(days: 1)))];
     scans = const [];
@@ -314,14 +372,7 @@ void main() {
   });
 
   test('keyword-fallback symptom entries do not unlock personalized Insights', () async {
-    symptoms = [
-      SymptomLog(
-        symptom: 'Bloating',
-        severity: 8,
-        provenance: RecordProvenance.keywordFallback,
-        createdAt: now.subtract(const Duration(hours: 1)),
-      ),
-    ];
+    symptoms = [SymptomLog(symptom: 'Bloating', severity: 8, provenance: RecordProvenance.keywordFallback, createdAt: now.subtract(const Duration(hours: 1)))];
     when(() => repository.getRecentSymptoms(any())).thenAnswer((_) async => symptoms);
     final useCase = await createUseCase();
 
@@ -385,7 +436,7 @@ void main() {
     await useCase.execute(force: true);
 
     verifyNever(() => repository.saveInsight(any()));
-    verifyNever(() => notifications.showInsightGeneratedNotification());
+    verifyNever(() => notifications.showInsightSummaryNotification());
   });
 
   test('Insights-disabled profiles are not read, analyzed, or saved', () async {

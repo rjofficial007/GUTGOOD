@@ -35,29 +35,21 @@ class InsightPatternPill extends StatelessWidget {
                 Text(
                   title,
                   softWrap: true,
-                  style: InsightUiKit.text(
-                    context,
-                    role: AppTextRole.caption,
-                    weight: AppTextWeight.semibold,
-                  ),
+                  style: InsightUiKit.text(context, role: AppTextRole.caption, weight: AppTextWeight.semibold),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   Gap.h2,
                   Text(
                     subtitle!,
                     softWrap: true,
-                    style: InsightUiKit.text(
-                      context,
-                      role: AppTextRole.caption,
-                      color: t.textTertiary,
-                    ),
+                    style: InsightUiKit.text(context, role: AppTextRole.caption, color: t.textTertiary),
                   ),
                 ],
                 if (badge != null && badge!.isNotEmpty) ...[Gap.h4, InsightBadge(badge!, tone: InsightTone.success, size: 8.5)],
               ],
             ),
           ),
-          Icon(Icons.chevron_right, size: 16.w, color: t.textTertiary),
+          Icon(AppIcons.chevronRightNormal, size: 16.w, color: t.textTertiary),
         ],
       ),
     );
@@ -77,4 +69,3 @@ class InsightFoodItemData {
   final String? imageUrl;
   final String? userImageUrl;
 }
-

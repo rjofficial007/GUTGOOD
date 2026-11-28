@@ -126,6 +126,16 @@ class LocalIntentClassifier {
       return true;
     }
 
+    // Users commonly describe a goal as a current-to-target range without
+    // saying "weight loss", e.g. "Would this fit my goal of going from 80 kg
+    // to 70 kg?" Keep these hypothetical food-fit questions conversational
+    // so they cannot be mistaken for a meal the user ate or a scan to save.
+    if (RegExp(
+      r'\b(?:my|the|a)\s+(?:weight\s+)?(?:goal|target)\b.{0,50}\b(?:going|go|move|moving|drop|dropping|lose|losing|reduce|reducing)\s+from\s+\d{2,3}(?:\s+(?:lb|lbs|pound|pounds|kg|kgs|kilogram|kilograms))?\s+to\s+\d{2,3}(?:\s+(?:lb|lbs|pound|pounds|kg|kgs|kilogram|kilograms))?\b',
+    ).hasMatch(normalizedMessage)) {
+      return true;
+    }
+
     // The user may state a current and target weight without units, e.g.
     // "I'm 229.0 trying to get 210.0". Punctuation is normalized above, so
     // decimal fractions appear as a second numeric token.

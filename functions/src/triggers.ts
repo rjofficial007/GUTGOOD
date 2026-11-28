@@ -1,8 +1,7 @@
 /**
  * background triggers for proactive health insights.
  *
- * onScanCreated: watches for new scan history entries and triggers warnings
- * if multiple ultra-processed foods (NOVA 3/4) are scanned within a short window.
+ * onScanCreated: watches user scans for repeated food-choice patterns.
  * Also maintains history counters (see counters.ts), as do onScanDeleted,
  * onJournalEntryCreated, and onJournalEntryDeleted.
  */
@@ -79,103 +78,7 @@ export const onScanCreated = functions
     await handleActivityStreak(uid, scanData.createdAt, activityTimezoneOffset(scanData));
 
     // 1b. Bump history counters (dashboard + gating + profile average).
-    // Runs for every scan, including non-processed ones (the NOVA guard below
-    // returns early — counters must not).
     await onScanWrite(uid, scanData, eventTimestamp(context.timestamp), context.eventId);
-
-    // 2. Process warnings (existing logic)
-    const novaGroup = (scanData.novaGroup || '').toString();
-    // Only proceed if the current scan is processed (3 or 4)
-    if (novaGroup !== '3' && novaGroup !== '4') return;
-
-    // 🛡️ Semantic Check: Skip non-product scans (menus, generic labels) to avoid false alerts
-    const source = (scanData.source || '').toLowerCase();
-    const category = (scanData.category || '').toLowerCase();
-    const name = (scanData.productName || '').toLowerCase();
-    if (source === 'menu' || category === 'menu' || name.includes('menu')) return;
-
-    // Get scans from last 3 days
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-
-    const recentScansSnap = await userRef
-      .collection('scan_history')
-      .where('createdAt', '>=', threeDaysAgo)
-      .get();
-
-    const processedScans = recentScansSnap.docs.filter(doc => {
-      const data = doc.data();
-      const group = (data.novaGroup || '').toString();
-      return group === '3' || group === '4';
-    });
-
-    // PRD §13: Trigger warning after 3 processed items in 3 days.
-    if (processedScans.length >= 3) {
-      const now = new Date();
-      const alertData = {
-        title: 'Processed Food Alert',
-        message: 'You\'ve logged several processed foods lately. These can disrupt your gut microbiome. Try swapping for "Healing Foods" from your Insights.',
-        type: 'processed_food',
-        isRead: false,
-      };
-      const alertRef = userRef.collection('health_alerts').doc();
-      const fcmToken = await db.runTransaction(async (tx) => {
-        const profile = await tx.get(userRef);
-        if (!profile.exists) return null;
-
-        // Throttle atomically with the alert write, and never create an alert
-        // under a data-less profile if the Auth user was just removed.
-        const lastWarningValue = profile.data()?.lastProcessedWarningTime;
-        const lastWarning = lastWarningValue?.toDate instanceof Function
-          ? lastWarningValue.toDate()
-          : new Date(lastWarningValue || 0);
-        if (now.getTime() - lastWarning.getTime() < 7 * 24 * 60 * 60 * 1000) return null;
-
-        tx.create(alertRef, { ...alertData, createdAt: admin.firestore.FieldValue.serverTimestamp() });
-        tx.update(userRef, {
-          lastProcessedWarningTime: admin.firestore.Timestamp.fromDate(now),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        return profile.data()?.fcmToken as string | undefined;
-      });
-
-      if (fcmToken !== null) {
-        functions.logger.info(`onScanCreated: Triggering processed food warning for ${uid}`);
-        if (fcmToken) {
-          try {
-            await admin.messaging().send({
-              token: fcmToken,
-              notification: {
-                title: alertData.title,
-                body: alertData.message,
-              },
-              data: {
-                click_action: 'FLUTTER_NOTIFICATION_CLICK',
-                type: 'health_alert',
-              },
-              android: {
-                priority: 'high',
-                notification: {
-                  channelId: 'gutgood_reminders',
-                  color: '#000000',
-                },
-              },
-              apns: {
-                payload: {
-                  aps: {
-                    sound: 'default',
-                    badge: 1,
-                  },
-                },
-              },
-            });
-            functions.logger.info(`onScanCreated: Push sent to ${uid}`);
-          } catch (e) {
-            functions.logger.error(`onScanCreated: Push failed for ${uid}`, e);
-          }
-        }
-      }
-    }
   });
 
 /**

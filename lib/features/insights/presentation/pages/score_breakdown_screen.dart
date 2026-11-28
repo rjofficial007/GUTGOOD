@@ -1,14 +1,17 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ScoreBreakdownScreen extends StatefulWidget {
@@ -67,7 +70,7 @@ class _ScoreBreakdownScreenState extends State<ScoreBreakdownScreen> {
                         child: Text(
                           'Why this score?',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 32.w, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: -1.2.w, color: colors.textPrimary),
+                          style: AppTextStyles.fromSize(32.w, weight: AppTextWeight.heavy, height: 1.1, letterSpacing: -1.2.w).copyWith(color: colors.textPrimary),
                         ),
                       ),
                       Gap.h10,
@@ -76,7 +79,7 @@ class _ScoreBreakdownScreenState extends State<ScoreBreakdownScreen> {
                         child: Text(
                           'Here’s what’s influencing your GutGood Score right now.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 18.w, height: 1.3, fontWeight: FontWeight.w400, color: colors.textSecondary),
+                          style: AppTextStyles.fromSize(18.w, height: 1.3).copyWith(color: colors.textSecondary),
                         ),
                       ),
                       SizedBox(height: 18.w),
@@ -209,7 +212,7 @@ class _BackButton extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(LucideIcons.arrowLeft, size: 22.w, color: colors.textPrimary),
+          child: Icon(AppIcons.arrowLeft, size: 22.w, color: colors.textPrimary),
         ),
       ),
     );
@@ -260,10 +263,7 @@ class _ScoreCard extends StatelessWidget {
             ),
             child: Column(
               children: [
-                Text(
-                  'Your GutGood Score',
-                  style: TextStyle(fontSize: 17.w, color: colors.textSecondary, fontWeight: FontWeight.w400),
-                ),
+                Text(AppStrings.yourGutGoodScoreTitle, style: AppTextStyles.fromSize(17.w).copyWith(color: colors.textSecondary)),
                 Gap.h4,
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -272,15 +272,9 @@ class _ScoreCard extends StatelessWidget {
                   children: [
                     Text(
                       hasScore ? '$score' : '—',
-                      style: TextStyle(fontSize: 78.w, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -4.w, color: colors.textPrimary),
+                      style: AppTextStyles.fromSize(78.w, weight: AppTextWeight.black, height: 1.05, letterSpacing: -4.w).copyWith(color: colors.textPrimary),
                     ),
-                    if (hasScore) ...[
-                      Gap.w4,
-                      Text(
-                        '/100',
-                        style: TextStyle(fontSize: 25.w, fontWeight: FontWeight.w400, color: colors.textMuted),
-                      ),
-                    ],
+                    if (hasScore) ...[Gap.w4, Text('/100', style: AppTextStyles.fromSize(25.w).copyWith(color: colors.textMuted))],
                   ],
                 ),
                 Gap.h6,
@@ -298,7 +292,7 @@ class _ScoreCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, color: tagForeground),
+                      style: AppTextStyles.fromSize(16.w, weight: AppTextWeight.bold).copyWith(color: tagForeground),
                     ),
                   ),
                 ),
@@ -353,13 +347,10 @@ class _FactorCard extends StatelessWidget {
                 children: [
                   Text(
                     factor.title,
-                    style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, letterSpacing: -0.3.w, color: colors.textPrimary),
+                    style: AppTextStyles.fromSize(16.w, weight: AppTextWeight.bold, letterSpacing: -0.3.w).copyWith(color: colors.textPrimary),
                   ),
                   Gap.h2,
-                  Text(
-                    factor.description,
-                    style: TextStyle(fontSize: 14.w, height: 1.25, color: colors.textSecondary),
-                  ),
+                  Text(factor.description, style: AppTextStyles.fromSize(14.w, height: 1.25).copyWith(color: colors.textSecondary)),
                 ],
               ),
             ),
@@ -374,7 +365,7 @@ class _FactorCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.w, fontWeight: FontWeight.w600, color: accent),
+                style: AppTextStyles.fromSize(13.w, weight: AppTextWeight.semibold).copyWith(color: accent),
               ),
             ),
           ],
@@ -405,21 +396,37 @@ class _FactorLoadingCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(width: 52.w, height: 52.w, decoration: BoxDecoration(shape: BoxShape.circle, color: placeholder)),
+            Container(
+              width: 52.w,
+              height: 52.w,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: placeholder),
+            ),
             Gap.w12,
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(width: 104.w, height: 12.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w))),
+                  Container(
+                    width: 104.w,
+                    height: 12.w,
+                    decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w)),
+                  ),
                   Gap.h8,
-                  Container(width: 164.w, height: 9.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w))),
+                  Container(
+                    width: 164.w,
+                    height: 9.w,
+                    decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(8.w)),
+                  ),
                 ],
               ),
             ),
             Gap.w8,
-            Container(width: 68.w, height: 28.w, decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(20.w))),
+            Container(
+              width: 68.w,
+              height: 28.w,
+              decoration: BoxDecoration(color: placeholder, borderRadius: BorderRadius.circular(20.w)),
+            ),
           ],
         ),
       ),
@@ -454,7 +461,7 @@ class _ImproveCard extends StatelessWidget {
                 width: 46.w,
                 height: 46.w,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: isDark ? colors.info.withValues(alpha: 0.18) : const Color(0xFFDCE4FA)),
-                child: Icon(Icons.signal_cellular_alt_rounded, size: 30.w, color: colors.info),
+                child: Icon(AppIcons.signalCellular, size: 30.w, color: colors.info),
               ),
             ),
             Gap.w14,
@@ -464,13 +471,10 @@ class _ImproveCard extends StatelessWidget {
                 children: [
                   Text(
                     'Room to improve',
-                    style: TextStyle(fontSize: 16.w, fontWeight: FontWeight.w700, letterSpacing: -0.3.w, color: colors.textPrimary),
+                    style: AppTextStyles.fromSize(16.w, weight: AppTextWeight.bold, letterSpacing: -0.3.w).copyWith(color: colors.textPrimary),
                   ),
                   Gap.h4,
-                  Text(
-                    description,
-                    style: TextStyle(fontSize: 14.w, height: 1.25, color: colors.textSecondary),
-                  ),
+                  Text(description, style: AppTextStyles.fromSize(14.w, height: 1.25).copyWith(color: colors.textSecondary)),
                 ],
               ),
             ),
@@ -505,23 +509,47 @@ class _ScoreFactorInsight {
 }
 
 List<_ScoreFactorInsight> _unavailableFactorInsights() => const [
-  _ScoreFactorInsight(title: 'Added sugars', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/added_sugars_icon.png', tone: _FactorTone.neutral),
-  _ScoreFactorInsight(title: 'Additives', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/additives_icon.png', tone: _FactorTone.neutral),
-  _ScoreFactorInsight(title: 'Sodium', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/sodium_icon.png', tone: _FactorTone.neutral),
-  _ScoreFactorInsight(title: 'Fiber & whole foods', description: 'Recent food details could not be loaded.', badge: 'No data', iconAsset: 'assets/images/score_breakdown/fiber_whole_foods_icon.png', tone: _FactorTone.neutral),
+  _ScoreFactorInsight(
+    title: 'Added sugars',
+    description: 'Recent food details could not be loaded.',
+    badge: 'No data',
+    iconAsset: 'assets/images/score_breakdown/added_sugars_icon.webp',
+    tone: _FactorTone.neutral,
+  ),
+  _ScoreFactorInsight(
+    title: 'Additives',
+    description: 'Recent food details could not be loaded.',
+    badge: 'No data',
+    iconAsset: 'assets/images/score_breakdown/additives_icon.webp',
+    tone: _FactorTone.neutral,
+  ),
+  _ScoreFactorInsight(
+    title: 'Sodium',
+    description: 'Recent food details could not be loaded.',
+    badge: 'No data',
+    iconAsset: 'assets/images/score_breakdown/sodium_icon.webp',
+    tone: _FactorTone.neutral,
+  ),
+  _ScoreFactorInsight(
+    title: 'Fiber & whole foods',
+    description: 'Recent food details could not be loaded.',
+    badge: 'No data',
+    iconAsset: 'assets/images/score_breakdown/fiber_whole_foods_icon.webp',
+    tone: _FactorTone.neutral,
+  ),
 ];
 
 List<_ScoreFactorInsight> _buildScoreFactorInsights(List<ScanResult> scans) {
-  const sugarIcon = 'assets/images/score_breakdown/added_sugars_icon.png';
-  const additivesIcon = 'assets/images/score_breakdown/additives_icon.png';
-  const sodiumIcon = 'assets/images/score_breakdown/sodium_icon.png';
-  const fiberIcon = 'assets/images/score_breakdown/fiber_whole_foods_icon.png';
+  const sugarIcon = 'assets/images/score_breakdown/added_sugars_icon.webp';
+  const additivesIcon = 'assets/images/score_breakdown/additives_icon.webp';
+  const sodiumIcon = 'assets/images/score_breakdown/sodium_icon.webp';
+  const fiberIcon = 'assets/images/score_breakdown/fiber_whole_foods_icon.webp';
   final sugars =
-      _buildNutrientLevelFactor(scans: scans, title: 'Added sugars', iconAsset: sugarIcon, valueFor: (scan) => scan.nutrientLevels?.sugars) ??
+      _buildNutrientLevelFactor(scans: scans, title: 'Added sugars', iconAsset: sugarIcon, valueFor: (scan) => scan.effectiveNutrientLevels.sugars) ??
       _noDataFactor(title: 'Added sugars', iconAsset: sugarIcon);
   final additives = _buildAdditivesFactor(scans) ?? _noDataFactor(title: 'Additives', iconAsset: additivesIcon);
   final sodium =
-      _buildNutrientLevelFactor(scans: scans, title: 'Sodium', iconAsset: sodiumIcon, valueFor: (scan) => scan.nutrientLevels?.salt) ?? _noDataFactor(title: 'Sodium', iconAsset: sodiumIcon);
+      _buildNutrientLevelFactor(scans: scans, title: 'Sodium', iconAsset: sodiumIcon, valueFor: (scan) => scan.effectiveNutrientLevels.salt) ?? _noDataFactor(title: 'Sodium', iconAsset: sodiumIcon);
 
   return [sugars, additives, sodium, _buildFiberAndProcessingFactor(scans, iconAsset: fiberIcon)];
 }
@@ -567,13 +595,13 @@ _NutrientLevel? _normalizeNutrientLevel(String? raw) {
 }
 
 _ScoreFactorInsight? _buildAdditivesFactor(List<ScanResult> scans) {
-  final evidence = scans.where((scan) => scan.additiveDataReliable == true || scan.additiveItems.isNotEmpty).toList();
+  final evidence = scans.where((scan) => scan.additiveDataReliable == true || scan.additiveItems.isNotEmpty || scan.novaGroup != null).toList();
   if (evidence.isEmpty) return null;
 
   final concerns = evidence.expand((scan) => scan.additiveConcerns).toList();
   final additiveOccurrences = evidence.fold<int>(0, (count, scan) => count + scan.additiveItems.map((item) => item.trim().toUpperCase()).where((item) => item.isNotEmpty).toSet().length);
-  final higherFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.higher)).length;
-  final moderateFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.moderate)).length;
+  final higherFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.higher) || scan.novaGroup == '4').length;
+  final moderateFoodCount = evidence.where((scan) => scan.additiveConcerns.any((item) => item.level == AdditiveConcernLevel.moderate) || scan.novaGroup == '3').length;
   final hasUnknown = concerns.any((item) => item.level == AdditiveConcernLevel.unknown);
 
   final _FactorTone tone;
@@ -588,13 +616,10 @@ _ScoreFactorInsight? _buildAdditivesFactor(List<ScanResult> scans) {
     badge = 'Moderate';
     description = 'Moderate amount in your recent meals.';
   } else if (additiveOccurrences >= 2) {
-    // The score breakdown summarizes detected additive presence as an amount;
-    // it should remain informative when a detected additive has no curated
-    // concern profile yet.
     tone = _FactorTone.moderate;
     badge = 'Moderate';
     description = 'Moderate amount in your recent meals.';
-  } else if (hasUnknown || evidence.any((scan) => scan.additiveDataReliable != true)) {
+  } else if (hasUnknown) {
     tone = _FactorTone.neutral;
     badge = 'No data';
     description = 'Additive ratings are limited for your recent foods.';
@@ -604,44 +629,49 @@ _ScoreFactorInsight? _buildAdditivesFactor(List<ScanResult> scans) {
     description = 'Mostly low in your recent meals.';
   }
 
-  return _ScoreFactorInsight(title: 'Additives', description: description, badge: badge, iconAsset: 'assets/images/score_breakdown/additives_icon.png', tone: tone);
+  return _ScoreFactorInsight(title: 'Additives', description: description, badge: badge, iconAsset: 'assets/images/score_breakdown/additives_icon.webp', tone: tone);
 }
 
 _ScoreFactorInsight _buildFiberAndProcessingFactor(List<ScanResult> scans, {required String iconAsset}) {
-  final fiberCount = scans.where((scan) => scan.nutrients?.fiber != null).length;
+  final fiberCount = scans.where((scan) {
+    final fiber = scan.nutrients?.fiber;
+    final hasGramFiber = fiber != null && fiber > 0;
+    final includesFiber = FoodPatternMeal.fromScan(scan).includesFiber;
+    final hasFiberTags = scan.foodTags.any((tag) {
+      final t = tag.toLowerCase();
+      return t.contains('fiber') || t.contains('whole grain') || t.contains('legume');
+    });
+    return hasGramFiber || includesFiber || hasFiberTags;
+  }).length;
+
   final novaGroups = scans.map((scan) => int.tryParse(scan.novaGroup ?? '')).whereType<int>().where((group) => group >= 1 && group <= 4).toList();
+
   if (fiberCount == 0 && novaGroups.isEmpty) {
     return _noDataFactor(title: 'Fiber & whole foods', iconAsset: iconAsset);
-  }
-  if (novaGroups.isEmpty) {
-    return _ScoreFactorInsight(
-      title: 'Fiber & whole foods',
-      description: 'Fiber information is available, but this signal cannot be rated yet.',
-      badge: 'No data',
-      iconAsset: iconAsset,
-      tone: _FactorTone.neutral,
-    );
   }
 
   final simpleGroupCount = novaGroups.where((group) => group <= 2).length;
   final ultraProcessedCount = novaGroups.where((group) => group == 4).length;
+
   final _FactorTone tone;
   final String badge;
-  if (ultraProcessedCount > simpleGroupCount) {
-    tone = _FactorTone.concern;
-    badge = 'Higher';
-  } else if (simpleGroupCount > ultraProcessedCount) {
+  final String description;
+
+  if (fiberCount > 0 || simpleGroupCount > ultraProcessedCount) {
     tone = _FactorTone.positive;
     badge = 'Good';
+    description = fiberCount > 0
+        ? 'Fiber and whole food choices detected in your recent logs.'
+        : 'More whole and lightly processed foods in your recent logs.';
+  } else if (ultraProcessedCount > simpleGroupCount) {
+    tone = _FactorTone.concern;
+    badge = 'Higher';
+    description = 'More highly processed foods in your recent logs.';
   } else {
     tone = _FactorTone.moderate;
     badge = 'Moderate';
+    description = 'A mix of processing levels in your recent foods.';
   }
-  final description = ultraProcessedCount > simpleGroupCount
-      ? 'More highly processed foods in your recent logs.'
-      : simpleGroupCount > ultraProcessedCount
-      ? 'More whole and lightly processed foods in your recent logs.'
-      : 'A mix of processing levels in your recent foods.';
 
   return _ScoreFactorInsight(title: 'Fiber & whole foods', description: description, badge: badge, iconAsset: iconAsset, tone: tone);
 }

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('plots a measured zero when explicit activity is present', (tester) async {

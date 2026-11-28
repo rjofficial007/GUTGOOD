@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -11,6 +10,7 @@ import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/profile/presentation/data/cycle_sync_data.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CycleSyncDetailsScreen extends StatefulWidget {
@@ -352,7 +352,7 @@ Future<void> _dismissCyclePhaseCheckIn(BuildContext context) async {
     await context.read<ProfileNotifier>().dismissCyclePhaseCheckInForToday();
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your check-in. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.errorSaveCheckIn)));
     }
   }
 }
@@ -371,7 +371,7 @@ Future<void> _showCyclePhasePicker(BuildContext context, String? currentPhase) a
     await context.read<ProfileNotifier>().updateCyclePhase(selectedPhase);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update your phase. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.errorUpdatePhase)));
     }
   }
 }
@@ -720,17 +720,13 @@ class _FoodTile extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: item.imageAsset == null
-                  ? Center(
-                      child: Text(item.emoji, style: TextStyle(fontSize: 34.sp)),
-                    )
+                  ? Center(child: Text(item.emoji, style: AppTextStyles.fromSize(34.sp)))
                   : Image.asset(
                       item.imageAsset!,
                       width: double.infinity,
                       height: 68.h,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Center(
-                        child: Text(item.emoji, style: TextStyle(fontSize: 34.sp)),
-                      ),
+                      errorBuilder: (_, _, _) => Center(child: Text(item.emoji, style: AppTextStyles.fromSize(34.sp))),
                     ),
             ),
             Gap.h6,
@@ -794,9 +790,7 @@ class _CycleFoodDetailsSheet extends StatelessWidget {
               child: item.imageAsset == null
                   ? ColoredBox(
                       color: colors.softSuccess,
-                      child: Center(
-                        child: Text(item.emoji, style: TextStyle(fontSize: 72.sp)),
-                      ),
+                      child: Center(child: Text(item.emoji, style: AppTextStyles.fromSize(72.sp))),
                     )
                   : Image.asset(item.imageAsset!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
             ),
@@ -893,9 +887,7 @@ class _CycleFoodDetailsSheet extends StatelessWidget {
                                   width: 48.w,
                                   height: 48.w,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Center(
-                                    child: Text(way.emoji, style: TextStyle(fontSize: 23.sp)),
-                                  ),
+                                  errorBuilder: (_, _, _) => Center(child: Text(way.emoji, style: AppTextStyles.fromSize(23.sp))),
                                 ),
                               ),
                               Gap.w12,

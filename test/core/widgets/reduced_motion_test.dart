@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
@@ -9,6 +8,7 @@ import 'package:gutgood/core/widgets/chat/thinking_indicator.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
 import 'package:gutgood/features/chat/presentation/widgets/chat_components.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('implicit duration helper preserves motion when accessibility allows it', (tester) async {
@@ -38,10 +38,7 @@ void main() {
           data: const MediaQueryData(disableAnimations: true),
           child: Builder(
             builder: (context) {
-              actualDuration = AccessibilityMotion.duration(
-                context,
-                const Duration(milliseconds: 240),
-              );
+              actualDuration = AccessibilityMotion.duration(context, const Duration(milliseconds: 240));
               return const SizedBox.shrink();
             },
           ),
@@ -53,8 +50,7 @@ void main() {
   });
 
   testWidgets('implicit duration helper honors platform Reduce Motion', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: true);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     late Duration actualDuration;
 
@@ -64,10 +60,7 @@ void main() {
           data: const MediaQueryData(disableAnimations: false),
           child: Builder(
             builder: (context) {
-              actualDuration = AccessibilityMotion.duration(
-                context,
-                const Duration(milliseconds: 240),
-              );
+              actualDuration = AccessibilityMotion.duration(context, const Duration(milliseconds: 240));
               return const SizedBox.shrink();
             },
           ),
@@ -79,8 +72,7 @@ void main() {
   });
 
   testWidgets('Material route transitions snap to the child when animations are disabled', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: false);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: false);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     final route = MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink());
@@ -91,18 +83,10 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.iOS),
         home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(375, 667),
-            disableAnimations: true,
-          ),
+          data: const MediaQueryData(size: Size(375, 667), disableAnimations: true),
           child: Builder(
-            builder: (context) => result = Theme.of(context).pageTransitionsTheme.buildTransitions<void>(
-                route,
-                context,
-                const AlwaysStoppedAnimation<double>(0.5),
-                const AlwaysStoppedAnimation<double>(0.0),
-                child,
-              ),
+            builder: (context) =>
+                result = Theme.of(context).pageTransitionsTheme.buildTransitions<void>(route, context, const AlwaysStoppedAnimation<double>(0.5), const AlwaysStoppedAnimation<double>(0.0), child),
           ),
         ),
       ),
@@ -112,8 +96,7 @@ void main() {
   });
 
   testWidgets('Material route transitions retain the Android builder when motion is allowed', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: false);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: false);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     final route = MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink());
@@ -124,18 +107,10 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme.copyWith(platform: TargetPlatform.android),
         home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(375, 667),
-            disableAnimations: false,
-          ),
+          data: const MediaQueryData(size: Size(375, 667), disableAnimations: false),
           child: Builder(
-            builder: (context) => result = Theme.of(context).pageTransitionsTheme.buildTransitions<void>(
-                route,
-                context,
-                const AlwaysStoppedAnimation<double>(0.5),
-                const AlwaysStoppedAnimation<double>(0.0),
-                child,
-              ),
+            builder: (context) =>
+                result = Theme.of(context).pageTransitionsTheme.buildTransitions<void>(route, context, const AlwaysStoppedAnimation<double>(0.5), const AlwaysStoppedAnimation<double>(0.0), child),
           ),
         ),
       ),
@@ -145,8 +120,7 @@ void main() {
   });
 
   testWidgets('GutButton keeps its Android transition when motion is allowed', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: false);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: false);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(
@@ -169,8 +143,7 @@ void main() {
   });
 
   testWidgets('GutButton snaps its implicit transition when animations are disabled', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: false);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: false);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(
@@ -197,9 +170,7 @@ void main() {
       const MaterialApp(
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: true),
-          child: Scaffold(
-            body: AnimatedChatItem(child: Text('Assistant reply')),
-          ),
+          child: Scaffold(body: AnimatedChatItem(child: Text('Assistant reply'))),
         ),
       ),
     );
@@ -217,10 +188,7 @@ void main() {
       const MaterialApp(
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: true),
-          child: DashboardEntrance(
-            delay: 10000,
-            child: Text('Dashboard content'),
-          ),
+          child: DashboardEntrance(delay: 10000, child: Text('Dashboard content')),
         ),
       ),
     );
@@ -235,11 +203,7 @@ void main() {
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: Builder(
-            builder: (context) => const Text('Accessible content')
-                .animateRespectingAccessibility(context)
-                .fadeIn(),
-          ),
+          child: Builder(builder: (context) => const Text('Accessible content').animateRespectingAccessibility(context).fadeIn()),
         ),
       ),
     );
@@ -248,19 +212,14 @@ void main() {
   });
 
   testWidgets('platform Reduce Motion also skips entrance effects', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: true);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: false),
-          child: Builder(
-            builder: (context) => const Text('Reduce Motion content')
-                .animateRespectingAccessibility(context)
-                .fadeIn(),
-          ),
+          child: Builder(builder: (context) => const Text('Reduce Motion content').animateRespectingAccessibility(context).fadeIn()),
         ),
       ),
     );
@@ -272,10 +231,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: const MediaQuery(
-          data: MediaQueryData(disableAnimations: true),
-          child: ThinkingIndicator(),
-        ),
+        home: const MediaQuery(data: MediaQueryData(disableAnimations: true), child: ThinkingIndicator()),
       ),
     );
     await tester.pump(const Duration(seconds: 2));

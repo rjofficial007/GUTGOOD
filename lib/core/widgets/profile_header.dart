@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -11,6 +10,7 @@ import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ProfileHeader extends StatefulWidget {
   const ProfileHeader({
@@ -217,10 +217,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                       border: Border.all(color: AppPalette.white.withAlpha(51)),
                       borderRadius: BorderRadius.circular(AppSizes.r4),
                     ),
-                    child: Text(
-                      AppStrings.premium,
-                      style: context.captionBold.copyWith(color: AppPalette.white.withAlpha(153)),
-                    ),
+                    child: Text(AppStrings.premium, style: context.captionBold.copyWith(color: AppPalette.white.withAlpha(153))),
                   ),
                   Gap.h8,
                 ],
@@ -297,9 +294,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                 // Gut Score Column
                 Semantics(
                   button: widget.onGutScoreTap != null,
-                  label: widget.hasGutScore
-                      ? 'GutGood Score ${widget.gutScore} out of 100. Tap to see how it is calculated.'
-                      : 'GutGood Score unavailable. Tap to see how it is calculated.',
+                  label: widget.hasGutScore ? 'GutGood Score ${widget.gutScore} out of 100. Tap to see how it is calculated.' : 'GutGood Score unavailable. Tap to see how it is calculated.',
                   onTap: widget.onGutScoreTap,
                   excludeSemantics: true,
                   child: GestureDetector(
@@ -326,10 +321,7 @@ class _ProfileHeaderState extends State<ProfileHeader> with SingleTickerProvider
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(AppStrings.gutGoodScore, style: context.caption.copyWith(color: AppPalette.white.withAlpha(178))),
-                            if (widget.onGutScoreTap != null) ...[
-                              Gap.w4,
-                              Icon(Icons.info_outline_rounded, size: 12.w, color: AppPalette.white.withAlpha(178)),
-                            ],
+                            if (widget.onGutScoreTap != null) ...[Gap.w4, Icon(AppIcons.infoOutline, size: 12.w, color: AppPalette.white.withAlpha(178))],
                           ],
                         ),
                       ],
@@ -390,7 +382,11 @@ class _MinimalWeeklyBubbles extends StatelessWidget {
             Gap.h8,
             Text(
               dayName,
-              style: context.caption.copyWith(fontSize: AppTextRole.caption.fontSize, fontWeight: isToday ? AppTextWeight.semibold.fontWeight : AppTextWeight.regular.fontWeight, color: isToday ? AppPalette.white : AppPalette.white.withAlpha(77)),
+              style: context.caption.copyWith(
+                fontSize: AppTextRole.caption.fontSize,
+                fontWeight: isToday ? AppTextWeight.semibold.fontWeight : AppTextWeight.regular.fontWeight,
+                color: isToday ? AppPalette.white : AppPalette.white.withAlpha(77),
+              ),
             ),
           ],
         );

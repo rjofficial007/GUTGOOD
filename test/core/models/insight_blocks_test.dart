@@ -52,14 +52,7 @@ void main() {
 
   group('P2-10 evidence models', () {
     test('InsightSummary accepts canonical and legacy confidence/type fields', () {
-      final summary = InsightSummary.fromMap(const {
-        'id': 'insight_1',
-        'domain': 'energy',
-        'title': 'Energy',
-        'description': 'Observed energy change',
-        'kind': 'progress',
-        'confidence': 0.8,
-      });
+      final summary = InsightSummary.fromMap(const {'id': 'insight_1', 'domain': 'energy', 'title': 'Energy', 'description': 'Observed energy change', 'kind': 'progress', 'confidence': 0.8});
 
       expect(summary.id, 'insight_1');
       expect(summary.domain, 'energy');
@@ -186,7 +179,7 @@ void main() {
       const swap = FoodSwap(
         id: 'swap_001',
         source: SwapSource(foodId: 'food_onion_rings', name: 'Onion Rings'),
-        alternatives: [SwapAlternative(foodId: 'food_roasted_veg', name: 'Roasted Vegetables', reason: 'Lower in added frying fat.', impactLevel: 'high')],
+        alternatives: [SwapAlternative(foodId: 'food_roasted_veg', name: 'Roasted Vegetables', reason: 'Lower in added frying fat.', tag: 'TRY THIS', impactLevel: 'high')],
         relatedPatternId: 'pat_digest_01',
       );
 
@@ -258,7 +251,7 @@ void main() {
               'impactLevel': 'high',
               'confidence': 'medium',
               'confidenceScore': 0.7,
-            }
+            },
           ],
         },
         'triggers': {'primarySymptom': 'bloating', 'trend': 'No specific triggers identified yet.', 'topFoodId': '', 'foods': []},
@@ -274,8 +267,10 @@ void main() {
             'confidenceScore': 0.7,
             'impactDirection': 'positive',
             'impactLevel': 'high',
-            'commonFactors': [{'label': 'High Protein', 'icon': 'protein'}],
-          }
+            'commonFactors': [
+              {'label': 'High Protein', 'icon': 'protein'},
+            ],
+          },
         ],
         'foodImpactBalance': {'positivePercent': 100, 'neutralPercent': 0, 'negativePercent': 0, 'periodLabel': 'Last 7 days'},
       };

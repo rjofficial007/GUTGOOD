@@ -42,10 +42,7 @@ class ScanWorkingSection extends StatelessWidget {
       for (final item in positives.whereType<Map>()) {
         final title = item['title']?.toString().trim() ?? '';
         if (title.isEmpty) continue;
-        addPositive(_ScanFactor(
-          icon: AppIcons.leaf, iconColor: t.positive, title: title,
-          subtitle: item['detail']?.toString() ?? '',
-        ));
+        addPositive(_ScanFactor(icon: AppIcons.leaf, iconColor: t.positive, title: title, subtitle: item['detail']?.toString() ?? ''));
       }
     }
 
@@ -92,7 +89,7 @@ class ScanWorkingSection extends StatelessWidget {
             iconColor: t.positive,
             title: ing.name,
             subtitle: ing.impact.isNotEmpty ? ing.impact : 'Beneficial gut food component',
-            trailing: Icon(Icons.check_rounded, color: t.positive, size: 18.sp),
+            trailing: Icon(AppIcons.checkRounded, color: t.positive, size: 18.sp),
           ),
         );
       }
@@ -107,7 +104,7 @@ class ScanWorkingSection extends StatelessWidget {
             iconColor: t.positive,
             title: imp.title,
             subtitle: imp.level.isNotEmpty ? imp.level : 'Supports gut wellness',
-            trailing: Icon(Icons.check_rounded, color: t.positive, size: 18.sp),
+            trailing: Icon(AppIcons.checkRounded, color: t.positive, size: 18.sp),
           ),
         );
       }
@@ -120,35 +117,20 @@ class ScanWorkingSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: t.positive.withAlpha(20), shape: BoxShape.circle),
-              child: Icon(Icons.check_circle_rounded, color: t.positive, size: 22.sp),
-            ),
-            Gap.w12,
+            Icon(AppIcons.checkCircle, color: t.positive, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'What\'s Working',
-                    style: AppTextStyles.resolve(
-                          AppTextRole.bodySmall,
-                          weight: AppTextWeight.semibold,
-                        )
-                        .copyWith(
-                          color: t.textPrimary,
-                        ),
+                    "What's Working",
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: t.textPrimary, fontSize: 17.sp),
                   ),
+                  Gap.h2,
                   Text(
                     scanData.nutritionBasisLabel.capitalizeFirst(),
-                    style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary, fontSize: 13.sp),
                   ),
                 ],
               ),

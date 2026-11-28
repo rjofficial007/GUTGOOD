@@ -75,7 +75,7 @@ class ScanWatchSection extends StatelessWidget {
     if (scanData.allergens != null && scanData.allergens!.isNotEmpty && parseAllergenItems(scanData.allergens).isNotEmpty) {
       negativeItems.add(
         _ScanFactor(
-          icon: Icons.warning_amber_rounded,
+          icon: AppIcons.warningAmber,
           iconColor: t.negative,
           title: 'Allergens',
           subtitle: scanData.allergens!,
@@ -116,10 +116,7 @@ class ScanWatchSection extends StatelessWidget {
       for (final item in concerns.whereType<Map>()) {
         final title = item['title']?.toString().trim() ?? '';
         if (title.isEmpty || negativeItems.any((existing) => existing.title.toLowerCase() == title.toLowerCase())) continue;
-        negativeItems.add(_ScanFactor(
-          icon: AppIcons.alertCircle, iconColor: t.orange, title: title,
-          subtitle: item['detail']?.toString() ?? '',
-        ));
+        negativeItems.add(_ScanFactor(icon: AppIcons.alertCircle, iconColor: t.orange, title: title, subtitle: item['detail']?.toString() ?? ''));
       }
     }
 
@@ -130,12 +127,8 @@ class ScanWatchSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: t.negative.withAlpha(20), shape: BoxShape.circle),
-              child: Icon(Icons.warning_amber_rounded, color: t.negative, size: 22.sp),
-            ),
-            Gap.w12,
+            Icon(AppIcons.triangleAlert, color: t.negative, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,22 +136,17 @@ class ScanWatchSection extends StatelessWidget {
                   Text(
                     'What to Watch',
                     style: AppTextStyles.resolve(
-                          AppTextRole.bodySmall,
-                          weight: AppTextWeight.semibold,
-                        )
-                        .copyWith(
-                          color: t.textPrimary,
-                        ),
+                      AppTextRole.bodySmall,
+                      weight: AppTextWeight.bold,
+                    ).copyWith(color: t.textPrimary, fontSize: 17.sp),
                   ),
+                  Gap.h2,
                   Text(
                     scanData.nutritionBasisLabel.capitalizeFirst(),
                     style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.regular,
-                        )
-                        .copyWith(
-                          color: t.textSecondary,
-                        ),
+                      AppTextRole.caption,
+                      weight: AppTextWeight.medium,
+                    ).copyWith(color: t.textSecondary, fontSize: 13.sp),
                   ),
                 ],
               ),

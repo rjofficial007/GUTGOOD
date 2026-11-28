@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -12,6 +11,7 @@ import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/features/chat/presentation/providers/chat_composer_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 /// Reserves only the space needed to keep the newest prompt at the viewport
@@ -263,10 +263,7 @@ class ChatSuggestionChip extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               label,
-              style: AppTextStyles.resolve(
-                AppTextRole.label,
-                weight: AppTextWeight.semibold,
-              ).copyWith(color: inactiveTextColor),
+              style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.semibold).copyWith(color: inactiveTextColor),
             ),
           ),
         ),

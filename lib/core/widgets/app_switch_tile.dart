@@ -1,19 +1,11 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppSwitchTile extends StatelessWidget {
-  const AppSwitchTile({
-    super.key,
-    this.icon,
-    required this.title,
-    required this.desc,
-    required this.value,
-    this.onChanged,
-    this.showBottomBorder = true,
-  });
+  const AppSwitchTile({super.key, this.icon, required this.title, required this.desc, required this.value, this.onChanged, this.showBottomBorder = true});
 
   final IconData? icon;
   final String title;
@@ -36,39 +28,18 @@ class AppSwitchTile extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(vertical: AppSizes.p16),
       decoration: BoxDecoration(
-        border: showBottomBorder
-            ? Border(
-                bottom: BorderSide(
-                  color: context.appColorScheme.borderSubtle,
-                ),
-              )
-            : null,
+        border: showBottomBorder ? Border(bottom: BorderSide(color: context.appColorScheme.borderSubtle)) : null,
       ),
       child: MergeSemantics(
         child: Row(
           children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                color: context.appColorScheme.textPrimary,
-                size: AppSizes.icon20,
-              ),
-              SizedBox(width: AppSizes.p16),
-            ],
+            if (icon != null) ...[Icon(icon, color: context.appColorScheme.textPrimary, size: AppSizes.icon20), SizedBox(width: AppSizes.p16)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: context.bodySm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight),
-                  ),
-                  Text(
-                    desc,
-                    style: context.caption.copyWith(
-                      color: context.appColorScheme.textSecondary,
-                    ),
-                  ),
+                  Text(title, style: context.bodySm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
+                  Text(desc, style: context.caption.copyWith(color: context.appColorScheme.textSecondary)),
                 ],
               ),
             ),

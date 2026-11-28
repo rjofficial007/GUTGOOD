@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -10,12 +11,16 @@ import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_detail_loading_skeleton.dart';
+import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
+import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Details view for ingredient and nutrition label scans.
 ///
@@ -35,9 +40,7 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
   late final Future<void> _historyLoad;
   bool _isLoadingHistory = false;
   ScanResult get scanData => _scanData;
-  bool get _hasLinkedChatMessage =>
-      scanData.chatMessageId?.trim().isNotEmpty == true ||
-      scanData.scanId?.trim().isNotEmpty == true;
+  bool get _hasLinkedChatMessage => scanData.chatMessageId?.trim().isNotEmpty == true || scanData.scanId?.trim().isNotEmpty == true;
 
   late final Future<String?> _savedChatAnalysis = _loadSavedChatAnalysis();
 
@@ -73,18 +76,14 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
     await _historyLoad;
     if (_analysisText() != null) return null;
     final messageIds = <String>{
-      if (scanData.chatMessageId?.trim().isNotEmpty == true)
-        scanData.chatMessageId!.trim(),
-      if (scanData.scanId?.trim().isNotEmpty == true)
-        scanData.scanId!.trim().replaceFirst(RegExp(r'_scan$'), ''),
+      if (scanData.chatMessageId?.trim().isNotEmpty == true) scanData.chatMessageId!.trim(),
+      if (scanData.scanId?.trim().isNotEmpty == true) scanData.scanId!.trim().replaceFirst(RegExp(r'_scan$'), ''),
     };
     if (messageIds.isEmpty) return null;
 
     try {
       for (final messageId in messageIds) {
-        final message = await sl<ChatFirestoreService>().getMessageById(
-          messageId,
-        );
+        final message = await sl<ChatFirestoreService>().getMessageById(messageId);
         final text = message?.text.trim();
         if (text == null || text.isEmpty) continue;
         final displayText = stripAiStructuredDataForDisplay(text);
@@ -98,17 +97,9 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
 
   String? _analysisText() {
     final rawData = scanData.rawData;
-    for (final value in [
-      rawData?['analysisText'],
-      rawData?['analysis'],
-      scanData.summary,
-      scanData.impact,
-    ]) {
+    for (final value in [rawData?['analysisText'], rawData?['analysis'], scanData.summary, scanData.impact]) {
       final text = value?.toString().trim();
-      if (text == null ||
-          text.isEmpty ||
-          text.toLowerCase() == 'string' ||
-          _isScoreAvailabilityText(text)) {
+      if (text == null || text.isEmpty || text.toLowerCase() == 'string' || _isScoreAvailabilityText(text)) {
         continue;
       }
       return text;
@@ -118,8 +109,7 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
 
   bool _isScoreAvailabilityText(String value) {
     final normalized = value.toLowerCase();
-    return normalized.contains('score unavailable') ||
-        normalized.contains('gutgood score could not be calculated');
+    return normalized.contains('score unavailable') || normalized.contains('gutgood score could not be calculated');
   }
 
   @override
@@ -136,51 +126,47 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
     final additives = scanData.additiveItems;
     final hasGrades = scanData.nutriscore != null || scanData.novaGroup != null;
     final nutrients = scanData.nutrients;
-    final hasNutrition = nutrients != null &&
-        [
-          nutrients.calories,
-          nutrients.proteins,
-          nutrients.carbs,
-          nutrients.sugars,
-          nutrients.fiber,
-          nutrients.fat,
-          nutrients.saturatedFat,
-          nutrients.salt,
-        ].any((value) => value != null);
-    final hasProductDetails =
-        (brand.isNotEmpty && brand.toLowerCase() != 'gutgood') ||
-        (scanData.servingSize?.trim().isNotEmpty ?? false) ||
-        (scanData.barcode?.trim().isNotEmpty ?? false);
-    final photoUrl = imageUrl?.trim();
+    final hasNutrition =
+        nutrients != null &&
+        [nutrients.calories, nutrients.proteins, nutrients.carbs, nutrients.sugars, nutrients.fiber, nutrients.fat, nutrients.saturatedFat, nutrients.salt].any((value) => value != null);
+    final hasProductDetails = (brand.isNotEmpty && brand.toLowerCase() != 'gutgood') || (scanData.servingSize?.trim().isNotEmpty ?? false) || (scanData.barcode?.trim().isNotEmpty ?? false);
+    final photoUrl = imageUrl?.trim() ?? '';
+
+    final profile = Provider.of<ProfileNotifier?>(context)?.profile;
+    final cycleSyncEnabled = profile?.cycleSyncEnabled ?? false;
+    final cycleInsight = scanData.cycleInsight;
+    final hasCycle = cycleSyncEnabled && (cycleInsight?.hasUsableContent ?? false);
 
     return Scaffold(
       backgroundColor: theme.scaffold,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          GutSliverAppBar(
-            title: 'Label details',
-            centerTitle: true,
-            showBrandingIcon: false,
-            backgroundColor: theme.scaffold,
-          ),
+          GutSliverAppBar(title: 'Label details', centerTitle: true, showBrandingIcon: false, backgroundColor: theme.scaffold),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16.w, 4.w, 16.w, 28.w),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                if (photoUrl?.isNotEmpty == true) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20.w),
-                    child: CachedNetworkImage(
-                      imageUrl: photoUrl!,
-                      height: 190.w,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      placeholder: (_, _) => Container(
-                        height: 190.w,
-                        color: theme.cardSubtle,
+                if (photoUrl.isNotEmpty) ...[
+                  Semantics(
+                    button: true,
+                    label: AppStrings.openImagePreview,
+                    onTap: () => showFullScreenImagePreview(context, imageUrls: [photoUrl]),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => showFullScreenImagePreview(context, imageUrls: [photoUrl]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20.w),
+                        child: CachedNetworkImage(
+                          imageUrl: photoUrl,
+                          height: 190.w,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => Container(height: 190.w, color: theme.cardSubtle),
+                          errorWidget: (_, _, _) => _imageFallback(theme),
+                        ),
                       ),
-                      errorWidget: (_, _, _) => _imageFallback(theme),
                     ),
                   ),
                   Gap.h16,
@@ -188,70 +174,35 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                 Text(
                   scanData.productName,
                   softWrap: true,
-                  style: AppTextStyles.resolve(
-                    AppTextRole.titleMedium,
-                    weight: AppTextWeight.semibold,
-                    height: 1.3,
-                  ).copyWith(color: theme.textPrimary),
+                  style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.semibold, height: 1.3).copyWith(color: theme.textPrimary),
                 ),
                 Gap.h8,
                 Row(
                   children: [
-                    Icon(
-                      LucideIcons.circleCheck,
-                      size: 15.w,
-                      color: AppPalette.green500,
-                    ),
+                    Icon(AppIcons.circleCheck, size: 15.w, color: AppPalette.green500),
                     Gap.w5,
                     Text(
                       'Label analyzed',
-                      style: AppTextStyles.resolve(
-                        AppTextRole.bodySmall,
-                        weight: AppTextWeight.bold,
-                      ).copyWith(color: AppPalette.green500),
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: AppPalette.green500),
                     ),
                     Gap.w8,
-                    Text(
-                      '•',
-                      style: AppTextStyles.inheritedStyle.copyWith(
-                        color: theme.textTertiary,
-                      ),
-                    ),
+                    Text('•', style: AppTextStyles.inheritedStyle.copyWith(color: theme.textTertiary)),
                     Gap.w8,
                     Flexible(
-                      child: Text(
-                        DateFormatter.formatFull(scanData.createdAt),
-                        style: AppTextStyles.resolve(
-                          AppTextRole.bodySmall,
-                        ).copyWith(color: theme.textSecondary),
-                      ),
+                      child: Text(DateFormatter.formatFull(scanData.createdAt), style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: theme.textSecondary)),
                     ),
                   ],
                 ),
+                if (hasCycle) ...[Gap.h16, CycleInsightSection(insight: cycleInsight!)],
                 if (hasProductDetails) ...[
                   Gap.h16,
                   _LabelDetailCard(
                     title: 'Product details',
-                    icon: LucideIcons.fileText,
+                    icon: AppIcons.fileText,
                     children: [
-                      if (brand.isNotEmpty && brand.toLowerCase() != 'gutgood')
-                        _DetailRow(
-                          icon: LucideIcons.tag,
-                          label: 'Brand',
-                          value: brand,
-                        ),
-                      if (scanData.servingSize?.trim().isNotEmpty == true)
-                        _DetailRow(
-                          icon: LucideIcons.scale,
-                          label: 'Serving',
-                          value: scanData.servingSize!.trim(),
-                        ),
-                      if (scanData.barcode?.trim().isNotEmpty == true)
-                        _DetailRow(
-                          icon: LucideIcons.scan,
-                          label: 'Barcode',
-                          value: scanData.barcode!.trim(),
-                        ),
+                      if (brand.isNotEmpty && brand.toLowerCase() != 'gutgood') _DetailRow(icon: AppIcons.tag, label: 'Brand', value: brand),
+                      if (scanData.servingSize?.trim().isNotEmpty == true) _DetailRow(icon: AppIcons.scale, label: 'Serving', value: scanData.servingSize!.trim()),
+                      if (scanData.barcode?.trim().isNotEmpty == true) _DetailRow(icon: AppIcons.scan, label: 'Barcode', value: scanData.barcode!.trim()),
                     ],
                   ),
                 ],
@@ -263,9 +214,7 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                     future: _savedChatAnalysis,
                     builder: (context, snapshot) {
                       final savedAnalysis = snapshot.data?.trim();
-                      if (savedAnalysis == null ||
-                          savedAnalysis.isEmpty ||
-                          _isScoreAvailabilityText(savedAnalysis)) {
+                      if (savedAnalysis == null || savedAnalysis.isEmpty || _isScoreAvailabilityText(savedAnalysis)) {
                         return const SizedBox.shrink();
                       }
                       return Padding(
@@ -279,20 +228,10 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                   Gap.h12,
                   _LabelDetailCard(
                     title: 'Scores & grades',
-                    icon: LucideIcons.gauge,
+                    icon: AppIcons.gauge,
                     children: [
-                      if (scanData.nutriscore != null)
-                        _DetailRow(
-                          icon: LucideIcons.circleCheck,
-                          label: 'Nutri-Score',
-                          value: scanData.nutriscore!,
-                        ),
-                      if (scanData.novaGroup != null)
-                        _DetailRow(
-                          icon: LucideIcons.circleCheck,
-                          label: 'NOVA group',
-                          value: scanData.novaGroup!,
-                        ),
+                      if (scanData.nutriscore != null) _DetailRow(icon: AppIcons.circleCheck, label: 'Nutri-Score', value: scanData.nutriscore!),
+                      if (scanData.novaGroup != null) _DetailRow(icon: AppIcons.circleCheck, label: 'NOVA group', value: scanData.novaGroup!),
                     ],
                   ),
                 ],
@@ -300,29 +239,20 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                   Gap.h12,
                   _LabelDetailCard(
                     title: 'Ingredients',
-                    icon: LucideIcons.leaf,
-                    children: [
-                      for (final ingredient in scanData.ingredients)
-                        _FactRow(
-                          title: ingredient.name,
-                          detail: ingredient.impact,
-                        ),
-                    ],
+                    icon: AppIcons.leaf,
+                    children: [for (final ingredient in scanData.ingredients) _FactRow(title: ingredient.name, detail: ingredient.impact)],
                   ),
                 ],
                 if (additives.isNotEmpty) ...[
                   Gap.h12,
                   _LabelDetailCard(
                     title: 'Additives',
-                    icon: LucideIcons.flaskConical,
+                    icon: AppIcons.flaskConical,
                     children: [
                       Wrap(
                         spacing: 8.w,
                         runSpacing: 8.w,
-                        children: [
-                          for (final additive in additives)
-                            _FactChip(label: additive),
-                        ],
+                        children: [for (final additive in additives) _FactChip(label: additive)],
                       ),
                     ],
                   ),
@@ -331,15 +261,12 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                   Gap.h12,
                   _LabelDetailCard(
                     title: 'Allergens',
-                    icon: LucideIcons.triangleAlert,
+                    icon: AppIcons.triangleAlert,
                     children: [
                       Wrap(
                         spacing: 8.w,
                         runSpacing: 8.w,
-                        children: [
-                          for (final allergen in allergens)
-                            _FactChip(label: allergen),
-                        ],
+                        children: [for (final allergen in allergens) _FactChip(label: allergen)],
                       ),
                     ],
                   ),
@@ -348,29 +275,16 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                   Gap.h12,
                   _LabelDetailCard(
                     title: 'Nutrition facts',
-                    icon: LucideIcons.flame,
+                    icon: AppIcons.flame,
                     children: [_NutritionFacts(scan: scanData)],
                   ),
                 ],
-                if (analysis == null &&
-                    !hasProductDetails &&
-                    scanData.ingredients.isEmpty &&
-                    !hasGrades &&
-                    additives.isEmpty &&
-                    allergens.isEmpty &&
-                    !hasNutrition) ...[
+                if (analysis == null && !hasProductDetails && scanData.ingredients.isEmpty && !hasGrades && additives.isEmpty && allergens.isEmpty && !hasNutrition) ...[
                   Gap.h16,
                   _LabelDetailCard(
                     title: 'Label details',
-                    icon: LucideIcons.fileText,
-                    children: [
-                      Text(
-                        'No label details were saved for this scan.',
-                        style: AppTextStyles.resolve(
-                          AppTextRole.bodySmall,
-                        ).copyWith(color: theme.textSecondary),
-                      ),
-                    ],
+                    icon: AppIcons.fileText,
+                    children: [Text(AppStrings.noLabelDetailsSaved, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: theme.textSecondary))],
                   ),
                 ],
               ]),
@@ -383,7 +297,7 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
 
   Widget _analysisCard(String analysis) => _LabelDetailCard(
     title: 'Label analysis',
-    icon: LucideIcons.notebookPen,
+    icon: AppIcons.notebookPen,
     children: [_AnalysisMarkdown(data: analysis)],
   );
 
@@ -392,16 +306,12 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
     width: double.infinity,
     color: theme.cardSubtle,
     alignment: Alignment.center,
-    child: Icon(LucideIcons.fileText, size: 32.w, color: theme.textTertiary),
+    child: Icon(AppIcons.fileText, size: 32.w, color: theme.textTertiary),
   );
 }
 
 class _LabelDetailCard extends StatelessWidget {
-  const _LabelDetailCard({
-    required this.title,
-    required this.icon,
-    required this.children,
-  });
+  const _LabelDetailCard({required this.title, required this.icon, required this.children});
 
   final String title;
   final IconData icon;
@@ -426,10 +336,7 @@ class _LabelDetailCard extends StatelessWidget {
               Gap.w8,
               Text(
                 title,
-                style: AppTextStyles.resolve(
-                  AppTextRole.body,
-                  weight: AppTextWeight.semibold,
-                ).copyWith(color: theme.textPrimary),
+                style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
               ),
             ],
           ),
@@ -442,11 +349,7 @@ class _LabelDetailCard extends StatelessWidget {
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  const _DetailRow({required this.icon, required this.label, required this.value});
 
   final IconData icon;
   final String label;
@@ -463,21 +366,13 @@ class _DetailRow extends StatelessWidget {
           Gap.w8,
           SizedBox(
             width: 74.w,
-            child: Text(
-              label,
-              style: AppTextStyles.resolve(
-                AppTextRole.bodySmall,
-              ).copyWith(color: theme.textSecondary),
-            ),
+            child: Text(label, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: theme.textSecondary)),
           ),
           Gap.w8,
           Expanded(
             child: Text(
               value,
-              style: AppTextStyles.resolve(
-                AppTextRole.body,
-                weight: AppTextWeight.semibold,
-              ).copyWith(color: theme.textPrimary),
+              style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
             ),
           ),
         ],
@@ -494,20 +389,14 @@ class _AnalysisMarkdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
-    final body = AppTextStyles.body.copyWith(
-      color: theme.textSecondary,
-      height: 1.6,
-    );
+    final body = AppTextStyles.body.copyWith(color: theme.textSecondary, height: 1.6);
 
     return MarkdownBody(
       data: data,
       selectable: true,
       styleSheet: MarkdownStyleSheet(
         p: body,
-        strong: body.copyWith(
-          fontWeight: FontWeight.w700,
-          color: theme.textPrimary,
-        ),
+        strong: body.copyWith(fontWeight: FontWeight.w700, color: theme.textPrimary),
         em: body.copyWith(fontStyle: FontStyle.italic),
         h1: AppTextStyles.headingSm.copyWith(color: theme.textPrimary),
         h2: AppTextStyles.title.copyWith(color: theme.textPrimary),
@@ -537,7 +426,7 @@ class _FactRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.dot, size: 16.w, color: theme.purple),
+          Icon(AppIcons.dot, size: 16.w, color: theme.purple),
           Gap.w8,
           Expanded(
             child: Column(
@@ -545,20 +434,9 @@ class _FactRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: AppTextStyles.resolve(
-                    AppTextRole.body,
-                    weight: AppTextWeight.semibold,
-                  ).copyWith(color: theme.textPrimary),
+                  style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
                 ),
-                if (detail.trim().isNotEmpty) ...[
-                  Gap.h3,
-                  Text(
-                    detail,
-                    style: AppTextStyles.resolve(
-                      AppTextRole.bodySmall,
-                    ).copyWith(color: theme.textSecondary),
-                  ),
-                ],
+                if (detail.trim().isNotEmpty) ...[Gap.h3, Text(detail, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: theme.textSecondary))],
               ],
             ),
           ),
@@ -578,16 +456,10 @@ class _FactChip extends StatelessWidget {
     final theme = context.insightTheme;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
-      decoration: BoxDecoration(
-        color: theme.cardSubtle,
-        borderRadius: BorderRadius.circular(20.w),
-      ),
+      decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(20.w)),
       child: Text(
         label,
-        style: AppTextStyles.resolve(
-          AppTextRole.bodySmall,
-          weight: AppTextWeight.semibold,
-        ).copyWith(color: theme.textSecondary),
+        style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
       ),
     );
   }
@@ -601,35 +473,22 @@ class _NutritionFacts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = scan.nutrients!;
-    final basisLabel = scan.nutritionBasis != null
-        ? scan.nutritionBasisLabel
-        : scan.servingSize?.trim();
+    final basisLabel = scan.nutritionBasis != null ? scan.nutritionBasisLabel : scan.servingSize?.trim();
     final facts = <(String, String)>[
-      if (data.calories != null)
-        ('Calories', '${data.calories!.toStringAsFixed(0)} kcal'),
+      if (data.calories != null) ('Calories', '${data.calories!.toStringAsFixed(0)} kcal'),
       if (data.proteins != null) ('Protein', '${data.proteins} g'),
       if (data.carbs != null) ('Carbohydrates', '${data.carbs} g'),
       if (data.sugars != null) ('Sugars', '${data.sugars} g'),
       if (data.fiber != null) ('Fiber', '${data.fiber} g'),
       if (data.fat != null) ('Fat', '${data.fat} g'),
-      if (data.saturatedFat != null)
-        ('Saturated fat', '${data.saturatedFat} g'),
+      if (data.saturatedFat != null) ('Saturated fat', '${data.saturatedFat} g'),
       if (data.salt != null) ('Salt', '${data.salt} g'),
     ];
 
     return Column(
       children: [
-        for (final (label, value) in facts)
-          _NutritionRow(label: label, value: value),
-        if (basisLabel?.isNotEmpty == true) ...[
-          Gap.h8,
-          Text(
-            basisLabel!,
-            style: AppTextStyles.resolve(
-              AppTextRole.bodySmall,
-            ).copyWith(color: context.insightTheme.textSecondary),
-          ),
-        ],
+        for (final (label, value) in facts) _NutritionRow(label: label, value: value),
+        if (basisLabel?.isNotEmpty == true) ...[Gap.h8, Text(basisLabel!, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: context.insightTheme.textSecondary))],
       ],
     );
   }
@@ -649,19 +508,11 @@ class _NutritionRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: AppTextStyles.resolve(
-                AppTextRole.bodySmall,
-              ).copyWith(color: theme.textSecondary),
-            ),
+            child: Text(label, style: AppTextStyles.resolve(AppTextRole.bodySmall).copyWith(color: theme.textSecondary)),
           ),
           Text(
             value,
-            style: AppTextStyles.resolve(
-              AppTextRole.body,
-              weight: AppTextWeight.semibold,
-            ).copyWith(color: theme.textPrimary),
+            style: AppTextStyles.resolve(AppTextRole.body, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
           ),
         ],
       ),

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/dialog_helper.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
@@ -11,11 +11,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => DialogHelper.showInfoDialog(
-                  context: context,
-                  title: 'About this feature',
-                  message: 'This is an informational dialog.',
-                ),
+                onPressed: () => DialogHelper.showInfoDialog(context: context, title: 'About this feature', message: 'This is an informational dialog.'),
                 child: const Text('Open'),
               ),
             ),

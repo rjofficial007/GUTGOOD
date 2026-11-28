@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/platform/app_version_service.dart';
 import 'package:gutgood/infrastructure/platform/device_info_service.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 

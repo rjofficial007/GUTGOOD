@@ -11,6 +11,7 @@ class ScanAdditivesSection extends StatelessWidget {
     final t = context.bentoTheme;
     final sorted = [...scanData.additiveConcerns]..sort((a, b) => additiveConcernRank(b.level).compareTo(additiveConcernRank(a.level)));
     final visible = sorted.take(3).toList();
+    final hasMore = sorted.length > visible.length;
 
     if (sorted.isEmpty) return const SizedBox.shrink();
 
@@ -19,17 +20,13 @@ class ScanAdditivesSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: t.negative.withAlpha(20), shape: BoxShape.circle),
-              child: Icon(AppIcons.flaskConical, size: 22.sp, color: t.negative),
-            ),
-            Gap.w12,
+            Icon(AppIcons.flaskConical, color: t.negative, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: _ScanHeaderWithSeeAll(
                 title: '${AppStrings.additivesLabel} (${scanData.additiveConcerns.length})',
-                subtitle: 'Tap an additive to learn more about what it is and how it may impact you.',
-                showAction: sorted.isNotEmpty,
+                subtitle: 'Tap an additive to learn more',
+                showAction: hasMore,
                 onTap: () => context.push(
                   AppRoutes.additivesList,
                   extra: AdditiveListArgs(items: sorted, title: AppStrings.additivesLabel, subtitle: AppStrings.additivesSubtitle),

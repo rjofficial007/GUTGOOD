@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -13,6 +11,7 @@ import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/history_section.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AllScansScreen extends StatefulWidget {
@@ -96,7 +95,8 @@ class _AllScansScreenState extends State<AllScansScreen> {
     _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
-      scrollCacheExtent: const ScrollCacheExtent.pixels(600), controller: _scrollController,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+      controller: _scrollController,
       physics: isCupertino ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()) : const AlwaysScrollableScrollPhysics(),
       slivers: [
         const GutSliverAppBar(title: AppStrings.aiScanHistory, showBrandingIcon: false),

@@ -206,7 +206,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                               color: accent,
                             ),
                       )
-                    : Icon(LucideIcons.calendar, size: 18.w, color: accent),
+                    : Icon(AppIcons.calendar, size: 18.w, color: accent),
               ),
               Gap.w10,
               Expanded(
@@ -271,7 +271,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.checkCircle, size: 17.w, color: accent),
+                Icon(AppIcons.checkCircle, size: 17.w, color: accent),
                 Gap.w8,
                 Expanded(
                   child: Column(
@@ -371,11 +371,11 @@ extension HighlightHealingSections on HighlightDetailScreen {
                     Icon(
                       hasHistory
                           ? (diff < 0
-                                ? LucideIcons.trendingDown
+                                ? AppIcons.trendingDown
                                 : diff == 0
-                                ? LucideIcons.minus
-                                : LucideIcons.trendingUp)
-                          : LucideIcons.sparkles,
+                                ? AppIcons.minus
+                                : AppIcons.trendingUp)
+                          : AppIcons.sparkles,
                       size: 13.w,
                       color: accent,
                     ),
@@ -587,7 +587,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 height: 36.w,
                 decoration: BoxDecoration(color: accentSoft, shape: BoxShape.circle),
                 alignment: Alignment.center,
-                child: Icon(LucideIcons.radar, size: 18.w, color: accent),
+                child: Icon(AppIcons.radar, size: 18.w, color: accent),
               ),
               Gap.w10,
               Expanded(
@@ -639,7 +639,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
             runSpacing: 7.w,
             children: [
               _EvidencePill(
-                icon: LucideIcons.listChecks,
+                icon: AppIcons.listChecks,
                 label: observationCount == 0
                     ? 'No observations yet'
                     : observationCount == 1
@@ -648,7 +648,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 color: accent,
                 background: accentSoft.withValues(alpha: 0.72),
               ),
-              _EvidencePill(icon: LucideIcons.info, label: observationCount <= 1 ? 'Needs more evidence' : 'Pattern developing', color: theme.textSecondary, background: theme.cardSubtle),
+              _EvidencePill(icon: AppIcons.info, label: observationCount <= 1 ? 'Needs more evidence' : 'Pattern developing', color: theme.textSecondary, background: theme.cardSubtle),
             ],
           ),
         ],
@@ -663,7 +663,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _BaselineSectionHeader(
-          icon: LucideIcons.leaf,
+          icon: AppIcons.leaf,
           iconColor: theme.success,
           iconBackground: theme.successSoft,
           title: 'What\'s contributing?',
@@ -686,7 +686,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 badgeColor: theme.successSoft,
                 badgeTextColor: theme.success,
                 imageKeyword: food.name,
-                icon: LucideIcons.leaf,
+                icon: AppIcons.leaf,
               );
             },
           ),
@@ -717,7 +717,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 height: 36.w,
                 decoration: BoxDecoration(color: theme.successSoft, shape: BoxShape.circle),
                 alignment: Alignment.center,
-                child: Icon(LucideIcons.sparkles, size: 18.w, color: theme.success),
+                child: Icon(AppIcons.sparkles, size: 18.w, color: theme.success),
               ),
               Gap.w10,
               Expanded(
@@ -757,7 +757,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.circleCheck, size: 15.w, color: theme.success),
+                Icon(AppIcons.circleCheck, size: 15.w, color: theme.success),
                 Gap.w8,
                 Expanded(
                   child: Text(
@@ -803,7 +803,7 @@ extension HighlightHealingSections on HighlightDetailScreen {
                 height: 36.w,
                 decoration: BoxDecoration(color: accentSoft, shape: BoxShape.circle),
                 alignment: Alignment.center,
-                child: Icon(LucideIcons.arrowUpRight, size: 18.w, color: accent),
+                child: Icon(AppIcons.arrowUpRight, size: 18.w, color: accent),
               ),
               Gap.w10,
               Expanded(

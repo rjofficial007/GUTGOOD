@@ -12,6 +12,7 @@ class ScanAllergensSection extends StatelessWidget {
     final items = parseAllergenItems(scanData.allergens);
     final visible = items.take(3).toList();
     final hasItems = items.isNotEmpty;
+    final hasMore = items.length > visible.length;
     final color = hasItems ? t.negative : t.positive;
 
     if (!hasItems) return const SizedBox.shrink();
@@ -21,17 +22,13 @@ class ScanAllergensSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: color.withAlpha(20), shape: BoxShape.circle),
-              child: Icon(hasItems ? Icons.warning_amber_rounded : Icons.check_rounded, size: 22.sp, color: color),
-            ),
-            Gap.w12,
+            Icon(hasItems ? AppIcons.triangleAlert : AppIcons.checkCircle, color: color, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: _ScanHeaderWithSeeAll(
                 title: AppStrings.allergensLabel,
-                subtitle: hasItems ? 'Potential gut triggers detected.' : 'No allergens declared for this product.',
-                showAction: hasItems,
+                subtitle: hasItems ? 'Potential gut triggers detected' : 'No allergens declared for this product',
+                showAction: hasMore,
                 onTap: () => context.push(
                   AppRoutes.scanListDetail,
                   extra: ScanListDetailArgs(kind: ScanListKind.allergens, scan: scanData),
@@ -45,7 +42,7 @@ class ScanAllergensSection extends StatelessWidget {
           (name) => _buildModernFactorCard(
             context,
             _ScanFactor(
-              icon: Icons.warning_amber_rounded,
+              icon: AppIcons.warningAmber,
               iconColor: t.negative,
               title: name,
               subtitle: 'Potential gut trigger detected',

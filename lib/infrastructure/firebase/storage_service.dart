@@ -26,12 +26,8 @@ abstract class StorageService {
 /// Optional adaptive image preparation for callers that know whether an
 /// image needs visual detail or small payloads. Keeping this capability
 /// separate preserves existing StorageService mocks and adapters.
-abstract interface class AdaptiveAiImageStorageService
-    implements StorageService {
-  Future<Uint8List> compressForAiAtMinEdge(
-    Uint8List bytes, {
-    required int minEdge,
-  });
+abstract interface class AdaptiveAiImageStorageService implements StorageService {
+  Future<Uint8List> compressForAiAtMinEdge(Uint8List bytes, {required int minEdge});
 }
 
 /// Optional upload path for callers that already hold vision-compressed
@@ -40,26 +36,15 @@ abstract interface class PreparedAiImageStorageService {
   Future<String?> uploadPreparedAiImage(Uint8List bytes);
 }
 
-Future<String?> uploadPreparedAiImage(
-  StorageService storageService,
-  Uint8List bytes,
-) => storageService is PreparedAiImageStorageService
-    ? (storageService as PreparedAiImageStorageService).uploadPreparedAiImage(
-        bytes,
-      )
-    : storageService.uploadFoodImage(bytes);
+Future<String?> uploadPreparedAiImage(StorageService storageService, Uint8List bytes) =>
+    storageService is PreparedAiImageStorageService ? (storageService as PreparedAiImageStorageService).uploadPreparedAiImage(bytes) : storageService.uploadFoodImage(bytes);
 
-class StorageServiceImpl
-    implements AdaptiveAiImageStorageService, PreparedAiImageStorageService {
-  StorageServiceImpl({
-    required FirebaseAuth auth,
-    required FirebaseStorage storage,
-    required SharedPreferences prefs,
-    required FoodImageService foodImages,
-  }) : _auth = auth,
-       _storage = storage,
-       _prefs = prefs,
-       _foodImages = foodImages;
+class StorageServiceImpl implements AdaptiveAiImageStorageService, PreparedAiImageStorageService {
+  StorageServiceImpl({required FirebaseAuth auth, required FirebaseStorage storage, required SharedPreferences prefs, required FoodImageService foodImages})
+    : _auth = auth,
+      _storage = storage,
+      _prefs = prefs,
+      _foodImages = foodImages;
   final FirebaseAuth _auth;
   final FirebaseStorage _storage;
   final SharedPreferences _prefs;
@@ -73,9 +58,7 @@ class StorageServiceImpl
     try {
       final raw = _prefs.getString(_urlCacheKey);
       if (raw == null || raw.isEmpty) return {};
-      return (jsonDecode(raw) as Map).map(
-        (k, v) => MapEntry(k.toString(), v.toString()),
-      );
+      return (jsonDecode(raw) as Map).map((k, v) => MapEntry(k.toString(), v.toString()));
     } catch (_) {
       return {};
     }
@@ -96,9 +79,7 @@ class StorageServiceImpl
     if (bytes.isEmpty) return bytes;
     try {
       final originalSize = bytes.lengthInBytes / 1024;
-      AppLogger.info(
-        'StorageService: Original food image size: ${originalSize.toStringAsFixed(2)}KB',
-      );
+      AppLogger.info('StorageService: Original food image size: ${originalSize.toStringAsFixed(2)}KB');
 
       const maxBytes = 20 * 1024; // 20KB max
       var quality = 60;
@@ -115,29 +96,15 @@ class StorageServiceImpl
       // Walk quality down until size <= 20KB or quality reaches minimum
       while (compressedBytes.lengthInBytes > maxBytes && quality > 15) {
         quality -= 10;
-        compressedBytes = await FlutterImageCompress.compressWithList(
-          bytes,
-          minHeight: 320,
-          minWidth: 320,
-          quality: quality,
-          format: CompressFormat.jpeg,
-          autoCorrectionAngle: true,
-          keepExif: false,
-        );
+        compressedBytes = await FlutterImageCompress.compressWithList(bytes, minHeight: 320, minWidth: 320, quality: quality, format: CompressFormat.jpeg, autoCorrectionAngle: true, keepExif: false);
       }
 
       final finalSize = compressedBytes.lengthInBytes / 1024;
-      AppLogger.info(
-        'StorageService: Compressed food image size (target max 20KB): ${finalSize.toStringAsFixed(2)}KB',
-      );
+      AppLogger.info('StorageService: Compressed food image size (target max 20KB): ${finalSize.toStringAsFixed(2)}KB');
 
       return compressedBytes;
     } catch (e, st) {
-      AppLogger.error(
-        'StorageService: Compression failure',
-        error: e,
-        stackTrace: st,
-      );
+      AppLogger.error('StorageService: Compression failure', error: e, stackTrace: st);
       return bytes;
     }
   }
@@ -160,48 +127,26 @@ class StorageServiceImpl
   static const int _aiTargetBytes = 400 * 1024;
 
   @override
-  Future<Uint8List> compressForAi(Uint8List bytes) =>
-      compressForAiAtMinEdge(bytes, minEdge: _aiMinEdge);
+  Future<Uint8List> compressForAi(Uint8List bytes) => compressForAiAtMinEdge(bytes, minEdge: _aiMinEdge);
 
   @override
-  Future<Uint8List> compressForAiAtMinEdge(
-    Uint8List bytes, {
-    required int minEdge,
-  }) async {
+  Future<Uint8List> compressForAiAtMinEdge(Uint8List bytes, {required int minEdge}) async {
     if (bytes.isEmpty) return bytes;
     if (minEdge <= 0) {
-      throw ArgumentError.value(
-        minEdge,
-        'minEdge',
-        'Must be greater than zero.',
-      );
+      throw ArgumentError.value(minEdge, 'minEdge', 'Must be greater than zero.');
     }
     try {
       var best = bytes;
       for (final quality in _aiQualityLadder) {
-        best = await FlutterImageCompress.compressWithList(
-          bytes,
-          minWidth: minEdge,
-          minHeight: minEdge,
-          quality: quality,
-          format: CompressFormat.jpeg,
-          autoCorrectionAngle: true,
-          keepExif: false,
-        );
+        best = await FlutterImageCompress.compressWithList(bytes, minWidth: minEdge, minHeight: minEdge, quality: quality, format: CompressFormat.jpeg, autoCorrectionAngle: true, keepExif: false);
         if (best.lengthInBytes <= _aiTargetBytes) break;
       }
 
-      AppLogger.info(
-        'StorageService: AI image ${(bytes.lengthInBytes / 1024).toStringAsFixed(0)}KB -> ${(best.lengthInBytes / 1024).toStringAsFixed(0)}KB',
-      );
+      AppLogger.info('StorageService: AI image ${(bytes.lengthInBytes / 1024).toStringAsFixed(0)}KB -> ${(best.lengthInBytes / 1024).toStringAsFixed(0)}KB');
       return best;
     } catch (e, st) {
       // Never block a scan on a compression failure — send the original bytes.
-      AppLogger.error(
-        'StorageService: AI compression failure',
-        error: e,
-        stackTrace: st,
-      );
+      AppLogger.error('StorageService: AI compression failure', error: e, stackTrace: st);
       return bytes;
     }
   }
@@ -213,8 +158,7 @@ class StorageServiceImpl
   }
 
   @override
-  Future<String?> uploadPreparedAiImage(Uint8List bytes) =>
-      _uploadCompressedFoodImage(bytes);
+  Future<String?> uploadPreparedAiImage(Uint8List bytes) => _uploadCompressedFoodImage(bytes);
 
   Future<String?> _uploadCompressedFoodImage(Uint8List compressedBytes) async {
     final uid = _uid;
@@ -237,23 +181,16 @@ class StorageServiceImpl
 
       final cached = _readUrlCache()[cacheKey];
       if (cached != null) {
-        AppLogger.info(
-          'StorageService: dedup hit for food image $hash, upload skipped',
-        );
+        AppLogger.info('StorageService: dedup hit for food image $hash, upload skipped');
         return cached;
       }
 
       final storagePath = 'users/$uid/food_images/$hash.jpg';
       final ref = _storage.ref().child(storagePath);
 
-      AppLogger.info(
-        'StorageService: Uploading to Firebase Storage: ${ref.fullPath}',
-      );
+      AppLogger.info('StorageService: Uploading to Firebase Storage: ${ref.fullPath}');
 
-      final uploadTask = ref.putData(
-        compressedBytes,
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
+      final uploadTask = ref.putData(compressedBytes, SettableMetadata(contentType: 'image/jpeg'));
 
       final snapshot = await uploadTask;
       final url = await snapshot.ref.getDownloadURL();
@@ -261,21 +198,10 @@ class StorageServiceImpl
       await _cacheUrl(cacheKey, url);
       // Best-effort registry record (links are added by the callers that
       // know the referencing docs). Never blocks the upload result.
-      unawaited(
-        _foodImages.registerImage(
-          hash: hash,
-          storagePath: storagePath,
-          downloadUrl: url,
-          bytes: compressedBytes.lengthInBytes,
-        ),
-      );
+      unawaited(_foodImages.registerImage(hash: hash, storagePath: storagePath, downloadUrl: url, bytes: compressedBytes.lengthInBytes));
       return url;
     } catch (e, st) {
-      AppLogger.error(
-        'StorageService: uploadFoodImage exception',
-        error: e,
-        stackTrace: st,
-      );
+      AppLogger.error('StorageService: uploadFoodImage exception', error: e, stackTrace: st);
       return null;
     }
   }
@@ -289,17 +215,11 @@ class StorageServiceImpl
       const fileName = 'profile_pic.jpg';
       final ref = _storage.ref().child('users/$_uid/profile/$fileName');
 
-      final uploadTask = ref.putData(
-        compressedBytes,
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
+      final uploadTask = ref.putData(compressedBytes, SettableMetadata(contentType: 'image/jpeg'));
       final snapshot = await uploadTask;
       return await snapshot.ref.getDownloadURL();
     } catch (e) {
-      AppLogger.error(
-        'StorageService: Profile picture upload failed',
-        error: e,
-      );
+      AppLogger.error('StorageService: Profile picture upload failed', error: e);
       return null;
     }
   }

@@ -113,11 +113,9 @@ class AuthRepositoryImpl implements AuthRepository {
         updatedAt: DateTime.now(),
         createdAt: DateTime.now(),
       );
-      await _firestoreService.saveUserProfile(profile);
+      await _firestoreService.createUserProfileIfMissing(profile);
 
-      // 🟢 Fix: Explicitly set onboarded to false in SharedPreferences for new Guest.
-      // This prevents the app from incorrectly jumping to Chat if a previous session left a stale flag.
-      await _prefs.setBool(StorageKeys.onboarded, false);
+      await _saveOnboardingState(user.uid, false);
 
       _appStateService.notifyProfileUpdated();
       await _identifyUser(user.uid);
@@ -134,17 +132,19 @@ class AuthRepositoryImpl implements AuthRepository {
       throw StateError('Firebase Auth changed before the user profile could be checked.');
     }
     final now = DateTime.now();
-    await _firestoreService.createUserProfileIfMissing(UserProfile(
-      uid: user.uid,
-      displayName: user.displayName ?? (user.isAnonymous ? 'Guest' : null),
-      email: user.email ?? (user.isAnonymous ? 'No email synced' : null),
-      photoUrl: user.photoURL,
-      isAnonymous: user.isAnonymous,
-      authProvider: user.providerData.isNotEmpty ? user.providerData.first.providerId : (user.isAnonymous ? 'anonymous' : null),
-      onboarded: false,
-      updatedAt: now,
-      createdAt: now,
-    ));
+    await _firestoreService.createUserProfileIfMissing(
+      UserProfile(
+        uid: user.uid,
+        displayName: user.displayName ?? (user.isAnonymous ? 'Guest' : null),
+        email: user.email ?? (user.isAnonymous ? 'No email synced' : null),
+        photoUrl: user.photoURL,
+        isAnonymous: user.isAnonymous,
+        authProvider: user.providerData.isNotEmpty ? user.providerData.first.providerId : (user.isAnonymous ? 'anonymous' : null),
+        onboarded: false,
+        updatedAt: now,
+        createdAt: now,
+      ),
+    );
   }
 
   @override
@@ -374,7 +374,14 @@ class AuthRepositoryImpl implements AuthRepository {
           final permanentUser = permanentCredential.user!;
 
           if (anonymousUid != null && anonymousUid != permanentUser.uid) {
-            throw AuthMergeConflictException(anonymousUid: anonymousUid, permanentUid: permanentUser.uid, email: permanentUser.email ?? 'Unknown', attemptedProvider: credential.providerId);
+            final conflict = AuthMergeConflictException(anonymousUid: anonymousUid, permanentUid: permanentUser.uid, email: permanentUser.email ?? 'Unknown', attemptedProvider: credential.providerId);
+            _appStateService.setPendingMergeConflict({
+              'anonymousUid': conflict.anonymousUid,
+              'permanentUid': conflict.permanentUid,
+              'email': conflict.email,
+              'attemptedProvider': conflict.attemptedProvider ?? credential.providerId,
+            });
+            throw conflict;
           }
           return permanentUser;
         } finally {
@@ -387,6 +394,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> confirmMerge(String anonymousUid, String permanentUid) async {
+    if (_firebaseAuth.currentUser?.uid != permanentUid) {
+      throw StateError('The active Firebase user does not match the merge destination.');
+    }
+
     _isMergingController.add(true);
     _appStateService.setMigrating(true);
     try {
@@ -400,6 +411,10 @@ class AuthRepositoryImpl implements AuthRepository {
       final bool alreadyMerged = data['alreadyMerged'] ?? false;
       AppLogger.auth('Cloud merge call successful. alreadyMerged: $alreadyMerged');
 
+      if (_firebaseAuth.currentUser?.uid != permanentUid) {
+        throw StateError('Firebase Auth changed while the account merge was running.');
+      }
+
       // Local migration is now handled by Firestore's native merge and Cloud Functions.
       // Firestore's offline persistence will automatically reconcile the local cache.
 
@@ -408,12 +423,10 @@ class AuthRepositoryImpl implements AuthRepository {
         await _finalizeAuth(user);
       }
 
-      // 🟢 Fix: Explicitly ensure 'onboarded' status is true after successful merge
-      await _prefs.setBool(StorageKeys.onboarded, true);
-
       // Cleanup persistence
       await _prefs.remove('pending_merge_anon_uid');
       await _prefs.remove('pending_merge_provider');
+      _appStateService.setPendingMergeConflict(null);
     } catch (e) {
       AppLogger.auth('confirmMerge failed', error: e);
       rethrow;
@@ -428,7 +441,11 @@ class AuthRepositoryImpl implements AuthRepository {
       throw StateError('Firebase Auth changed before the user profile could be finalized.');
     }
 
-    final existingProfile = await _firestoreService.getUserMetadata();
+    var existingProfile = await _firestoreService.getUserMetadata();
+    if (_firebaseAuth.currentUser?.uid != user.uid) {
+      throw StateError('Firebase Auth changed while the user profile was being loaded.');
+    }
+    AppLogger.auth('FINALIZE_AUTH: user.uid=${user.uid}, existingProfile.uid=${existingProfile?.uid}, existingProfile.onboarded=${existingProfile?.onboarded}');
 
     var bestName = (displayName != null && displayName.isNotEmpty) ? displayName : null;
     bestName ??= (user.displayName != null && user.displayName!.isNotEmpty) ? user.displayName : null;
@@ -442,6 +459,11 @@ class AuthRepositoryImpl implements AuthRepository {
     bestPhoto ??= (user.photoURL != null && user.photoURL!.isNotEmpty) ? user.photoURL : null;
     bestPhoto ??= (existingProfile?.photoUrl != null && existingProfile!.photoUrl!.isNotEmpty) ? existingProfile.photoUrl : null;
 
+    var provider = user.providerData.isNotEmpty ? user.providerData.first.providerId : null;
+    if (provider == null && !user.isAnonymous) {
+      if (user.email != null) provider = 'password';
+    }
+
     var needsReload = false;
     if (bestName != null && bestName != user.displayName) {
       await user.updateDisplayName(bestName);
@@ -452,29 +474,72 @@ class AuthRepositoryImpl implements AuthRepository {
       needsReload = true;
     }
     if (needsReload) await user.reload();
-
-    var provider = user.providerData.isNotEmpty ? user.providerData.first.providerId : null;
-    if (provider == null && !user.isAnonymous) {
-      if (user.email != null) provider = 'password';
+    if (_firebaseAuth.currentUser?.uid != user.uid) {
+      throw StateError('Firebase Auth changed while auth display metadata was being saved.');
     }
 
-    final profile = (existingProfile ?? UserProfile(uid: user.uid, updatedAt: DateTime.now(), createdAt: DateTime.now())).copyWith(
-      displayName: bestName,
-      email: bestEmail,
-      photoUrl: bestPhoto,
-      isAnonymous: false,
-      authProvider: provider,
-      updatedAt: DateTime.now(),
-    );
-
+    // Create only when the account truly has no profile document. The server
+    // transaction checks existence, so a cache miss can never replace saved
+    // goals, sensitivities, lifestyle, cycle settings, or onboarding state.
     if (existingProfile == null) {
-      await _firestoreService.saveUserProfile(profile);
-    } else {
-      await _firestoreService.updateUserProfile(profile);
+      try {
+        final now = DateTime.now();
+        await _firestoreService.createUserProfileIfMissing(
+          UserProfile(
+            uid: user.uid,
+            displayName: bestName,
+            email: bestEmail,
+            photoUrl: bestPhoto,
+            isAnonymous: user.isAnonymous,
+            authProvider: provider,
+            onboarded: false,
+            updatedAt: now,
+            createdAt: now,
+          ),
+        );
+        if (_firebaseAuth.currentUser?.uid != user.uid) {
+          throw StateError('Firebase Auth changed while the user profile was being created.');
+        }
+        existingProfile = await _firestoreService.getUserMetadata();
+      } catch (error, stackTrace) {
+        AppLogger.warning('Auth profile initialization was deferred.', error: error, stackTrace: stackTrace);
+      }
     }
 
-    // Persist onboarding status locally for fast-track checking on restart
-    await _prefs.setBool(StorageKeys.onboarded, profile.onboarded);
+    final authSyncData = <String, dynamic>{
+      'displayName': ?bestName,
+      'email': ?bestEmail,
+      'photoUrl': ?bestPhoto,
+      'authProvider': ?provider,
+      'isAnonymous': user.isAnonymous,
+    };
+
+    if (_firebaseAuth.currentUser?.uid != user.uid) {
+      throw StateError('Firebase Auth changed before auth metadata could be saved.');
+    }
+    try {
+      await _firestoreService.updateAuthMetadata(uid: user.uid, data: authSyncData);
+    } catch (error, stackTrace) {
+      // A metadata sync failure should not block sign-in. The next successful
+      // profile sync can repair these auth-only fields without touching
+      // personalization.
+      AppLogger.warning('Auth metadata sync was deferred.', error: error, stackTrace: stackTrace);
+    }
+
+    if (_firebaseAuth.currentUser?.uid != user.uid) {
+      throw StateError('Firebase Auth changed while the account profile was being finalized.');
+    }
+
+    // Auth metadata is the only profile data written during sign-in. Keeping
+    // preferences out of this write prevents stale Firestore cache values from
+    // overwriting the user's server profile.
+    if (existingProfile != null) {
+      await _saveOnboardingState(user.uid, existingProfile.onboarded);
+      await _savePersonalizationCache(existingProfile);
+    } else if (_prefs.getString(StorageKeys.onboardedUid) != user.uid) {
+      await _prefs.remove(StorageKeys.onboarded);
+      await _prefs.remove(StorageKeys.onboardedUid);
+    }
 
     await _purchaseService.login(user.uid);
     await _identifyUser(user.uid);
@@ -488,6 +553,28 @@ class AuthRepositoryImpl implements AuthRepository {
     // installs as well as avoiding it for new sessions.
     await _analyticsService.setUserProperty(name: 'email', value: null);
     await _crashlyticsService.setUserId(uid);
+  }
+
+  Future<void> _saveOnboardingState(String uid, bool onboarded) async {
+    await _prefs.setString(StorageKeys.onboardedUid, uid);
+    await _prefs.setBool(StorageKeys.onboarded, onboarded);
+  }
+
+  Future<void> _savePersonalizationCache(UserProfile profile) async {
+    try {
+      await _prefs.setStringList(StorageKeys.profileGoals(profile.uid), profile.goals);
+      await _prefs.setStringList(StorageKeys.profileSensitivities(profile.uid), profile.sensitivities);
+      await _prefs.setStringList(StorageKeys.profileLifestyle(profile.uid), profile.lifestyle);
+      await _prefs.setBool(StorageKeys.profileCycleSync(profile.uid), profile.cycleSyncEnabled);
+      final phase = profile.cyclePhase;
+      if (phase == null || phase.isEmpty) {
+        await _prefs.remove(StorageKeys.profileCyclePhase(profile.uid));
+      } else {
+        await _prefs.setString(StorageKeys.profileCyclePhase(profile.uid), phase);
+      }
+    } catch (error, stackTrace) {
+      AppLogger.warning('Could not cache the signed-in user profile locally.', error: error, stackTrace: stackTrace);
+    }
   }
 
   @override
@@ -525,10 +612,7 @@ class AuthRepositoryImpl implements AuthRepository {
         await _analyticsService.setUserId(null);
         await _analyticsService.setUserProperty(name: 'email', value: null);
       });
-      await _runLogoutCleanup(
-        'clear crash-reporting identity',
-        () => _crashlyticsService.setUserId(''),
-      );
+      await _runLogoutCleanup('clear crash-reporting identity', () => _crashlyticsService.setUserId(''));
 
       // Reset in-memory user data only after auth sign-out succeeds. If Firebase
       // rejects the operation, the current session remains intact and usable.
@@ -536,32 +620,16 @@ class AuthRepositoryImpl implements AuthRepository {
         _appStateService.resetSession();
       });
 
-      if (deleteGuestAccount) {
-        await _runLogoutCleanup(
-          'clear deleted guest data from local Firestore cache',
-          _firestoreService.deleteUserData,
-        );
-      }
-
-      await _runLogoutCleanup(
-        'cancel scheduled notifications',
-        _notificationService.cancelAll,
-      );
-      await _runLogoutCleanup(
-        'Google sign-out',
-        _googleSignIn.signOut,
-      );
+      await _runLogoutCleanup('cancel scheduled notifications', _notificationService.cancelAll);
+      await _runLogoutCleanup('Google sign-out', _googleSignIn.signOut);
 
       if (!isAnonymous) {
-        await _runLogoutCleanup(
-          'purchase-service sign-out',
-          _purchaseService.logout,
-        );
+        await _runLogoutCleanup('purchase-service sign-out', _purchaseService.logout);
       }
 
       await _runLogoutCleanup(
         'clear local session data',
-        _clearUserSessionData,
+        () => _clearUserSessionData(deleteProfileCacheForUid: deleteGuestAccount ? currentUser.uid : null),
       );
     } finally {
       _appStateService.setLoggingOut(false);
@@ -620,7 +688,6 @@ class AuthRepositoryImpl implements AuthRepository {
       // 2. Perform authoritative deletion via Cloud Function (Admin SDK),
       // falling back to client deletion if the function is unavailable.
       await _deleteAuthAccountWithFallback(user);
-      await _firestoreService.deleteUserData();
 
       AppLogger.auth('Auth user deleted successfully.');
 
@@ -630,7 +697,7 @@ class AuthRepositoryImpl implements AuthRepository {
       }
 
       // 4. Final local cleanup
-      await _clearUserSessionData();
+      await _clearUserSessionData(deleteProfileCacheForUid: user.uid);
 
       // 5. Force auth state change
       await _firebaseAuth.signOut();
@@ -645,6 +712,12 @@ class AuthRepositoryImpl implements AuthRepository {
       rethrow;
     } finally {
       _appStateService.setLoggingOut(false);
+      // Account deletion can fail before Firebase signs the user out (for
+      // example, if the callable is unavailable). Restart listeners that were
+      // paused by the early reset so the still-active account remains usable.
+      if (_firebaseAuth.currentUser?.uid == user.uid) {
+        _appStateService.resetSession();
+      }
     }
   }
 
@@ -686,11 +759,10 @@ class AuthRepositoryImpl implements AuthRepository {
     AppLogger.auth('Re-authentication with $providerId succeeded.');
   }
 
-  Future<void> _clearUserSessionData() async {
-    // Clear ALL user-specific data so a different account or a fresh install feel
-    // never inherits the previous user's streak, personalization, caches, drafts,
-    // or notification/outbox state. Only genuinely device-level prefs (e.g. theme)
-    // are preserved.
+  Future<void> _clearUserSessionData({String? deleteProfileCacheForUid}) async {
+    // Clear session data while retaining only UID-scoped personalization caches
+    // for accounts other than the one being deleted. Those caches are only read
+    // when that exact UID is signed in, so another account cannot inherit them.
     const deviceLevelKeys = {
       StorageKeys.themeMode, // 'theme_mode'
     };
@@ -698,6 +770,8 @@ class AuthRepositoryImpl implements AuthRepository {
     final keys = _prefs.getKeys();
     for (final key in keys) {
       if (deviceLevelKeys.contains(key)) continue;
+      final profileCacheUid = _profileCacheUidForKey(key);
+      if (profileCacheUid != null && profileCacheUid != deleteProfileCacheForUid) continue;
       try {
         await _prefs.remove(key);
       } catch (e) {
@@ -706,7 +780,20 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
 
-    AppLogger.auth('User session data cleared. Preserving device-level prefs.');
+    AppLogger.auth('User session data cleared. Preserving device preferences and other accounts\' scoped profile caches.');
+  }
+
+  String? _profileCacheUidForKey(String key) {
+    for (final prefix in [
+      StorageKeys.profileGoalsPrefix,
+      StorageKeys.profileSensitivitiesPrefix,
+      StorageKeys.profileLifestylePrefix,
+      StorageKeys.profileCycleSyncPrefix,
+      StorageKeys.profileCyclePhasePrefix,
+    ]) {
+      if (key.startsWith(prefix)) return key.substring(prefix.length);
+    }
+    return null;
   }
 
   @override

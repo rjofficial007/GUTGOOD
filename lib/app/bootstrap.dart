@@ -8,9 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:gutgood/app/di/injection_container.dart';
 import 'package:gutgood/app/router/app_navigator.dart';
+import 'package:gutgood/core/services/pexels_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/firebase_options.dart';
-import 'package:gutgood/infrastructure/firebase/notification_service.dart';
 import 'package:gutgood/infrastructure/platform/app_version_service.dart';
 import 'package:gutgood/infrastructure/platform/device_info_service.dart';
 
@@ -18,7 +18,11 @@ import 'package:gutgood/infrastructure/platform/device_info_service.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   AppLogger.debug('Handling a background message: ${message.messageId}');
-  await NotificationService.showBackgroundNotification(message);
+  if (message.notification != null) {
+    // FCM displays notification payloads itself while the app is backgrounded.
+    // Showing the same payload as a local notification here would duplicate it.
+    return;
+  }
 }
 
 /// Process-level initialization for Firebase, dependency injection,
@@ -33,16 +37,13 @@ class AppBootstrap {
     AppLogger.info('App starting...');
 
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await PexelsService.initializeRemoteConfig();
     // Activate App Check so Firebase SDK requests can include app attestation
     // tokens when enforcement is enabled for the corresponding Firebase services.
     // Debug builds use the Firebase debug provider; release builds use platform attestation.
     await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode
-          ? const AppleDebugProvider()
-          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode ? const AppleDebugProvider() : const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
     await init(notificationNavigation: const AppNotificationNavigation());
 
@@ -78,8 +79,6 @@ class AppBootstrap {
   /// transaction channels (see the transaction onError wiring in bootstrap).
   static bool _isBenignTransactionTeardown(FlutterErrorDetails details) {
     final exception = details.exception;
-    return exception is MissingPluginException &&
-        (exception.message?.contains('firebase_firestore/transaction') ?? false) &&
-        (exception.message?.contains('cancel') ?? false);
+    return exception is MissingPluginException && (exception.message?.contains('firebase_firestore/transaction') ?? false) && (exception.message?.contains('cancel') ?? false);
   }
 }

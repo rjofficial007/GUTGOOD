@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -12,6 +11,7 @@ import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AIPersonalizationOnboardingPage extends StatefulWidget {
   const AIPersonalizationOnboardingPage({super.key, required this.onFinish, this.isLoading = false});
@@ -188,7 +188,10 @@ class _AIPersonalizationOnboardingPageState extends State<AIPersonalizationOnboa
         child: Icon(AppIcons.check, color: context.appColorScheme.cardBackground, size: AppSizes.icon60),
       ).animateRespectingAccessibility(context).scale(duration: 800.ms, curve: Curves.elasticOut),
       Gap.h32,
-      Text(AppStrings.labelReady, style: context.displayMd.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1)).animateRespectingAccessibility(context).fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0),
+      Text(
+        AppStrings.labelReady,
+        style: context.displayMd.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1),
+      ).animateRespectingAccessibility(context).fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0),
     ],
   );
 }

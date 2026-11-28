@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _initializeResponsive(BuildContext context) {
   Responsive.init(context);
@@ -19,9 +19,7 @@ void main() {
     ),
   );
 
-  testWidgets('iPhone geometry scaling is independent from point-size text', (
-    tester,
-  ) async {
+  testWidgets('iPhone geometry scaling is independent from point-size text', (tester) async {
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
@@ -38,17 +36,12 @@ void main() {
     debugDefaultTargetPlatformOverride = previousPlatform;
   });
 
-  testWidgets('ambient iOS text scaling remains available for semantic text', (
-    tester,
-  ) async {
+  testWidgets('ambient iOS text scaling remains available for semantic text', (tester) async {
     late double scaledBodySize;
 
     await tester.pumpWidget(
       MediaQuery(
-        data: const MediaQueryData(
-          size: Size(375, 667),
-          textScaler: TextScaler.linear(1.6),
-        ),
+        data: const MediaQueryData(size: Size(375, 667), textScaler: TextScaler.linear(1.6)),
         child: Builder(
           builder: (context) {
             Responsive.init(context);

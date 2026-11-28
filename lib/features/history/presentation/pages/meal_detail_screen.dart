@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -8,7 +8,7 @@ import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MealDetailScreen extends StatelessWidget {
   const MealDetailScreen({super.key, required this.meal});
@@ -47,79 +47,58 @@ class MealDetailScreen extends StatelessWidget {
                   ),
                   Gap.h16,
                 ],
-                Text(title, softWrap: true, style: AppTextStyles.resolve(
-                      AppTextRole.titleMedium,
-                      weight: AppTextWeight.semibold,
-                      height: 1.3,
-                    )
-                    .copyWith(
-                      color: theme.textPrimary,
-                    )),
+                Text(
+                  title,
+                  softWrap: true,
+                  style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.semibold, height: 1.3).copyWith(color: theme.textPrimary),
+                ),
                 Gap.h8,
                 Row(
                   children: [
-                    Icon(LucideIcons.circleCheck, size: 15.w, color: AppPalette.green500),
+                    Icon(AppIcons.circleCheck, size: 15.w, color: AppPalette.green500),
                     Gap.w5,
-                    Text('Meal logged', style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          weight: AppTextWeight.bold,
-                        )
-                        .copyWith(
-                          color: AppPalette.green500,
-                        )),
+                    Text(
+                      'Meal logged',
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: AppPalette.green500),
+                    ),
                     Gap.w8,
-                    Text('•', style: AppTextStyles.inheritedStyle
-                        .copyWith(
-                          color: theme.textTertiary,
-                        )),
+                    Text('•', style: AppTextStyles.inheritedStyle.copyWith(color: theme.textTertiary)),
                     Gap.w8,
-                    Flexible(child: Text(DateFormatter.formatFull(meal.eventTime), style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          )
-                        .copyWith(
-                          color: theme.textSecondary,
-                        ))),
+                    Flexible(
+                      child: Text(DateFormatter.formatFull(meal.eventTime), style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: theme.textSecondary)),
+                    ),
                   ],
                 ),
                 Gap.h16,
                 _MealDetailCard(
                   title: 'Meal details',
-                  icon: LucideIcons.utensils,
+                  icon: AppIcons.utensils,
                   children: [
-                    _DetailRow(icon: LucideIcons.clock3, label: 'Logged', value: DateFormatter.formatFull(meal.createdAt)),
-                    if (meal.mealType?.trim().isNotEmpty == true)
-                      _DetailRow(icon: LucideIcons.sun, label: 'Meal type', value: _titleCase(meal.mealType!)),
-                    if (meal.source?.trim().isNotEmpty == true)
-                      _DetailRow(icon: LucideIcons.bookOpen, label: 'Source', value: meal.source!.toLowerCase() == 'swap' ? 'Food swap' : _titleCase(meal.source!)),
+                    _DetailRow(icon: AppIcons.clock3, label: 'Logged', value: DateFormatter.formatFull(meal.createdAt)),
+                    if (meal.mealType?.trim().isNotEmpty == true) _DetailRow(icon: AppIcons.sun, label: 'Meal type', value: _titleCase(meal.mealType!)),
                   ],
                 ),
                 if (otherItems.isNotEmpty) ...[
                   Gap.h12,
                   _MealDetailCard(
                     title: 'Also in this meal',
-                    icon: LucideIcons.list,
-                    children: [for (final item in otherItems) _DetailRow(icon: LucideIcons.dot, label: '', value: item)],
+                    icon: AppIcons.listIcon,
+                    children: [for (final item in otherItems) _DetailRow(icon: AppIcons.dot, label: '', value: item)],
                   ),
                 ],
                 if (meal.notes?.trim().isNotEmpty == true) ...[
                   Gap.h12,
                   _MealDetailCard(
                     title: 'Notes',
-                    icon: LucideIcons.notebookPen,
-                    children: [Text(meal.notes!, style: AppTextStyles.resolve(
-                          AppTextRole.caption,
-                          height: 1.4,
-                        )
-                        .copyWith(
-                          color: theme.textSecondary,
-                        ))],
+                    icon: AppIcons.notebookPen,
+                    children: [Text(meal.notes!, style: AppTextStyles.resolve(AppTextRole.caption, height: 1.4).copyWith(color: theme.textSecondary))],
                   ),
                 ],
                 if (tags.isNotEmpty) ...[
                   Gap.h12,
                   _MealDetailCard(
                     title: 'Food tags',
-                    icon: LucideIcons.tags,
+                    icon: AppIcons.tags,
                     children: [
                       Wrap(
                         spacing: 8.w,
@@ -129,13 +108,10 @@ class MealDetailScreen extends StatelessWidget {
                             Container(
                               padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.w),
                               decoration: BoxDecoration(color: theme.cardSubtle, borderRadius: BorderRadius.circular(20.w)),
-                              child: Text(_titleCase(tag.replaceAll('_', ' ')), style: AppTextStyles.resolve(
-                                    AppTextRole.caption,
-                                    weight: AppTextWeight.semibold,
-                                  )
-                                  .copyWith(
-                                    color: theme.textSecondary,
-                                  )),
+                              child: Text(
+                                _titleCase(tag.replaceAll('_', ' ')),
+                                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
+                              ),
                             ),
                         ],
                       ),
@@ -155,14 +131,10 @@ class MealDetailScreen extends StatelessWidget {
     width: double.infinity,
     color: theme.cardSubtle,
     alignment: Alignment.center,
-    child: Icon(LucideIcons.utensils, size: 32, color: theme.textTertiary),
+    child: Icon(AppIcons.utensils, size: 32, color: theme.textTertiary),
   );
 
-  static String _titleCase(String value) => value
-      .split(RegExp(r'[_\s]+'))
-      .where((word) => word.isNotEmpty)
-      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-      .join(' ');
+  static String _titleCase(String value) => value.split(RegExp(r'[_\s]+')).where((word) => word.isNotEmpty).map((word) => '${word[0].toUpperCase()}${word.substring(1)}').join(' ');
 }
 
 class _MealDetailCard extends StatelessWidget {
@@ -177,7 +149,11 @@ class _MealDetailCard extends StatelessWidget {
     final theme = context.insightTheme;
     return Container(
       padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(color: theme.card, borderRadius: BorderRadius.circular(18.w), border: Border.all(color: theme.borderSubtle)),
+      decoration: BoxDecoration(
+        color: theme.card,
+        borderRadius: BorderRadius.circular(18.w),
+        border: Border.all(color: theme.borderSubtle),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -185,13 +161,10 @@ class _MealDetailCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16.w, color: theme.textSecondary),
               Gap.w8,
-              Text(title, style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
-                    weight: AppTextWeight.semibold,
-                  )
-                  .copyWith(
-                    color: theme.textPrimary,
-                  )),
+              Text(
+                title,
+                style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+              ),
             ],
           ),
           Gap.h10,
@@ -219,21 +192,18 @@ class _DetailRow extends StatelessWidget {
           Icon(icon, size: 14.w, color: theme.textTertiary),
           Gap.w8,
           if (label.isNotEmpty) ...[
-            SizedBox(width: 74.w, child: Text(label, style: AppTextStyles.resolve(
-                  AppTextRole.caption,
-                  )
-                .copyWith(
-                  color: theme.textSecondary,
-                ))),
+            SizedBox(
+              width: 74.w,
+              child: Text(label, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: theme.textSecondary)),
+            ),
             Gap.w8,
           ],
-          Expanded(child: Text(value, style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                weight: AppTextWeight.semibold,
-              )
-              .copyWith(
-                color: theme.textPrimary,
-              ))),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+            ),
+          ),
         ],
       ),
     );

@@ -1,5 +1,6 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -12,6 +13,7 @@ import 'package:gutgood/core/router/route_codec.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
 import 'package:gutgood/features/auth/presentation/pages/email_login_screen.dart';
 import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart';
@@ -50,6 +52,7 @@ import 'package:gutgood/features/scanner/presentation/pages/super_scanner_screen
 import 'package:gutgood/features/splash/presentation/pages/splash_screen.dart';
 import 'package:gutgood/features/welcome/presentation/pages/welcome_screen.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,13 +63,11 @@ final GlobalKey<NavigatorState> _shellNavigatorHistoryKey = GlobalKey<NavigatorS
 final GlobalKey<NavigatorState> _shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'profile');
 
 Widget _scanDetailsPage(ScanResult scanData, {String? heroTag}) {
-  final isLabel = (scanData.category ?? '').toLowerCase().contains('label') ||
-      (scanData.source ?? '').toLowerCase().contains('label');
+  final isLabel = (scanData.category ?? '').toLowerCase().contains('label') || (scanData.source ?? '').toLowerCase().contains('label');
   if (isLabel) {
     return LabelDetailScreen(scanData: scanData);
   }
-  final isMenu = (scanData.category ?? '').toLowerCase().contains('menu') ||
-      (scanData.source ?? '').toLowerCase().contains('menu');
+  final isMenu = (scanData.category ?? '').toLowerCase().contains('menu') || (scanData.source ?? '').toLowerCase().contains('menu');
   if (isMenu) {
     return MenuDetailScreen(scanData: scanData);
   }
@@ -89,46 +90,63 @@ class AppRouter {
 
       // 🟢 Fix: Hold redirects while a merge is pending resolution OR logout is in progress.
       if (appState.pendingMergeConflict.value != null || authNotifier.isMerging || appState.isLoggingOut.value) {
+        AppLogger.auth('ROUTER: Holding redirect (merge conflict / logging out)');
         return null;
       }
 
       final loggedIn = authNotifier.isAuthenticated;
+      final currentLoc = state.matchedLocation;
+      final currentUid = authNotifier.user?.uid;
+      final profile = profileNotifier.profile;
+      final profileMatchesUser = loggedIn && profile?.uid == currentUid;
+      final localOnboarded = currentUid != null &&
+          prefs.getString(StorageKeys.onboardedUid) == currentUid &&
+          prefs.getBool(StorageKeys.onboarded) == true;
+      final isInit = profileNotifier.isInitialized;
+      final profileUid = profile?.uid;
+      final profileOnboarded = profileMatchesUser ? profile?.onboarded : null;
 
-      // 🟡 Professional Flow: If logged in but profile isn't initialized yet,
-      // stay on the current screen (Splash/Welcome) while we fetch the "onboarded" truth from Firestore.
-      if (loggedIn && !profileNotifier.isInitialized) {
+      AppLogger.auth('ROUTER: check -> location=$currentLoc, loggedIn=$loggedIn, isInit=$isInit, profileUid=$profileUid, profileOnboarded=$profileOnboarded, localOnboarded=$localOnboarded');
+
+      // Never route using a profile from a different auth UID. The profile
+      // stream is restarted on auth changes and will publish the new account.
+      if (loggedIn && (!isInit || (profile != null && !profileMatchesUser))) {
+        AppLogger.auth('ROUTER: Holding redirect at $currentLoc (profile uninitialized/loading)');
         return null;
       }
 
-      // Use Profile as source of truth, fallback to local prefs (for Guest fast-path)
-      // 🟢 Fix: Use OR logic to ensure that if EITHER Firestore or Local Prefs says
-      // we are onboarded, we don't redirect back to onboarding. This prevents
-      // race conditions where the local flag is updated before the Firestore stream.
-      final onboarded = (profileNotifier.profile?.onboarded == true) || (prefs.getBool(StorageKeys.onboarded) == true);
+      final onboarded = profileMatchesUser ? profileOnboarded == true : localOnboarded;
 
-      final isSplash = state.matchedLocation == AppRoutes.splash;
-      final isWelcome = state.matchedLocation == AppRoutes.welcome;
-      final isOnboarding = state.matchedLocation == AppRoutes.onboarding;
-      final isLogin = state.matchedLocation == AppRoutes.login;
+      final isSplash = currentLoc == AppRoutes.splash;
+      final isWelcome = currentLoc == AppRoutes.welcome;
+      final isOnboarding = currentLoc == AppRoutes.onboarding;
+      final isLogin = currentLoc == AppRoutes.login;
 
       // Don't redirect during splash initialization
       if (isSplash) return null;
 
       if (!loggedIn) {
         if (isWelcome || isLogin) return null;
+        AppLogger.auth('ROUTER: Redirecting from $currentLoc to /welcome (not logged in)');
         return AppRoutes.welcome;
       }
 
       if (!onboarded) {
         if (isOnboarding) return null;
+        AppLogger.auth('ROUTER: Redirecting from $currentLoc to /onboarding (onboarded=false)');
         return AppRoutes.onboarding;
       }
 
       // 🟡 Professional Flow: Redirect onboarded users to Chat.
       if (loggedIn && onboarded) {
-        if (isWelcome || isOnboarding) return AppRoutes.chat;
-        // EXCEPTION: Anonymous users on the Login screen are allowed to stay to upgrade their account.
-        if (isLogin && !authNotifier.isAnonymous) return AppRoutes.chat;
+        if (isWelcome || isOnboarding) {
+          AppLogger.auth('ROUTER: Redirecting from $currentLoc to /chat (onboarded=true)');
+          return AppRoutes.chat;
+        }
+        if (isLogin && !authNotifier.isAnonymous) {
+          AppLogger.auth('ROUTER: Redirecting from /login to /chat (onboarded=true)');
+          return AppRoutes.chat;
+        }
       }
 
       // 🔵 Fix: Magic Link / Deep Link routing.
@@ -184,11 +202,20 @@ class AppRouter {
                 builder: (context, state) {
                   if (state.extra is NoticingDetailArgs) {
                     final args = state.extra as NoticingDetailArgs;
-                    return InsightDetailsScreen(
-                      insight: args.summary,
-                      selectedPattern: args.pattern,
-                      selectedFoodImpact: args.foodImpact,
-                    );
+                    return InsightDetailsScreen(insight: args.summary, selectedPattern: args.pattern, selectedFoodImpact: args.foodImpact);
+                  }
+                  final encodedNotificationDetails = state.uri.queryParameters[AppRoutes.insightDetailsNotificationParameter];
+                  if (encodedNotificationDetails != null) {
+                    try {
+                      final normalized = base64Url.normalize(encodedNotificationDetails);
+                      final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+                      if (decoded is Map) {
+                        final args = NoticingDetailArgs.fromMap(Map<String, dynamic>.from(decoded));
+                        return InsightDetailsScreen(insight: args.summary, selectedPattern: args.pattern, selectedFoodImpact: args.foodImpact);
+                      }
+                    } catch (_) {
+                      // Fall back to the latest insight if an older or malformed notification has no details.
+                    }
                   }
                   final insight = state.extra is InsightSummary
                       ? state.extra as InsightSummary
@@ -336,9 +363,7 @@ class AppRouter {
         builder: (context, state) {
           final modeName = state.pathParameters['mode'];
           final requestedMode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
-          final mode = requestedMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled
-              ? ScannerMode.food
-              : requestedMode;
+          final mode = requestedMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled ? ScannerMode.food : requestedMode;
           return SuperScannerScreen(initialMode: mode, resultRequestId: state.uri.queryParameters['requestId']);
         },
       ),
@@ -346,9 +371,7 @@ class AppRouter {
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: AppRoutes.productNotFound,
-        redirect: (context, state) => ScannerFeatureFlags.barcodeScanningEnabled
-            ? null
-            : AppRoutes.scannerPath(ScannerMode.food.name),
+        redirect: (context, state) => ScannerFeatureFlags.barcodeScanningEnabled ? null : AppRoutes.scannerPath(ScannerMode.food.name),
         builder: (context, state) => const ProductNotFoundScreen(),
       ),
     ],

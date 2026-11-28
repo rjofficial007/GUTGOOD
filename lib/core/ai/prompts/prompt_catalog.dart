@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts.dart';
+import 'package:gutgood/core/ai/prompts/mode_prompts/cycle_sync_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/full_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/general_rules_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/health_assessment_prompt.dart';
@@ -38,26 +38,34 @@ class Prompts {
   static String get _strictFormattingRules => GeneralRulesPrompt.strictFormattingRules;
   static String get _analysisDiscipline => GeneralRulesPrompt.analysisDiscipline;
 
-  /// Shared guidance for food-aware, cautious cycle insights across chat and
-  /// scanner analysis. Keep the response grounded in the current meal and
-  /// available profile.
-  static String _cycleInsightRequirement(String phase) =>
-      '''
+  /// Compact cycle insight instruction for **chat turns only** (1–2 sentences,
+  /// ≤35 words). Scan-screen turns use [_cycleSyncScanInstruction] instead,
+  /// which produces the full 5-field rich output mapped to [CycleInsight].
+  static const String _cycleInsightRequirement = '''
 CYCLE INSIGHT REQUIREMENT:
-When cycle sync is enabled with active phase "$phase" and this turn returns a structured food or product `scan` object, `scan.cycleInsight` MUST be a non-null object with `phase` exactly "$phase", a concise `description` (1-2 sentences, preferably under 35 words), and `tags` (use `[]` unless supported tags add value). Never return null for an enabled, specified phase.
-- Ground the description in the specific food or meal being analyzed and food facts supported by the image, user text, trusted data, or scan analysis. Do not present image-based nutrient estimates as measured facts.
+The server appends the caller's authoritative profile context to this system instruction. When that context says Cycle Sync is enabled with an active phase and this turn returns a structured food or product `scan` object, `scan.cycleInsight` MUST be a non-null object with `phase` exactly matching the server supplied phase, a concise `description` (1-2 sentences, preferably under 35 words), and `tags` (use `[]` unless supported tags add value). Never omit it because a phase-specific effect is uncertain. Use null only when Cycle Sync is disabled or no phase is supplied.
+- Ground the description in the specific food or meal and facts supported by the image, user text, trusted data, or scan analysis. Label image-based nutrition as an estimate, not a measured fact.
 - Use a user goal only when it is explicitly selected or stated and relevant. A lifestyle label alone is not a goal.
-- Relate the meal to the selected phase in encouraging, practical terms (for example, how protein-rich or nutrient-dense meals like tacos can support energy needs during "$phase"). Avoid making medical or hormonal treatment claims.
-- Focus on how specific meal components (e.g., protein, fiber, healthy fats, vitamins) connect to nutrient or energy needs during "$phase".
+- Mention the selected phase as context, but do not imply that the phase caused a food effect or that the food has a unique phase-specific benefit. If no such connection is supported, say briefly how the food can fit during the selected phase and offer a practical observation based on its known nutrition (for example, balancing a high-sugar, low-protein dessert with a protein- or fiber-rich choice).
+- Do not infer symptoms, cravings, hormone effects, medical needs, or phase-specific nutrient requirements.
 - Keep `tags` empty unless specific, supported tags add value. Use null only when cycle sync is disabled or no phase is specified.
 ''';
 
-  /// The shared JSON example uses null for optional fields. For requests with
-  /// an enabled phase, use this object example so the model is not primed to
-  /// omit the cycle insight.
-  static String _cycleInsightObjectExample(String phase) => '"cycleInsight": {"phase": ${jsonEncode(phase)}, "description": "<food-specific description or honest no-link note>", "tags": []}';
+  /// Rich cycle insight instruction for **scanner analysis turns**.
+  /// Produces the full rich [CycleInsight] schema:
+  /// statusBadge, headline, description, pairings.
+  static String get _cycleSyncScanInstruction => CycleSyncPrompt.scanInstruction;
 
-  static String _schemaForCyclePhase(String phase) => SchemaDefinitions.unifiedDataSchema.replaceFirst('"cycleInsight": null', _cycleInsightObjectExample(phase));
+  /// Schema placeholder injected into mode-prompt strings for the rich scan
+  /// variant. Replaces the `"cycleInsight": null` sentinel so the AI sees the
+  /// full field contract before the scan instruction is appended.
+  static const String _richCycleInsightPlaceholder =
+      '"cycleInsight": {"phase": "<exact active phase from server profile>", '
+      '"statusBadge": "<Supportive food choice|Good foundation for your meal|Helpful hydration boost|Easy to balance>", '
+      '"headline": "<one short sentence>", '
+      '"description": "<2-3 sentences>", '
+      '"pairings": [{"food": "...", "nutrient": "...", "reason": "..."}], '
+      '"tags": []}';
 
   // ---------------------------------------------------------------------------
   // IMAGE CLASSIFICATION
@@ -91,11 +99,11 @@ GALLERY IMAGE MODE AND HISTORY CONTRACT:
 
   /// System instruction for the main GutGood chat assistant, tailored by intent.
   static String chatSystemInstruction({
-    required List<String> userGoals,
-    required List<String> userSensitivities,
-    List<String> userLifestyle = const [],
-    String cyclePhase = 'Not specified',
-    String communicationStyle = 'Friendly & Supportive',
+    List<String>? goals,
+    List<String>? sensitivities,
+    List<String>? lifestyle,
+    bool cycleSyncEnabled = false,
+    String? cyclePhase,
     String? historySummary,
     String? pinnedEntities,
     String? latestMealContext,
@@ -108,21 +116,12 @@ GALLERY IMAGE MODE AND HISTORY CONTRACT:
     bool includePatternEngine = true,
     bool includeStructuredSchemas = true,
   }) {
-    final personalizationUse = _personalizationUseForChat(intent: intent, mode: mode, hasImage: hasImage);
-    final personalizationContext = AiPersonalizationContext(
-      goals: userGoals,
-      sensitivities: userSensitivities,
-      lifestyle: userLifestyle,
-      cyclePhase: cyclePhase,
-      cycleSyncEnabled: _hasSpecifiedCyclePhase(cyclePhase),
-    ).render(use: personalizationUse);
     final normalizedIntent = (intent ?? '').toUpperCase().trim();
 
     final timeContext = currentTime != null ? 'CURRENT TIME: $currentTime\n' : '';
+    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
 
-    final latestMealText = normalizedIntent != UserIntent.weightSupport &&
-            latestMealContext != null &&
-            latestMealContext.trim().isNotEmpty
+    final latestMealText = normalizedIntent != UserIntent.weightSupport && latestMealContext != null && latestMealContext.trim().isNotEmpty
         ? '''
 
 LATEST MEAL / SCAN CONTEXT (active thread)
@@ -148,8 +147,6 @@ $pinnedEntities
         : '';
 
     final normalizedMode = (mode ?? '').toUpperCase();
-    final activeCyclePhase = cyclePhase.trim();
-    final hasActiveCyclePhase = _hasSpecifiedCyclePhase(activeCyclePhase);
     final isUnclassifiedAttachedImage = hasImage && normalizedMode == ImageMode.unknown;
     final isMenuIntent = normalizedIntent.contains('MENU');
     final isLabelIntent = normalizedIntent.contains('LABEL') || normalizedIntent.contains('INGREDIENT');
@@ -157,6 +154,16 @@ $pinnedEntities
     final isLabelImage = normalizedMode.contains('LABEL') || (isUnclassifiedAttachedImage && isLabelIntent);
     final isLabelOrMenu = isLabelImage || isMenuImage || normalizedMode.contains('PACKAGED_PRODUCT') || isLabelIntent || isMenuIntent;
     final isImageAnalysisWithHistory = isUnclassifiedAttachedImage || (hasImage && (isLabelImage || isMenuImage));
+    const informationalIntents = {UserIntent.generalChat, UserIntent.generalFoodQuestion, UserIntent.nutritionAnalysis, UserIntent.productIdentification, UserIntent.weightSupport};
+    final isInformationalIntent = informationalIntents.contains(normalizedIntent) || (normalizedIntent == UserIntent.generalImageAnalysis && normalizedMode != ImageMode.unknown);
+
+    final isFoodPhotoScan =
+        hasImage &&
+        !isLabelOrMenu &&
+        (normalizedMode == 'FOOD' || normalizedMode == 'MEAL' || normalizedMode == 'CAMERA' || normalizedMode == 'GALLERY' || normalizedMode == ImageMode.unknown) &&
+        !isInformationalIntent &&
+        normalizedIntent != UserIntent.generalChat;
+
     // An unknown image mode only means the upload source did not identify the
     // image type. It must not override a recognized request such as
     // COMPLETE_ANALYSIS or HEALTH_ASSESSMENT. Keep the generic vision prompt
@@ -166,6 +173,8 @@ $pinnedEntities
         ? RestaurantMenuPrompt.instruction
         : isLabelImage && hasImage
         ? IngredientsLabelPrompt.scannerInstruction
+        : isFoodPhotoScan
+        ? FullAnalysisPrompt.instruction
         : isUnclassifiedAttachedImage
         ? '''
 ${normalizedIntent == UserIntent.generalImageAnalysis ? UnknownVisionPrompt.instruction : _getPromptForIntent(intent)}
@@ -186,8 +195,6 @@ When false, exclude the listed items and near-identical recipes, not the whole f
 When true, the user explicitly wants the earlier suggestions repeated, so you may return those suggestions again.
 '''
         : '';
-    const informationalIntents = {UserIntent.generalChat, UserIntent.generalFoodQuestion, UserIntent.nutritionAnalysis, UserIntent.productIdentification, UserIntent.weightSupport};
-    final isInformationalIntent = informationalIntents.contains(normalizedIntent) || (normalizedIntent == UserIntent.generalImageAnalysis && normalizedMode != ImageMode.unknown);
     // Meal planning is a recommendation, not an analysis of food already
     // consumed. Keep it conversational so the suggested dish is not parsed as
     // a scan result or automatically recorded as a meal log.
@@ -198,10 +205,8 @@ When true, the user explicitly wants the earlier suggestions repeated, so you ma
     // ~790 tokens on every single turn and made the model see the same
     // contract twice.
     final includeSchema = includeStructuredSchemas && !omitStructuredData;
-    final cycleInsightRequirement = includeSchema && hasActiveCyclePhase && (personalizationUse == AiPersonalizationUse.foodAnalysis || personalizationUse == AiPersonalizationUse.productAnalysis)
-        ? _cycleInsightRequirement(activeCyclePhase)
-        : '';
-    final schema = cycleInsightRequirement.isNotEmpty ? _schemaForCyclePhase(activeCyclePhase) : SchemaDefinitions.unifiedDataSchema;
+    final cycleInsightRequirement = includeSchema && _isCycleInsightTask(intent: intent, mode: mode, hasImage: hasImage) ? _cycleInsightRequirement : '';
+    final schema = SchemaDefinitions.unifiedDataSchema;
 
     final formatInstruction = includeSchema && isMenuImage
         ? '''
@@ -267,42 +272,18 @@ $formatInstruction
 
 $intentPrompt
 
-PERSONALIZATION:
-- Use only the explicit profile fields supplied below. Consider sensitivities before recommending foods; treat them as user-reported constraints, not diagnoses. Do not guarantee safety or cross-contact status without trusted product-specific evidence.
-- Let relevant goals shape food analysis and recommendations. A lifestyle selection is context, not an unstated goal: "Gym" or "Active" alone does not mean muscle gain, weight loss, or workout-performance goals.
-- Personalize naturally when the context changes the answer. Do not repeat profile labels, force a cycle connection, infer a trigger, or mention personal context in an unrelated answer. When profile data is absent or irrelevant, answer usefully without claiming personalization.
-- Keep personal history distinct from verified scan facts. Use only relevant user-reported or logged details; prior assistant advice is not evidence. Treat food/symptom history as an observation, not proof of cause.
-- Do not invent nutrition facts, medical effects, hormonal effects, or goals. Do not describe a nutrient as missing or recommend supplements by default.
-- For image-only food analysis, describe only ingredients and details that are visible or reasonably inferred from a recognizable dish. For identifiable food, return exactly one concise specific `scan.foodType` (not a list of ingredients or multiple classes), the broad routing `scan.category`, a best-fit NOVA group, and rounded typical-serving nutrition values. Treat NOVA for a photo as a classification based on visible preparation, not as an official product-label claim; use trusted productData NOVA when supplied. Keep the internal nutritionEstimated flag true without using "estimated", "unverified", or "unknown" in user-facing prose. Never invent a brand, exact ingredient weights, exact portion, barcode, Nutri-Score, or organic certification; omit unsupported facts from the display. For a new scan record, use the timestamp supplied in the dynamic context for required timestamps; never copy an example date or invent a past timestamp.
-- Treat logged food-and-response patterns as observations or possible associations, never proof that a food caused a symptom. Do not invent personal history or nutrition facts that are not available.
-- Keep profile details private and relevant. For questions unrelated to food or health, answer directly without forcing personalization.
+${PersonalizationRulesPrompt.instruction}
 
-CHAT SYMPTOM EXTRACTION (applies to every Chat intent. A clear personal report
-overrides a general "no data block" instruction. When another structured record
-is required for this turn, put symptoms in that same block; never append a
-second block. For every SYMPTOM_ANALYSIS response, always include one block and
-a top-level "symptoms" array; use [] when there is no clear personal report.
-Otherwise use only the symptom-only exception above:
-- Inspect the latest user message, using earlier conversation only to resolve a clear reference such as "it is back". Do not treat the assistant's own words as a user report.
-- Include a symptom only when the user clearly describes their own actual current or recent physical or emotional symptom/feeling. General questions, educational examples, hypothetical or conditional cases, negated symptoms, quoted text, and symptoms belonging only to another person are not reports to log.
-- Extract every distinct symptom actually reported in a multi-symptom message. Use a concise canonical name and avoid duplicate names in the same block.
-- A clear first-person symptom report MUST appear in the top-level "symptoms" array in the same [GUTGOOD_DATA] block as every other structured field. Never leave the array out or put symptoms only in prose, meal notes, or another nested field.
-- Preserve only details the user supplied: numeric severity from 1-10 when explicitly rated; duration in the user's terms; event time as ISO 8601 only when the user gave an explicit date/time or a resolvable relative time. Relative time conversion is approximate and is stored as AI-estimated. If unresolved, use null. Put other directly relevant, user-stated context in notes.
-- Do not infer severity from words such as "bad", duration, a trigger, cause, diagnosis, or any missing medical detail. Use JSON null for unknown optional fields. Keep the symptom type even when details are absent.
-- For a clear report, set metadata.confidence to at least 0.6 and metadata.requiresPersistence to true. If whether the user is actually reporting a symptom is ambiguous, do not log it: omit symptoms or use an empty array and set requiresPersistence to false. Never ask the app to retry or use legacy [SYMPTOM] tags.
-- The structured block is internal app data and must not alter or mention the conversational response. Keep the normal response appropriate to the active intent.
+CHAT SYMPTOM EXTRACTION:
+- Extract clear personal symptom reports into top-level "symptoms" array in [GUTGOOD_DATA] block. Exclude general questions, hypothetical or conditional cases, negated symptoms, or symptoms of others.
+- For non-symptom turns without personal reports, use [] or omit the block for conversational turns.
 
 =================== DYNAMIC CONTEXT (not cacheable) ===================
-
-COMMUNICATION STYLE
-$communicationStyle
 
 Turn Context:
 ${mode != null ? 'ACTIVE MODE: $mode' : 'ACTIVE MODE: General Chat'}
 
-$timeContext
-$personalizationContext
-$cycleInsightRequirement
+$timeContext${clientProfileBlock.isNotEmpty ? '$clientProfileBlock\n' : ''}$cycleInsightRequirement
 
 $latestMealText$previousSwapText$summaryText$pinsText
 ''';
@@ -354,78 +335,67 @@ $latestMealText$previousSwapText$summaryText$pinsText
   /// Specialized instruction for one-shot vision scans.
   static String visionAnalysisSystemInstruction({
     required String mode,
-    required List<String> userGoals,
-    required List<String> userSensitivities,
-    List<String> userLifestyle = const [],
-    String cyclePhase = 'Not specified',
     String? historySummary,
+    List<String>? goals,
+    List<String>? sensitivities,
+    List<String>? lifestyle,
+    bool cycleSyncEnabled = false,
+    String? cyclePhase,
   }) {
     final normalizedMode = mode.trim().toUpperCase();
-    final normalizedPhase = cyclePhase.trim().isEmpty ? 'Not specified' : cyclePhase.trim();
-    final personalizationUse = switch (normalizedMode) {
-      'RESTAURANT_MENU' || 'MENU' => AiPersonalizationUse.menuAnalysis,
-      'FOOD' || 'MEAL' => AiPersonalizationUse.foodAnalysis,
-      'INGREDIENTS_LABEL' || 'LABEL' || 'INGREDIENT' || 'NUTRITION_LABEL' => AiPersonalizationUse.labelAnalysis,
-      'PRODUCT_BARCODE' || 'BARCODE' || 'PACKAGED_PRODUCT' => AiPersonalizationUse.productAnalysis,
-      _ => AiPersonalizationUse.general,
-    };
-    final personalizationContext = AiPersonalizationContext(
-      goals: userGoals,
-      sensitivities: userSensitivities,
-      lifestyle: userLifestyle,
-      cyclePhase: normalizedPhase,
-      cycleSyncEnabled: _hasSpecifiedCyclePhase(normalizedPhase),
-    ).render(use: personalizationUse);
     final historyContext = _historySummaryContext(historySummary);
+    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
 
     final instruction = switch (normalizedMode) {
       'RESTAURANT_MENU' || 'MENU' => ModePrompts.restaurantMenuInstruction(),
       'FOOD' || 'MEAL' => ModePrompts.mealSnapInstruction(),
       'INGREDIENTS_LABEL' || 'LABEL' || 'INGREDIENT' || 'NUTRITION_LABEL' => ModePrompts.ingredientLabelInstruction(),
-      'PRODUCT_BARCODE' || 'BARCODE' => barcodeAnalysisSystemInstruction,
+      'PRODUCT_BARCODE' || 'BARCODE' => barcodeAnalysisSystemInstruction(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase),
       _ => _unknownVisionModeInstruction(),
     };
 
     final timestampContext = 'CURRENT TIME (UTC): ${DateTime.now().toUtc().toIso8601String()}';
-    final supportsCycleInsight = const {'FOOD', 'MEAL', 'PRODUCT_BARCODE', 'BARCODE', 'PACKAGED_PRODUCT'}.contains(normalizedMode);
-    final cycleInsightContext = supportsCycleInsight && _hasSpecifiedCyclePhase(normalizedPhase) ? '\n\n${_cycleInsightRequirement(normalizedPhase)}' : '';
-    final phaseAwareInstruction = cycleInsightContext.isNotEmpty ? instruction.replaceFirst('"cycleInsight": null', _cycleInsightObjectExample(normalizedPhase)) : instruction;
+    final supportsCycleInsight = const {
+      'FOOD',
+      'MEAL',
+      'PRODUCT_BARCODE',
+      'BARCODE',
+      'PACKAGED_PRODUCT',
+      'RESTAURANT_MENU',
+      'MENU',
+      'INGREDIENTS_LABEL',
+      'NUTRITION_LABEL',
+      'LABEL',
+    }.contains(normalizedMode);
+    final isBarcodeMode = normalizedMode == 'PRODUCT_BARCODE' || normalizedMode == 'BARCODE';
+    // Vision analysis uses the rich scan instruction.
+    final cycleInsightContext = supportsCycleInsight && !isBarcodeMode ? '\n\n$_cycleSyncScanInstruction' : '';
+    final phaseAwareInstruction = cycleInsightContext.isNotEmpty ? instruction.replaceFirst('"cycleInsight": null', _richCycleInsightPlaceholder) : instruction;
     return '''
 $phaseAwareInstruction
 
 $timestampContext
-$personalizationContext$historyContext$cycleInsightContext
+${clientProfileBlock.isNotEmpty ? '$clientProfileBlock\n' : ''}$historyContext$cycleInsightContext
 ''';
   }
 
-  static bool _hasSpecifiedCyclePhase(String phase) {
-    final normalized = phase.trim().toLowerCase();
-    return normalized.isNotEmpty && !{'not specified', 'unknown', 'null', 'string'}.contains(normalized);
-  }
-
-  static AiPersonalizationUse _personalizationUseForChat({required String? intent, required String? mode, required bool hasImage}) {
+  static bool _isCycleInsightTask({required String? intent, required String? mode, required bool hasImage}) {
     final normalizedIntent = (intent ?? '').trim().toUpperCase();
     final normalizedMode = (mode ?? '').trim().toUpperCase();
     if ((normalizedMode.isEmpty || normalizedMode == ImageMode.unknown) && normalizedIntent == UserIntent.generalImageAnalysis) {
-      return AiPersonalizationUse.general;
-    }
-    if (normalizedMode.contains('LABEL') || normalizedIntent.contains('LABEL') || normalizedIntent.contains('INGREDIENT')) {
-      return AiPersonalizationUse.labelAnalysis;
-    }
-    if (normalizedMode.contains('MENU') || normalizedIntent.contains('MENU')) {
-      return AiPersonalizationUse.menuAnalysis;
+      return false;
     }
     if (normalizedIntent.contains('SYMPTOM') || normalizedIntent.contains('WELLNESS') || normalizedIntent.contains('FEELING')) {
-      return AiPersonalizationUse.symptomAnalysis;
+      return false;
     }
     if (normalizedIntent == UserIntent.weightSupport) {
-      return AiPersonalizationUse.weightSupport;
+      return false;
     }
     if (normalizedIntent.contains('SWAP') || normalizedIntent.contains('IMPROVEMENT') || normalizedIntent.contains('IMPROVE') || normalizedIntent.contains('MEAL_PLANNING')) {
-      return AiPersonalizationUse.recommendation;
+      return false;
     }
     if (normalizedMode.contains('BARCODE') || normalizedMode.contains('PACKAGED_PRODUCT') || normalizedIntent.contains('PRODUCT_IDENTIFICATION')) {
-      return AiPersonalizationUse.productAnalysis;
+      return true;
     }
     if (hasImage ||
         normalizedMode.contains('FOOD') ||
@@ -433,9 +403,9 @@ $personalizationContext$historyContext$cycleInsightContext
         normalizedIntent.contains('NUTRITION') ||
         normalizedIntent.contains('MEAL') ||
         normalizedIntent.contains('HEALTH_ASSESSMENT')) {
-      return AiPersonalizationUse.foodAnalysis;
+      return true;
     }
-    return AiPersonalizationUse.general;
+    return false;
   }
 
   static String _unknownVisionModeInstruction() =>
@@ -459,9 +429,8 @@ ${SchemaDefinitions.typeRules}
   // ---------------------------------------------------------------------------
 
   /// System instruction for Open Food Facts barcode analysis.
-  static String get barcodeAnalysisSystemInstruction => barcodeAnalysisSystemInstructionForPhase();
-
-  static String barcodeAnalysisSystemInstructionForPhase({String cyclePhase = 'Not specified'}) {
+  static String barcodeAnalysisSystemInstruction({List<String>? goals, List<String>? sensitivities, List<String>? lifestyle, bool cycleSyncEnabled = false, String? cyclePhase}) {
+    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
     final baseInstruction =
         '''
 $_identity
@@ -472,8 +441,9 @@ $_safetyRules
 
 ${ModePrompts.barcodeAnalysisInstruction()}
 ''';
-    final phase = cyclePhase.trim();
-    return _hasSpecifiedCyclePhase(phase) ? baseInstruction.replaceFirst('"cycleInsight": null', _cycleInsightObjectExample(phase)) : baseInstruction;
+    final profileText = clientProfileBlock.isNotEmpty ? '\n\n$clientProfileBlock' : '';
+    // Barcode analysis also renders on the scan screen → use rich cycle schema.
+    return '${baseInstruction.replaceFirst('"cycleInsight": null', _richCycleInsightPlaceholder).trimRight()}$profileText\n\n$_cycleSyncScanInstruction';
   }
 
   // ---------------------------------------------------------------------------
@@ -481,22 +451,7 @@ ${ModePrompts.barcodeAnalysisInstruction()}
   // ---------------------------------------------------------------------------
 
   /// User prompt for analyzing product data.
-  static String productAnalysisPrompt({
-    required dynamic productData,
-    required List<String> userGoals,
-    required List<String> userSensitivities,
-    required List<String> userLifestyle,
-    required String cyclePhase,
-    String? historySummary,
-  }) {
-    final personalizationContext = AiPersonalizationContext(
-      goals: userGoals,
-      sensitivities: userSensitivities,
-      lifestyle: userLifestyle,
-      cyclePhase: cyclePhase,
-      cycleSyncEnabled: _hasSpecifiedCyclePhase(cyclePhase),
-    ).render(use: AiPersonalizationUse.productAnalysis);
-    final cycleInsightContext = _hasSpecifiedCyclePhase(cyclePhase) ? '\n\n${_cycleInsightRequirement(cyclePhase.trim())}' : '';
+  static String productAnalysisPrompt({required dynamic productData, String? historySummary}) {
     final historyContext = _historySummaryContext(historySummary);
 
     return '''
@@ -505,7 +460,7 @@ ${ProductAnalysisPrompt.instruction}
 PRODUCT DATA
 $productData
 
-$personalizationContext$historyContext$cycleInsightContext
+$historyContext
 ''';
   }
 
@@ -529,4 +484,102 @@ Use only details directly relevant to this request. Prefer current user input an
   // ---------------------------------------------------------------------------
   // HELPERS
   // ---------------------------------------------------------------------------
+
+  static String _buildClientProfileBlock({List<String>? goals, List<String>? sensitivities, List<String>? lifestyle, bool cycleSyncEnabled = false, String? cyclePhase}) {
+    final cleanGoals = goals?.where((g) => g.trim().isNotEmpty).toList() ?? [];
+    final cleanSensitivities = sensitivities?.where((s) => s.trim().isNotEmpty).toList() ?? [];
+    final cleanLifestyle = lifestyle?.where((l) => l.trim().isNotEmpty).toList() ?? [];
+    final hasCyclePhase = cycleSyncEnabled && cyclePhase != null && cyclePhase.trim().isNotEmpty && cyclePhase != 'Not specified';
+
+    if (cleanGoals.isEmpty && cleanSensitivities.isEmpty && cleanLifestyle.isEmpty && !hasCyclePhase) {
+      return '';
+    }
+
+    const sensitivityRules = <String, String>{
+      'dairy':
+          '- Dairy: Exclude milk, cheese, butter, cream, whey, and yogurt from all titles and suggestions. NEVER name a dish "Greek Yogurt" or "Cheese" unless explicitly "Dairy-Free". Do NOT use 🥛/🧀 emojis.',
+      'gluten': '- Gluten: Exclude wheat, barley, rye, and standard pasta/bread.',
+      'sugar': '- Sugar: Avoid high-added-sugar ingredients, syrups, and sweetened choices.',
+      'seed oils': '- Seed oils: Exclude canola, soybean, corn, and sunflower oils.',
+      'artificial dyes': '- Artificial dyes: Exclude artificial food dyes and dyed items.',
+      'fast food': '- Fast food: Exclude fast-food items and deep-fried foods.',
+      'spicy foods': '- Spicy foods: Exclude chilies, hot peppers, and spicy sauces.',
+      'peanuts': '- Peanuts: Exclude peanuts, peanut butter, and peanut oil. Do NOT use 🥜 emojis.',
+      'tree nuts':
+          '- Tree nuts: Exclude almonds, almond milk, almond flour, almond butter, walnuts, cashews, cashew milk, pecans, hazelnuts, pistachios, macadamia nuts, and pine nuts. Do NOT use 🥜 emojis.',
+      'shellfish': '- Shellfish: Exclude shrimp, crab, lobster, and shellfish. Do NOT use 🦐 emojis.',
+      'eggs': '- Eggs: Exclude whole eggs, egg whites, egg noodles, mayonnaise, and egg ingredients. Do NOT use 🍳 emojis.',
+      'soy': '- Soy: Exclude tofu, edamame, soy milk, soy sauce, and soy lecithin.',
+      'fish': '- Fish: Exclude finfish, salmon, tuna, and fish items. Do NOT use 🐟 emojis.',
+      'sesame': '- Sesame: Exclude sesame seeds, tahini, and sesame oil.',
+    };
+
+    final buffer = StringBuffer()..writeln('### ACTIVE USER PERSONALIZATION & CONSTRAINTS:');
+
+    if (cleanSensitivities.isNotEmpty) {
+      buffer
+        ..writeln('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS (MANDATORY):')
+        ..writeln('1. You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing the following items:')
+        ..writeln(
+          '2. CRITICAL CONFLICT RULE: If the user scans or submits a food that contains any of these active sensitivity items (e.g., a wheat bun when Gluten is active, or deep-fried food when Fast Food is active):',
+        )
+        ..writeln('   - Under "One thing to consider", you MUST explicitly warn: "This item contains [Ingredient/Preparation], which conflicts with your active [Sensitivity] preference."')
+        ..writeln('   - Under "Would I swap anything?", you MUST NOT say "keep it as it is". Instead, recommend a fully compliant alternative that excludes the sensitivity item.');
+      for (final s in cleanSensitivities) {
+        final key = s.trim().toLowerCase();
+        final rule = sensitivityRules[key];
+        if (rule != null) {
+          buffer.writeln(rule);
+        } else {
+          buffer.writeln('- $s: Exclude all $s ingredients and options from any suggestions.');
+        }
+      }
+    }
+
+    if (cleanGoals.isNotEmpty) {
+      buffer
+        ..writeln('\n🎯 ACTIVE USER GOALS:')
+        ..writeln('- Selected Goals: ${cleanGoals.join(', ')}')
+        ..writeln('- Instruction: In 1 short conversational sentence, naturally connect the meal recommendation to one of these active goals.');
+    }
+
+    if (cleanLifestyle.isNotEmpty) {
+      buffer
+        ..writeln('\n🧘 LIFESTYLE & TRAITS:')
+        ..writeln('- Selected Traits: ${cleanLifestyle.join(', ')}')
+        ..writeln('- Instruction: Tailor the meal idea and tone to fit this daily context without assuming unstated training schedules.');
+    }
+
+    if (hasCyclePhase) {
+      final phaseKey = cyclePhase.toLowerCase();
+      final phaseFocus = phaseKey.contains('menstrual')
+          ? 'iron-rich foods, vitamin C, hydration, and nutrient replenishment'
+          : phaseKey.contains('follicular')
+          ? 'balanced energy, protein, fiber, and nutrient variety'
+          : phaseKey.contains('ovulatory')
+          ? 'colorful fruits, vegetables, antioxidants, and balanced nutrition'
+          : phaseKey.contains('luteal')
+          ? 'magnesium-rich foods, fiber, satisfying meals, and managing cravings'
+          : 'balanced phase-aware nutrition';
+
+      buffer
+        ..writeln('\n🌙 BODY RHYTHM / CYCLE SYNC:')
+        ..writeln('- Active Phase: $cyclePhase')
+        ..writeln('- Phase Nutritional Focus: $phaseFocus')
+        ..writeln(
+          '- MANDATORY PHASE PROSE RULE: Cycle Sync is ACTIVE for $cyclePhase. In your Markdown text response, you MUST include 1 sentence explicitly mentioning "$cyclePhase" by name and explaining how this food choice supports your $cyclePhase nutrition (focusing on $phaseFocus).',
+        )
+        ..writeln(
+          '- MANDATORY CYCLE INSIGHT RULE: Cycle Sync is ACTIVE for $cyclePhase. In the structured JSON `[GUTGOOD_DATA]` block, `scan.cycleInsight` IS A MANDATORY NON-NULL OBJECT. You MUST return `scan.cycleInsight` with `phase`, `statusBadge`, `headline`, `description`, and a non-empty `pairings` array containing 2 to 4 compliant pairings.',
+        )
+        ..writeln(
+          '- MANDATORY PAIRINGS RULE: `scan.cycleInsight.pairings` MUST be a non-empty JSON array containing 2 to 4 complementary food objects: [{"food": "Specific food name", "nutrient": "Key nutrient(s)", "reason": "Why it complements the scanned meal in $cyclePhase"}]. Ground the pairings in the actual scanned food and ensure none conflict with the user\'s strict allergy exclusions above. NEVER return `"pairings": []` or an empty list.',
+        );
+    }
+
+    return '''
+USER PERSONALIZATION DATA (explicit user profile selections):
+${buffer.toString().trim()}
+''';
+  }
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
@@ -17,6 +16,7 @@ import 'package:gutgood/features/logs/data/services/domain_event_persister.dart'
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -45,12 +45,14 @@ class ChatHistoryNotifier with ChangeNotifier {
     _initChatStream();
     _appStateService.chatUpdated.addListener(refreshHistory);
     _appStateService.profileUpdated.addListener(_onProfileUpdated);
-    _appStateService.sessionReset.addListener(clearHistory);
+    _appStateService.sessionReset.addListener(_onSessionReset);
 
     _authSub = _auth.authStateChanges().listen((user) {
       if (user != null) {
+        if (_profileDataUid != user.uid) _resetProfileContext(uid: user.uid);
         _initChatStream();
       } else {
+        _profileDataUid = null;
         clearHistory();
       }
     });
@@ -84,12 +86,12 @@ class ChatHistoryNotifier with ChangeNotifier {
   bool _profileDataReady = false;
   int _profileDataGeneration = 0;
   Future<void>? _profileDataFuture;
+  String? _profileDataUid;
 
   // Personalization context
   List<String> _userGoals = [];
   List<String> _userSensitivities = [];
   List<String> _userLifestyle = [];
-  String _commStyle = AppStrings.friendlySupportive;
   String _cyclePhase = AppStrings.notSpecified;
   bool _cycleSyncEnabled = false;
 
@@ -97,11 +99,13 @@ class ChatHistoryNotifier with ChangeNotifier {
   String? _cachedSummary;
   String? _summarizedThroughMessageId;
   bool _isSummarizing = false;
+  int _summaryGeneration = 0;
 
   StreamSubscription<List<ChatMessage>>? _chatStreamSub;
   StreamSubscription<UserProfile?>? _profileReadySub;
   StreamSubscription<User?>? _authSub;
   int _chatStreamGeneration = 0;
+  String? _activeChatUid;
 
   List<ChatMessage> get messages {
     final combined = <ChatMessage>[..._streamedMessages, ..._paginatedMessages];
@@ -128,10 +132,10 @@ class ChatHistoryNotifier with ChangeNotifier {
   }
 
   // Context getters for Composer
-  List<String> get userGoals => _userGoals;
-  List<String> get userSensitivities => _userSensitivities;
-  List<String> get userLifestyle => _userLifestyle;
-  String get commStyle => _commStyle;
+  List<String> get userGoals => List.unmodifiable(_userGoals);
+  List<String> get userSensitivities => List.unmodifiable(_userSensitivities);
+  List<String> get userLifestyle => List.unmodifiable(_userLifestyle);
+  bool get cycleSyncEnabled => _cycleSyncEnabled;
   String get cyclePhase => _cyclePhase;
 
   Future<bool> appendScanSwaps({required String scanId, required List<ProductSwap> swaps}) async {
@@ -146,11 +150,21 @@ class ChatHistoryNotifier with ChangeNotifier {
     _profileReadySub?.cancel();
     _authSub?.cancel();
     _appStateService.profileUpdated.removeListener(_onProfileUpdated);
-    _appStateService.sessionReset.removeListener(clearHistory);
+    _appStateService.sessionReset.removeListener(_onSessionReset);
     super.dispose();
   }
 
   void _initChatStream() {
+    final uid = _auth.currentUser?.uid;
+    if (_activeChatUid != uid) {
+      _activeChatUid = uid;
+      _streamedMessages.clear();
+      _paginatedMessages.clear();
+      _optimisticIds.clear();
+      _localConsumptionResolutions.clear();
+      _summarizedThroughMessageId = null;
+      _resetProfileContext(uid: uid);
+    }
     final generation = ++_chatStreamGeneration;
     _chatStreamSub?.cancel();
     _profileReadySub?.cancel();
@@ -162,7 +176,6 @@ class ChatHistoryNotifier with ChangeNotifier {
     }
     notifyListeners();
 
-    final uid = _auth.currentUser?.uid;
     if (uid == null) {
       _historyLoading = false;
       notifyListeners();
@@ -174,21 +187,24 @@ class ChatHistoryNotifier with ChangeNotifier {
     // profile, so wait for Firestore to acknowledge that root document first.
     _profileReadySub = _authFirestoreService
         .getUserMetadataStream(requireServerAcknowledgement: true)
-        .listen((profile) {
-          if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
-          if (profile?.uid != uid) return;
+        .listen(
+          (profile) {
+            if (generation != _chatStreamGeneration || _auth.currentUser?.uid != uid) return;
+            if (profile?.uid != uid) return;
 
-          final readySubscription = _profileReadySub;
-          _profileReadySub = null;
-          if (readySubscription != null) unawaited(readySubscription.cancel());
-          _subscribeToChatStream(uid: uid, generation: generation);
-        }, onError: (Object error) {
-          if (generation != _chatStreamGeneration) return;
-          AppLogger.ai('User profile readiness stream error', error: error);
-          _historyLoading = false;
-          _historyLoadFailed = messages.isEmpty;
-          notifyListeners();
-        });
+            final readySubscription = _profileReadySub;
+            _profileReadySub = null;
+            if (readySubscription != null) unawaited(readySubscription.cancel());
+            _subscribeToChatStream(uid: uid, generation: generation);
+          },
+          onError: (Object error) {
+            if (generation != _chatStreamGeneration) return;
+            AppLogger.ai('User profile readiness stream error', error: error);
+            _historyLoading = false;
+            _historyLoadFailed = messages.isEmpty;
+            notifyListeners();
+          },
+        );
   }
 
   void _subscribeToChatStream({required String uid, required int generation}) {
@@ -396,25 +412,54 @@ class ChatHistoryNotifier with ChangeNotifier {
 
   void clearHistory() {
     _chatStreamGeneration++;
+    _activeChatUid = null;
     _streamedMessages.clear();
     _paginatedMessages.clear();
     _optimisticIds.clear();
     _localConsumptionResolutions.clear();
-    _cachedSummary = null;
     _summarizedThroughMessageId = null;
     _historyLoading = false;
     _historyLoadFailed = false;
     _isPaginationLoading = false;
     _paginationLoadFailed = false;
     _hasMoreMessages = true;
-    _profileDataGeneration++;
-    _profileDataReady = false;
-    _profileDataFuture = null;
+    _resetProfileContext(uid: null);
     _chatStreamSub?.cancel();
     _profileReadySub?.cancel();
     _chatStreamSub = null;
     _profileReadySub = null;
     notifyListeners();
+  }
+
+  void _onSessionReset() {
+    clearHistory();
+    final currentUser = _auth.currentUser;
+    if (currentUser != null && !_appStateService.isLoggingOut.value) {
+      _initChatStream();
+    }
+  }
+
+  void _resetProfileContext({required String? uid}) {
+    _profileDataGeneration++;
+    _profileDataReady = false;
+    _profileDataFuture = null;
+    _profileDataUid = uid;
+    _summaryGeneration++;
+    _isSummarizing = false;
+    _userGoals = [];
+    _userSensitivities = [];
+    _userLifestyle = [];
+    _cyclePhase = AppStrings.notSpecified;
+    _cycleSyncEnabled = false;
+    _cachedSummary = null;
+
+    // Remove legacy unscoped preference caches so they cannot be reused for a
+    // different signed-in account.
+    unawaited(_prefs.remove(StorageKeys.userGoals));
+    unawaited(_prefs.remove(StorageKeys.userSensitivities));
+    unawaited(_prefs.remove(StorageKeys.userLifestyle));
+    unawaited(_prefs.remove(StorageKeys.cycleSyncEnabled));
+    unawaited(_prefs.remove(StorageKeys.cyclePhase));
   }
 
   Future<void> ensureProfileDataLoaded() => _loadProfileData();
@@ -443,39 +488,57 @@ class ChatHistoryNotifier with ChangeNotifier {
   }
 
   Future<void> _loadProfileDataFromSource(int generation) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || _profileDataUid != uid) return;
     try {
       final profile = await _authFirestoreService.getUserMetadata();
-      if (generation != _profileDataGeneration) return;
+      if (generation != _profileDataGeneration || _auth.currentUser?.uid != uid || _profileDataUid != uid) return;
 
-      if (profile != null) {
-        _userGoals = profile.goals;
-        _userSensitivities = profile.sensitivities;
-        _userLifestyle = profile.lifestyle;
-        _cycleSyncEnabled = profile.cycleSyncEnabled;
-        final cp = profile.cyclePhase;
+      if (profile?.uid == uid) {
+        final loadedProfile = profile!;
+        _userGoals = loadedProfile.goals;
+        _userSensitivities = loadedProfile.sensitivities;
+        _userLifestyle = loadedProfile.lifestyle;
+        _cycleSyncEnabled = loadedProfile.cycleSyncEnabled;
+        final cp = loadedProfile.cyclePhase;
         _cyclePhase = _resolveCyclePhase(cp);
-        _cachedSummary = profile.chatSummary;
+        _cachedSummary = loadedProfile.chatSummary;
+        unawaited(_cacheProfileContext(loadedProfile));
       } else {
-        _loadProfileFallbacks();
+        _loadCachedProfileContext(uid);
       }
     } catch (e) {
-      AppLogger.ai('Profile context load failed; using saved preferences', error: e);
-      if (generation == _profileDataGeneration) _loadProfileFallbacks();
-    }
-
-    if (generation == _profileDataGeneration) {
-      _commStyle = _prefs.getString(StorageKeys.aiCommStyle) ?? AppStrings.friendlySupportive;
+      AppLogger.ai('Profile context load failed; using this account\'s saved context', error: e);
+      if (generation == _profileDataGeneration && _auth.currentUser?.uid == uid) {
+        _loadCachedProfileContext(uid);
+      }
     }
   }
 
-  void _loadProfileFallbacks() {
-    _userGoals = _prefs.getStringList(StorageKeys.userGoals) ?? [];
-    _userSensitivities = _prefs.getStringList(StorageKeys.userSensitivities) ?? [];
-    _userLifestyle = _prefs.getStringList(StorageKeys.userLifestyle) ?? [];
-    _cycleSyncEnabled = _prefs.getBool(StorageKeys.cycleSyncEnabled) ?? false;
-    final cp = _prefs.getString(StorageKeys.cyclePhase);
-    _cyclePhase = _resolveCyclePhase(cp);
+  void _loadCachedProfileContext(String uid) {
+    _userGoals = _prefs.getStringList(StorageKeys.profileGoals(uid)) ?? [];
+    _userSensitivities = _prefs.getStringList(StorageKeys.profileSensitivities(uid)) ?? [];
+    _userLifestyle = _prefs.getStringList(StorageKeys.profileLifestyle(uid)) ?? [];
+    _cycleSyncEnabled = _prefs.getBool(StorageKeys.profileCycleSync(uid)) ?? false;
+    _cyclePhase = _resolveCyclePhase(_prefs.getString(StorageKeys.profileCyclePhase(uid)));
     _cachedSummary = null;
+  }
+
+  Future<void> _cacheProfileContext(UserProfile profile) async {
+    try {
+      await _prefs.setStringList(StorageKeys.profileGoals(profile.uid), profile.goals);
+      await _prefs.setStringList(StorageKeys.profileSensitivities(profile.uid), profile.sensitivities);
+      await _prefs.setStringList(StorageKeys.profileLifestyle(profile.uid), profile.lifestyle);
+      await _prefs.setBool(StorageKeys.profileCycleSync(profile.uid), profile.cycleSyncEnabled);
+      final phase = profile.cyclePhase;
+      if (phase == null || phase.isEmpty) {
+        await _prefs.remove(StorageKeys.profileCyclePhase(profile.uid));
+      } else {
+        await _prefs.setString(StorageKeys.profileCyclePhase(profile.uid), phase);
+      }
+    } catch (error, stackTrace) {
+      AppLogger.warning('ChatHistoryNotifier: Could not cache personalization settings.', error: error, stackTrace: stackTrace);
+    }
   }
 
   // Optimistic UI methods
@@ -641,8 +704,10 @@ class ChatHistoryNotifier with ChangeNotifier {
   static const int _minNewMessagesForSummary = 4;
 
   Future<void> precomputeSummary() async {
-    if (_isSummarizing || messages.length <= 6) return;
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || _isSummarizing || messages.length <= 6) return;
     _isSummarizing = true;
+    final generation = _summaryGeneration;
 
     try {
       const maxContextMessages = 6;
@@ -668,13 +733,16 @@ class ChatHistoryNotifier with ChangeNotifier {
       }
 
       AppLogger.ai('Summarizing ${newlyAgedOut.length} messages.');
-      _cachedSummary = await _aiService.summarizeHistory(newlyAgedOut, previousSummary: _cachedSummary);
+      final summary = await _aiService.summarizeHistory(newlyAgedOut, previousSummary: _cachedSummary);
 
+      if (generation != _summaryGeneration || _auth.currentUser?.uid != uid) return;
+      _cachedSummary = summary;
       final profile = await _authFirestoreService.getUserMetadata();
-      if (profile != null) {
-        await _authFirestoreService.updateUserProfile(profile.copyWith(chatSummary: _cachedSummary));
+      if (generation == _summaryGeneration && profile?.uid == uid && _auth.currentUser?.uid == uid) {
+        await _authFirestoreService.updateProfileFields(uid: uid, data: {'chatSummary': _cachedSummary});
       }
 
+      if (generation != _summaryGeneration || _auth.currentUser?.uid != uid) return;
       final last = agedOut.last;
       _summarizedThroughMessageId = last.firestoreId?.toString() ?? last.localId;
     } catch (e, st) {
@@ -684,7 +752,7 @@ class ChatHistoryNotifier with ChangeNotifier {
         AppLogger.ai('Summary failed', error: e, stackTrace: st);
       }
     } finally {
-      _isSummarizing = false;
+      if (generation == _summaryGeneration) _isSummarizing = false;
     }
   }
 }

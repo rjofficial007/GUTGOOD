@@ -13,8 +13,8 @@ void initUseCaseDI() {
   sl
     ..registerLazySingleton(() => SendMessageStreamUseCase(sl()))
     ..registerLazySingleton(ProcessChatTagUseCase.new)
-    ..registerLazySingleton(() => DomainEventPersister(historyFirestoreService: sl(), onMealPersisted: _recheckNoMealReminder))
-    ..registerLazySingleton(() => PersistAiResponseUseCase(firestoreService: sl(), appStateService: sl(), streakService: sl(), onMealPersisted: _recheckNoMealReminder))
+    ..registerLazySingleton(() => DomainEventPersister(historyFirestoreService: sl(), onMealPersisted: _schedulePostMealCheckIn))
+    ..registerLazySingleton(() => PersistAiResponseUseCase(firestoreService: sl(), appStateService: sl(), streakService: sl(), onMealPersisted: _schedulePostMealCheckIn))
     ..registerLazySingleton(
       () => GenerateInsightAiInterpretationUseCase(
         aiClient: sl(),
@@ -35,11 +35,5 @@ void initUseCaseDI() {
     );
 }
 
-/// Fire-and-forget re-check after a meal is persisted: re-evaluates the
-/// "no meals logged" reminder so today's evening nudge is silenced (and
-/// deferred to tomorrow) as soon as a meal exists.
-void _recheckNoMealReminder() {
-  final notifications = sl<NotificationService>();
-  unawaited(notifications.scheduleNoMealLoggedReminder());
-  unawaited(notifications.schedulePostMealCheckIn());
-}
+/// Schedules the check-in relative to the meal event just persisted.
+void _schedulePostMealCheckIn() => unawaited(sl<NotificationService>().schedulePostMealCheckIn());

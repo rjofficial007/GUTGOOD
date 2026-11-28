@@ -1,16 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ThinkingIndicator extends StatefulWidget {
-  const ThinkingIndicator({
-    super.key,
-    this.label = 'Thinking…',
-    this.followupLabel,
-  });
+  const ThinkingIndicator({super.key, this.label = 'Thinking…', this.followupLabel});
 
   final String label;
   final String? followupLabel;
@@ -19,8 +15,7 @@ class ThinkingIndicator extends StatefulWidget {
   State<ThinkingIndicator> createState() => _ThinkingIndicatorState();
 }
 
-class _ThinkingIndicatorState extends State<ThinkingIndicator>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _ThinkingIndicatorState extends State<ThinkingIndicator> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _controller;
   bool _reduceMotion = false;
   bool _motionPreferenceInitialized = false;
@@ -31,18 +26,14 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
     _scheduleFollowup();
   }
 
   @override
   void didUpdateWidget(covariant ThinkingIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.label != widget.label ||
-        oldWidget.followupLabel != widget.followupLabel) {
+    if (oldWidget.label != widget.label || oldWidget.followupLabel != widget.followupLabel) {
       _showFollowup = false;
       _scheduleFollowup();
     }
@@ -112,11 +103,7 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
                 builder: (context, child) {
                   final delay = index * 0.2;
                   final progress = (_controller.value - delay).clamp(0.0, 1.0);
-                  final offset =
-                      -4.0 *
-                      (progress > 0 && progress < 1
-                          ? (progress * (1 - progress) * 4)
-                          : 0);
+                  final offset = -4.0 * (progress > 0 && progress < 1 ? (progress * (1 - progress) * 4) : 0);
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -125,10 +112,7 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
                       child: Container(
                         width: 6,
                         height: 6,
-                        decoration: BoxDecoration(
-                          color: context.appColorScheme.textPrimary,
-                          shape: BoxShape.circle,
-                        ),
+                        decoration: BoxDecoration(color: context.appColorScheme.textPrimary, shape: BoxShape.circle),
                       ),
                     ),
                   );
@@ -142,10 +126,7 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
               enabled: !_reduceMotion,
               child: Text(
                 activeLabel,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.appColorScheme.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.appColorScheme.textMuted, fontWeight: FontWeight.w500),
               ),
             ),
           ],

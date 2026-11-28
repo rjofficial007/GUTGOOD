@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A standardized list tile displaying a leading image or icon,
 /// title and subtitle metadata, and a trailing circular score progress gauge.
@@ -31,14 +31,7 @@ class GutScoreListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveScoreColor = scoreColor ?? context.appColorScheme.textPrimary;
     final effectiveTrackColor = trackColor ?? context.appColorScheme.borderSubtle;
-    final semanticLabel = [
-      title,
-      if (subtitle.trim().isNotEmpty) subtitle,
-      if (scoreAvailable)
-        'Gut score $score out of 100'
-      else
-        'Gut score unavailable',
-    ].join(', ');
+    final semanticLabel = [title, if (subtitle.trim().isNotEmpty) subtitle, if (scoreAvailable) 'Gut score $score out of 100' else 'Gut score unavailable'].join(', ');
 
     return Semantics(
       button: true,
@@ -70,10 +63,7 @@ class GutScoreListTile extends StatelessWidget {
                       softWrap: true,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.bodySmall,
-                        weight: AppTextWeight.semibold,
-                      ).copyWith(color: context.appColorScheme.textPrimary),
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textPrimary),
                     ),
                     Gap.h2,
                     Text(
@@ -81,10 +71,7 @@ class GutScoreListTile extends StatelessWidget {
                       softWrap: true,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.regular,
-                      ).copyWith(color: context.appColorScheme.textMuted),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular).copyWith(color: context.appColorScheme.textMuted),
                     ),
                   ],
                 ),
@@ -98,24 +85,13 @@ class GutScoreListTile extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     CircularProgressIndicator(
-                      value: scoreAvailable
-                          ? (score / 100).clamp(0.0, 1.0)
-                          : 0,
+                      value: scoreAvailable ? (score / 100).clamp(0.0, 1.0) : 0,
                       strokeWidth: 5,
                       strokeCap: StrokeCap.round,
                       backgroundColor: effectiveTrackColor,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        scoreAvailable
-                            ? effectiveScoreColor
-                            : context.appColorScheme.textMuted,
-                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(scoreAvailable ? effectiveScoreColor : context.appColorScheme.textMuted),
                     ),
-                    Text(
-                      scoreAvailable
-                          ? '$score'
-                          : '—',
-                      style: context.labelBold,
-                    ),
+                    Text(scoreAvailable ? '$score' : '—', style: context.labelBold),
                   ],
                 ),
               ),

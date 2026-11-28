@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -13,12 +14,14 @@ import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/pattern_detail_evidence.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/presentation/pages/swap_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_ai_quota_notice.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_style.dart';
-import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -34,15 +37,19 @@ class InsightDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final notifier = context.watch<InsightsNotifier>();
     final latestInsight = notifier.latestInsight;
-    final relatedPattern = selectedPattern ?? (selectedFoodImpact == null ? _relatedPattern(insight, notifier.prioritizedPatterns, latestInsight?.detectedPatterns ?? const []) : null);
-    final relatedFoodImpact = selectedFoodImpact ?? (selectedPattern == null ? _relatedFoodImpact(insight, latestInsight) : null);
+    final isFoodPattern = insight.domain == FoodPatternSummary.domain;
+    final foodPattern = isFoodPattern && notifier.foodPatternSummary.isReady ? notifier.foodPatternSummary : null;
+    final relatedPattern =
+        selectedPattern ?? (!isFoodPattern && selectedFoodImpact == null ? _relatedPattern(insight, notifier.prioritizedPatterns, latestInsight?.detectedPatterns ?? const []) : null);
+    final relatedFoodImpact = selectedFoodImpact ?? (!isFoodPattern && selectedPattern == null ? _relatedFoodImpact(insight, latestInsight) : null);
     final rawObservationCount =
         insight.frequency ?? (relatedPattern != null && relatedPattern.frequency > 0 ? relatedPattern.frequency : _foodImpactCount(relatedFoodImpact?.food ?? '', latestInsight));
     final observationCount = rawObservationCount != null && rawObservationCount > 0 ? rawObservationCount : null;
     final foods = _resolveFoods(insight, latestInsight, relatedPattern, observationCount);
     final symptom = selectedFoodImpact == null ? _resolveSymptom(insight, latestInsight, relatedPattern) : null;
     final leadingFood = foods.firstOrNull;
-    final heroImageUrl = leadingFood?.imageUrl ?? _imageForFood(latestInsight, relatedPattern, insight.involvedFoods.firstOrNull ?? '');
+    final heroImageUrl = leadingFood?.imageUrl ?? _imageForFood(latestInsight, relatedPattern, insight.involvedFoods.firstOrNull ?? '') ?? foodPattern?.meals.firstOrNull?.imageUrl;
+    final profile = Provider.of<ProfileNotifier?>(context)?.profile;
     return _NoticingDetailPage(
       insight: insight,
       sourceInsight: latestInsight,
@@ -50,8 +57,10 @@ class InsightDetailsScreen extends StatelessWidget {
       foodImpact: relatedFoodImpact,
       observationCount: observationCount,
       symptom: symptom,
-      foodName: leadingFood?.name ?? relatedFoodImpact?.food ?? relatedPattern?.trigger,
+      foodName: leadingFood?.name ?? relatedFoodImpact?.food ?? relatedPattern?.trigger ?? foodPattern?.meals.firstOrNull?.foods.firstOrNull,
       imageUrl: heroImageUrl ?? relatedFoodImpact?.userImageUrl ?? relatedFoodImpact?.imageUrl,
+      foodPattern: foodPattern,
+      foodSuggestions: foodPattern?.suggestions(goals: profile?.goals ?? const [], sensitivities: profile?.sensitivities ?? const []) ?? const [],
     );
   }
 }
@@ -66,6 +75,8 @@ class _NoticingDetailPage extends StatelessWidget {
     required this.symptom,
     required this.foodName,
     required this.imageUrl,
+    required this.foodPattern,
+    required this.foodSuggestions,
   });
 
   final InsightSummary insight;
@@ -76,6 +87,8 @@ class _NoticingDetailPage extends StatelessWidget {
   final String? symptom;
   final String? foodName;
   final String? imageUrl;
+  final FoodPatternSummary? foodPattern;
+  final List<FoodToTryInstead> foodSuggestions;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +98,10 @@ class _NoticingDetailPage extends StatelessWidget {
     final cleanFood = foodName?.trim();
     final cleanSymptom = symptom?.trim();
     final subtitle = _noticingSubtitle(insight, pattern, foodImpact, cleanFood, cleanSymptom);
-    final whyItMatters = _noticingWhyCopy(pattern, foodImpact, observationCount, cleanFood, cleanSymptom);
+    final foodPatternMealCount = foodPattern?.mealCount;
+    final whyItMatters = foodPatternMealCount != null
+        ? 'Meal logs can reveal which food groups appeared across your confirmed food history. These counts describe all $foodPatternMealCount confirmed meals, not your overall diet or health outcomes.'
+        : _noticingWhyCopy(pattern, foodImpact, observationCount, cleanFood, cleanSymptom);
     final patternVisual = insightPatternVisual(pattern?.type ?? insight.domain ?? insight.type);
     final safeTop = MediaQuery.paddingOf(context).top;
 
@@ -114,7 +130,11 @@ class _NoticingDetailPage extends StatelessWidget {
                             pattern: pattern,
                             whyFallback: whyItMatters,
                             whyVisual: patternVisual,
-                            patternCard: _NoticingPatternCard(insight: insight, pattern: pattern, foodName: cleanFood, symptom: cleanSymptom, observationCount: observationCount),
+                            patternCard: foodPattern != null
+                                ? _FoodPatternYourPatternCard(summary: foodPattern!)
+                                : _NoticingPatternCard(insight: insight, pattern: pattern, foodName: cleanFood, symptom: cleanSymptom, observationCount: observationCount),
+                            foodPattern: foodPattern,
+                            foodSuggestions: foodSuggestions,
                           ),
                           Padding(
                             padding: EdgeInsets.only(top: 12.h),
@@ -125,7 +145,7 @@ class _NoticingDetailPage extends StatelessWidget {
                                 width: double.infinity,
                                 decoration: BoxDecoration(color: colors.textPrimary, borderRadius: BorderRadius.circular(100.w)),
                                 alignment: Alignment.center,
-                                child: Text('Got it', style: AppTextStyles.genzButtonLabel.copyWith(color: colors.cardBackground)),
+                                child: Text(AppStrings.gotIt, style: AppTextStyles.genzButtonLabel.copyWith(color: colors.cardBackground)),
                               ),
                             ),
                           ),
@@ -147,7 +167,7 @@ class _NoticingDetailPage extends StatelessWidget {
                 shadowColor: const Color(0x33000000),
                 child: IconButton(
                   onPressed: () => context.pop(),
-                  icon: Icon(PhosphorIconsBold.arrowLeft, size: 21.w),
+                  icon: Icon(AppIcons.arrowLeftBold, size: 21.w),
                   color: colors.textPrimary,
                   constraints: BoxConstraints.tightFor(width: 46.w, height: 46.w),
                   padding: EdgeInsets.zero,
@@ -329,7 +349,7 @@ class _NoticingPatternCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.calendar_month_outlined, size: 15.w, color: colors.textMuted),
+                    Icon(AppIcons.calendarMonth, size: 15.w, color: colors.textMuted),
                     Gap.w5,
                     Text(
                       timeframeLabel,
@@ -358,7 +378,7 @@ class _NoticingPatternCard extends StatelessWidget {
               _PatternMetricDivider(),
               Expanded(
                 child: _PatternMetric(
-                  icon: Icons.north_east_rounded,
+                  icon: AppIcons.northEast,
                   iconColor: isDark ? const Color(0xFFFF8FA6) : const Color(0xFFE95072),
                   title: evidenceTitle,
                   caption: isComparison ? 'Vs. your usual' : 'Recent logs',
@@ -374,6 +394,169 @@ class _NoticingPatternCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FoodPatternYourPatternCard extends StatelessWidget {
+  const _FoodPatternYourPatternCard({required this.summary});
+
+  final FoodPatternSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final observation = summary.addedSugarObservation;
+    final notes = [_foodCountSentence('Protein', summary.mealsWithProtein, summary.mealCount), _foodCountSentence('Fiber-rich foods', summary.mealsWithFiber, summary.mealCount), ?observation];
+
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: colors.elevatedSurface,
+        borderRadius: BorderRadius.circular(24.w),
+        border: Border.all(color: isDark ? colors.border : Colors.white, width: 1.w),
+        boxShadow: isDark ? const [] : [BoxShadow(color: const Color(0xFF17171B).withValues(alpha: 0.04), blurRadius: 14.w, offset: Offset(0, 4.w))],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Your pattern',
+                  style: AppTextStyles.resolve(AppTextRole.titleMedium, weight: AppTextWeight.bold).copyWith(color: colors.textPrimary),
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
+                decoration: BoxDecoration(color: isDark ? colors.cardBackground : colors.lavender.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(100.w)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(AppIcons.calendarMonth, size: 15.w, color: colors.textMuted),
+                    Gap.w5,
+                    Text(
+                      'All logged meals',
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Gap.h14,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _FoodPatternMetric(
+                  icon: AppIcons.restaurant,
+                  value: summary.mealCount.toString(),
+                  title: 'Meals logged',
+                  caption: '',
+                  iconColor: isDark ? const Color(0xFF83B6FF) : const Color(0xFF2775E8),
+                  valueStyle: AppTextStyles.resolve(
+                    AppTextRole.metricLarge,
+                    weight: AppTextWeight.bold,
+                  ).copyWith(fontFamily: 'Roboto', fontSize: 38.w, height: 1.05, letterSpacing: 0, color: colors.textPrimary, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
+              _PatternMetricDivider(),
+              Expanded(
+                child: _FoodPatternMetric(
+                  value: summary.mealsWithProtein.toString(),
+                  title: 'Included protein',
+                  caption: '',
+                  icon: AppIcons.fitnessCenter,
+                  iconColor: isDark ? const Color(0xFFC1A0FF) : const Color(0xFF8053E7),
+                  valueStyle: AppTextStyles.resolve(
+                    AppTextRole.metricLarge,
+                    weight: AppTextWeight.bold,
+                  ).copyWith(fontFamily: 'Roboto', fontSize: 38.w, height: 1.05, letterSpacing: 0, color: colors.textPrimary, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
+              _PatternMetricDivider(),
+              Expanded(
+                child: _FoodPatternMetric(
+                  value: summary.mealsWithFiber.toString(),
+                  title: 'Included fiber',
+                  caption: '',
+                  icon: AppIcons.eco,
+                  iconColor: isDark ? const Color(0xFF94D56C) : const Color(0xFF59A83D),
+                  valueStyle: AppTextStyles.resolve(
+                    AppTextRole.metricLarge,
+                    weight: AppTextWeight.bold,
+                  ).copyWith(fontFamily: 'Roboto', fontSize: 38.w, height: 1.05, letterSpacing: 0, color: colors.textPrimary, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
+            ],
+          ),
+          Gap.h14,
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 12.h),
+            decoration: BoxDecoration(color: isDark ? colors.cardBackground : colors.lavender.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(18.w)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(AppIcons.barChartRounded, size: 24.w, color: isDark ? const Color(0xFF9BAEFF) : const Color(0xFF2455D6)),
+                Gap.w10,
+                Expanded(
+                  child: Text(
+                    notes.join(' '),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold, height: 1.4).copyWith(color: colors.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FoodPatternMetric extends StatelessWidget {
+  const _FoodPatternMetric({required this.icon, required this.value, required this.title, required this.caption, required this.iconColor, required this.valueStyle});
+
+  final IconData icon;
+  final String value;
+  final String title;
+  final String caption;
+  final Color iconColor;
+  final TextStyle valueStyle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Container(
+        width: 42.w,
+        height: 42.w,
+        decoration: BoxDecoration(color: iconColor.withValues(alpha: 0.12), shape: BoxShape.circle),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 22.w, color: iconColor),
+      ),
+      Gap.h3,
+      Text(value, style: valueStyle),
+      Gap.h3,
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textPrimary),
+      ),
+      if (caption.isNotEmpty)
+        Text(
+          caption,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: context.appColorScheme.textSecondary),
+        ),
+    ],
+  );
+}
+
+String _foodCountSentence(String label, int count, int total) {
+  final description = label == 'Protein' ? 'protein' : 'a fiber-rich food';
+  if (count == 0) return 'No confirmed meal included $description.';
+  return '$count of your $total confirmed meals included $description.';
 }
 
 class _PatternMetricDivider extends StatelessWidget {
@@ -426,7 +609,16 @@ class _PatternMetric extends StatelessWidget {
 }
 
 class _InsightExplanationCards extends StatefulWidget {
-  const _InsightExplanationCards({required this.sourceInsight, required this.sourceFoodName, required this.pattern, required this.whyFallback, required this.whyVisual, required this.patternCard});
+  const _InsightExplanationCards({
+    required this.sourceInsight,
+    required this.sourceFoodName,
+    required this.pattern,
+    required this.whyFallback,
+    required this.whyVisual,
+    required this.patternCard,
+    required this.foodPattern,
+    required this.foodSuggestions,
+  });
 
   final AIInsight? sourceInsight;
   final String sourceFoodName;
@@ -434,6 +626,8 @@ class _InsightExplanationCards extends StatefulWidget {
   final String whyFallback;
   final InsightPatternVisual whyVisual;
   final Widget patternCard;
+  final FoodPatternSummary? foodPattern;
+  final List<FoodToTryInstead> foodSuggestions;
 
   @override
   State<_InsightExplanationCards> createState() => _InsightExplanationCardsState();
@@ -524,6 +718,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
     final colors = context.appColorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLoadingExplanation = _isGenerating && _explanation == null;
+    final foodSuggestions = widget.foodPattern == null ? (_explanation?.foodsToTryInstead ?? const <FoodToTryInstead>[]) : widget.foodSuggestions;
     final accent = isDark ? Color.lerp(widget.whyVisual.accent, Colors.white, 0.28)! : widget.whyVisual.accent;
     final background = isDark ? _detailTint(colors.elevatedSurface, widget.whyVisual.accent) : widget.whyVisual.background;
     return Column(
@@ -539,11 +734,59 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
         Gap.h12,
         widget.patternCard,
         if (_quotaExceeded) ...[Gap.h12, const InsightAiQuotaNotice()],
-        if (_explanation?.foodsToTryInstead.isNotEmpty == true) ...[Gap.h12, _FoodsToTryInsteadCard(items: _explanation!.foodsToTryInstead, sourceFoodName: widget.sourceFoodName)],
-        if (isLoadingExplanation) ...[Gap.h12, const _FoodsToTryInsteadCard.shimmer()],
-        if (_explanation?.tipsForYou.isNotEmpty == true) ...[Gap.h12, _TipsForYouCard(items: _explanation!.tipsForYou)],
-        if (isLoadingExplanation) ...[Gap.h12, const _TipsForYouCard.shimmer()],
+        if (foodSuggestions.isNotEmpty) ...[
+          Gap.h12,
+          _FoodsToTryInsteadCard(items: foodSuggestions, sourceFoodName: widget.foodPattern == null ? widget.sourceFoodName : ''),
+        ] else if (widget.foodPattern != null) ...[
+          Gap.h12,
+          const _GreatVarietyCard(),
+        ],
+        if (isLoadingExplanation && widget.foodPattern == null) ...[Gap.h12, const _FoodsToTryInsteadCard.shimmer()],
+        if (widget.foodPattern == null && _explanation?.tipsForYou.isNotEmpty == true) ...[Gap.h12, _TipsForYouCard(items: _explanation!.tipsForYou)],
+        if (isLoadingExplanation && widget.foodPattern == null) ...[Gap.h12, const _TipsForYouCard.shimmer()],
       ],
+    );
+  }
+}
+
+class _GreatVarietyCard extends StatelessWidget {
+  const _GreatVarietyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: isDark ? colors.elevatedSurface : colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(22.w),
+        border: Border.all(color: colors.success.withAlpha(70), width: 1.w),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: EdgeInsets.all(10.w),
+            decoration: BoxDecoration(color: colors.success.withAlpha(25), shape: BoxShape.circle),
+            child: Icon(AppIcons.stars, color: colors.success, size: 24.w),
+          ),
+          Gap.w12,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppStrings.greatMacroVariety, style: context.bodyBold.copyWith(color: colors.textPrimary)),
+                Gap.h4,
+                Text(
+                  'Your recent meal logs cover a rich mix of protein and fiber sources. Keep up the excellent gut diversity!',
+                  style: context.caption.copyWith(color: colors.textSecondary, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -614,7 +857,10 @@ class _FoodTryInsteadTileShimmer extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12.w),
-            child: AspectRatio(aspectRatio: 1.55, child: _InsightDetailSkeletonBlock(height: 72.h, radius: 12.w)),
+            child: AspectRatio(
+              aspectRatio: 1.55,
+              child: _InsightDetailSkeletonBlock(height: 72.h, radius: 12.w),
+            ),
           ),
           Gap.h5,
           FractionallySizedBox(widthFactor: 0.82, child: _InsightDetailSkeletonBlock(height: 9.w)),
@@ -747,7 +993,11 @@ class _PatternTipRowShimmer extends StatelessWidget {
         padding: EdgeInsets.symmetric(vertical: 9.w),
         child: Row(
           children: [
-            Container(width: 40.w, height: 40.w, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+            Container(
+              width: 40.w,
+              height: 40.w,
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            ),
             Gap.w10,
             Expanded(
               child: Column(
@@ -818,33 +1068,33 @@ class _PatternTipRow extends StatelessWidget {
 ({IconData icon, Color accent, Color darkAccent, Color background}) _tipVisualFor(PatternTip tip) {
   final content = '${tip.title} ${tip.description}'.toLowerCase();
   if (RegExp('portion|serving|amount|size').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.scales, accent: const Color(0xFFE98513), darkAccent: const Color(0xFFFFC45C), background: const Color(0xFFFFF0CC));
+    return (icon: AppIcons.scalesFill, accent: const Color(0xFFE98513), darkAccent: const Color(0xFFFFC45C), background: const Color(0xFFFFF0CC));
   }
   if (RegExp('timing|time of day|schedule|morning|evening').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.clock, accent: const Color(0xFF2385F3), darkAccent: const Color(0xFF75BCFF), background: const Color(0xFFE1F0FF));
+    return (icon: AppIcons.clockFill, accent: const Color(0xFF2385F3), darkAccent: const Color(0xFF75BCFF), background: const Color(0xFFE1F0FF));
   }
   if (RegExp('prepar|cook|soak|toast|roast|bake|grill').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.cookingPot, accent: const Color(0xFF16A36A), darkAccent: const Color(0xFF66D5A3), background: const Color(0xFFE1F5EB));
+    return (icon: AppIcons.cookingPotFill, accent: const Color(0xFF16A36A), darkAccent: const Color(0xFF66D5A3), background: const Color(0xFFE1F5EB));
   }
   if (RegExp('hydrat|water|fluid|drink').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.drop, accent: const Color(0xFF168FDA), darkAccent: const Color(0xFF74B9F6), background: const Color(0xFFE2F3FC));
+    return (icon: AppIcons.dropFill, accent: const Color(0xFF168FDA), darkAccent: const Color(0xFF74B9F6), background: const Color(0xFFE2F3FC));
   }
   if (RegExp('sleep|rest|bedtime').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.moonStars, accent: const Color(0xFF7356DB), darkAccent: const Color(0xFFB4A8FF), background: const Color(0xFFEAE5FF));
+    return (icon: AppIcons.moonStarsFill, accent: const Color(0xFF7356DB), darkAccent: const Color(0xFFB4A8FF), background: const Color(0xFFEAE5FF));
   }
   if (RegExp('protein|muscle|strength').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.barbell, accent: const Color(0xFFF0446A), darkAccent: const Color(0xFFFF8FA6), background: const Color(0xFFFFE3EA));
+    return (icon: AppIcons.barbellFill, accent: const Color(0xFFF0446A), darkAccent: const Color(0xFFFF8FA6), background: const Color(0xFFFFE3EA));
   }
   if (RegExp('energy|active|movement').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.lightning, accent: const Color(0xFFE9A400), darkAccent: const Color(0xFFFFD166), background: const Color(0xFFFFF0C2));
+    return (icon: AppIcons.lightningFill, accent: const Color(0xFFE9A400), darkAccent: const Color(0xFFFFD166), background: const Color(0xFFFFF0C2));
   }
   if (RegExp('fiber|fibre|digest|gut|plant|vegetable|whole grain').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.leaf, accent: const Color(0xFF16A34A), darkAccent: const Color(0xFF66D5A3), background: const Color(0xFFDDF5E7));
+    return (icon: AppIcons.leafFill, accent: const Color(0xFF16A34A), darkAccent: const Color(0xFF66D5A3), background: const Color(0xFFDDF5E7));
   }
   if (RegExp('meal|plate|food|balance|combine|pair').hasMatch(content)) {
-    return (icon: PhosphorIconsFill.bowlFood, accent: const Color(0xFF7C3AED), darkAccent: const Color(0xFFB4A0FF), background: const Color(0xFFEDE8FF));
+    return (icon: AppIcons.bowlFoodFill, accent: const Color(0xFF7C3AED), darkAccent: const Color(0xFFB4A0FF), background: const Color(0xFFEDE8FF));
   }
-  return (icon: PhosphorIconsFill.lightbulb, accent: const Color(0xFFE98513), darkAccent: const Color(0xFFFFC45C), background: const Color(0xFFFFF0CC));
+  return (icon: AppIcons.lightbulbFill, accent: const Color(0xFFE98513), darkAccent: const Color(0xFFFFC45C), background: const Color(0xFFFFF0CC));
 }
 
 class _NoticingDetailInfoCard extends StatelessWidget {
@@ -916,9 +1166,8 @@ class _NoticingDetailInfoCard extends StatelessWidget {
   }
 }
 
-({Color base, Color highlight}) _insightDetailShimmerColors(bool isDark) => isDark
-    ? (base: const Color(0xFF34353D), highlight: const Color(0xFF50515A))
-    : (base: const Color(0xFFE8E6EC), highlight: const Color(0xFFFCFBFE));
+({Color base, Color highlight}) _insightDetailShimmerColors(bool isDark) =>
+    isDark ? (base: const Color(0xFF34353D), highlight: const Color(0xFF50515A)) : (base: const Color(0xFFE8E6EC), highlight: const Color(0xFFFCFBFE));
 
 class _InsightDetailSkeletonBlock extends StatelessWidget {
   const _InsightDetailSkeletonBlock({required this.height, this.radius = 100}) : width = double.infinity;

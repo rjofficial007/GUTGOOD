@@ -35,7 +35,7 @@ class SaveButton extends StatelessWidget {
                 ? const Center(
                     child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppPalette.black)),
                   )
-                : Icon(isSaved ? Icons.favorite : Icons.favorite_border, color: isSaved ? AppPalette.red : AppPalette.black, size: 20),
+                : Icon(isSaved ? AppIcons.favorite : AppIcons.favoriteBorder, color: isSaved ? AppPalette.red : AppPalette.black, size: 20),
           ),
         ),
       ),

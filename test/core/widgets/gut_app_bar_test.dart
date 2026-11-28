@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -9,8 +9,15 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: platform),
-          home: const Scaffold(
-            body: CustomScrollView(slivers: [GutSliverAppBar(title: 'Detail', floating: true, pinned: true, snap: true, forceElevated: true)]),
+          home: Builder(
+            builder: (context) {
+              Responsive.init(context);
+              return const Scaffold(
+                body: CustomScrollView(
+                  slivers: [GutSliverAppBar(title: 'Detail', floating: true, pinned: true, snap: true, forceElevated: true)],
+                ),
+              );
+            },
           ),
         ),
       );
@@ -21,7 +28,7 @@ void main() {
       expect(appBar.snap, isTrue);
       expect(appBar.forceElevated, isTrue);
       expect(appBar.centerTitle, isFalse);
-      expect(find.text('Detail'), findsWidgets);
+      expect(find.text('DETAIL'), findsWidgets);
     });
   }
 

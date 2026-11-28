@@ -2,76 +2,55 @@ import 'package:equatable/equatable.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
 class SwapSource extends Equatable {
-  const SwapSource({required this.foodId, required this.name, this.imageUrl});
+  const SwapSource({required this.foodId, required this.name, this.imageUrl, this.isComponent = false});
 
   factory SwapSource.fromMap(Map<String, dynamic> map) => SwapSource(
     foodId: (map['foodId'] ?? map['id'] ?? '').toString(),
     name: (map['name'] ?? map['food'] ?? '').toString(),
     imageUrl: map['imageUrl']?.toString(),
+    isComponent: map['isComponent'] == true,
   );
 
   final String foodId;
   final String name;
   final String? imageUrl;
+  final bool isComponent;
 
-  Map<String, dynamic> toMap() => {
-    'foodId': foodId,
-    'name': name,
-    'imageUrl': imageUrl,
-  };
+  String? get effectiveImageUrl => isComponent ? null : imageUrl;
+
+  Map<String, dynamic> toMap() => {'foodId': foodId, 'name': name, 'imageUrl': imageUrl, if (isComponent) 'isComponent': isComponent};
 
   @override
-  List<Object?> get props => [foodId, name, imageUrl];
+  List<Object?> get props => [foodId, name, imageUrl, isComponent];
 }
 
 class SwapBenefit extends Equatable {
-  const SwapBenefit({
-    required this.title,
-    required this.description,
-    required this.icon,
-  });
+  const SwapBenefit({required this.title, required this.description, required this.icon});
 
-  factory SwapBenefit.fromMap(Map<String, dynamic> map) => SwapBenefit(
-    title: (map['title'] ?? '').toString(),
-    description: (map['description'] ?? '').toString(),
-    icon: (map['icon'] ?? 'leaf').toString(),
-  );
+  factory SwapBenefit.fromMap(Map<String, dynamic> map) =>
+      SwapBenefit(title: (map['title'] ?? '').toString(), description: (map['description'] ?? '').toString(), icon: (map['icon'] ?? 'leaf').toString());
 
   final String title;
   final String description;
   final String icon;
 
-  Map<String, dynamic> toMap() => {
-    'title': title,
-    'description': description,
-    'icon': icon,
-  };
+  Map<String, dynamic> toMap() => {'title': title, 'description': description, 'icon': icon};
 
   @override
   List<Object?> get props => [title, description, icon];
 }
 
 class SwapNutrition extends Equatable {
-  const SwapNutrition({
-    this.calories,
-    this.protein,
-    this.totalFat,
-    this.carbohydrates,
-    this.servingSize,
-    this.basis,
-  });
+  const SwapNutrition({this.calories, this.protein, this.totalFat, this.carbohydrates, this.servingSize, this.basis, this.rawMap = const {}});
 
   factory SwapNutrition.fromMap(Map<String, dynamic> map) => SwapNutrition(
-    calories: map['calories'] is num
-        ? (map['calories'] as num).toInt()
-        : int.tryParse(map['calories']?.toString() ?? ''),
+    calories: map['calories'] is num ? (map['calories'] as num).toInt() : int.tryParse(map['calories']?.toString() ?? ''),
     protein: map['protein']?.toString(),
     totalFat: (map['totalFat'] ?? map['total_fat'])?.toString(),
-    carbohydrates:
-        (map['carbohydrates'] ?? map['carbs'] ?? map['totalCarbohydrate'])
-            ?.toString(),
+    carbohydrates: (map['carbohydrates'] ?? map['carbs'] ?? map['totalCarbohydrate'])?.toString(),
     servingSize: (map['servingSize'] ?? map['serving_size'])?.toString(),
     basis: map['basis']?.toString(),
+    rawMap: Map<String, dynamic>.unmodifiable(map),
   );
 
   final int? calories;
@@ -80,60 +59,36 @@ class SwapNutrition extends Equatable {
   final String? carbohydrates;
   final String? servingSize;
   final String? basis;
+  final Map<String, dynamic> rawMap;
 
-  bool get hasData =>
-      [
-        protein,
-        totalFat,
-        carbohydrates,
-        servingSize,
-      ].any((value) => value?.trim().isNotEmpty == true) ||
-      calories != null;
+  bool get hasData => rawMap.isNotEmpty || [protein, totalFat, carbohydrates, servingSize].any((value) => value?.trim().isNotEmpty == true) || calories != null;
 
-  Map<String, dynamic> toMap() => {
-    'calories': calories,
-    'protein': protein,
-    'totalFat': totalFat,
-    'carbohydrates': carbohydrates,
-    'servingSize': servingSize,
-    'basis': basis,
-  };
+  Map<String, dynamic> toMap() => rawMap.isNotEmpty
+      ? rawMap
+      : {
+          if (calories != null) 'calories': calories,
+          if (protein != null) 'protein': protein,
+          if (totalFat != null) 'totalFat': totalFat,
+          if (carbohydrates != null) 'carbohydrates': carbohydrates,
+          if (servingSize != null) 'servingSize': servingSize,
+          if (basis != null) 'basis': basis,
+        };
 
   @override
-  List<Object?> get props => [
-    calories,
-    protein,
-    totalFat,
-    carbohydrates,
-    servingSize,
-    basis,
-  ];
+  List<Object?> get props => [calories, protein, totalFat, carbohydrates, servingSize, basis, rawMap];
 }
 
 class SwapIngredient extends Equatable {
-  const SwapIngredient({
-    required this.name,
-    this.description = '',
-    this.imageKeyword,
-  });
+  const SwapIngredient({required this.name, this.description = '', this.imageKeyword});
 
-  factory SwapIngredient.fromMap(Map<String, dynamic> map) => SwapIngredient(
-    name: (map['name'] ?? '').toString().trim(),
-    description: (map['description'] ?? map['benefit'] ?? '')
-        .toString()
-        .trim(),
-    imageKeyword: map['imageKeyword']?.toString().trim(),
-  );
+  factory SwapIngredient.fromMap(Map<String, dynamic> map) =>
+      SwapIngredient(name: (map['name'] ?? '').toString().trim(), description: (map['description'] ?? map['benefit'] ?? '').toString().trim(), imageKeyword: map['imageKeyword']?.toString().trim());
 
   final String name;
   final String description;
   final String? imageKeyword;
 
-  Map<String, dynamic> toMap() => {
-    'name': name,
-    'description': description,
-    'imageKeyword': imageKeyword,
-  };
+  Map<String, dynamic> toMap() => {'name': name, 'description': description, 'imageKeyword': imageKeyword};
 
   @override
   List<Object?> get props => [name, description, imageKeyword];
@@ -142,39 +97,21 @@ class SwapIngredient extends Equatable {
 /// AI-enriched benefits, ingredients, nutrition, and a contextual tip cached
 /// separately from the lightweight swap-card recommendation.
 class SwapDetailEnrichment extends Equatable {
-  const SwapDetailEnrichment({
-    this.benefits = const [],
-    this.ingredients = const [],
-    this.nutrition = const SwapNutrition(),
-    this.gutGoodTip = '',
-  });
+  const SwapDetailEnrichment({this.benefits = const [], this.ingredients = const [], this.nutrition = const SwapNutrition(), this.gutGoodTip = ''});
 
-  factory SwapDetailEnrichment.fromMap(Map<String, dynamic> map) =>
-      SwapDetailEnrichment(
-        benefits: ModelUtils.parseModelList<SwapBenefit>(
-          map['benefits'] ?? map['structuredBenefits'],
-          SwapBenefit.fromMap,
-        ).where((benefit) =>
-          benefit.title.trim().isNotEmpty &&
-          benefit.description.trim().isNotEmpty,
-        ).take(3).toList(),
-        ingredients: _parseIngredients(map['ingredients']),
-        nutrition: map['nutrition'] is Map
-            ? SwapNutrition.fromMap(ModelUtils.parseMap(map['nutrition']))
-            : const SwapNutrition(),
-        gutGoodTip: (map['gutGoodTip'] ?? map['tip'] ?? '').toString().trim(),
-      );
+  factory SwapDetailEnrichment.fromMap(Map<String, dynamic> map) => SwapDetailEnrichment(
+    benefits: ModelUtils.parseModelList<SwapBenefit>(
+      map['benefits'] ?? map['structuredBenefits'],
+      SwapBenefit.fromMap,
+    ).where((benefit) => benefit.title.trim().isNotEmpty && benefit.description.trim().isNotEmpty).take(3).toList(),
+    ingredients: _parseIngredients(map['ingredients']),
+    nutrition: map['nutrition'] is Map ? SwapNutrition.fromMap(ModelUtils.parseMap(map['nutrition'])) : const SwapNutrition(),
+    gutGoodTip: (map['gutGoodTip'] ?? map['tip'] ?? '').toString().trim(),
+  );
 
   static List<SwapIngredient> _parseIngredients(Object? value) {
     if (value is! List) return const [];
-    return value
-        .whereType<Map>()
-        .map(
-          (item) => SwapIngredient.fromMap(Map<String, dynamic>.from(item)),
-        )
-        .where((ingredient) => ingredient.name.isNotEmpty)
-        .take(6)
-        .toList();
+    return value.whereType<Map>().map((item) => SwapIngredient.fromMap(Map<String, dynamic>.from(item))).where((ingredient) => ingredient.name.isNotEmpty).take(6).toList();
   }
 
   final List<SwapBenefit> benefits;
@@ -188,9 +125,7 @@ class SwapDetailEnrichment extends Equatable {
 
   Map<String, dynamic> toMap() => {
     'benefits': benefits.map((benefit) => benefit.toMap()).toList(),
-    'ingredients': ingredients
-        .map((ingredient) => ingredient.toMap())
-        .toList(),
+    'ingredients': ingredients.map((ingredient) => ingredient.toMap()).toList(),
     'nutrition': nutrition.toMap(),
     'gutGoodTip': gutGoodTip,
   };
@@ -220,40 +155,31 @@ class SwapAlternative extends Equatable {
     this.nutrition = const SwapNutrition(),
   });
 
-  factory SwapAlternative.fromMap(Map<String, dynamic> map) => SwapAlternative(
-    foodId:
-        (map['foodId'] ??
-                map['id'] ??
-                map['barcode'] ??
-                map['name'] ??
-                map['title'] ??
-                '')
-            .toString(),
-    name: (map['name'] ?? map['food'] ?? map['title'] ?? '').toString(),
-    imageUrl: map['imageUrl']?.toString(),
-    imageKeyword: map['imageKeyword']?.toString(),
-    reason: (map['reason'] ?? map['subtitle'])?.toString(),
-    tag: 'TRY THIS',
-    badge: map['badge']?.toString(),
-    isBlackBadge: ModelUtils.parseBool(map['isBlackBadge']),
-    barcode: map['barcode']?.toString(),
-    nutriscore: map['nutriscore']?.toString(),
-    impactLevel: map['impactLevel']?.toString() ?? 'unknown',
-    category: (map['category'] ?? map['badge'])?.toString() ?? '',
-    benefitTags: ModelUtils.parseList<String>(
-      map['benefitTags'] ?? map['benefits'] ?? [],
-    ),
-    benefits: ModelUtils.parseModelList<SwapBenefit>(
-      map['structuredBenefits'] ?? map['whyItWorks'],
-      SwapBenefit.fromMap,
-    ),
-    replaces: map['replaces']?.toString(),
-    whyBetterOption:
-        map['whyBetterOption']?.toString() ?? map['whyBetter']?.toString(),
-    nutrition: map['nutrition'] is Map
-        ? SwapNutrition.fromMap(ModelUtils.parseMap(map['nutrition']))
-        : const SwapNutrition(),
-  );
+  factory SwapAlternative.fromMap(Map<String, dynamic> map) {
+    final rawBenefitTags = ModelUtils.parseList<String>(map['benefitTags'] ?? map['benefits'] ?? []);
+    final rawTag = map['tag']?.toString();
+    final tag = (rawTag != null && rawTag.isNotEmpty) ? rawTag : (rawBenefitTags.isNotEmpty ? rawBenefitTags.first : 'TRY THIS');
+
+    return SwapAlternative(
+      foodId: (map['foodId'] ?? map['id'] ?? map['barcode'] ?? map['name'] ?? map['title'] ?? '').toString(),
+      name: (map['name'] ?? map['food'] ?? map['title'] ?? '').toString(),
+      imageUrl: map['imageUrl']?.toString(),
+      imageKeyword: map['imageKeyword']?.toString(),
+      reason: (map['reason'] ?? map['subtitle'])?.toString(),
+      tag: tag,
+      badge: map['badge']?.toString(),
+      isBlackBadge: ModelUtils.parseBool(map['isBlackBadge']),
+      barcode: map['barcode']?.toString(),
+      nutriscore: map['nutriscore']?.toString(),
+      impactLevel: map['impactLevel']?.toString() ?? 'unknown',
+      category: (map['category'] ?? map['badge'])?.toString() ?? '',
+      benefitTags: rawBenefitTags,
+      benefits: ModelUtils.parseModelList<SwapBenefit>(map['structuredBenefits'] ?? map['whyItWorks'], SwapBenefit.fromMap),
+      replaces: map['replaces']?.toString(),
+      whyBetterOption: map['whyBetterOption']?.toString() ?? map['whyBetter']?.toString(),
+      nutrition: map['nutrition'] is Map ? SwapNutrition.fromMap(ModelUtils.parseMap(map['nutrition'])) : const SwapNutrition(),
+    );
+  }
 
   final String foodId;
   final String name;
@@ -283,7 +209,7 @@ class SwapAlternative extends Equatable {
     'imageKeyword': imageKeyword,
     'reason': reason,
     'subtitle': reason,
-    'tag': 'TRY THIS',
+    if (tag != null) 'tag': tag,
     'badge': badge,
     'isBlackBadge': isBlackBadge,
     'barcode': barcode,
@@ -292,10 +218,14 @@ class SwapAlternative extends Equatable {
     'category': category,
     'benefitTags': benefitTags,
     if (replaces?.trim().isNotEmpty == true) 'replaces': replaces,
-    'whyBetterOption': whyBetterOption ?? reason,
+    if (whyBetterOption != null) 'whyBetterOption': whyBetterOption,
   };
 
-  Map<String, dynamic> toMap() => toCardMap();
+  Map<String, dynamic> toMap() => {
+    ...toCardMap(),
+    if (benefits.isNotEmpty) 'structuredBenefits': benefits.map((b) => b.toMap()).toList(),
+    if (nutrition.toMap().isNotEmpty) 'nutrition': nutrition.toMap(),
+  };
 
   @override
   List<Object?> get props => [
@@ -320,24 +250,14 @@ class SwapAlternative extends Equatable {
 }
 
 class FoodSwap extends Equatable {
-  const FoodSwap({
-    required this.id,
-    required this.source,
-    this.alternatives = const [],
-    this.relatedPatternId,
-  });
+  const FoodSwap({required this.id, required this.source, this.alternatives = const [], this.relatedPatternId});
 
   factory FoodSwap.fromMap(Map<String, dynamic> map) {
-    final parsedAlternatives = ModelUtils.parseModelList<SwapAlternative>(
-      map['alternatives'],
-      SwapAlternative.fromMap,
-    );
+    final parsedAlternatives = ModelUtils.parseModelList<SwapAlternative>(map['alternatives'], SwapAlternative.fromMap);
 
     return FoodSwap(
       id: (map['id'] ?? '').toString(),
-      source: map['source'] is Map<String, dynamic>
-          ? SwapSource.fromMap(map['source'] as Map<String, dynamic>)
-          : SwapSource(foodId: '', name: map['source']?.toString() ?? ''),
+      source: map['source'] is Map<String, dynamic> ? SwapSource.fromMap(map['source'] as Map<String, dynamic>) : SwapSource(foodId: '', name: map['source']?.toString() ?? ''),
       alternatives: parsedAlternatives,
       relatedPatternId: map['relatedPatternId']?.toString(),
     );
@@ -348,12 +268,7 @@ class FoodSwap extends Equatable {
   final List<SwapAlternative> alternatives;
   final String? relatedPatternId;
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'source': source.toMap(),
-    'alternatives': alternatives.map((e) => e.toCardMap()).toList(),
-    'relatedPatternId': relatedPatternId,
-  };
+  Map<String, dynamic> toMap() => {'id': id, 'source': source.toMap(), 'alternatives': alternatives.map((e) => e.toMap()).toList(), 'relatedPatternId': relatedPatternId};
 
   @override
   List<Object?> get props => [id, source, alternatives, relatedPatternId];

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -16,6 +15,7 @@ import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/features/auth/presentation/providers/purchase_provider.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
@@ -23,9 +23,25 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 Future<void> showPaywallScreen(BuildContext context, {required VoidCallback onProceedWithLimited}) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => GutPaywallScreen(onProceedWithLimited: onProceedWithLimited)));
 
-class GutPaywallScreen extends StatelessWidget {
+class GutPaywallScreen extends StatefulWidget {
   const GutPaywallScreen({super.key, required this.onProceedWithLimited});
   final VoidCallback onProceedWithLimited;
+
+  @override
+  State<GutPaywallScreen> createState() => _GutPaywallScreenState();
+}
+
+class _GutPaywallScreenState extends State<GutPaywallScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final purchaseProvider = context.read<PurchaseProvider>();
+      if (purchaseProvider.packages.isEmpty && !purchaseProvider.isLoading) {
+        purchaseProvider.fetchOfferings();
+      }
+    });
+  }
 
   Future<void> _handlePurchase(BuildContext context, PurchaseProvider purchaseProvider, Package? package) async {
     if (package == null) {
@@ -287,12 +303,9 @@ class GutPaywallScreen extends StatelessWidget {
                             child: TextButton(
                               onPressed: () {
                                 context.pop();
-                                onProceedWithLimited();
+                                widget.onProceedWithLimited();
                               },
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: Size(0, isCupertino ? 44 : 32),
-                              ),
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(0, isCupertino ? 44 : 32)),
                               child: Text(
                                 AppStrings.continueLimitedAccess,
                                 style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontWeight: AppTextWeight.semibold.fontWeight, decoration: TextDecoration.underline),
@@ -385,7 +398,7 @@ class _PaywallHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(AppStrings.gutgoodTitle, style: context.headingLg.copyWith(fontSize: AppTextRole.body.fontSize)),
+        Text(AppStrings.gutgoodTitle, style: context.headingLg),
         Semantics(
           button: true,
           label: AppStrings.close,

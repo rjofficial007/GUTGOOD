@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -10,11 +11,15 @@ import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_detail_loading_skeleton.dart';
+import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
+import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Restaurant menu analysis details, styled consistently with meal and label
 /// detail screens while preserving menu-specific recommendations and facts.
@@ -126,11 +131,16 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
     final menu = _menuResult();
     final analysis = _analysisText();
     final restaurantName = _usable(menu.restaurantName) ? menu.restaurantName!.trim() : scanData.productName;
-    final photoUrl = (scanData.displayImageUrl ?? scanData.userImageUrl)?.trim();
+    final photoUrl = (scanData.displayImageUrl ?? scanData.userImageUrl)?.trim() ?? '';
     final categories = menu.categories.map((value) => value.trim()).where((value) => value.isNotEmpty && value.toLowerCase() != 'string').toSet().toList();
     final location = _usable(menu.location) ? menu.location!.trim() : null;
     final detectedText = _usable(menu.detectedText) ? menu.detectedText!.trim() : null;
     final hasRestaurantDetails = location != null || categories.isNotEmpty;
+
+    final profile = Provider.of<ProfileNotifier?>(context)?.profile;
+    final cycleSyncEnabled = profile?.cycleSyncEnabled ?? false;
+    final cycleInsight = scanData.cycleInsight;
+    final hasCycle = cycleSyncEnabled && (cycleInsight?.hasUsableContent ?? false);
 
     return Scaffold(
       backgroundColor: theme.scaffold,
@@ -142,16 +152,26 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
             padding: EdgeInsets.fromLTRB(16.w, 4.w, 16.w, 28.w),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                if (photoUrl?.isNotEmpty == true) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20.w),
-                    child: CachedNetworkImage(
-                      imageUrl: photoUrl!,
-                      height: 190.w,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      placeholder: (_, _) => Container(height: 190.w, color: theme.cardSubtle),
-                      errorWidget: (_, _, _) => _imageFallback(theme),
+                if (photoUrl.isNotEmpty) ...[
+                  Semantics(
+                    button: true,
+                    label: AppStrings.openImagePreview,
+                    onTap: () => showFullScreenImagePreview(context, imageUrls: [photoUrl]),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => showFullScreenImagePreview(context, imageUrls: [photoUrl]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20.w),
+                        child: CachedNetworkImage(
+                          imageUrl: photoUrl,
+                          height: 190.w,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => Container(height: 190.w, color: theme.cardSubtle),
+                          errorWidget: (_, _, _) => _imageFallback(theme),
+                        ),
+                      ),
                     ),
                   ),
                   Gap.h16,
@@ -164,7 +184,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                 Gap.h8,
                 Row(
                   children: [
-                    Icon(LucideIcons.circleCheck, size: 15.w, color: AppPalette.green500),
+                    Icon(AppIcons.circleCheck, size: 15.w, color: AppPalette.green500),
                     Gap.w5,
                     Text(
                       'Menu analyzed',
@@ -178,13 +198,14 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                     ),
                   ],
                 ),
+                if (hasCycle) ...[Gap.h16, CycleInsightSection(insight: cycleInsight!)],
                 if (hasRestaurantDetails) ...[
                   Gap.h16,
                   _MenuDetailCard(
                     title: 'Restaurant details',
-                    icon: LucideIcons.mapPin,
+                    icon: AppIcons.mapPin,
                     children: [
-                      if (location != null) _MenuDetailRow(icon: LucideIcons.mapPin, label: 'Location', value: location),
+                      if (location != null) _MenuDetailRow(icon: AppIcons.mapPin, label: 'Location', value: location),
                       if (categories.isNotEmpty) ...[
                         if (location != null) Gap.h4,
                         Wrap(
@@ -218,7 +239,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                   Gap.h12,
                   _MenuDetailCard(
                     title: 'Menu items',
-                    icon: LucideIcons.utensils,
+                    icon: AppIcons.utensils,
                     children: [
                       for (var index = 0; index < menu.menuItems.length; index++) ...[
                         if (index > 0) ...[Gap.h10, Divider(height: 1, color: theme.borderSubtle), Gap.h10],
@@ -231,7 +252,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                   Gap.h12,
                   _MenuDetailCard(
                     title: 'Menu text',
-                    icon: LucideIcons.fileText,
+                    icon: AppIcons.fileText,
                     children: [Text(detectedText, style: AppTextStyles.body.copyWith(color: theme.textSecondary, height: 1.6))],
                   ),
                 ],
@@ -239,8 +260,8 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                   Gap.h16,
                   _MenuDetailCard(
                     title: 'Menu details',
-                    icon: LucideIcons.bookOpen,
-                    children: [Text('No menu details were saved for this scan.', style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: theme.textSecondary))],
+                    icon: AppIcons.bookOpen,
+                    children: [Text(AppStrings.noMenuDetailsSaved, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: theme.textSecondary))],
                   ),
                 ],
               ]),
@@ -253,7 +274,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
 
   Widget _analysisCard(String analysis) => _MenuDetailCard(
     title: 'Gut-friendly picks',
-    icon: LucideIcons.sparkles,
+    icon: AppIcons.sparkles,
     showHeader: false,
     children: [_MenuAnalysisMarkdown(data: analysis)],
   );
@@ -265,17 +286,12 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
     width: double.infinity,
     color: theme.cardSubtle,
     alignment: Alignment.center,
-    child: Icon(LucideIcons.bookOpen, size: 32.w, color: theme.textTertiary),
+    child: Icon(AppIcons.bookOpen, size: 32.w, color: theme.textTertiary),
   );
 }
 
 class _MenuDetailCard extends StatelessWidget {
-  const _MenuDetailCard({
-    required this.title,
-    required this.icon,
-    required this.children,
-    this.showHeader = true,
-  });
+  const _MenuDetailCard({required this.title, required this.icon, required this.children, this.showHeader = true});
 
   final String title;
   final IconData icon;

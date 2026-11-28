@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -31,7 +30,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
     required AiClassifierService aiClassifierService,
     required ChatFirestoreService chatFirestoreService,
     required HistoryFirestoreService historyFirestoreService,
-    required NotificationService notificationService,
+    // ignore: avoid_unused_constructor_parameters
+    NotificationService? notificationService,
     required AppStateService appStateService,
     required AnalyticsService analyticsService,
     required StreakService streakService,
@@ -43,7 +43,6 @@ class ScannerRepositoryImpl implements ScannerRepository {
        _aiClassifierService = aiClassifierService,
        _chatFirestoreService = chatFirestoreService,
        _historyFirestoreService = historyFirestoreService,
-       _notificationService = notificationService,
        _appStateService = appStateService,
        _analyticsService = analyticsService,
        _streakService = streakService,
@@ -55,7 +54,6 @@ class ScannerRepositoryImpl implements ScannerRepository {
   final AiClassifierService _aiClassifierService;
   final ChatFirestoreService _chatFirestoreService;
   final HistoryFirestoreService _historyFirestoreService;
-  final NotificationService _notificationService;
   final AppStateService _appStateService;
   final AnalyticsService _analyticsService;
   final StreakService _streakService;
@@ -69,18 +67,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
 
     final tag = product.categoryTag?.trim();
     if (tag == null || tag.isEmpty) return '';
-    final normalized = tag
-        .replaceFirst(RegExp('^[a-z]{2,3}:'), '')
-        .replaceAll(RegExp('[-_]+'), ' ')
-        .trim();
-    return normalized
-        .split(RegExp(r'\s+'))
-        .map(
-          (word) => word.isEmpty
-              ? word
-              : '${word[0].toUpperCase()}${word.substring(1)}',
-        )
-        .join(' ');
+    final normalized = tag.replaceFirst(RegExp('^[a-z]{2,3}:'), '').replaceAll(RegExp('[-_]+'), ' ').trim();
+    return normalized.split(RegExp(r'\s+')).map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}').join(' ');
   }
 
   /// Uses the exact OFF-backed breakdown shown in the barcode preview.
@@ -103,9 +91,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
           : score >= 30
           ? ImpactType.neutral
           : ImpactType.negative,
-      impact: breakdown.explanation.trim().isNotEmpty
-          ? breakdown.explanation
-          : scan.impact,
+      impact: breakdown.explanation.trim().isNotEmpty ? breakdown.explanation : scan.impact,
       category: 'food',
       foodType: _foodTypeFromProduct(product),
       additives: trustedAdditives.join(', '),
@@ -132,15 +118,9 @@ class ScannerRepositoryImpl implements ScannerRepository {
           'nutriscoreScore': product.nutriscoreScore,
           'novaGroup': product.novaGroup,
           'isOrganic': product.isOrganic,
-          'ingredientsText': ingredientsText?.substring(
-            0,
-            ingredientsText.length > 2500 ? 2500 : ingredientsText.length,
-          ),
+          'ingredientsText': ingredientsText?.substring(0, ingredientsText.length > 2500 ? 2500 : ingredientsText.length),
           'ingredients': product.ingredients?.take(15).toList(),
-          'ingredientsDetail': product.ingredientsDetail
-              ?.take(15)
-              .map((ingredient) => ingredient.toMap())
-              .toList(),
+          'ingredientsDetail': product.ingredientsDetail?.take(15).map((ingredient) => ingredient.toMap()).toList(),
           'additivesCount': product.additivesCount,
           'additives': product.additives?.take(20).toList(),
           'additiveDataReliable': product.additiveDataReliable,
@@ -153,8 +133,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
           'nutrientLevels': product.nutrientLevels?.toMap(),
           'ingredientAnalysisVegan': product.ingredientAnalysisVegan,
           'ingredientAnalysisVegetarian': product.ingredientAnalysisVegetarian,
-          'ingredientAnalysisPalmOilFree':
-              product.ingredientAnalysisPalmOilFree,
+          'ingredientAnalysisPalmOilFree': product.ingredientAnalysisPalmOilFree,
         }..removeWhere((_, value) {
           if (value == null) return true;
           if (value is String) return value.trim().isEmpty;
@@ -165,8 +144,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }
 
   @override
-  Future<OffProduct?> getProductByBarcode(String barcode) async =>
-      _offService.getProduct(barcode);
+  Future<OffProduct?> getProductByBarcode(String barcode) async => _offService.getProduct(barcode);
 
   @override
   Future<bool> savePersonalizedInsightRequest(ChatMessage message) async {
@@ -177,29 +155,19 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }
 
   @override
-  Future<ScanResult?> getCachedBarcodeScan({
-    required String barcode,
-    required List<String> sensitivities,
-    String? requestId,
-  }) async {
+  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities, String? requestId}) async {
     if (barcode.isEmpty) return null;
     ScanResult? cached;
     try {
       cached = await _historyFirestoreService.getLatestScanByBarcode(barcode);
     } catch (e) {
-      AppLogger.error(
-        'ScannerRepository: barcode cache lookup failed',
-        error: e,
-      );
+      AppLogger.error('ScannerRepository: barcode cache lookup failed', error: e);
       return null;
     }
     if (cached == null) return null;
     if (cached.promptVersion != AiVersions.barcodePromptVersion) return null;
-    if (DateTime.now().difference(cached.createdAt) >
-        ScannerRepository.barcodeCacheMaxAge) {
-      AppLogger.ai(
-        'ScannerRepository: barcode cache stale for $barcode — running full analysis',
-      );
+    if (DateTime.now().difference(cached.createdAt) > ScannerRepository.barcodeCacheMaxAge) {
+      AppLogger.ai('ScannerRepository: barcode cache stale for $barcode — running full analysis');
       return null;
     }
 
@@ -211,17 +179,12 @@ class ScannerRepositoryImpl implements ScannerRepository {
       // as-is on cache hits; re-scoring AI-enriched scan fields could change
       // the score for the same product.
       final cachedScan = cached;
-      turnId = requestId?.trim().isNotEmpty == true
-          ? requestId!.trim()
-          : const Uuid().v4();
+      turnId = requestId?.trim().isNotEmpty == true ? requestId!.trim() : const Uuid().v4();
       // A cache hit is a new scan, but it must be confirmed before it counts
       // as a consumed meal. Keep IDs stable across retries from this sheet.
       stableScanId = '${turnId}_scan';
       view = cachedScan.copyWith(
-        flaggedIngredients: _scoreService.reflagWithSensitivities(
-          cachedScan,
-          sensitivities,
-        ),
+        flaggedIngredients: _scoreService.reflagWithSensitivities(cachedScan, sensitivities),
         scanId: stableScanId,
         chatMessageId: turnId,
         source: cachedScan.source ?? 'barcode_cache',
@@ -229,30 +192,17 @@ class ScannerRepositoryImpl implements ScannerRepository {
         clearConsumed: true,
       );
     } catch (e) {
-      AppLogger.error(
-        'ScannerRepository: cached barcode analysis could not be prepared; running full analysis',
-        error: e,
-      );
+      AppLogger.error('ScannerRepository: cached barcode analysis could not be prepared; running full analysis', error: e);
       return null;
     }
 
     try {
-      final didPersistScan = await _historyFirestoreService
-          .trySaveToScanHistory(
-            view,
-            userImageUrl: view.userImageUrl,
-            scanId: stableScanId,
-          );
+      final didPersistScan = await _historyFirestoreService.trySaveToScanHistory(view, userImageUrl: view.userImageUrl, scanId: stableScanId);
       if (!didPersistScan) {
-        AppLogger.warning(
-          'ScannerRepository: cached scan history write failed; continuing with chat response',
-        );
+        AppLogger.warning('ScannerRepository: cached scan history write failed; continuing with chat response');
       }
     } catch (e) {
-      AppLogger.warning(
-        'ScannerRepository: cached scan history write failed; continuing with chat response',
-        error: e,
-      );
+      AppLogger.warning('ScannerRepository: cached scan history write failed; continuing with chat response', error: e);
     }
 
     try {
@@ -260,8 +210,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
         ChatMessage(
           localId: turnId,
           role: 'ai',
-          text:
-              'Welcome back — **${view.productName}**, from your scan history with a fresh analysis ✨${view.scoreAvailable ? '\n\n${NarrativeText.ratingLine(view.score)}' : ''}',
+          text: 'Welcome back — **${view.productName}**, from your scan history with a fresh analysis ✨${view.scoreAvailable ? '\n\n${NarrativeText.ratingLine(view.score)}' : ''}',
           scanData: view,
           imageUrl: view.displayImageUrl,
           source: view.source,
@@ -270,38 +219,21 @@ class ScannerRepositoryImpl implements ScannerRepository {
       );
       _appStateService.notifyChatUpdated();
     } catch (e) {
-      AppLogger.warning(
-        'ScannerRepository: cached scan chat write failed',
-        error: e,
-      );
+      AppLogger.warning('ScannerRepository: cached scan chat write failed', error: e);
     }
     try {
-      await _analyticsService.logEvent(
-        name: 'scan_performed',
-        parameters: {
-          'source': 'barcode_cache',
-          'product_name': view.productName,
-          if (view.scoreAvailable) 'score': view.score,
-        },
-      );
+      await _analyticsService.logEvent(name: 'scan_performed', parameters: {'source': 'barcode_cache', 'product_name': view.productName, if (view.scoreAvailable) 'score': view.score});
     } catch (e) {
-      AppLogger.warning(
-        'ScannerRepository: cached scan analytics write failed',
-        error: e,
-      );
+      AppLogger.warning('ScannerRepository: cached scan analytics write failed', error: e);
     }
-    AppLogger.ai(
-      'ScannerRepository: barcode cache HIT for ${view.productName} — skipped OFF + AI',
-    );
+    AppLogger.ai('ScannerRepository: barcode cache HIT for ${view.productName} — skipped OFF + AI');
     return view;
   }
 
   @override
   Future<AiAnalysisResult> analyzeProductWithAi({
     required OffProduct product,
-    required List<String> goals,
     required List<String> sensitivities,
-    required List<String> lifestyle,
     required String cyclePhase,
     String? historySummary,
     List<OffProduct>? alternatives,
@@ -310,18 +242,9 @@ class ScannerRepositoryImpl implements ScannerRepository {
     if (alternatives != null && alternatives.isNotEmpty) {
       final productAlternatives = alternatives
           .take(5)
-          .map(
-            (alternative) => {
-              'name': alternative.productName,
-              'brand': alternative.brand,
-              'barcode': alternative.barcode,
-              'imageUrl': alternative.imageUrl,
-              'nutriscore': alternative.nutriscore,
-            },
-          )
+          .map((alternative) => {'name': alternative.productName, 'brand': alternative.brand, 'barcode': alternative.barcode, 'imageUrl': alternative.imageUrl, 'nutriscore': alternative.nutriscore})
           .toList();
-      alternativesText =
-          '\n\nREAL PRODUCT ALTERNATIVES FROM DATABASE: ${jsonEncode(productAlternatives)}';
+      alternativesText = '\n\nREAL PRODUCT ALTERNATIVES FROM DATABASE: ${jsonEncode(productAlternatives)}';
     }
 
     // Keep the model request focused on label facts it can analyze. Full OFF
@@ -329,24 +252,13 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // other fields that add tokens without improving the personalized insight.
     final productMap = _productFactsForAi(product);
 
-    final prompt =
-        '${Prompts.productAnalysisPrompt(productData: productMap, userGoals: goals, userSensitivities: sensitivities, userLifestyle: lifestyle, cyclePhase: cyclePhase, historySummary: historySummary)}$alternativesText';
+    final prompt = '${Prompts.productAnalysisPrompt(productData: productMap, historySummary: historySummary)}$alternativesText';
 
-    final systemInstruction = Prompts.barcodeAnalysisSystemInstructionForPhase(
-      cyclePhase: cyclePhase,
-    );
-    final aiResultStr = await _aiService.generateContent(
-      prompt: prompt,
-      systemInstruction: systemInstruction,
-      usageType: 'scan',
-      mode: 'plain',
-      promptVersion: AiVersions.barcodePromptVersion,
-    );
+    final systemInstruction = Prompts.barcodeAnalysisSystemInstruction(sensitivities: sensitivities, cyclePhase: cyclePhase);
+    final aiResultStr = await _aiService.generateContent(prompt: prompt, systemInstruction: systemInstruction, usageType: 'scan', mode: 'plain', promptVersion: AiVersions.barcodePromptVersion);
 
     // Catalog facts enrich selected recommendations without filling a quota.
-    final fallbackSwaps = (alternatives ?? const <OffProduct>[])
-        .map((product) => product.toSwap())
-        .toList();
+    final fallbackSwaps = (alternatives ?? const <OffProduct>[]).map((product) => product.toSwap()).toList();
 
     AiAnalysisResult parseResponse(String response) {
       try {
@@ -355,22 +267,15 @@ class ScannerRepositoryImpl implements ScannerRepository {
           source: 'barcode',
           cyclePhase: cyclePhase,
           userSensitivities: sensitivities,
-          promptVersion:
-              _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
+          promptVersion: _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
           servedModel: _aiService.lastServedModel,
           fallbackSwaps: fallbackSwaps,
         );
       } catch (e, st) {
         // Keep a usable narrative if malformed structured data trips parsing;
         // the retry below gets another chance to return a valid scan object.
-        AppLogger.warning(
-          'ScannerRepository: could not parse barcode response payload',
-          error: e,
-          stackTrace: st,
-        );
-        return AiAnalysisResult(
-          text: stripAiStructuredDataForDisplay(response),
-        );
+        AppLogger.warning('ScannerRepository: could not parse barcode response payload', error: e, stackTrace: st);
+        return AiAnalysisResult(text: stripAiStructuredDataForDisplay(response));
       }
     }
 
@@ -380,10 +285,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       final narrative = candidate.text.trim();
       return narrative.length >= 40 &&
           !narrative.startsWith('{') &&
-          !RegExp(
-            r'\b(unauthenticated|resource exhausted|internal server error|bad gateway|service unavailable|unable to analyze|could not analyze)\b',
-            caseSensitive: false,
-          ).hasMatch(narrative);
+          !RegExp(r'\b(unauthenticated|resource exhausted|internal server error|bad gateway|service unavailable|unable to analyze|could not analyze)\b', caseSensitive: false).hasMatch(narrative);
     }
 
     // A good narrative is enough to render the insight; the structured scan
@@ -391,9 +293,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // round trip just to repair JSON the user never sees.
     if (result.scan == null && !hasUsableNarrative(result)) {
       try {
-        AppLogger.ai(
-          'ScannerRepository: retrying barcode analysis because the scan payload was missing or malformed',
-        );
+        AppLogger.ai('ScannerRepository: retrying barcode analysis because the scan payload was missing or malformed');
         final retryText = await _aiService.generateContent(
           prompt:
               '$prompt\n\nThe previous response did not include a valid structured scan payload. Recreate the complete response in the required format, with exactly one valid [GUTGOOD_DATA] block containing a fully populated scan object. Preserve your product analysis, use only the supplied product facts, and do not invent missing label values.',
@@ -404,10 +304,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
         );
         result = parseResponse(retryText);
       } catch (error) {
-        AppLogger.warning(
-          'ScannerRepository: barcode payload retry failed',
-          error: error,
-        );
+        AppLogger.warning('ScannerRepository: barcode payload retry failed', error: error);
       }
     }
 
@@ -432,9 +329,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
             : fallbackScore < 40
             ? ImpactType.negative
             : ImpactType.neutral,
-        impact: fallbackImpact.isNotEmpty
-            ? fallbackImpact
-            : 'Analysis based on the available product label data.',
+        impact: fallbackImpact.isNotEmpty ? fallbackImpact : 'Analysis based on the available product label data.',
         category: 'food',
         foodType: _foodTypeFromProduct(product),
         imageUrl: product.imageUrl,
@@ -452,22 +347,17 @@ class ScannerRepositoryImpl implements ScannerRepository {
         barcode: product.barcode,
         source: 'barcode',
         createdAt: DateTime.now(),
-        promptVersion:
-            _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
+        promptVersion: _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
         model: _aiService.lastServedModel,
       );
       result = result.copyWith(scan: fallbackScan);
-      AppLogger.warning(
-        'ScannerRepository: using OFF-grounded report because the AI payload was missing',
-      );
+      AppLogger.warning('ScannerRepository: using OFF-grounded report because the AI payload was missing');
     }
 
     final initialMetricIssues = ProcessChatTagUseCase.scanMetricIssues(result);
     if (result.scan != null && initialMetricIssues.isNotEmpty) {
       try {
-        AppLogger.ai(
-          'ScannerRepository: repairing missing barcode scan metrics: ${initialMetricIssues.join(', ')}',
-        );
+        AppLogger.ai('ScannerRepository: repairing missing barcode scan metrics: ${initialMetricIssues.join(', ')}');
         final retryText = await _aiService.generateContent(
           prompt: '$prompt\n\n${SchemaDefinitions.scanMetricsRetryInstruction}',
           systemInstruction: systemInstruction,
@@ -479,15 +369,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
         if (ProcessChatTagUseCase.scanMetricIssues(repaired).isEmpty) {
           result = repaired;
         } else {
-          AppLogger.warning(
-            'ScannerRepository: barcode metric repair still omitted required fields',
-          );
+          AppLogger.warning('ScannerRepository: barcode metric repair still omitted required fields');
         }
       } catch (error) {
-        AppLogger.warning(
-          'ScannerRepository: barcode metric repair failed; keeping the first response',
-          error: error,
-        );
+        AppLogger.warning('ScannerRepository: barcode metric repair failed; keeping the first response', error: error);
       }
     }
 
@@ -516,9 +401,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       // label facts exist, an AI estimate must not fill the missing nutrition.
       if (!updatedScan.scoreAvailable && !product.hasPackagedProductEvidence) {
         try {
-          AppLogger.ai(
-            'ScannerRepository: retrying barcode analysis because no supported score was returned',
-          );
+          AppLogger.ai('ScannerRepository: retrying barcode analysis because no supported score was returned');
           final retryText = await _aiService.generateContent(
             prompt: '$prompt\n\n${SchemaDefinitions.scoreRetryInstruction}',
             systemInstruction: systemInstruction,
@@ -531,8 +414,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
             source: 'barcode',
             cyclePhase: cyclePhase,
             userSensitivities: sensitivities,
-            promptVersion:
-                _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
+            promptVersion: _aiService.lastPromptVersion ?? AiVersions.barcodePromptVersion,
             servedModel: _aiService.lastServedModel,
             fallbackSwaps: fallbackSwaps,
           );
@@ -554,54 +436,37 @@ class ScannerRepositoryImpl implements ScannerRepository {
               nutrientLevels: product.nutrientLevels,
               createdAt: DateTime.now(),
             );
-            final retryUpdated = _applyCanonicalBarcodeScore(
-              retryProductBackedScan,
-              product,
-            );
+            final retryUpdated = _applyCanonicalBarcodeScore(retryProductBackedScan, product);
             result = retried;
             updatedScan = retryUpdated;
           }
         } catch (error) {
           // The original analysis still remains available with its score
           // explicitly marked unavailable; a retry failure never becomes 0.
-          AppLogger.warning(
-            'ScannerRepository: barcode score retry failed',
-            error: error,
-          );
+          AppLogger.warning('ScannerRepository: barcode score retry failed', error: error);
         }
       }
 
       try {
         await _analyticsService.logEvent(
           name: 'scan_performed',
-          parameters: {
-            'source': 'barcode',
-            'product_name': updatedScan.productName,
-            if (updatedScan.scoreAvailable) 'score': updatedScan.score,
-          },
+          parameters: {'source': 'barcode', 'product_name': updatedScan.productName, if (updatedScan.scoreAvailable) 'score': updatedScan.score},
         );
       } catch (e) {
         // Analytics is secondary to returning the completed analysis.
-        AppLogger.warning(
-          'ScannerRepository: barcode analytics write failed',
-          error: e,
-        );
+        AppLogger.warning('ScannerRepository: barcode analytics write failed', error: e);
       }
       return result.copyWith(scan: updatedScan);
     }
 
-    throw Exception(
-      'ScannerRepository: Could not parse AI barcode analysis result',
-    );
+    throw Exception('ScannerRepository: Could not parse AI barcode analysis result');
   }
 
   @override
   Future<AiAnalysisResult> analyzeImageWithAi({
     required Uint8List imageBytes,
     required String mode,
-    required List<String> goals,
     required List<String> sensitivities,
-    required List<String> lifestyle,
     required String cyclePhase,
     String? historySummary,
     String? userText,
@@ -610,24 +475,13 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // the bytes are, so the classifier skips its vision round-trip (the old
     // "visual content wins" behavior doubled vision bytes on every scan).
     // Unknown modes still fall back to full vision classification inside.
-    final classification = await _aiClassifierService.classifyImage(
-      imageBytes: imageBytes,
-      userText: userText,
-      modeHint: mode,
-    );
+    final classification = await _aiClassifierService.classifyImage(imageBytes: imageBytes, userText: userText, modeHint: mode);
 
     final userPrompt = (userText != null && userText.trim().isNotEmpty)
         ? 'Analyze this image and user message: "$userText". Provide your full analysis followed by the [GUTGOOD_DATA] block. Intent: ${classification.intent}'
         : 'Analyze this image and provide your full analysis followed by the [GUTGOOD_DATA] block. Intent: ${classification.intent}';
 
-    final systemInstruction = Prompts.visionAnalysisSystemInstruction(
-      mode: classification.imageMode,
-      userGoals: goals,
-      userSensitivities: sensitivities,
-      userLifestyle: lifestyle,
-      cyclePhase: cyclePhase,
-      historySummary: historySummary,
-    );
+    final systemInstruction = Prompts.visionAnalysisSystemInstruction(mode: classification.imageMode, historySummary: historySummary, sensitivities: sensitivities, cyclePhase: cyclePhase);
     final aiResultStr = await _aiService.generateContent(
       imageBytes: imageBytes,
       systemInstruction: systemInstruction,
@@ -643,8 +497,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       source: classification.imageMode,
       cyclePhase: cyclePhase,
       userSensitivities: sensitivities,
-      promptVersion:
-          _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
+      promptVersion: _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
       servedModel: _aiService.lastServedModel,
     );
 
@@ -652,12 +505,8 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // model follows the conversational label contract and omits its scan
     // object. Preserve the analysis text and captured image, but do not infer
     // a product name or any label facts that the model did not return.
-    if (result.scan == null &&
-        classification.imageMode == ImageMode.ingredientsLabel &&
-        result.text.trim().isNotEmpty) {
-      AppLogger.warning(
-        'ScannerRepository: label analysis omitted its structured scan; creating an unidentified label history record',
-      );
+    if (result.scan == null && classification.imageMode == ImageMode.ingredientsLabel && result.text.trim().isNotEmpty) {
+      AppLogger.warning('ScannerRepository: label analysis omitted its structured scan; creating an unidentified label history record');
       result = result.copyWith(
         scan: ScanResult(
           productName: 'Unidentified product label',
@@ -677,28 +526,19 @@ class ScannerRepositoryImpl implements ScannerRepository {
       );
     }
 
-    if (result.scan == null &&
-        classification.imageMode == ImageMode.restaurantMenu &&
-        result.text.trim().isNotEmpty) {
+    if (result.scan == null && classification.imageMode == ImageMode.restaurantMenu && result.text.trim().isNotEmpty) {
       MenuScanResult? menuDetails;
       final rawMenu = result.menu;
       if (rawMenu != null) {
         try {
           menuDetails = MenuScanResult.fromMap(rawMenu);
         } catch (error) {
-          AppLogger.warning(
-            'ScannerRepository: invalid structured menu details; keeping the analysis text',
-            error: error,
-          );
+          AppLogger.warning('ScannerRepository: invalid structured menu details; keeping the analysis text', error: error);
         }
       }
       final restaurantName = menuDetails?.restaurantName?.trim();
-      final usableRestaurantName = restaurantName?.isNotEmpty == true
-          ? restaurantName
-          : null;
-      AppLogger.warning(
-        'ScannerRepository: menu analysis omitted its structured scan; creating a menu history record',
-      );
+      final usableRestaurantName = restaurantName?.isNotEmpty == true ? restaurantName : null;
+      AppLogger.warning('ScannerRepository: menu analysis omitted its structured scan; creating a menu history record');
       result = result.copyWith(
         scan: ScanResult(
           productName: usableRestaurantName ?? 'Restaurant menu',
@@ -715,17 +555,12 @@ class ScannerRepositoryImpl implements ScannerRepository {
           createdAt: DateTime.now(),
           nutritionEstimated: false,
           menuDetails: menuDetails,
-          rawData: {
-            'analysisText': result.text.trim(),
-            'imageMode': classification.imageMode,
-            'menu': ?rawMenu,
-          },
+          rawData: {'analysisText': result.text.trim(), 'imageMode': classification.imageMode, 'menu': ?rawMenu},
         ),
       );
     }
 
-    if (classification.imageMode == ImageMode.restaurantMenu &&
-        result.scan != null) {
+    if (classification.imageMode == ImageMode.restaurantMenu && result.scan != null) {
       final scan = result.scan!;
       var menuDetails = scan.menuDetails;
       final rawMenu = result.menu;
@@ -733,16 +568,11 @@ class ScannerRepositoryImpl implements ScannerRepository {
         try {
           menuDetails = MenuScanResult.fromMap(rawMenu);
         } catch (error) {
-          AppLogger.warning(
-            'ScannerRepository: invalid structured menu details; keeping the analysis text',
-            error: error,
-          );
+          AppLogger.warning('ScannerRepository: invalid structured menu details; keeping the analysis text', error: error);
         }
       }
       final restaurantName = menuDetails?.restaurantName?.trim();
-      final usableRestaurantName = restaurantName?.isNotEmpty == true
-          ? restaurantName
-          : null;
+      final usableRestaurantName = restaurantName?.isNotEmpty == true ? restaurantName : null;
       result = result.copyWith(
         clearMeal: true,
         scan: scan.copyWith(
@@ -754,55 +584,30 @@ class ScannerRepositoryImpl implements ScannerRepository {
           scoreEstimated: false,
           impactType: ImpactType.neutral,
           source: 'menu',
-          summary: result.text.trim().isNotEmpty
-              ? result.text.trim()
-              : scan.summary,
+          summary: result.text.trim().isNotEmpty ? result.text.trim() : scan.summary,
           clearConsumed: true,
           menuDetails: menuDetails,
-          rawData: {
-            ...?scan.rawData,
-            'analysisText': result.text.trim(),
-            'imageMode': classification.imageMode,
-            'menu': ?rawMenu,
-          },
+          rawData: {...?scan.rawData, 'analysisText': result.text.trim(), 'imageMode': classification.imageMode, 'menu': ?rawMenu},
         ),
       );
     }
 
     // Keep the AI's food-photo score consistent with the score shown in chat.
     // Product/barcode scans continue to use the deterministic engine.
-    final requiresGutGoodScore =
-        classification.imageMode == ImageMode.food &&
-        UserIntent.requiresGutGoodScore(classification.intent);
+    final requiresGutGoodScore = classification.imageMode == ImageMode.food && UserIntent.requiresGutGoodScore(classification.intent);
     ScanResult? scoreVisionScan(ScanResult? scan) => scan == null
         ? null
-        : (requiresGutGoodScore
-              ? _scoreService.applyEngineScore(
-                  scan,
-                  deferToModelWhenNoData: true,
-                  refreshExplanation: true,
-                  onDiagnostic: AppLogger.ai,
-                )
-              : scan.copyWith(scoreAvailable: false));
+        : (requiresGutGoodScore ? _scoreService.applyEngineScore(scan, deferToModelWhenNoData: true, refreshExplanation: true, onDiagnostic: AppLogger.ai) : scan.copyWith(scoreAvailable: false));
 
     var scoredVisionScan = scoreVisionScan(result.scan);
-    final initialVisionMetricIssues = ProcessChatTagUseCase.scanMetricIssues(
-      result,
-    );
-    if (classification.imageMode == ImageMode.food &&
-        (initialVisionMetricIssues.isNotEmpty ||
-            (requiresGutGoodScore &&
-                (scoredVisionScan == null ||
-                    !scoredVisionScan.scoreAvailable)))) {
+    final initialVisionMetricIssues = ProcessChatTagUseCase.scanMetricIssues(result);
+    if (classification.imageMode == ImageMode.food && (initialVisionMetricIssues.isNotEmpty || (requiresGutGoodScore && (scoredVisionScan == null || !scoredVisionScan.scoreAvailable)))) {
       try {
-        AppLogger.ai(
-          'ScannerRepository: repairing incomplete food-photo metrics: ${initialVisionMetricIssues.join(', ')}',
-        );
+        AppLogger.ai('ScannerRepository: repairing incomplete food-photo metrics: ${initialVisionMetricIssues.join(', ')}');
         final retryText = await _aiService.generateContent(
           imageBytes: imageBytes,
           systemInstruction: systemInstruction,
-          prompt:
-              '$userPrompt\n\n${SchemaDefinitions.scanMetricsRetryInstruction}',
+          prompt: '$userPrompt\n\n${SchemaDefinitions.scanMetricsRetryInstruction}',
           usageType: 'scan',
           mode: 'plain',
           promptVersion: AiVersions.visionPromptVersion,
@@ -813,38 +618,26 @@ class ScannerRepositoryImpl implements ScannerRepository {
           source: classification.imageMode,
           cyclePhase: cyclePhase,
           userSensitivities: sensitivities,
-          promptVersion:
-              _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
+          promptVersion: _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
           servedModel: _aiService.lastServedModel,
         );
         final retryScan = scoreVisionScan(retried.scan);
-        final repairedMetricIssues = ProcessChatTagUseCase.scanMetricIssues(
-          retried,
-        );
+        final repairedMetricIssues = ProcessChatTagUseCase.scanMetricIssues(retried);
         if (retryScan != null && repairedMetricIssues.isEmpty) {
           final previousScan = scoredVisionScan;
-          final repairedWithScore =
-              retryScan.scoreAvailable || previousScan?.scoreAvailable != true
+          final repairedWithScore = retryScan.scoreAvailable || previousScan?.scoreAvailable != true
               ? retryScan
-              : retryScan.copyWith(
-                  score: previousScan!.score,
-                  scoreAvailable: true,
-                  scoreEstimated: previousScan.scoreEstimated,
-                );
+              : retryScan.copyWith(score: previousScan!.score, scoreAvailable: true, scoreEstimated: previousScan.scoreEstimated);
           result = retried.copyWith(scan: repairedWithScore);
           scoredVisionScan = repairedWithScore;
-        } else if (retryScan?.scoreAvailable == true &&
-            scoredVisionScan?.scoreAvailable != true) {
+        } else if (retryScan?.scoreAvailable == true && scoredVisionScan?.scoreAvailable != true) {
           // Preserve the existing score-repair behavior if metric repair is
           // incomplete but the retry did recover a score.
           result = retried;
           scoredVisionScan = retryScan;
         }
       } catch (error) {
-        AppLogger.warning(
-          'ScannerRepository: food-photo metric repair failed',
-          error: error,
-        );
+        AppLogger.warning('ScannerRepository: food-photo metric repair failed', error: error);
       }
     }
     if (scoredVisionScan != null) {
@@ -852,10 +645,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     }
 
     // Add classification info to result
-    final finalResult = result.copyWith(
-      imageMode: classification.imageMode,
-      intent: classification.intent,
-    );
+    final finalResult = result.copyWith(imageMode: classification.imageMode, intent: classification.intent);
 
     if (finalResult.scan != null) {
       await _analyticsService.logEvent(
@@ -865,8 +655,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
           'detected_mode': classification.imageMode,
           'detected_intent': classification.intent,
           'product_name': finalResult.scan!.productName,
-          if (finalResult.scan!.scoreAvailable)
-            'score': finalResult.scan!.score,
+          if (finalResult.scan!.scoreAvailable) 'score': finalResult.scan!.score,
         },
       );
       return finalResult;
@@ -876,17 +665,11 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }
 
   @override
-  Future<void> saveScanResult(
-    AiAnalysisResult result, {
-    String? userImageUrl,
-    String? scanId,
-  }) async {
+  Future<void> saveScanResult(AiAnalysisResult result, {String? userImageUrl, String? scanId}) async {
     final scan = result.scan;
     if (scan == null) return;
 
-    AppLogger.info(
-      'ScannerRepository: Processing scan result persistence for: ${scan.productName}',
-    );
+    AppLogger.info('ScannerRepository: Processing scan result persistence for: ${scan.productName}');
     final finalScanId = scanId ?? scan.scanId ?? const Uuid().v4();
 
     // P1-4: record writes go through the shared persister — the same
@@ -902,15 +685,11 @@ class ScannerRepositoryImpl implements ScannerRepository {
       // normalization must not depend on Storage succeeding first.
       hasAttachedImage: true,
     );
-    final isLabelScan =
-        (scan.category?.toLowerCase().contains('label') ?? false) ||
-        (scan.source?.toLowerCase().contains('label') ?? false);
+    final isLabelScan = (scan.category?.toLowerCase().contains('label') ?? false) || (scan.source?.toLowerCase().contains('label') ?? false);
     if (isLabelScan && !outcome.persistedScan) {
       throw StateError('The label scan could not be saved to History.');
     }
-    final isMenuScan =
-        (scan.category?.toLowerCase().contains('menu') ?? false) ||
-        (scan.source?.toLowerCase().contains('menu') ?? false);
+    final isMenuScan = (scan.category?.toLowerCase().contains('menu') ?? false) || (scan.source?.toLowerCase().contains('menu') ?? false);
     if (isMenuScan && !outcome.persistedScan) {
       throw StateError('The menu analysis could not be saved to History.');
     }
@@ -921,13 +700,9 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // 🚀 Consistent UX: Use the AI's actual conversational text in the chat bubble.
     // Bracket-emoji decorations are stripped and the final scan rating is spliced
     // under the greeting — the number matches the score gauge.
-    final narrative = NarrativeText.sanitize(
-      hydrated.text.isEmpty ? '' : hydrated.text,
-    );
+    final narrative = NarrativeText.sanitize(hydrated.text.isEmpty ? '' : hydrated.text);
     final bubbleText = narrative.isNotEmpty
-        ? (hydratedScan.scoreAvailable
-              ? NarrativeText.injectRating(narrative, hydratedScan.score)
-              : NarrativeText.withoutRating(narrative))
+        ? (hydratedScan.scoreAvailable ? NarrativeText.injectRating(narrative, hydratedScan.score) : NarrativeText.withoutRating(narrative))
         : 'I analyzed **${hydratedScan.productName}** for you. ✨${hydratedScan.scoreAvailable ? '\n\n${NarrativeText.ratingLine(hydratedScan.score)}' : '\n\nA GutGood Score could not be calculated from the available evidence.'}';
 
     final aiMsg = ChatMessage(
@@ -940,9 +715,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       // the swap cards in chat history.
       swapData: hydratedScan.swaps.isEmpty ? null : hydratedScan.swaps,
       isSwap: hydratedScan.swaps.isNotEmpty,
-      imageUrl:
-          hydratedScan.displayImageUrl ??
-          (hydratedScan.isBarcodeScan ? null : userImageUrl),
+      imageUrl: hydratedScan.displayImageUrl ?? (hydratedScan.isBarcodeScan ? null : userImageUrl),
       symptomLogs: hydrated.symptoms,
       mealLogs: hydrated.meal != null ? [hydrated.meal!] : const [],
       source: scan.source,
@@ -954,14 +727,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
       await _streakService.markActivityToday();
     } catch (e) {
       // A local streak write must not make a completed report look failed.
-      AppLogger.warning(
-        'ScannerRepository: streak update failed after completed scan',
-        error: e,
-      );
+      AppLogger.warning('ScannerRepository: streak update failed after completed scan', error: e);
     }
     AppLogger.info('ScannerRepository: Chat message saved and activity marked');
 
     _appStateService.notifyChatUpdated();
-    unawaited(_notificationService.scheduleNoMealLoggedReminder());
   }
 }

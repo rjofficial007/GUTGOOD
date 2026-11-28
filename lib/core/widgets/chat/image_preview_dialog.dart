@@ -1,25 +1,20 @@
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ImagePreviewDialog extends StatefulWidget {
-  const ImagePreviewDialog({
-    super.key,
-    this.imageUrls = const [],
-    this.localImages,
-    required this.initialIndex,
-    required this.heroTag,
-  });
+  const ImagePreviewDialog({super.key, this.imageUrls = const [], this.localImages, required this.initialIndex, this.heroTag});
 
   final List<String> imageUrls;
   final List<Uint8List>? localImages;
   final int initialIndex;
-  final String heroTag;
+  final String? heroTag;
 
   @override
   State<ImagePreviewDialog> createState() => _ImagePreviewDialogState();
@@ -46,15 +41,14 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final hasLocal =
-        widget.localImages != null && widget.localImages!.isNotEmpty;
+    final hasLocal = widget.localImages != null && widget.localImages!.isNotEmpty;
     final count = hasLocal ? widget.localImages!.length : widget.imageUrls.length;
     final opacity = (1 - (_dragOffset.abs() / 300)).clamp(0.0, 1.0);
     final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
     final closeVisual = Container(
       padding: const EdgeInsets.all(8),
       decoration: const BoxDecoration(color: AppPalette.white15, shape: BoxShape.circle),
-      child: const Icon(Icons.close, color: AppPalette.white, size: 20),
+      child: const Icon(AppIcons.closeIcon, color: AppPalette.white, size: 20),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -69,23 +63,15 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                 excludeFromSemantics: true,
                 onTap: () => Navigator.of(context).pop(),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: 10 * opacity,
-                    sigmaY: 10 * opacity,
-                  ),
-                  child: Container(
-                    color: AppPalette.black.withAlpha((102 * opacity).round()),
-                  ),
+                  filter: ImageFilter.blur(sigmaX: 10 * opacity, sigmaY: 10 * opacity),
+                  child: Container(color: AppPalette.black.withAlpha((102 * opacity).round())),
                 ),
               ),
             ),
             // Centered Image Dialog
             Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 80,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
                 child: GestureDetector(
                   onVerticalDragStart: (_) => setState(() => _isDragging = true),
                   onVerticalDragUpdate: (details) {
@@ -103,9 +89,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                     }
                   },
                   child: AnimatedContainer(
-                    duration: _isDragging || reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
+                    duration: _isDragging || reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
                     transform: Matrix4.translationValues(0, _dragOffset, 0),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -120,42 +104,23 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                                 child: PageView.builder(
                                   itemCount: count,
                                   controller: _pageController,
-                                  onPageChanged: (index) =>
-                                      setState(() => _currentIndex = index),
-                                  physics: _isDragging
-                                      ? const NeverScrollableScrollPhysics()
-                                      : const BouncingScrollPhysics(),
+                                  onPageChanged: (index) => setState(() => _currentIndex = index),
+                                  physics: _isDragging ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
                                   itemBuilder: (context, index) {
                                     final image = hasLocal
-                                        ? Image.memory(
-                                            widget.localImages![index],
-                                            fit: BoxFit.cover,
-                                          )
+                                        ? Image.memory(widget.localImages![index], fit: BoxFit.contain)
                                         : CachedNetworkImage(
                                             imageUrl: widget.imageUrls[index],
-                                            fit: BoxFit.cover,
-                                            placeholder: (_, _) => const Center(
-                                              child: CircularProgressIndicator(
-                                                color: AppPalette.white,
-                                                strokeWidth: 2,
-                                              ),
-                                            ),
-                                            errorWidget: (_, _, _) => const Icon(
-                                                  Icons.error,
-                                                  color: AppPalette.white,
-                                                ),
+                                            fit: BoxFit.contain,
+                                            placeholder: (_, _) => const Center(child: CircularProgressIndicator(color: AppPalette.white, strokeWidth: 2)),
+                                            errorWidget: (_, _, _) => const Icon(AppIcons.errorIcon, color: AppPalette.white),
                                           );
 
                                     return InteractiveViewer(
                                       minScale: 1.0,
                                       maxScale: 3.0,
                                       child: Center(
-                                        child: index == widget.initialIndex
-                                            ? Hero(
-                                                tag: widget.heroTag,
-                                                child: image,
-                                              )
-                                            : image,
+                                        child: index == widget.initialIndex && widget.heroTag != null ? Hero(tag: widget.heroTag!, child: image) : image,
                                       ),
                                     );
                                   },
@@ -172,17 +137,10 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                               count,
                               (index) => AnimatedContainer(
                                 duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
                                 width: _currentIndex == index ? 16 : 6,
                                 height: 6,
-                                decoration: BoxDecoration(
-                                  color: _currentIndex == index
-                                      ? AppPalette.white
-                                      : AppPalette.white.withAlpha(77),
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
+                                decoration: BoxDecoration(color: _currentIndex == index ? AppPalette.white : AppPalette.white.withAlpha(77), borderRadius: BorderRadius.circular(3)),
                               ),
                             ),
                           ),
@@ -209,10 +167,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => Navigator.of(context).pop(),
-                        child: SizedBox.square(
-                          dimension: 44,
-                          child: Center(child: closeVisual),
-                        ),
+                        child: SizedBox.square(dimension: 44, child: Center(child: closeVisual)),
                       ),
                     ),
                   ),
@@ -224,4 +179,19 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
       ),
     );
   }
+}
+
+/// Opens the shared full-screen image viewer used by chat and scan details.
+void showFullScreenImagePreview(BuildContext context, {required List<String> imageUrls, List<Uint8List>? localImages, int initialIndex = 0, String? heroTag}) {
+  final reduceMotion = AccessibilityMotion.shouldReduceMotion(context);
+  Navigator.of(context).push<void>(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: AppPalette.black.withAlpha(26),
+      transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+      reverseTransitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+      pageBuilder: (context, _, _) => ImagePreviewDialog(imageUrls: imageUrls, localImages: localImages, initialIndex: initialIndex, heroTag: heroTag),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) => reduceMotion ? child : FadeTransition(opacity: animation, child: child),
+    ),
+  );
 }

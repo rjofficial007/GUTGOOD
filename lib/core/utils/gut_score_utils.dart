@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single source of truth for GutGood score band classifications.
 /// Score bands: ≥90 Excellent · ≥70 Great · ≥50 Good · ≥30 Fair · below 30 Trigger
@@ -7,7 +7,7 @@ enum GutScoreBand {
   great(minScore: 70, label: 'Great', color: Color(0xFF34D399)),
   good(minScore: 50, label: 'Good', color: Color(0xFFFBBF24)),
   fair(minScore: 30, label: 'Fair', color: Color(0xFFFB923C)),
-  trigger(minScore: 0, label: 'Trigger', color: Color(0xFFF87171));
+  bad(minScore: 0, label: 'Bad', color: Color(0xFFF87171));
 
   const GutScoreBand({required this.minScore, required this.label, required this.color});
 
@@ -20,7 +20,7 @@ enum GutScoreBand {
     if (score >= 70) return GutScoreBand.great;
     if (score >= 50) return GutScoreBand.good;
     if (score >= 30) return GutScoreBand.fair;
-    return GutScoreBand.trigger;
+    return GutScoreBand.bad;
   }
 }
 

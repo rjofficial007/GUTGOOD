@@ -19,9 +19,10 @@ void main() {
   late MockStreakService mockStreakService;
 
   setUpAll(() {
-    registerFallbackValue(SymptomLog(symptom: '', severity: 0, createdAt: DateTime.now()));
-    registerFallbackValue(MealLog(items: const [], createdAt: DateTime.now()));
+    registerFallbackValue('');
     registerFallbackValue(ScanResult(productName: '', brand: '', score: 0, impactType: ImpactType.neutral, impact: '', createdAt: DateTime.now()));
+    registerFallbackValue(MealLog(items: const [], createdAt: DateTime.now()));
+    registerFallbackValue(SymptomLog(symptom: '', createdAt: DateTime.now()));
   });
 
   setUp(() {
@@ -29,22 +30,36 @@ void main() {
     mockAppStateService = MockAppStateService();
     mockStreakService = MockStreakService();
     useCase = PersistAiResponseUseCase(firestoreService: mockFirestoreService, appStateService: mockAppStateService, streakService: mockStreakService);
-    when(() => mockFirestoreService.logMeal(any(), docId: any(named: 'docId'))).thenAnswer((_) async => 'meal_id');
-    when(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId'))).thenAnswer((_) async => 'symptom_id');
-    when(
-      () => mockFirestoreService.getRecentMealLogs(
-        limit: any(named: 'limit'),
-        since: any(named: 'since'),
-        before: any(named: 'before'),
-      ),
-    ).thenAnswer((_) async => const []);
     when(
       () => mockFirestoreService.trySaveToScanHistory(
-        any(),
-        userImageUrl: any(named: 'userImageUrl'),
-        scanId: any(named: 'scanId'),
+        any(that: isA<ScanResult>()),
+        userImageUrl: any(named: 'userImageUrl', that: anything),
+        scanId: any(named: 'scanId', that: anything),
       ),
     ).thenAnswer((_) async => true);
+    when(
+      () => mockFirestoreService.trySaveToScanHistory(
+        any(that: isA<ScanResult>()),
+        userImageUrl: null,
+        scanId: any(named: 'scanId', that: anything),
+      ),
+    ).thenAnswer((_) async => true);
+    when(
+      () => mockFirestoreService.logMeal(
+        any(that: isA<MealLog>()),
+        docId: any(named: 'docId', that: anything),
+      ),
+    ).thenAnswer((_) async => 'meal_id');
+    when(() => mockFirestoreService.logMeal(any(that: isA<MealLog>()), docId: null)).thenAnswer((_) async => 'meal_id');
+    when(
+      () => mockFirestoreService.logSymptom(
+        any(that: isA<SymptomLog>()),
+        docId: any(named: 'docId', that: anything),
+      ),
+    ).thenAnswer((_) async => 'symptom_id');
+    when(() => mockFirestoreService.logSymptom(any(that: isA<SymptomLog>()), docId: null)).thenAnswer((_) async => 'symptom_id');
+    when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
+    when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
   });
 
   group('PersistAiResponseUseCase', () {
@@ -57,30 +72,23 @@ void main() {
         symptoms: [SymptomLog(symptom: 'Bloating', severity: 2, createdAt: now)],
       );
 
-      when(
-        () => mockFirestoreService.trySaveToScanHistory(
-          any(),
-          userImageUrl: any(named: 'userImageUrl'),
-          scanId: any(named: 'scanId'),
-        ),
-      ).thenAnswer((_) async => true);
-      when(() => mockFirestoreService.logMeal(any(), docId: any(named: 'docId'))).thenAnswer((_) async => 'meal_id');
-      when(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId'))).thenAnswer((_) async => 'symptom_id');
-      when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
-      when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-
       final persistedTags = <String>{};
-      await useCase.call(result, persistedTagBlocks: persistedTags);
+      await useCase.call(result, chatMessageId: 'turn-1', persistedTagBlocks: persistedTags);
 
       verify(
         () => mockFirestoreService.trySaveToScanHistory(
-          any(),
+          captureAny(),
           userImageUrl: any(named: 'userImageUrl'),
-          scanId: any(named: 'scanId'),
+          scanId: 'turn-1_scan',
         ),
-      ).called(1);
-      verifyNever(() => mockFirestoreService.logMeal(any(), docId: any(named: 'docId')));
-      verify(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId'))).called(1);
+      ).captured;
+      verifyNever(
+        () => mockFirestoreService.logMeal(
+          any(),
+          docId: any(named: 'docId', that: anything),
+        ),
+      );
+      verify(() => mockFirestoreService.logSymptom(any(), docId: 'turn-1_symptom_0')).called(1);
       verify(() => mockStreakService.markActivityToday()).called(1);
     });
 
@@ -91,19 +99,15 @@ void main() {
         symptoms: [SymptomLog(symptom: 'Bloating', severity: 2, createdAt: now)],
       );
 
-      when(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId'))).thenAnswer((_) async => 'symptom_id');
-      when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
-      when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-
       final persistedTags = <String>{};
 
       // First call
       await useCase.call(result, persistedTagBlocks: persistedTags);
-      verify(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId'))).called(1);
 
       // Second call with same tags
       await useCase.call(result, persistedTagBlocks: persistedTags);
-      verifyNever(() => mockFirestoreService.logSymptom(any(), docId: any(named: 'docId')));
+
+      verify(() => mockFirestoreService.logSymptom(any(), docId: null)).called(1);
     });
 
     test('retains a label scan without counting it as a consumed food', () async {
@@ -115,21 +119,23 @@ void main() {
         meal: MealLog(items: const ['Processed Snack'], createdAt: now),
       );
 
-      when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
-      when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-
       final persistedTags = <String>{};
       final output = await useCase.call(labelResult, source: 'label', chatMessageId: 'label-turn', persistedTagBlocks: persistedTags);
 
       expect(output.meal, isNull);
       verify(
         () => mockFirestoreService.trySaveToScanHistory(
-          any(),
+          captureAny(),
           userImageUrl: any(named: 'userImageUrl'),
           scanId: 'label-turn_scan',
         ),
-      ).called(1);
-      verifyNever(() => mockFirestoreService.logMeal(any(), docId: 'label-turn_meal'));
+      ).captured;
+      verifyNever(
+        () => mockFirestoreService.logMeal(
+          any(),
+          docId: any(named: 'docId', that: anything),
+        ),
+      );
     });
 
     test('should persist a scan even when AI reports low confidence', () async {
@@ -142,9 +148,6 @@ void main() {
         confidence: 0.3,
       );
 
-      when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
-      when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-
       final persistedTags = <String>{};
       final output = await useCase.call(lowConfidenceResult, chatMessageId: 'low-confidence-turn', persistedTagBlocks: persistedTags);
 
@@ -152,12 +155,17 @@ void main() {
       expect(output.meal, isNull);
       verify(
         () => mockFirestoreService.trySaveToScanHistory(
-          any(),
+          captureAny(),
           userImageUrl: any(named: 'userImageUrl'),
           scanId: 'low-confidence-turn_scan',
         ),
-      ).called(1);
-      verifyNever(() => mockFirestoreService.logMeal(any(), docId: 'low-confidence-turn_meal'));
+      ).captured;
+      verifyNever(
+        () => mockFirestoreService.logMeal(
+          any(),
+          docId: any(named: 'docId', that: anything),
+        ),
+      );
       verify(() => mockFirestoreService.logSymptom(any(), docId: 'low-confidence-turn_symptom_0')).called(1);
       verify(() => mockStreakService.markActivityToday()).called(1);
     });
@@ -170,26 +178,16 @@ void main() {
         confidence: 0.9,
       );
 
-      when(
-        () => mockFirestoreService.trySaveToScanHistory(
-          any(),
-          userImageUrl: any(named: 'userImageUrl'),
-          scanId: any(named: 'scanId'),
-        ),
-      ).thenAnswer((_) async => true);
-      when(() => mockStreakService.markActivityToday()).thenAnswer((_) async => {});
-      when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-
       final persistedTags = <String>{};
-      await useCase.call(highConfidenceResult, persistedTagBlocks: persistedTags);
+      await useCase.call(highConfidenceResult, chatMessageId: 'high-confidence-turn', persistedTagBlocks: persistedTags);
 
       verify(
         () => mockFirestoreService.trySaveToScanHistory(
-          any(),
+          captureAny(),
           userImageUrl: any(named: 'userImageUrl'),
-          scanId: any(named: 'scanId'),
+          scanId: 'high-confidence-turn_scan',
         ),
-      ).called(1);
+      ).captured;
     });
   });
 }

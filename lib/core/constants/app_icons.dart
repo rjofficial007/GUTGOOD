@@ -1,4 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class AppIcons {
   const AppIcons._();
@@ -14,6 +16,7 @@ class AppIcons {
   static const arrowLeft = LucideIcons.arrowLeft;
   static const checkCircle = LucideIcons.checkCircle;
   static const checkCircle2 = LucideIcons.checkCircle2;
+  static const circleCheck = LucideIcons.circleCheck;
   static const eye = LucideIcons.eye;
   static const chevronRight = LucideIcons.chevronRight;
   static const chevronLeft = LucideIcons.chevronLeft;
@@ -54,7 +57,6 @@ class AppIcons {
   static const image = LucideIcons.image;
   static const send = LucideIcons.send;
   static const copy = LucideIcons.copy;
-  static const square = LucideIcons.square;
   static const rotateCcw = LucideIcons.rotateCcw;
   static const plus = LucideIcons.plus;
   static const minus = LucideIcons.minus;
@@ -98,4 +100,78 @@ class AppIcons {
   static const star = LucideIcons.star;
   static const chartPie = LucideIcons.pieChart;
   static const crown = LucideIcons.crown;
+
+  static const trendingUp = LucideIcons.trendingUp;
+  static const trendingDown = LucideIcons.trendingDown;
+  static const arrowUpRight = LucideIcons.arrowUpRight;
+  static const radar = LucideIcons.radar;
+  static const listChecks = LucideIcons.listChecks;
+  static const tag = LucideIcons.tag;
+  static const mapPin = LucideIcons.mapPin;
+  static const box = LucideIcons.box;
+  static const sprout = LucideIcons.sprout;
+  static const treePalm = LucideIcons.treePalm;
+  static const upload = LucideIcons.upload;
+  static const messageCircle = LucideIcons.messageCircle;
+  static const triangleAlert = LucideIcons.triangleAlert;
+  static const calendarDays = LucideIcons.calendarDays;
+  static const barChart2 = LucideIcons.barChart2;
+  static const clock3 = LucideIcons.clock3;
+  static const tags = LucideIcons.tags;
+  static const notebookPen = LucideIcons.notebookPen;
+  static const dot = LucideIcons.dot;
+
+  // --- Material Icons ---
+  static const favorite = Icons.favorite;
+  static const favoriteBorder = Icons.favorite_border;
+  static const warningAmber = Icons.warning_amber_rounded;
+  static const checkRounded = Icons.check_rounded;
+  static const removeRounded = Icons.remove_rounded;
+  static const addRounded = Icons.add_rounded;
+  static const keyboardArrowDown = Icons.keyboard_arrow_down_rounded;
+  static const chevronRightRounded = Icons.chevron_right_rounded;
+  static const closeRounded = Icons.close_rounded;
+  static const infoOutline = Icons.info_outline_rounded;
+  static const arrowForward = Icons.arrow_forward_rounded;
+  static const wifi = Icons.wifi_rounded;
+  static const wifiOff = Icons.wifi_off_rounded;
+  static const closeIcon = Icons.close;
+  static const errorIcon = Icons.error;
+  static const calendarMonth = Icons.calendar_month_outlined;
+  static const northEast = Icons.north_east_rounded;
+  static const restaurant = Icons.restaurant_rounded;
+  static const fitnessCenter = Icons.fitness_center_rounded;
+  static const eco = Icons.eco_rounded;
+  static const barChartRounded = Icons.bar_chart_rounded;
+  static const stars = Icons.stars_rounded;
+  static const signalCellular = Icons.signal_cellular_alt_rounded;
+  static const refreshIcon = Icons.refresh;
+  static const schedule = Icons.schedule;
+  static const dataArray = Icons.data_array;
+  static const textFields = Icons.text_fields_rounded;
+  static const bookmarkOutline = Icons.bookmark_outline;
+  static const listIcon = LucideIcons.list;
+  static const fastfoodOutlined = Icons.fastfood_outlined;
+  static const imageOutlined = Icons.image_outlined;
+  static const chevronRightNormal = Icons.chevron_right;
+  static const checkCircleRounded = Icons.check_circle_rounded;
+
+  // --- Phosphor Icons ---
+  static const arrowLeftBold = PhosphorIconsBold.arrowLeft;
+  static const scalesFill = PhosphorIconsFill.scales;
+  static const clockFill = PhosphorIconsFill.clock;
+  static const cookingPotFill = PhosphorIconsFill.cookingPot;
+  static const dropFill = PhosphorIconsFill.drop;
+  static const moonStarsFill = PhosphorIconsFill.moonStars;
+  static const barbellFill = PhosphorIconsFill.barbell;
+  static const lightningFill = PhosphorIconsFill.lightning;
+  static const leafFill = PhosphorIconsFill.leaf;
+  static const bowlFoodFill = PhosphorIconsFill.bowlFood;
+  static const lightbulbFill = PhosphorIconsFill.lightbulb;
+  static const heartFill = PhosphorIconsFill.heart;
+  static const grainsFill = PhosphorIconsFill.grains;
+  static const trendDownFill = PhosphorIconsFill.trendDown;
+  static const plantFill = PhosphorIconsFill.plant;
+  static const flameFill = PhosphorIconsFill.flame;
+  static const checkCircleFill = PhosphorIconsFill.checkCircle;
 }

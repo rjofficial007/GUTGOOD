@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +37,7 @@ import 'package:gutgood/features/profile/presentation/providers/usage_notifier.d
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
 import 'package:gutgood/infrastructure/platform/app_version_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ProfileHeaderSection extends StatelessWidget {
@@ -206,8 +205,8 @@ class BodyRhythmSection extends StatelessWidget {
               AppTile(
                 icon: AppIcons.calendar,
                 title: AppStrings.cyclePhase,
-                subtitle: phase ?? AppStrings.phaseLuteal,
-                onTap: () => unawaited(context.push(AppRoutes.cyclePhase, extra: phase)),
+                subtitle: phase?.trim().isNotEmpty == true ? phase! : AppStrings.phaseMenstrual,
+                onTap: () => unawaited(context.push(AppRoutes.cyclePhase, extra: phase?.trim().isNotEmpty == true ? phase! : AppStrings.phaseMenstrual)),
                 showBottomBorder: false,
               ),
           ],
@@ -360,12 +359,16 @@ class DebugToolsSection extends StatelessWidget {
               title: AppStrings.copyFcmToken,
               subtitle: AppStrings.copyFcmTokenSubtitle,
               onTap: () async {
-                final token = await FirebaseMessaging.instance.getToken();
-                if (token != null) {
-                  await Clipboard.setData(ClipboardData(text: token));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.fcmTokenCopied)));
+                try {
+                  final token = await sl<NotificationService>().getFcmToken();
+                  if (token != null && token.isNotEmpty) {
+                    await Clipboard.setData(ClipboardData(text: token));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.fcmTokenCopied)));
+                    }
                   }
+                } catch (error, stackTrace) {
+                  AppLogger.warning('Could not retrieve FCM token', error: error, stackTrace: stackTrace);
                 }
               },
             ),
@@ -395,12 +398,12 @@ class _RefreshInsightsDebugTileState extends State<_RefreshInsightsDebugTile> {
       final useCase = sl<GenerateInsightUseCase>();
       await useCase.execute(force: true);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Insights refreshed.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.insightsRefreshed)));
       }
     } catch (error, stackTrace) {
       AppLogger.error('Could not refresh Insights', error: error, stackTrace: stackTrace);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not refresh Insights.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.errorRefreshInsights)));
       }
     } finally {
       if (mounted) setState(() => _isRefreshing = false);
@@ -409,7 +412,7 @@ class _RefreshInsightsDebugTileState extends State<_RefreshInsightsDebugTile> {
 
   @override
   Widget build(BuildContext context) => AppTile(
-    icon: Icons.refresh,
+    icon: AppIcons.refreshIcon,
     title: 'Refresh Insights now',
     subtitle: _isRefreshing ? 'Refreshing Insights…' : 'Rebuild the baseline from current journal data',
     trailing: _isRefreshing
@@ -453,7 +456,7 @@ class _GenerateMockDataTileState extends State<_GenerateMockDataTile> {
 
   @override
   Widget build(BuildContext context) => AppTile(
-    icon: Icons.data_array,
+    icon: AppIcons.dataArray,
     title: AppStrings.generateMockData,
     subtitle: _isGenerating ? AppStrings.mockDataGenerating : AppStrings.generateMockDataSubtitle,
     trailing: _isGenerating
@@ -477,7 +480,7 @@ class _DebugTextScaleTile extends StatelessWidget {
     final subtitleText = currentScale == null ? 'System Default (Clamped 0.85x–1.25x)' : '${(currentScale * 100).toStringAsFixed(0)}% Scale (${currentScale}x)';
 
     return AppTile(
-      icon: Icons.text_fields_rounded,
+      icon: AppIcons.textFields,
       title: 'Debug Font / Text Scale',
       subtitle: subtitleText,
       trailing: Icon(AppIcons.chevronRight, size: 16.w, color: context.appColorScheme.textMuted),
@@ -539,7 +542,7 @@ class _DebugTextScaleTile extends StatelessWidget {
                             weight: isSelected ? AppTextWeight.bold : AppTextWeight.regular,
                           ).copyWith(color: isSelected ? scheme.success : scheme.textPrimary),
                         ),
-                        trailing: isSelected ? Icon(Icons.check_circle_rounded, color: scheme.success, size: 20.w) : null,
+                        trailing: isSelected ? Icon(AppIcons.checkCircleRounded, color: scheme.success, size: 20.w) : null,
                         onTap: () {
                           themeNotifier.setTextScaleFactor(opt.value);
                           Navigator.of(sheetContext).pop();

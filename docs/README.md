@@ -25,6 +25,7 @@ This documentation describes the current GutGood product and implementation. The
 | [App Data Specification](APP_DATA_SPECIFICATION.md) | Persisted data models, structured AI envelopes, and screen data requirements. |
 | [Models and UI Mapping](MODELS_AND_UI_MAPPING.md) | Domain model, mock data, and presentation mapping. |
 | [Firebase Setup Guide](FIREBASE_SETUP_GUIDE.md) | Firebase project, rules, secrets, Functions, and emulator setup. |
+| [Server-Side Files Map](SERVER_SIDE_FILES_MAP.md) | Catalog and architecture map of all Cloud Functions, Firestore rules, and backend server-side files. |
 
 ## 📐 Architecture and review records
 

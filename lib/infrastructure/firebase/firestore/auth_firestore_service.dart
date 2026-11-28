@@ -7,18 +7,44 @@ import 'package:gutgood/core/models/user/user_profile.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
 
+class _NotificationDayState {
+  _NotificationDayState({this.count = 0, Set<String>? events}) : events = events ?? <String>{};
+
+  int count;
+  final Set<String> events;
+
+  Map<String, dynamic> toMap() => {'count': count, 'events': events.toList()};
+}
+
+class _PostMealReservation {
+  const _PostMealReservation({required this.day, required this.scheduledAt, required this.deviceId});
+
+  final String day;
+  final DateTime scheduledAt;
+  final String deviceId;
+}
+
 abstract class AuthFirestoreService {
-  Future<void> saveUserProfile(UserProfile profile);
   Future<void> createUserProfileIfMissing(UserProfile profile);
-  Future<void> updateUserProfile(UserProfile profile);
+  Future<void> updateAuthMetadata({required String uid, required Map<String, dynamic> data});
+  Future<void> updateProfileFields({required String uid, required Map<String, dynamic> data});
+  Future<void> updateTimezoneOffset({required String uid, required int timezoneOffset});
   Future<UserProfile?> getUserMetadata();
   Stream<UserProfile?> getUserMetadataStream({bool requireServerAcknowledgement = false});
   Future<void> updatePremiumStatus(bool isPremium);
   Future<void> saveNotificationPreferences(NotificationPreferences prefs);
   Future<void> saveFcmToken(String token);
   Future<void> clearFcmToken();
+
+  /// Reserves one of the user's two daily notification slots.
+  ///
+  /// Returns null when there is no authenticated profile so callers can use a
+  /// device-local budget. Firestore failures fail closed and return false.
+  Future<bool?> consumeNotificationSlot(DateTime date, String eventKey);
+  Future<void> releaseNotificationSlot(DateTime date, String eventKey);
+  Future<bool?> reservePostMealCheckIn(DateTime scheduledAt, String deviceId);
+  Future<void> releasePostMealCheckInReservation(String deviceId);
   Future<String?> uploadProfilePicture(File imageFile);
-  Future<void> deleteUserData();
 }
 
 class AuthFirestoreServiceImpl implements AuthFirestoreService {
@@ -29,27 +55,16 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
   final StorageService _storageService;
 
   String? get _uid => _auth.currentUser?.uid;
+  static const _notificationBudgetField = 'notificationDailyBudget';
+  static const _postMealReservationField = 'postMealCheckInReservation';
+  static const _dailyNotificationLimit = 2;
+  static const _postMealEventKey = 'post_meal_check_in';
   CollectionReference get _users => _db.collection('user_profiles');
 
   DocumentReference? get _userDoc {
     final uid = _uid;
     if (uid == null) return null;
     return _users.doc(uid);
-  }
-
-  @override
-  Future<void> saveUserProfile(UserProfile profile) async {
-    final uid = _uid;
-    if (uid == null) throw StateError('Cannot create a user profile without an authenticated Firebase user.');
-    if (profile.uid != uid) throw StateError('Cannot create a profile for a different Firebase user.');
-
-    try {
-      final doc = _users.doc(uid);
-      await doc.set(profile.toMap(), SetOptions(merge: true));
-    } catch (e) {
-      AppLogger.error('AuthFirestoreService: Error saving user profile', error: e);
-      rethrow;
-    }
   }
 
   @override
@@ -66,31 +81,40 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
   }
 
   @override
-  Future<void> updateUserProfile(UserProfile profile) async {
-    final uid = _uid;
-    if (uid == null) throw StateError('Cannot update a user profile without an authenticated Firebase user.');
-    if (profile.uid != uid) throw StateError('Cannot update a profile for a different Firebase user.');
+  Future<void> updateAuthMetadata({required String uid, required Map<String, dynamic> data}) async {
+    await updateProfileFields(uid: uid, data: data);
+  }
 
+  @override
+  Future<void> updateProfileFields({required String uid, required Map<String, dynamic> data}) async {
+    if (_uid != uid) {
+      throw StateError('Cannot update a profile for a different Firebase user.');
+    }
     try {
       final doc = _users.doc(uid);
-      // 🟢 Fix: Use set with merge: true instead of update() to ensure the
-      // operation succeeds even if the document hasn't been fully initialized
-      // in Firestore yet (common during fast onboarding flows).
-      await doc.set(profile.toUpdateMap(), SetOptions(merge: true));
+      // Narrow patches keep metadata edits from writing stale preference values.
+      await doc.update({...data, 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
-      AppLogger.error('AuthFirestoreService: Error updating user profile', error: e);
+      AppLogger.error('AuthFirestoreService: Error updating profile fields', error: e);
       rethrow;
     }
   }
 
   @override
+  Future<void> updateTimezoneOffset({required String uid, required int timezoneOffset}) async {
+    await updateProfileFields(uid: uid, data: {'timezoneOffset': timezoneOffset});
+  }
+
+  @override
   Future<UserProfile?> getUserMetadata() async {
     try {
-      final doc = _userDoc;
-      if (doc == null) return null;
+      final uid = _uid;
+      if (uid == null) return null;
+      final doc = _users.doc(uid);
       final snap = await doc.get();
+      if (_uid != uid) return null;
       if (!snap.exists) return null;
-      return UserProfile.fromMap(snap.data() as Map<String, dynamic>, uid: _uid);
+      return UserProfile.fromMap(snap.data() as Map<String, dynamic>, uid: uid);
     } catch (e) {
       AppLogger.error('AuthFirestoreService: Error getting user metadata', error: e);
       return null;
@@ -99,8 +123,9 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
 
   @override
   Stream<UserProfile?> getUserMetadataStream({bool requireServerAcknowledgement = false}) {
-    final doc = _userDoc;
-    if (doc == null) return Stream.value(null);
+    final uid = _uid;
+    if (uid == null) return Stream.value(null);
+    final doc = _users.doc(uid);
     var snapshots = doc.snapshots(includeMetadataChanges: requireServerAcknowledgement);
     if (requireServerAcknowledgement) {
       // A local profile write is visible in snapshots before Firestore rules can
@@ -118,7 +143,7 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
         })
         .map((doc) {
           if (!doc.exists) return null;
-          return UserProfile.fromMap(doc.data() as Map<String, dynamic>, uid: _uid);
+          return UserProfile.fromMap(doc.data() as Map<String, dynamic>, uid: uid);
         });
   }
 
@@ -131,7 +156,7 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
       // client-writable per firestore.rules and are the value the backend quota
       // check trusts. This is a soft paywall, NOT a security boundary — any
       // client can self-grant premium; see docs/ACCEPTED_RISKS.md R1.
-      await doc.set({'isPremium': isPremium, 'subscriptionStatus': isPremium ? 'premium' : 'free', 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await doc.update({'isPremium': isPremium, 'subscriptionStatus': isPremium ? 'premium' : 'free', 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       AppLogger.error('AuthFirestoreService: Error updating premium status', error: e);
     }
@@ -142,7 +167,7 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
     try {
       final doc = _userDoc;
       if (doc == null) return;
-      await doc.set({'notificationPreferences': prefs.toMap(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await doc.update({'notificationPreferences': prefs.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       AppLogger.error('AuthFirestoreService: Error syncing notification preferences', error: e);
     }
@@ -153,7 +178,7 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
     try {
       final doc = _userDoc;
       if (doc == null) return;
-      await doc.set({'fcmToken': token, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await doc.update({'fcmToken': token, 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       AppLogger.error('AuthFirestoreService: Error syncing FCM token', error: e);
     }
@@ -166,24 +191,215 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
       if (doc == null) return;
       final snap = await doc.get();
       if (!snap.exists) return;
-      await doc.set({'fcmToken': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await doc.update({'fcmToken': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       AppLogger.error('AuthFirestoreService: Error clearing FCM token', error: e);
     }
   }
 
   @override
+  Future<bool?> consumeNotificationSlot(DateTime date, String eventKey) async {
+    final doc = _userDoc;
+    if (doc == null) return null;
+
+    try {
+      return await _db.runTransaction<bool?>((transaction) async {
+        final profile = await transaction.get(doc);
+        if (!profile.exists) return null;
+
+        final profileData = profile.data() as Map<String, dynamic>;
+        final day = _notificationDayKey(date, timezoneOffsetMinutes: _profileTimezoneOffset(profileData, date));
+        final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
+        final dayState = _readNotificationDay(budget[day]);
+        final postMealReservation = _readPostMealReservation(profileData[_postMealReservationField]);
+        final postMealPending = postMealReservation != null && postMealReservation.day == day && postMealReservation.scheduledAt.isAfter(DateTime.now());
+        final patternAlreadyNotified = dayState.events.any((event) => event.startsWith('pattern:') || event.startsWith('processed_food:'));
+
+        // Patterns are the highest-priority alerts. A summary does not use the
+        // last slot if a pattern or a post-meal check-in is already present.
+        if (eventKey == 'insight_summary' && (patternAlreadyNotified || postMealPending)) return false;
+        if (dayState.events.contains(eventKey) || dayState.count >= _dailyNotificationLimit) return false;
+
+        dayState.events.add(eventKey);
+        dayState.count++;
+        budget[day] = dayState.toMap();
+        transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget)});
+        return true;
+      });
+    } catch (error, stackTrace) {
+      AppLogger.warning('AuthFirestoreService: Could not reserve a notification slot', error: error, stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  @override
+  Future<void> releaseNotificationSlot(DateTime date, String eventKey) async {
+    final doc = _userDoc;
+    if (doc == null) return;
+
+    try {
+      await _db.runTransaction<void>((transaction) async {
+        final profile = await transaction.get(doc);
+        if (!profile.exists) return;
+
+        final profileData = profile.data() as Map<String, dynamic>;
+        final day = _notificationDayKey(date, timezoneOffsetMinutes: _profileTimezoneOffset(profileData, date));
+        final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
+        final dayState = _readNotificationDay(budget[day]);
+        if (!dayState.events.remove(eventKey)) return;
+
+        dayState.count = dayState.events.length;
+        if (dayState.count == 0) {
+          budget.remove(day);
+        } else {
+          budget[day] = dayState.toMap();
+        }
+        transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget)});
+      });
+    } catch (error, stackTrace) {
+      AppLogger.warning('AuthFirestoreService: Could not release a notification slot', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  @override
+  Future<bool?> reservePostMealCheckIn(DateTime scheduledAt, String deviceId) async {
+    final doc = _userDoc;
+    if (doc == null) return null;
+    final now = DateTime.now();
+
+    try {
+      return await _db.runTransaction<bool?>((transaction) async {
+        final profile = await transaction.get(doc);
+        if (!profile.exists) return null;
+
+        final profileData = profile.data() as Map<String, dynamic>;
+        final targetDay = _notificationDayKey(scheduledAt, timezoneOffsetMinutes: _profileTimezoneOffset(profileData, scheduledAt));
+        final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
+        final reservation = _readPostMealReservation(profileData[_postMealReservationField]);
+
+        if (reservation != null && reservation.scheduledAt.isAfter(now) && reservation.deviceId != deviceId) {
+          // Local notifications cannot be canceled remotely, so a device may
+          // only move a check-in it scheduled itself.
+          return false;
+        }
+
+        if (reservation != null && reservation.scheduledAt.isAfter(now) && reservation.day == targetDay) {
+          transaction.update(doc, {
+            _postMealReservationField: {'day': targetDay, 'scheduledAtMillis': scheduledAt.millisecondsSinceEpoch, 'deviceId': deviceId},
+          });
+          return true;
+        }
+
+        if (reservation != null && reservation.scheduledAt.isAfter(now)) {
+          final oldDayState = _readNotificationDay(budget[reservation.day]);
+          if (oldDayState.events.remove(_postMealEventKey)) {
+            oldDayState.count = oldDayState.events.length;
+            if (oldDayState.count == 0) {
+              budget.remove(reservation.day);
+            } else {
+              budget[reservation.day] = oldDayState.toMap();
+            }
+          }
+        }
+
+        final dayState = _readNotificationDay(budget[targetDay]);
+        // Leave the second slot available for a new pattern alert.
+        if (dayState.events.contains(_postMealEventKey) || dayState.count >= 1) {
+          transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget), _postMealReservationField: FieldValue.delete()});
+          return false;
+        }
+
+        dayState.events.add(_postMealEventKey);
+        dayState.count++;
+        budget[targetDay] = dayState.toMap();
+        transaction.update(doc, {
+          _notificationBudgetField: _pruneNotificationBudget(budget),
+          _postMealReservationField: {'day': targetDay, 'scheduledAtMillis': scheduledAt.millisecondsSinceEpoch, 'deviceId': deviceId},
+        });
+        return true;
+      });
+    } catch (error, stackTrace) {
+      AppLogger.warning('AuthFirestoreService: Could not reserve the post-meal check-in slot', error: error, stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  @override
+  Future<void> releasePostMealCheckInReservation(String deviceId) async {
+    final doc = _userDoc;
+    if (doc == null) return;
+    final now = DateTime.now();
+
+    try {
+      await _db.runTransaction<void>((transaction) async {
+        final profile = await transaction.get(doc);
+        if (!profile.exists) return;
+
+        final profileData = profile.data() as Map<String, dynamic>;
+        final reservation = _readPostMealReservation(profileData[_postMealReservationField]);
+        if (reservation == null || reservation.deviceId != deviceId) return;
+
+        final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
+        if (reservation.scheduledAt.isAfter(now)) {
+          final dayState = _readNotificationDay(budget[reservation.day]);
+          if (dayState.events.remove(_postMealEventKey)) {
+            dayState.count = dayState.events.length;
+            if (dayState.count == 0) {
+              budget.remove(reservation.day);
+            } else {
+              budget[reservation.day] = dayState.toMap();
+            }
+          }
+        }
+        transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget), _postMealReservationField: FieldValue.delete()});
+      });
+    } catch (error, stackTrace) {
+      AppLogger.warning('AuthFirestoreService: Could not release the post-meal check-in reservation', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  static String _notificationDayKey(DateTime date, {required int timezoneOffsetMinutes}) {
+    final localDate = date.toUtc().add(Duration(minutes: timezoneOffsetMinutes));
+    return '${localDate.year.toString().padLeft(4, '0')}-${localDate.month.toString().padLeft(2, '0')}-${localDate.day.toString().padLeft(2, '0')}';
+  }
+
+  static int _profileTimezoneOffset(Map<String, dynamic> profileData, DateTime fallbackDate) {
+    final offset = profileData['timezoneOffset'];
+    return offset is num ? offset.toInt() : fallbackDate.timeZoneOffset.inMinutes;
+  }
+
+  static Map<String, dynamic> _readNotificationBudget(Object? raw) => raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+
+  static Map<String, dynamic> _pruneNotificationBudget(Map<String, dynamic> budget) {
+    final keys = budget.keys.toList()..sort();
+    while (keys.length > 4) {
+      budget.remove(keys.removeAt(0));
+    }
+    return budget;
+  }
+
+  static _NotificationDayState _readNotificationDay(Object? raw) {
+    if (raw is! Map) return _NotificationDayState();
+    final events = raw['events'] is List ? (raw['events'] as List).map((event) => event.toString()).toSet() : <String>{};
+    final savedCount = raw['count'] is num ? (raw['count'] as num).toInt() : events.length;
+    return _NotificationDayState(count: savedCount > events.length ? savedCount : events.length, events: events);
+  }
+
+  static _PostMealReservation? _readPostMealReservation(Object? raw) {
+    if (raw is! Map || raw['day'] is! String || raw['scheduledAtMillis'] is! num || raw['deviceId'] is! String) return null;
+    return _PostMealReservation(day: raw['day'] as String, scheduledAt: DateTime.fromMillisecondsSinceEpoch((raw['scheduledAtMillis'] as num).toInt()), deviceId: raw['deviceId'] as String);
+  }
+
+  @override
   Future<String?> uploadProfilePicture(File imageFile) async {
     try {
-      if (_uid == null) return null;
+      final uid = _uid;
+      if (uid == null) return null;
       final bytes = await imageFile.readAsBytes();
       final downloadUrl = await _storageService.uploadProfilePicture(bytes);
 
-      if (downloadUrl != null) {
-        final profile = await getUserMetadata();
-        if (profile != null) {
-          await updateUserProfile(profile.copyWith(photoUrl: downloadUrl, updatedAt: DateTime.now()));
-        }
+      if (downloadUrl != null && _uid == uid) {
+        await updateAuthMetadata(uid: uid, data: {'photoUrl': downloadUrl});
       }
       return downloadUrl;
     } catch (e) {
@@ -192,32 +408,4 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
     }
   }
 
-  @override
-  Future<void> deleteUserData() async {
-    final doc = _userDoc;
-    if (doc != null) {
-      try {
-        final snap = await doc.get();
-        if (snap.exists) {
-          // 1. Delete the root profile document.
-          // Sub-collections like scan_history are handled by the Cloud Function backstop
-          // or recursive delete if we had it, but here we just hit the root for immediate UI effect.
-          await doc.delete();
-        }
-      } catch (e) {
-        AppLogger.error('AuthFirestoreService: Error deleting user profile document', error: e);
-      }
-    }
-
-    // Clear persistence even if the root document is already gone or the client
-    // no longer has permission after the Auth account was deleted.
-    try {
-      await _db.terminate();
-      await _db.clearPersistence();
-    } catch (e) {
-      AppLogger.error('AuthFirestoreService: Could not clear persistence', error: e);
-    }
-
-    AppLogger.firestore('AuthFirestoreService: User data purged client-side');
-  }
 }

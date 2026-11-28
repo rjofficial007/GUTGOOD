@@ -21,17 +21,14 @@ CORE GUTGOOD PRINCIPLES
   from the input. Keep unsupported fields null in structured data, and omit
   them from the user-facing response instead of saying "unknown" or
   "unverified".
-- For a plated-meal photo, do not claim exact allergens or additives from the
-  food's appearance. Set scan.allergens and scan.additives to null and
-  scan.additiveItems to [] unless a visible label or explicit user text
-  supports those facts. Do not claim "no additives" from a meal photo.
+- For a plated-meal photo, identify common potential major allergens corresponding to visible food items (e.g. Dairy for cheese/cream, Wheat/Gluten for bread/pasta/cake, Eggs, Nuts, Soy, Fish, Shellfish) in scan.allergens as a concise comma-separated list. Never claim a food is guaranteed "allergen-free" or "safe", and keep scan.additives null and scan.additiveItems [] unless a visible label or package text supports chemical additive facts.
 - For meal-photo ingredients, use quantity: null unless an amount is visible
   in the image or explicitly stated by the user. Never invent gram amounts.
 - For an identifiable food photo, provide rounded best-fit nutrition values
   for a typical serving even if exact label data is unavailable. Set the
   internal nutritionEstimated flag to true, but do not show that flag or use
   "estimated" / "unverified" language in the user-facing response.
-- Keep non-inferable product facts (brand, allergens, additives, certification,
+- Keep non-inferable product facts (brand, additives, certification,
   barcode, and label-based grades) null unless visible or supplied by trusted
   data. The app should omit these fields from the screen when unavailable.
 - If the food cannot be identified well enough for a reasonable nutrition

@@ -10,15 +10,12 @@ class ScanScoreHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
     final imageUrl = scanData.displayImageUrl;
-    final band = GutScoreBand.fromScore(
-      scanData.scoreAvailable ? scanData.score : 50,
-    );
+    final band = GutScoreBand.fromScore(scanData.scoreAvailable ? scanData.score : 50);
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final source = scanData.source?.toUpperCase();
     final category = scanData.category?.toLowerCase();
     final hasServingSize = scanData.servingSize?.trim().isNotEmpty == true;
-    final isFoodScan =
-        source == 'FOOD' || source == 'PHOTO' || category == 'meal';
+    final isFoodScan = source == 'FOOD' || source == 'PHOTO' || category == 'meal';
     final brandLabel = isFoodScan
         ? AppStrings.appName.toUpperCase()
         : scanData.brand.trim().isNotEmpty
@@ -35,18 +32,10 @@ class ScanScoreHeader extends StatelessWidget {
           decoration: BoxDecoration(
             color: t.cardBackground,
             borderRadius: BorderRadius.circular(BentoMetrics.radius.w * 0.75),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4))],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-              (BentoMetrics.radius.w * 0.75) - 1.2,
-            ),
+            borderRadius: BorderRadius.circular((BentoMetrics.radius.w * 0.75) - 1.2),
             child: hasImage
                 ? CachedNetworkImage(
                     imageUrl: imageUrl,
@@ -59,16 +48,13 @@ class ScanScoreHeader extends StatelessWidget {
                         child: SizedBox(
                           width: 20.w,
                           height: 20.w,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: band.color,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: band.color),
                         ),
                       ),
                     ),
-                    errorWidget: (_, _, _) => _fallbackTile(band.color, size),
+                    errorWidget: (_, _, _) => _fallbackTile(context, band.color, size),
                   )
-                : _fallbackTile(band.color, size),
+                : _fallbackTile(context, band.color, size),
           ),
         ),
         Gap.w14,
@@ -79,63 +65,27 @@ class ScanScoreHeader extends StatelessWidget {
               if (brandLabel != null) ...[
                 Text(
                   brandLabel,
-                  style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.semibold,
-                    height: 1.3,
-                  ).copyWith(color: t.textSecondary),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold, height: 1.3).copyWith(color: t.textSecondary),
                 ),
                 Gap.h6,
               ],
               Text(
                 scanData.productName.capitalizeFirst(),
                 softWrap: true,
-                style: AppTextStyles.resolve(
-                  AppTextRole.titleSmall,
-                  weight: AppTextWeight.semibold,
-                  height: 1.2,
-                ).copyWith(color: t.textPrimary),
+                style: AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.semibold, height: 1.2).copyWith(color: t.textPrimary),
               ),
               Gap.h10,
               Wrap(
                 spacing: 6.w,
                 runSpacing: 6.h,
                 children: [
-                  if (isFoodScan && !hasServingSize)
-                    ProductDetailHeaderTag(
-                      label: AppStrings.foodScan,
-                      color: t.textSecondary,
-                      icon: AppIcons.scan,
-                    ),
-                  if (scanData.nutriscore != null)
-                    ProductDetailHeaderTag(
-                      label: _nutriLabel(scanData.nutriscore!),
-                      color: _nutriColor(scanData.nutriscore!),
-                    ),
-                  if (scanData.novaGroup != null)
-                    ProductDetailHeaderTag(
-                      label: _novaLabel(scanData.novaGroup!),
-                      color: _novaColor(context, scanData.novaGroup!),
-                    ),
-                  if (scanData.isOrganic == true)
-                    ProductDetailHeaderTag(
-                      label: 'Organic',
-                      color: t.positive,
-                      icon: AppIcons.leaf,
-                    ),
-                  if (hasServingSize)
-                    ProductDetailHeaderTag(
-                      label: _formatServingSize(scanData.servingSize!),
-                      color: t.textSecondary,
-                    ),
-                  if (scanData.category != null &&
-                      scanData.category!.isNotEmpty &&
-                      scanData.category != 'food' &&
-                      scanData.category != 'meal')
-                    ProductDetailHeaderTag(
-                      label: _formatCategory(scanData.category!),
-                      color: t.textSecondary,
-                    ),
+                  if (isFoodScan && !hasServingSize) ProductDetailHeaderTag(label: AppStrings.foodScan, color: t.textSecondary, icon: AppIcons.scan),
+                  if (scanData.nutriscore != null) ProductDetailHeaderTag(label: _nutriLabel(scanData.nutriscore!), color: _nutriColor(scanData.nutriscore!)),
+                  if (scanData.novaGroup != null) ProductDetailHeaderTag(label: _novaLabel(scanData.novaGroup!), color: _novaColor(context, scanData.novaGroup!)),
+                  if (scanData.isOrganic == true) ProductDetailHeaderTag(label: 'Organic', color: t.positive, icon: AppIcons.leaf),
+                  if (hasServingSize) ProductDetailHeaderTag(label: _formatServingSize(scanData.servingSize!), color: t.textSecondary),
+                  if (scanData.category != null && scanData.category!.isNotEmpty && scanData.category != 'food' && scanData.category != 'meal')
+                    ProductDetailHeaderTag(label: _formatCategory(scanData.category!), color: t.textSecondary),
                 ],
               ),
             ],
@@ -178,16 +128,8 @@ class ScanScoreHeader extends StatelessWidget {
   }
 
   String _formatServingSize(String serving) {
-    final s = serving
-        .trim()
-        .replaceFirst(
-          RegExp(r'^estimated typical serving:\s*', caseSensitive: false),
-          '',
-        )
-        .trim();
-    if (s.toLowerCase().contains('serving') &&
-        s.contains('(') &&
-        s.contains(')')) {
+    final s = serving.trim().replaceFirst(RegExp(r'^estimated typical serving:\s*', caseSensitive: false), '').trim();
+    if (s.toLowerCase().contains('serving') && s.contains('(') && s.contains(')')) {
       final match = RegExp(r'\(([^)]+)\)').firstMatch(s);
       if (match != null) {
         return 'Serving: ${_capitalizeWords(match.group(1)!)}';
@@ -248,14 +190,34 @@ class ScanScoreHeader extends StatelessWidget {
     }
   }
 
-  Widget _fallbackTile(Color color, double size) => Container(
-    width: size,
-    height: size,
-    color: color.withValues(alpha: 0.1),
-    child: Center(
-      child: Icon(AppIcons.salad, color: color, size: (size * 0.36).sp),
-    ),
-  );
+  Widget _fallbackTile(BuildContext context, Color color, double size) {
+    final keyword = scanData.productName.trim();
+    final colors = context.appColorScheme;
+    final baseColor = AppPalette.shimmerBase(context);
+    final highlightColor = AppPalette.shimmerHighlight(context);
+
+    Widget shimmerLoader() => Shimmer.fromColors(
+      baseColor: baseColor,
+      highlightColor: highlightColor,
+      child: Container(width: size, height: size, color: baseColor),
+    );
+
+    Widget errorFallback() => ColoredBox(
+      color: colors.elevatedSurface,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: Icon(AppIcons.utensils, color: colors.textMuted, size: 32.w),
+        ),
+      ),
+    );
+
+    if (keyword.isNotEmpty) {
+      return DynamicFoodImage(keyword: keyword, width: size, height: size, fit: BoxFit.cover, placeholder: shimmerLoader(), errorWidget: errorFallback());
+    }
+    return errorFallback();
+  }
 }
 
 /// 🌟 Section 2: Score gauge + band + personalized "here's why" + expandable breakdown.

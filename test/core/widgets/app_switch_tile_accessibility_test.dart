@@ -1,18 +1,16 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:flutter/cupertino.dart' as cupertino;
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/app_switch_tile.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
-    testWidgets('$platform settings switch shares the 44pt control target', (
-      tester,
-    ) async {
+    testWidgets('$platform settings switch shares the 44pt control target', (tester) async {
       final semantics = tester.ensureSemantics();
       addTearDown(semantics.dispose);
 
@@ -28,12 +26,7 @@ void main() {
               Responsive.init(context);
               return const Scaffold(
                 body: Center(
-                  child: AppSwitchTile(
-                    title: 'Meal reminders',
-                    desc: 'Get gentle reminders to log meals.',
-                    value: true,
-                    onChanged: _ignoreChange,
-                  ),
+                  child: AppSwitchTile(title: 'Meal reminders', desc: 'Get gentle reminders to log meals.', value: true, onChanged: _ignoreChange),
                 ),
               );
             },
@@ -48,10 +41,7 @@ void main() {
       final toggle = find.bySemanticsLabel(RegExp('Meal reminders'));
       expect(toggle, findsOneWidget);
       final toggleSemantics = tester.getSemantics(toggle);
-      expect(
-        toggleSemantics.label,
-        contains('Get gentle reminders to log meals.'),
-      );
+      expect(toggleSemantics.label, contains('Get gentle reminders to log meals.'));
       expect(toggleSemantics.flagsCollection.isToggled.toBoolOrNull(), isTrue);
       expect(toggleSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     });

@@ -27,10 +27,7 @@ abstract class HistoryFirestoreService {
   Future<ScanResult?> getLatestScanByBarcode(String barcode);
 
   /// Scans whose saved product name exactly matches one of [productNames].
-  Future<List<ScanResult>> getScansByProductNames(
-    List<String> productNames, {
-    int limit = 100,
-  });
+  Future<List<ScanResult>> getScansByProductNames(List<String> productNames, {int limit = 100});
 
   Future<List<ScanResult>> getScanHistory({int? limit, DateTime? since, DateTime? before, bool throwOnError = false});
   Future<List<ScanResult>> getLabelScans({int? limit, DateTime? since, DateTime? before});

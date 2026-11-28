@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -9,13 +8,13 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BottomSheetHelper {
   const BottomSheetHelper._();
 
   /// Keeps the modal route native to the device, independently of shared UI styling.
-  static bool usesCupertinoModalRoute(BuildContext context) =>
-      Theme.of(context).platform == TargetPlatform.iOS;
+  static bool usesCupertinoModalRoute(BuildContext context) => Theme.of(context).platform == TargetPlatform.iOS;
 
   /// Presents a sheet using the platform's modal transition while preserving
   /// the caller's content. Android keeps the Material bottom-sheet route; iOS
@@ -52,10 +51,7 @@ class BottomSheetHelper {
       barrierDismissible: isDismissible,
       builder: (sheetContext) {
         final mediaQuery = MediaQuery.of(sheetContext);
-        final availableHeight =
-            (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
-                .clamp(0.0, mediaQuery.size.height)
-                .toDouble();
+        final availableHeight = (mediaQuery.size.height - mediaQuery.viewInsets.bottom).clamp(0.0, mediaQuery.size.height).toDouble();
         final heightFactor = isScrollControlled ? 0.9 : 0.65;
         final bottomSafeInset = extendToBottom ? mediaQuery.padding.bottom : 0.0;
 
@@ -67,32 +63,20 @@ class BottomSheetHelper {
               top: false,
               bottom: !extendToBottom,
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 600,
-                  maxHeight: availableHeight * heightFactor + bottomSafeInset,
-                ),
+                constraints: BoxConstraints(maxWidth: 600, maxHeight: availableHeight * heightFactor + bottomSafeInset),
                 child: SizedBox(
                   width: double.infinity,
                   child: extendToBottom
                       ? Material(
                           color: sheetContext.appColorScheme.cardBackground,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(AppSizes.r32),
-                            ),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.r32))),
                           clipBehavior: Clip.antiAlias,
                           child: Padding(
-                            padding: EdgeInsets.only(
-                              bottom: padContentForBottomSafeArea ? bottomSafeInset : 0,
-                            ),
+                            padding: EdgeInsets.only(bottom: padContentForBottomSafeArea ? bottomSafeInset : 0),
                             child: builder(sheetContext),
                           ),
                         )
-                      : Material(
-                          type: MaterialType.transparency,
-                          child: builder(sheetContext),
-                        ),
+                      : Material(type: MaterialType.transparency, child: builder(sheetContext)),
                 ),
               ),
             ),
@@ -158,11 +142,7 @@ class BottomSheetHelper {
     );
   }
 
-  static Future<void> showLogoutSheet({
-    required BuildContext context,
-    required bool isAnonymous,
-    required Future<void> Function() onConfirm,
-  }) async {
+  static Future<void> showLogoutSheet({required BuildContext context, required bool isAnonymous, required Future<void> Function() onConfirm}) async {
     Future<void>? confirmationTask;
     await showGutBottomSheet(
       context: context,
@@ -181,7 +161,7 @@ class BottomSheetHelper {
         ),
         Gap.h32,
         GutButton(
-          label: isAnonymous ? AuthStrings.logoutGuestAnyway : AppStrings.logoutAnyway,
+          label: isAnonymous ? AppStrings.logoutGuestAnyway : AppStrings.logoutAnyway,
           onTap: () {
             context.pop();
             confirmationTask = onConfirm();
@@ -261,10 +241,7 @@ class BottomSheetHelper {
           style: context.body.copyWith(color: context.appColorScheme.textSecondary, height: 1.5),
         ),
         Gap.h24,
-        if (isPasswordProvider) ...[
-          GutTextField(controller: passwordController, hintText: AppStrings.passwordHint, obscureText: true, prefixIcon: AppIcons.lock),
-          Gap.h20,
-        ],
+        if (isPasswordProvider) ...[GutTextField(controller: passwordController, hintText: AppStrings.passwordHint, obscureText: true, prefixIcon: AppIcons.lock), Gap.h20],
         GutButton(
           label: isPasswordProvider ? AppStrings.confirmAndDelete : AppStrings.signInAgain,
           onTap: () {

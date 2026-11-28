@@ -1,19 +1,14 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Future<void> pumpSaveButton(
-    WidgetTester tester, {
-    bool isSaved = false,
-    bool isLoading = false,
-    VoidCallback onTap = _noop,
-  }) async {
+  Future<void> pumpSaveButton(WidgetTester tester, {bool isSaved = false, bool isLoading = false, VoidCallback onTap = _noop}) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,

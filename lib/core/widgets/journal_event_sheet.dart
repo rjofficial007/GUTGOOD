@@ -1,11 +1,12 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:gutgood/core/constants/app_icons.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Explicit user confirmation; the suggested time is never stored on dismissal.
 Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildContext context, {required String title, DateTime? initialTime, List<MealLog> meals = const [], String? initialMealId}) {
@@ -25,8 +26,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setState) {
         final usesCupertinoLook = AppVisualStyle.useCupertinoLook;
-        final isCupertinoPlatform =
-            BottomSheetHelper.usesCupertinoModalRoute(context);
+        final isCupertinoPlatform = BottomSheetHelper.usesCupertinoModalRoute(context);
         final colors = context.appColorScheme;
         final confirmButtonColor = colors.textPrimary;
         final confirmButtonTextColor = colors.cardBackground;
@@ -44,19 +44,9 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
           return '${meal.items.firstOrNull ?? "Meal"} · ${MaterialLocalizations.of(context).formatMediumDate(localTime)} ${TimeOfDay.fromDateTime(localTime).format(context)}';
         }
 
-        Widget pickerRow({
-          required String label,
-          required String value,
-          required VoidCallback onTap,
-          IconData? leadingIcon,
-        }) {
+        Widget pickerRow({required String label, required String value, required VoidCallback onTap, IconData? leadingIcon}) {
           if (!usesCupertinoLook) {
-            return ListTile(
-              title: Text(label),
-              subtitle: Text(value),
-              trailing: leadingIcon == null ? null : Icon(leadingIcon),
-              onTap: onTap,
-            );
+            return ListTile(title: Text(label), subtitle: Text(value), trailing: leadingIcon == null ? null : Icon(leadingIcon), onTap: onTap);
           }
 
           return cupertino.CupertinoButton(
@@ -66,38 +56,20 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
             onPressed: onTap,
             child: Row(
               children: [
-                if (leadingIcon != null) ...[
-                  Icon(
-                    leadingIcon,
-                    size: 20,
-                    color: context.appColorScheme.textSecondary,
-                  ),
-                  const SizedBox(width: 12),
-                ],
+                if (leadingIcon != null) ...[Icon(leadingIcon, size: 20, color: context.appColorScheme.textSecondary), const SizedBox(width: 12)],
+                Text(label, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.appColorScheme.textPrimary)),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: context.appColorScheme.textPrimary,
-                    ),
-                  ),
-                ),
-                Flexible(
-                  child: Text(
                     value,
-                    softWrap: true,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.appColorScheme.textSecondary,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.appColorScheme.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  AppIcons.chevronRight,
-                  size: 14,
-                  color: context.appColorScheme.textMuted,
-                ),
+                const SizedBox(width: 6),
+                Icon(AppIcons.chevronRight, size: 14, color: context.appColorScheme.textMuted),
               ],
             ),
           );
@@ -107,24 +79,13 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
           final selectedMealId = await cupertino.showCupertinoModalPopup<String>(
             context: context,
             builder: (actionContext) => cupertino.CupertinoActionSheet(
-              title: const Text('Related meal (optional)'),
+              title: const Text(AppStrings.relatedMealOptional),
               actions: [
-                cupertino.CupertinoActionSheetAction(
-                  isDefaultAction: mealId == null,
-                  onPressed: () => Navigator.of(actionContext).pop(''),
-                  child: const Text('Match by confirmed time'),
-                ),
+                cupertino.CupertinoActionSheetAction(isDefaultAction: mealId == null, onPressed: () => Navigator.of(actionContext).pop(''), child: const Text(AppStrings.matchByConfirmedTime)),
                 for (final choice in choices.entries)
-                  cupertino.CupertinoActionSheetAction(
-                    isDefaultAction: choice.key == mealId,
-                    onPressed: () => Navigator.of(actionContext).pop(choice.key),
-                    child: Text(mealOptionLabel(choice.value)),
-                  ),
+                  cupertino.CupertinoActionSheetAction(isDefaultAction: choice.key == mealId, onPressed: () => Navigator.of(actionContext).pop(choice.key), child: Text(mealOptionLabel(choice.value))),
               ],
-              cancelButton: cupertino.CupertinoActionSheetAction(
-                onPressed: () => Navigator.of(actionContext).pop(),
-                child: const Text('Cancel'),
-              ),
+              cancelButton: cupertino.CupertinoActionSheetAction(onPressed: () => Navigator.of(actionContext).pop(), child: const Text(AppStrings.cancel)),
             ),
           );
           if (selectedMealId != null) {
@@ -136,15 +97,11 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
           decoration: usesCupertinoLook
               ? BoxDecoration(
                   color: colors.cardBackground,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(28),
-                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 )
               : const BoxDecoration(),
           child: SingleChildScrollView(
-            padding: usesCupertinoLook
-                ? const EdgeInsets.fromLTRB(20, 12, 20, 20)
-                : const EdgeInsets.all(20),
+            padding: usesCupertinoLook ? const EdgeInsets.fromLTRB(20, 12, 20, 20) : const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,10 +111,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                     child: Container(
                       width: 40,
                       height: 5,
-                      decoration: BoxDecoration(
-                        color: context.appColorScheme.border,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
+                      decoration: BoxDecoration(color: context.appColorScheme.border, borderRadius: BorderRadius.circular(3)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -178,12 +132,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                             minimumDate: DateTime(now.year - 1, now.month, now.day),
                             maximumDate: now,
                           )
-                        : await showDatePicker(
-                            context: context,
-                            initialDate: selectedTime,
-                            firstDate: DateTime(now.year - 1, now.month, now.day),
-                            lastDate: now,
-                          );
+                        : await showDatePicker(context: context, initialDate: selectedTime, firstDate: DateTime(now.year - 1, now.month, now.day), lastDate: now);
                     if (date != null && context.mounted) setState(() => selectedTime = DateTime(date.year, date.month, date.day, selectedTime.hour, selectedTime.minute));
                   },
                 ),
@@ -194,62 +143,30 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                   onTap: () async {
                     TimeOfDay? time;
                     if (isCupertinoPlatform) {
-                      final pickedTime = await _showCupertinoDatePicker(
-                        context,
-                        title: 'Select time',
-                        mode: cupertino.CupertinoDatePickerMode.time,
-                        initialDateTime: selectedTime,
-                      );
-                      time = pickedTime == null
-                          ? null
-                          : TimeOfDay.fromDateTime(pickedTime);
+                      final pickedTime = await _showCupertinoDatePicker(context, title: 'Select time', mode: cupertino.CupertinoDatePickerMode.time, initialDateTime: selectedTime);
+                      time = pickedTime == null ? null : TimeOfDay.fromDateTime(pickedTime);
                     } else {
-                      time = await showTimePicker(
-                        context: context,
-                        initialTime: TimeOfDay.fromDateTime(selectedTime),
-                      );
+                      time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(selectedTime));
                     }
                     final confirmedTime = time;
                     if (confirmedTime != null && context.mounted) {
-                      setState(
-                        () => selectedTime = DateTime(
-                          selectedTime.year,
-                          selectedTime.month,
-                          selectedTime.day,
-                          confirmedTime.hour,
-                          confirmedTime.minute,
-                        ),
-                      );
+                      setState(() => selectedTime = DateTime(selectedTime.year, selectedTime.month, selectedTime.day, confirmedTime.hour, confirmedTime.minute));
                     }
                   },
                 ),
                 if (choices.isNotEmpty) ...[
                   if (isCupertinoPlatform)
-                    pickerRow(
-                      label: 'Related meal',
-                      value: mealId == null ? 'Match by confirmed time' : mealOptionLabel(choices[mealId]!),
-                      leadingIcon: AppIcons.clipboardList,
-                      onTap: chooseMeal,
-                    )
+                    pickerRow(label: 'Related meal', value: mealId == null ? 'Match by confirmed time' : mealOptionLabel(choices[mealId]!), leadingIcon: AppIcons.clipboardList, onTap: chooseMeal)
                   else
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 44),
                       child: Row(
                         children: [
-                          Icon(
-                            AppIcons.clipboardList,
-                            size: 20,
-                            color: context.appColorScheme.textSecondary,
-                          ),
+                          Icon(AppIcons.clipboardList, size: 20, color: context.appColorScheme.textSecondary),
                           const SizedBox(width: 12),
                           Expanded(
                             flex: 2,
-                            child: Text(
-                              'Related meal',
-                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                color: context.appColorScheme.textPrimary,
-                              ),
-                            ),
+                            child: Text(AppStrings.relatedMeal, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.appColorScheme.textPrimary)),
                           ),
                           Expanded(
                             flex: 3,
@@ -257,39 +174,14 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                               initialValue: mealId ?? '',
                               isExpanded: true,
                               alignment: AlignmentDirectional.centerEnd,
-                              icon: Icon(
-                                AppIcons.chevronRight,
-                                size: 14,
-                                color: context.appColorScheme.textMuted,
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: context.appColorScheme.textSecondary,
-                              ),
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
-                              ),
+                              icon: Icon(AppIcons.chevronRight, size: 14, color: context.appColorScheme.textMuted),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.appColorScheme.textSecondary),
+                              decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.zero),
                               items: [
-                                const DropdownMenuItem(
-                                  value: '',
-                                  child: Text(
-                                    'Match by confirmed time',
-                                    softWrap: true,
-                                  ),
-                                ),
-                                for (final choice in choices.entries)
-                                  DropdownMenuItem(
-                                    value: choice.key,
-                                    child: Text(
-                                      mealOptionLabel(choice.value),
-                                      softWrap: true,
-                                    ),
-                                  ),
+                                const DropdownMenuItem(value: '', child: Text(AppStrings.matchByConfirmedTime, softWrap: true)),
+                                for (final choice in choices.entries) DropdownMenuItem(value: choice.key, child: Text(mealOptionLabel(choice.value), softWrap: true)),
                               ],
-                              onChanged: (value) => setState(
-                                () => mealId = value == '' ? null : value,
-                              ),
+                              onChanged: (value) => setState(() => mealId = value == '' ? null : value),
                             ),
                           ),
                         ],
@@ -299,10 +191,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(error!, style: AppTextStyles.inheritedStyle
-                        .copyWith(
-                          color: Theme.of(context).colorScheme.error,
-                        )),
+                    child: Text(error!, style: AppTextStyles.inheritedStyle.copyWith(color: Theme.of(context).colorScheme.error)),
                   ),
                 const SizedBox(height: 16),
                 if (usesCupertinoLook)
@@ -310,13 +199,7 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                     color: confirmButtonColor,
                     borderRadius: BorderRadius.circular(14),
                     onPressed: confirm,
-                    child: Text(
-                      'Confirm time',
-                      style: AppTextStyles.inheritedStyle
-                          .copyWith(
-                            color: confirmButtonTextColor,
-                          ),
-                    ),
+                    child: Text(AppStrings.confirmTime, style: AppTextStyles.inheritedStyle.copyWith(color: confirmButtonTextColor)),
                   )
                 else
                   FilledButton(
@@ -324,11 +207,9 @@ Future<({DateTime occurredAt, String? mealId})?> showJournalEventSheet(BuildCont
                     style: FilledButton.styleFrom(
                       backgroundColor: confirmButtonColor,
                       foregroundColor: confirmButtonTextColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('Confirm time'),
+                    child: const Text(AppStrings.confirmTime),
                   ),
               ],
             ),
@@ -370,31 +251,18 @@ Future<DateTime?> _showCupertinoDatePicker(
                 width: double.infinity,
                 height: height,
                 child: cupertino.CupertinoTheme(
-                  data: cupertino.CupertinoThemeData(
-                    brightness: theme.brightness,
-                    primaryColor: pickerContext.appColorScheme.success,
-                  ),
+                  data: cupertino.CupertinoThemeData(brightness: theme.brightness, primaryColor: pickerContext.appColorScheme.success),
                   child: Column(
                     children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
                           children: [
-                            cupertino.CupertinoButton(
-                              onPressed: () => Navigator.pop(pickerContext),
-                              child: const Text('Cancel'),
-                            ),
+                            cupertino.CupertinoButton(onPressed: () => Navigator.pop(pickerContext), child: const Text(AppStrings.cancel)),
                             Expanded(
-                              child: Text(
-                                title,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleMedium,
-                              ),
+                              child: Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
                             ),
-                            cupertino.CupertinoButton(
-                              onPressed: () => Navigator.pop(pickerContext, selectedDateTime),
-                              child: const Text('Done'),
-                            ),
+                            cupertino.CupertinoButton(onPressed: () => Navigator.pop(pickerContext, selectedDateTime), child: const Text(AppStrings.done)),
                           ],
                         ),
                       ),

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum HistoryFilter { all, scans, barcode, label, menu, meals, body }
 
@@ -15,12 +15,15 @@ class HistoryNotifier with ChangeNotifier {
       _appStateService = appStateService,
       _auth = auth {
     _appStateService.chatUpdated.addListener(refreshAll);
-    _appStateService.sessionReset.addListener(clearAll);
+    _appStateService.sessionReset.addListener(_onSessionReset);
 
     _authSub = _auth.authStateChanges().listen((user) {
       if (user != null) {
+        if (_activeUid != null && _activeUid != user.uid) clearAll();
+        _activeUid = user.uid;
         refreshAll();
       } else {
+        _activeUid = null;
         clearAll();
       }
     });
@@ -32,13 +35,13 @@ class HistoryNotifier with ChangeNotifier {
   final AppStateService _appStateService;
   final FirebaseAuth _auth;
   StreamSubscription<User?>? _authSub;
+  String? _activeUid;
 
   HistoryFilter _currentFilter = HistoryFilter.all;
   HistoryFilter get currentFilter => _currentFilter;
 
   void setFilter(HistoryFilter filter) {
-    if (filter == HistoryFilter.barcode &&
-        !ScannerFeatureFlags.barcodeScanningEnabled) {
+    if (filter == HistoryFilter.barcode && !ScannerFeatureFlags.barcodeScanningEnabled) {
       return;
     }
     if (_currentFilter == filter) return;
@@ -64,6 +67,8 @@ class HistoryNotifier with ChangeNotifier {
   bool _menuScansLoadingMore = false;
   bool _menuScansHasMore = true;
   int _menuRequestGeneration = 0;
+  int _labelRequestGeneration = 0;
+  int _mealRequestGeneration = 0;
 
   // Meals
   final List<MealLog> _meals = [];
@@ -107,9 +112,7 @@ class HistoryNotifier with ChangeNotifier {
   /// Scans shown in the scan-history UI. Keep [allScans] complete for
   /// internal links and saved meal matching, while hiding the disabled
   /// barcode-scanning feature from user-facing history.
-  List<ScanResult> get visibleScans => ScannerFeatureFlags.barcodeScanningEnabled
-      ? allScans
-      : allScans.where((scan) => !_isBarcodeScannerRecord(scan)).toList(growable: false);
+  List<ScanResult> get visibleScans => ScannerFeatureFlags.barcodeScanningEnabled ? allScans : allScans.where((scan) => !_isBarcodeScannerRecord(scan)).toList(growable: false);
 
   bool get scansLoading => _scansLoading || _labelScansLoading || _menuScansLoading;
 
@@ -144,9 +147,7 @@ class HistoryNotifier with ChangeNotifier {
     final sourceScans = await Future.wait(missingSourceIds.map(_repository.getScanById));
     final allScans = [...scans, ...sourceScans.whereType<ScanResult>()];
 
-    return confirmedFoodScans(meals: meals, scans: allScans)
-        .where((scan) => !scan.createdAt.isBefore(from) && !scan.createdAt.isAfter(through))
-        .toList();
+    return confirmedFoodScans(meals: meals, scans: allScans).where((scan) => !scan.createdAt.isBefore(from) && !scan.createdAt.isAfter(through)).toList();
   }
 
   bool get symptomsLoadFailed => _symptomsLoadFailed;
@@ -181,8 +182,7 @@ class HistoryNotifier with ChangeNotifier {
 
     if (_currentFilter == HistoryFilter.all) {
       for (final s in _scans) {
-        if (!ScannerFeatureFlags.barcodeScanningEnabled &&
-            _isBarcodeScannerRecord(s)) {
+        if (!ScannerFeatureFlags.barcodeScanningEnabled && _isBarcodeScannerRecord(s)) {
           continue;
         }
         final id = s.scanId ?? 'scan_${s.createdAt.millisecondsSinceEpoch}';
@@ -244,37 +244,20 @@ class HistoryNotifier with ChangeNotifier {
 
   bool get isLoading => _scansLoading || _labelScansLoading || _menuScansLoading || _mealsLoading || _symptomsLoading;
 
-  bool _isLabelScan(ScanResult scan) =>
-      (scan.category?.toLowerCase().contains('label') ?? false) ||
-      (scan.source?.toLowerCase().contains('label') ?? false);
+  bool _isLabelScan(ScanResult scan) => (scan.category?.toLowerCase().contains('label') ?? false) || (scan.source?.toLowerCase().contains('label') ?? false);
 
-  bool _isMenuScan(ScanResult scan) =>
-      (scan.category?.toLowerCase().contains('menu') ?? false) ||
-      (scan.source?.toLowerCase().contains('menu') ?? false);
+  bool _isMenuScan(ScanResult scan) => (scan.category?.toLowerCase().contains('menu') ?? false) || (scan.source?.toLowerCase().contains('menu') ?? false);
 
-  bool _isBarcodeScannerRecord(ScanResult scan) =>
-      !_isLabelScan(scan) && !_isMenuScan(scan) && scan.isBarcodeScan;
+  bool _isBarcodeScannerRecord(ScanResult scan) => !_isLabelScan(scan) && !_isMenuScan(scan) && scan.isBarcodeScan;
 
   bool _isFoodPhotoScan(ScanResult scan) {
     final category = (scan.category ?? '').trim().toLowerCase();
     final source = (scan.source ?? '').trim().toLowerCase();
-    if (_isLabelScan(scan) ||
-        category.contains('menu') ||
-        source.contains('menu') ||
-        scan.isBarcodeScan) {
+    if (_isLabelScan(scan) || category.contains('menu') || source.contains('menu') || scan.isBarcodeScan) {
       return false;
     }
 
-    if ({'food', 'meal', 'product', 'packaging'}.contains(category) ||
-        {
-          'food',
-          'meal',
-          'vision',
-          'chat',
-          'photo',
-          'food_recipe',
-          'packaged_product',
-        }.contains(source)) {
+    if ({'food', 'meal', 'product', 'packaging'}.contains(category) || {'food', 'meal', 'vision', 'chat', 'photo', 'food_recipe', 'packaged_product'}.contains(source)) {
       return true;
     }
 
@@ -286,7 +269,7 @@ class HistoryNotifier with ChangeNotifier {
   void dispose() {
     _authSub?.cancel();
     _appStateService.chatUpdated.removeListener(refreshAll);
-    _appStateService.sessionReset.removeListener(clearAll);
+    _appStateService.sessionReset.removeListener(_onSessionReset);
     super.dispose();
   }
 
@@ -294,6 +277,9 @@ class HistoryNotifier with ChangeNotifier {
     _symptomRequestGeneration++;
     _scanRequestGeneration++;
     _menuRequestGeneration++;
+    _labelRequestGeneration++;
+    _mealRequestGeneration++;
+    _activeUid = null;
     _scans.clear();
     _labelScans.clear();
     _menuScans.clear();
@@ -316,6 +302,15 @@ class HistoryNotifier with ChangeNotifier {
     _mealsHasMore = true;
     _symptomsHasMore = true;
     notifyListeners();
+  }
+
+  void _onSessionReset() {
+    clearAll();
+    final currentUser = _auth.currentUser;
+    if (currentUser != null && !_appStateService.isLoggingOut.value) {
+      _activeUid = currentUser.uid;
+      refreshAll();
+    }
   }
 
   Future<void> refreshAll() async {
@@ -367,21 +362,26 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   Future<void> refreshLabelScans() async {
+    final requestGeneration = ++_labelRequestGeneration;
     _labelScansLoading = true;
     _labelScansHasMore = true;
     notifyListeners();
 
     try {
       final results = await _repository.getLabelScans(limit: _pageSize);
+      if (requestGeneration != _labelRequestGeneration) return;
       _labelScans
         ..clear()
         ..addAll(results);
       if (results.length < _pageSize) _labelScansHasMore = false;
     } catch (e) {
+      if (requestGeneration != _labelRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to refresh label scans', error: e);
     } finally {
-      _labelScansLoading = false;
-      notifyListeners();
+      if (requestGeneration == _labelRequestGeneration) {
+        _labelScansLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -453,12 +453,14 @@ class HistoryNotifier with ChangeNotifier {
       return;
     }
 
+    final requestGeneration = _labelRequestGeneration;
     _labelScansLoadingMore = true;
     notifyListeners();
 
     try {
       final lastTime = _labelScans.last.createdAt;
       final results = await _repository.getLabelScans(limit: _pageSize, before: lastTime);
+      if (requestGeneration != _labelRequestGeneration) return;
 
       if (results.length < _pageSize) _labelScansHasMore = false;
       final existingIds = _labelScans.map((s) => s.scanId).whereType<String>().toSet();
@@ -468,10 +470,13 @@ class HistoryNotifier with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (requestGeneration != _labelRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to load more label scans', error: e);
     } finally {
-      _labelScansLoadingMore = false;
-      notifyListeners();
+      if (requestGeneration == _labelRequestGeneration) {
+        _labelScansLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -508,21 +513,26 @@ class HistoryNotifier with ChangeNotifier {
   }
 
   Future<void> refreshMeals() async {
+    final requestGeneration = ++_mealRequestGeneration;
     _mealsLoading = true;
     _mealsHasMore = true;
     notifyListeners();
 
     try {
       final results = await _repository.getRecentMealLogs(limit: _pageSize);
+      if (requestGeneration != _mealRequestGeneration) return;
       _meals
         ..clear()
         ..addAll(results);
       if (results.length < _pageSize) _mealsHasMore = false;
     } catch (e) {
+      if (requestGeneration != _mealRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to refresh meals', error: e);
     } finally {
-      _mealsLoading = false;
-      notifyListeners();
+      if (requestGeneration == _mealRequestGeneration) {
+        _mealsLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -531,11 +541,13 @@ class HistoryNotifier with ChangeNotifier {
       return;
     }
 
+    final requestGeneration = _mealRequestGeneration;
     _mealsLoadingMore = true;
     notifyListeners();
 
     try {
       final results = await _repository.getRecentMealLogs(limit: _pageSize, before: _meals.last.createdAt);
+      if (requestGeneration != _mealRequestGeneration) return;
       if (results.length < _pageSize) _mealsHasMore = false;
       final existingIds = _meals.map((m) => m.firestoreId ?? m.id?.toString()).whereType<String>().toSet();
       for (final meal in results) {
@@ -545,10 +557,13 @@ class HistoryNotifier with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (requestGeneration != _mealRequestGeneration) return;
       AppLogger.error('HistoryNotifier: Failed to load more meals', error: e);
     } finally {
-      _mealsLoadingMore = false;
-      notifyListeners();
+      if (requestGeneration == _mealRequestGeneration) {
+        _mealsLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 

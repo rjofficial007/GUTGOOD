@@ -1,20 +1,22 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Responsive {
-  static late MediaQueryData _mediaQueryData;
-  static late double screenWidth;
-  static late double screenHeight;
+  static double? _screenWidth;
+  static double? _screenHeight;
 
   // Base design dimensions (iPhone 14/15/16 - 393x852)
   static const double _baseWidth = 393.0;
   static const double _baseHeight = 852.0;
 
+  static double get screenWidth => _screenWidth ?? _baseWidth;
+  static double get screenHeight => _screenHeight ?? _baseHeight;
+
   static void init(BuildContext context) {
-    _mediaQueryData = MediaQuery.of(context);
-    screenWidth = _mediaQueryData.size.width;
-    screenHeight = _mediaQueryData.size.height;
+    final mediaQuery = MediaQuery.of(context);
+    _screenWidth = mediaQuery.size.width;
+    _screenHeight = mediaQuery.size.height;
   }
 
   static double get scaleWidth => screenWidth / _baseWidth;

@@ -54,13 +54,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       AppLogger.firestore('Saving scan history for ${scanData.productName}. Image URL present: ${bestImageUrl != null}');
 
       // P0-2: persist via toPersistenceMap (rawData blob stripped, hash kept).
-      final data = {
-        ...scanData.toPersistenceMap(),
-        'scanId': finalScanId,
-        'userId': uid,
-        'userImageUrl': bestImageUrl,
-        'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes,
-      };
+      final data = {...scanData.toPersistenceMap(), 'scanId': finalScanId, 'userId': uid, 'userImageUrl': bestImageUrl, 'timezoneOffset': DateTime.now().timeZoneOffset.inMinutes};
 
       final scanRef = doc.collection('scan_history').doc(finalScanId);
       if (!scanData.scoreAvailable || scanData.scoreEstimated) {
@@ -70,10 +64,8 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
           final existingScan = ScanResult.fromMap(existingData);
           final hasPreviouslyValidScore =
               existingScan.scoreAvailable &&
-              (existingData['scoreAvailable'] == true ||
-                  existingScan.score > 0) &&
-              (!scanData.scoreAvailable ||
-                  (scanData.scoreEstimated && !existingScan.scoreEstimated));
+              (existingData['scoreAvailable'] == true || existingScan.score > 0) &&
+              (!scanData.scoreAvailable || (scanData.scoreEstimated && !existingScan.scoreEstimated));
           if (hasPreviouslyValidScore) {
             // A failed re-analysis must not erase a score that was already
             // calculated. An estimate must not replace an exact score.
@@ -92,12 +84,14 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
         }
       }
 
+      final hash = scanData.imageHash ?? (bestImageUrl == null ? null : imageHashFromFoodUrl(bestImageUrl));
+      if (hash != null) {
+        data['imageHash'] = hash;
+      }
+
       await scanRef.set(data, SetOptions(merge: true));
       AppLogger.firestore('Saved scan history doc: $finalScanId');
       await refreshGutScore();
-      // §E: link the user photo to this scan doc (no-op for OFF catalog
-      // images and legacy timestamp uploads, which carry no hash).
-      final hash = bestImageUrl == null ? null : imageHashFromFoodUrl(bestImageUrl);
       if (hash != null) {
         await _foodImages.addLink(hash: hash, kind: FoodImageLinks.kindScan, id: finalScanId);
       }
@@ -119,11 +113,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
           if (uid == null || uid != _uid) return;
           final userDoc = _db.collection('user_profiles').doc(uid);
           final now = DateTime.now();
-          final continuityStart = DateTime(
-            now.year,
-            now.month,
-            now.day - 27,
-          );
+          final continuityStart = DateTime(now.year, now.month, now.day - 27);
           final since = DateTimeUtils.toTimestamp(continuityStart);
           // Read directly so a failed query cannot masquerade as an empty week
           // and erase a valid score. Both queries fail before any score write.
@@ -370,17 +360,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       // in History.
       var query = doc
           .collection('scan_history')
-          .where(
-            'source',
-            whereIn: const [
-              'label',
-              'LABEL',
-              'INGREDIENTS_LABEL',
-              'ingredients_label',
-              'INGREDIENT',
-              'ingredient',
-            ],
-          )
+          .where('source', whereIn: const ['label', 'LABEL', 'INGREDIENTS_LABEL', 'ingredients_label', 'INGREDIENT', 'ingredient'])
           .orderBy('createdAt', descending: true);
 
       if (since != null) {
@@ -431,18 +411,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
 
       // Canonical new writes use `menu`; include earlier mode-form source
       // values so menu analyses saved before source normalization stay visible.
-      var query = doc
-          .collection('scan_history')
-          .where(
-            'source',
-            whereIn: const [
-              'menu',
-              'MENU',
-              'RESTAURANT_MENU',
-              'restaurant_menu',
-            ],
-          )
-          .orderBy('createdAt', descending: true);
+      var query = doc.collection('scan_history').where('source', whereIn: const ['menu', 'MENU', 'RESTAURANT_MENU', 'restaurant_menu']).orderBy('createdAt', descending: true);
 
       if (since != null) {
         query = query.where('createdAt', isGreaterThanOrEqualTo: DateTimeUtils.toTimestamp(since));
@@ -464,22 +433,18 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
           final data = doc.data();
           // Menu details live as a durable nested field. Support older docs
           // that stored restaurantName/menuImage at the top level as well.
-          final menuDetails = data['menuDetails'] is Map
-              ? Map<String, dynamic>.from(data['menuDetails'] as Map)
-              : const <String, dynamic>{};
-          final restaurantName = data['restaurantName'] ??
-              menuDetails['restaurantName'] ??
-              data['productName'] ??
-              'Restaurant menu';
-          results.add(ScanResult.fromMap({
-            ...data,
-            'id': doc.id,
-            'productName': restaurantName,
-            'userImageUrl':
-                data['userImageUrl'] ?? data['menuImage'] ?? data['imageUrl'],
-            'category': 'menu',
-            'source': 'menu',
-          }));
+          final menuDetails = data['menuDetails'] is Map ? Map<String, dynamic>.from(data['menuDetails'] as Map) : const <String, dynamic>{};
+          final restaurantName = data['restaurantName'] ?? menuDetails['restaurantName'] ?? data['productName'] ?? 'Restaurant menu';
+          results.add(
+            ScanResult.fromMap({
+              ...data,
+              'id': doc.id,
+              'productName': restaurantName,
+              'userImageUrl': data['userImageUrl'] ?? data['menuImage'] ?? data['imageUrl'],
+              'category': 'menu',
+              'source': 'menu',
+            }),
+          );
         } catch (e) {
           AppLogger.error('Failed to parse menu scan document ${doc.id}', error: e);
         }
@@ -899,15 +864,7 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
   int _calculateAverage(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     if (docs.isEmpty) return 0;
 
-    final scores = docs
-        .map((doc) => ScanResult.fromMap(doc.data()))
-        .where(
-          (scan) =>
-              scan.isLoggableProduct &&
-              scan.scoreAvailable,
-        )
-        .map((scan) => scan.score)
-        .toList();
+    final scores = docs.map((doc) => ScanResult.fromMap(doc.data())).where((scan) => scan.isLoggableProduct && scan.scoreAvailable).map((scan) => scan.score).toList();
 
     if (scores.isEmpty) return 0;
 

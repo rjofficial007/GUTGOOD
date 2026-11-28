@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -11,6 +10,7 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VerificationOverlay extends StatelessWidget {
   const VerificationOverlay({super.key});
@@ -77,10 +77,7 @@ class VerificationOverlay extends StatelessWidget {
                     Gap.h32,
 
                     // Status Text
-                    Text(
-                      title,
-                      style: context.headingSm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight),
-                    ),
+                    Text(title, style: context.headingSm.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
                     Gap.h12,
                     Text(subtitle, style: context.body.copyWith(color: context.appColorScheme.textSecondary)),
                     Gap.h40,

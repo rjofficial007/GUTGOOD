@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/features/auth/domain/entities/auth_user.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GutAuthNotifier with ChangeNotifier {
   GutAuthNotifier(this._repository, this._appStateService) {

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
@@ -13,7 +13,7 @@ import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/widgets/gut_button.dart';
 import 'package:lottie/lottie.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StreakCelebrationOverlay extends StatefulWidget {
   const StreakCelebrationOverlay({super.key, required this.streak, this.bestStreak = 0, required this.onDismiss});
@@ -319,7 +319,7 @@ class _StreakDayDot extends StatelessWidget {
       height: 28,
       decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: active ? Icon(LucideIcons.check, color: isDark ? AppPalette.black : AppPalette.white, size: 14) : const SizedBox.shrink(),
+      child: active ? Icon(AppIcons.check, color: isDark ? AppPalette.black : AppPalette.white, size: 14) : const SizedBox.shrink(),
     );
   }
 }

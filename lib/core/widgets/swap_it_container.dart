@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -10,6 +9,7 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SwapItContainer extends StatefulWidget {
   const SwapItContainer({super.key, required this.swaps, this.onSeeMore, this.isEmbedded = false, this.isLoading = false});

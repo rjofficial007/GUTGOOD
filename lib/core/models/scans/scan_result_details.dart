@@ -84,11 +84,8 @@ class ImpactDetail extends Equatable {
 class Ingredient extends Equatable {
   const Ingredient({required this.name, required this.impact, this.confidence});
 
-  factory Ingredient.fromMap(Map<String, dynamic> map) => Ingredient(
-    name: map['name']?.toString() ?? 'Ingredient',
-    impact: map['impact']?.toString() ?? '',
-    confidence: ModelUtils.parseNum(map['confidence']),
-  );
+  factory Ingredient.fromMap(Map<String, dynamic> map) =>
+      Ingredient(name: map['name']?.toString() ?? 'Ingredient', impact: map['impact']?.toString() ?? '', confidence: ModelUtils.parseNum(map['confidence']));
   final String name;
   final String impact;
   final num? confidence;
@@ -100,7 +97,7 @@ class Ingredient extends Equatable {
 }
 
 class CycleInsight extends Equatable {
-  const CycleInsight({required this.phase, required this.description, this.tags});
+  const CycleInsight({required this.phase, required this.description, this.statusBadge, this.headline, this.pairings, this.gutGoodTake, this.tags});
 
   factory CycleInsight.fromMap(Map<String, dynamic> map) {
     String? clean(dynamic value) {
@@ -109,26 +106,102 @@ class CycleInsight extends Equatable {
       return text;
     }
 
-    final tags = ModelUtils.parseModelList<CycleTag>(map['tags'], CycleTag.fromMap)
-        .where((tag) => tag.text.trim().isNotEmpty && tag.text.toLowerCase() != 'string' && tag.icon.toLowerCase() != 'string' && tag.color.toLowerCase() != 'string')
-        .toList();
-    return CycleInsight(phase: clean(map['phase']) ?? 'Unknown', description: clean(map['description']) ?? '', tags: tags);
+    const validBadges = {'supportive food choice', 'good foundation for your meal', 'helpful hydration boost', 'easy to balance'};
+
+    final rawBadge = clean(map['statusBadge']);
+    final statusBadge = rawBadge != null && validBadges.contains(rawBadge.toLowerCase()) ? rawBadge : null;
+
+    final pairings = ModelUtils.parseModelList<CyclePairing>(map['pairings'], CyclePairing.fromMap).where((p) => p.food.trim().isNotEmpty).toList();
+
+    final tags = ModelUtils.parseModelList<CycleTag>(
+      map['tags'],
+      CycleTag.fromMap,
+    ).where((tag) => tag.text.trim().isNotEmpty && tag.text.toLowerCase() != 'string' && tag.icon.toLowerCase() != 'string' && tag.color.toLowerCase() != 'string').toList();
+
+    return CycleInsight(
+      phase: clean(map['phase']) ?? 'Unknown',
+      description: clean(map['description']) ?? '',
+      statusBadge: statusBadge,
+      headline: clean(map['headline']),
+      pairings: pairings.isEmpty ? null : pairings,
+      gutGoodTake: clean(map['gutGoodTake']),
+      tags: tags,
+    );
   }
+
   final String phase;
+
+  /// 2–3 sentence nutrient insight grounded in the scanned food.
   final String description;
+
+  /// One of: "Supportive food choice", "Good foundation for your meal",
+  /// "Helpful hydration boost", "Easy to balance". Null on legacy scans.
+  final String? statusBadge;
+
+  /// Short encouraging headline naming the food and its phase relevance.
+  /// Null on legacy scans.
+  final String? headline;
+
+  /// Complementary food recommendations (2–4 items). Null on legacy scans.
+  final List<CyclePairing>? pairings;
+
+  /// 1–2 actionable sentences referencing the exact scanned meal.
+  /// Null on legacy scans.
+  final String? gutGoodTake;
+
+  /// Legacy tag chips — kept for backward compatibility.
   final List<CycleTag>? tags;
 
+  /// Whether there is enough content to render any part of the section.
   bool get hasUsableContent {
     final normalizedPhase = phase.trim().toLowerCase();
     return (normalizedPhase.isNotEmpty && normalizedPhase != 'unknown') ||
         description.trim().isNotEmpty ||
+        headline != null ||
+        statusBadge != null ||
+        (pairings?.isNotEmpty ?? false) ||
         (tags?.any((tag) => tag.text.trim().isNotEmpty) ?? false);
   }
 
-  Map<String, dynamic> toMap() => {'phase': phase, 'description': description, 'tags': tags?.map((e) => e.toMap()).toList()};
+  /// Whether the rich v2 fields are present (new scans from the updated prompt).
+  bool get isRichInsight => statusBadge != null || headline != null || (pairings?.isNotEmpty ?? false) || gutGoodTake != null;
+
+  Map<String, dynamic> toMap() => {
+    'phase': phase,
+    'description': description,
+    if (statusBadge != null) 'statusBadge': statusBadge,
+    if (headline != null) 'headline': headline,
+    if (pairings != null) 'pairings': pairings!.map((e) => e.toMap()).toList(),
+    if (gutGoodTake != null) 'gutGoodTake': gutGoodTake,
+    'tags': tags?.map((e) => e.toMap()).toList(),
+  };
 
   @override
-  List<Object?> get props => [phase, description, tags];
+  List<Object?> get props => [phase, description, statusBadge, headline, pairings, gutGoodTake, tags];
+}
+
+/// A single complementary food recommendation within a [CycleInsight].
+class CyclePairing extends Equatable {
+  const CyclePairing({required this.food, required this.nutrient, required this.reason});
+
+  factory CyclePairing.fromMap(Map<String, dynamic> map) {
+    String parse(String key, String fallback) => map[key]?.toString().trim().isNotEmpty == true ? map[key].toString().trim() : fallback;
+    return CyclePairing(food: parse('food', ''), nutrient: parse('nutrient', ''), reason: parse('reason', ''));
+  }
+
+  /// Display name of the recommended food (e.g. "Pumpkin seeds").
+  final String food;
+
+  /// Key nutrient(s) the food contributes (e.g. "Magnesium and zinc").
+  final String nutrient;
+
+  /// Why this food complements the scanned meal in the current phase context.
+  final String reason;
+
+  Map<String, dynamic> toMap() => {'food': food, 'nutrient': nutrient, 'reason': reason};
+
+  @override
+  List<Object?> get props => [food, nutrient, reason];
 }
 
 class CycleTag extends Equatable {
@@ -165,16 +238,14 @@ class ProductSwap extends Equatable {
     final rawImageKeyword = map['imageKeyword']?.toString().trim() ?? '';
     final imageKeyword = rawImageKeyword.isEmpty || rawImageKeyword.toLowerCase() == 'string' ? title : rawImageKeyword;
     final rawBenefits = map['benefitTags'] ?? map['benefits'];
-    final benefits = rawBenefits is List
-        ? rawBenefits.map((value) => value.toString()).toList()
-        : const <String>[];
+    final benefits = rawBenefits is List ? rawBenefits.map((value) => value.toString()).toList() : const <String>[];
 
     return ProductSwap(
       title: title,
       subtitle: (map['subtitle'] ?? map['reason'] ?? map['whyBetterOption'])?.toString() ?? '',
       imageKeyword: imageKeyword,
       imageUrl: map['imageUrl']?.toString(),
-      tag: 'TRY THIS',
+      tag: (map['tag'] ?? (benefits.isNotEmpty ? benefits.first : 'TRY THIS')).toString(),
       badge: (map['badge'] ?? map['category'])?.toString(),
       isBlackBadge: ModelUtils.parseBool(map['isBlackBadge']),
       // P2-11: absent on legacy docs and LLM-invented swaps; present when the
@@ -231,7 +302,7 @@ class ProductSwap extends Equatable {
       );
 
   Map<String, dynamic> toMap() => {
-    ...?alternative?.toCardMap(),
+    ...?alternative?.toMap(),
     'title': title,
     'subtitle': subtitle,
     'imageKeyword': imageKeyword,

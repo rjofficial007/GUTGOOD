@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/features/auth/data/services/usage_service.dart';
 import 'package:gutgood/features/auth/presentation/pages/paywall_screen.dart';
 import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart';
 import 'package:gutgood/features/auth/presentation/widgets/auth_bottom_sheets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 enum QuotaType { chat, scan, premium }

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Represents a NOVA food processing classification group (1 to 4).
 enum NovaGroup {

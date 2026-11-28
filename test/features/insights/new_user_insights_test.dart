@@ -1,14 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/presentation/pages/highlight_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/pages/insights_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_genz_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
@@ -29,8 +30,7 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   final int fakeTotalMeals;
   final int fakeTotalSymptoms;
   final int fakeTotalScans;
-  final ValueNotifier<BetterFoodSwapsState> _betterFoodSwapsState =
-      ValueNotifier(const BetterFoodSwapsState());
+  final ValueNotifier<BetterFoodSwapsState> _betterFoodSwapsState = ValueNotifier(const BetterFoodSwapsState());
 
   @override
   String? get errorMessage => null;
@@ -48,8 +48,7 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   List<FoodSwap> get betterFoodSwaps => const [];
 
   @override
-  ValueListenable<BetterFoodSwapsState> get betterFoodSwapsListenable =>
-      _betterFoodSwapsState;
+  ValueListenable<BetterFoodSwapsState> get betterFoodSwapsListenable => _betterFoodSwapsState;
 
   @override
   bool get isLoadingBetterFoodSwaps => false;
@@ -85,6 +84,9 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   int get recentSymptoms => fakeTotalSymptoms;
 
   @override
+  FoodPatternSummary get foodPatternSummary => const FoodPatternSummary();
+
+  @override
   List<AIInsight> get insightHistory => fakeLatestInsight != null ? [fakeLatestInsight!] : [];
 
   @override
@@ -100,14 +102,10 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   Future<void> getBetterFoodSwaps() async {}
 
   @override
-  Future<PatternDetailExplanation?> generatePatternDetailExplanation(
-    AIInsight insight,
-    BodyPattern pattern,
-  ) async => null;
+  Future<PatternDetailExplanation?> generatePatternDetailExplanation(AIInsight insight, BodyPattern pattern) async => null;
 
   @override
   Future<void> markAllAlertsAsRead() async {}
-
 }
 
 void main() {
@@ -128,8 +126,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(InsightsGenzEmptyState), findsOneWidget);
-    expect(find.textContaining('YOUR FOOD'), findsWidgets);
-    expect(find.textContaining('0/3'), findsOneWidget);
+    expect(find.textContaining('unlock your'), findsOneWidget);
+    expect(find.textContaining('scan a meal'), findsOneWidget);
 
     // Should NOT show mock gut score 78 or mock trigger texts
     expect(find.text('78'), findsNothing);
@@ -153,13 +151,7 @@ void main() {
   });
 
   testWidgets('Empty contributing foods shows guidance instead of example foods', (WidgetTester tester) async {
-    const args = HighlightDetailArgs(
-      tag: 'Improving',
-      title: 'Food and symptom snapshot',
-      accentColor: 0xFF1F7A3D,
-      backgroundColor: 0xFFE7F6E7,
-      chartType: 'healing',
-    );
+    const args = HighlightDetailArgs(tag: 'Improving', title: 'Food and symptom snapshot', accentColor: 0xFF1F7A3D, backgroundColor: 0xFFE7F6E7, chartType: 'healing');
 
     await tester.pumpWidget(
       MaterialApp(

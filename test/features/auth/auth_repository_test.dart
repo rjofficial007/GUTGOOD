@@ -85,7 +85,7 @@ void main() {
   });
 
   group('AuthRepository', () {
-    test('signInAnonymously performs Firebase sign in and updates profile', () async {
+    test('signInAnonymously creates the profile without replacing an existing one', () async {
       final mockUser = MockUser();
       final mockCredential = MockUserCredential();
 
@@ -102,17 +102,20 @@ void main() {
         currentUser = mockUser;
         return mockCredential;
       });
-      when(() => mockFirestoreService.saveUserProfile(any())).thenAnswer((_) async {});
+      when(() => mockFirestoreService.createUserProfileIfMissing(any())).thenAnswer((_) async {});
+      when(() => mockSharedPreferences.setString(any(), any())).thenAnswer((_) async => true);
       when(() => mockSharedPreferences.setBool(any(), any())).thenAnswer((_) async => true);
       when(() => mockAppStateService.notifyProfileUpdated()).thenAnswer((_) {});
       when(() => mockAnalyticsService.logEvent(name: any(named: 'name'))).thenAnswer((_) async {});
       when(() => mockAnalyticsService.setUserId(any())).thenAnswer((_) async {});
+      when(() => mockAnalyticsService.setUserProperty(name: any(named: 'name'), value: any(named: 'value'))).thenAnswer((_) async {});
       when(() => mockCrashlyticsService.setUserId(any())).thenAnswer((_) async {});
 
       await repository.signInAnonymously();
 
       verify(() => mockFirebaseAuth.signInAnonymously()).called(1);
-      verify(() => mockFirestoreService.saveUserProfile(any())).called(1);
+      verify(() => mockFirestoreService.createUserProfileIfMissing(any())).called(1);
+      verify(() => mockSharedPreferences.setString('onboarded_uid', 'anon-123')).called(1);
       verify(() => mockSharedPreferences.setBool('onboarded', false)).called(1);
     });
 
@@ -133,7 +136,7 @@ void main() {
         currentUser = mockUser;
         return mockCredential;
       });
-      when(() => mockFirestoreService.saveUserProfile(any())).thenThrow(StateError('write failed'));
+      when(() => mockFirestoreService.createUserProfileIfMissing(any())).thenThrow(StateError('write failed'));
 
       await expectLater(repository.signInAnonymously(), throwsA(isA<StateError>()));
       verifyNever(() => mockSharedPreferences.setBool(any(), any()));
@@ -182,49 +185,72 @@ void main() {
       test('confirmMerge calls cloud function and updates local state', () async {
         final mockCallable = MockHttpsCallable();
         final mockResult = MockHttpsCallableResult();
+        final mockUser = MockUser();
+        final existingProfile = UserProfile(uid: 'perm-uid', onboarded: false, updatedAt: DateTime.now(), createdAt: DateTime.now());
 
         when(() => mockFirebaseFunctions.httpsCallable(any())).thenReturn(mockCallable);
         when(() => mockCallable.call(any())).thenAnswer((_) async => mockResult);
         when(() => mockResult.data).thenReturn(const {'alreadyMerged': false});
 
+        when(() => mockUser.uid).thenReturn('perm-uid');
+        when(() => mockUser.email).thenReturn('user@example.com');
+        when(() => mockUser.displayName).thenReturn(null);
+        when(() => mockUser.photoURL).thenReturn(null);
+        when(() => mockUser.isAnonymous).thenReturn(false);
+        when(() => mockUser.providerData).thenReturn(const []);
+        when(() => mockFirebaseAuth.currentUser).thenReturn(mockUser);
+
         when(() => mockAppStateService.setMigrating(any())).thenAnswer((_) {});
         when(() => mockAppStateService.resetSession()).thenAnswer((_) {});
+        when(() => mockAppStateService.setPendingMergeConflict(any())).thenAnswer((_) {});
+        when(() => mockSharedPreferences.getString(any())).thenReturn(null);
+        when(() => mockSharedPreferences.setString(any(), any())).thenAnswer((_) async => true);
         when(() => mockSharedPreferences.setBool(any(), any())).thenAnswer((_) async => true);
+        when(() => mockSharedPreferences.setStringList(any(), any())).thenAnswer((_) async => true);
         when(() => mockSharedPreferences.remove(any())).thenAnswer((_) async => true);
-
-        when(() => mockFirebaseAuth.currentUser).thenReturn(null);
+        when(() => mockFirestoreService.getUserMetadata()).thenAnswer((_) async => existingProfile);
+        when(() => mockFirestoreService.updateAuthMetadata(uid: any(named: 'uid'), data: any(named: 'data'))).thenAnswer((_) async {});
+        when(() => mockPurchaseService.login(any())).thenAnswer((_) async {});
+        when(() => mockAnalyticsService.setUserId(any())).thenAnswer((_) async {});
+        when(() => mockAnalyticsService.setUserProperty(name: any(named: 'name'), value: any(named: 'value'))).thenAnswer((_) async {});
+        when(() => mockCrashlyticsService.setUserId(any())).thenAnswer((_) async {});
 
         await repository.confirmMerge('anon-uid', 'perm-uid');
 
         verify(() => mockFirebaseFunctions.httpsCallable('mergeAnonymousAccount')).called(1);
         verify(() => mockAppStateService.resetSession()).called(1);
-        verify(() => mockSharedPreferences.setBool('onboarded', true)).called(1);
+        verify(() => mockSharedPreferences.setString('onboarded_uid', 'perm-uid')).called(1);
+        verify(() => mockSharedPreferences.setBool('onboarded', false)).called(1);
       });
     });
 
-    test('deleteAccount purges Firestore data and clears local session including streak and onboarding', () async {
+    test('deleteAccount delegates data purge to Auth deletion and clears local session', () async {
+      final mockCallable = MockHttpsCallable();
+      final mockResult = MockHttpsCallableResult();
       final mockUser = MockUser();
+      firebase.User? currentUser = mockUser;
       when(() => mockUser.uid).thenReturn('user-123');
       when(() => mockUser.isAnonymous).thenReturn(false);
       when(() => mockUser.providerData).thenReturn(const []);
-      when(mockUser.delete).thenAnswer((_) async {});
 
-      when(() => mockFirebaseAuth.currentUser).thenReturn(mockUser);
+      when(() => mockFirebaseAuth.currentUser).thenAnswer((_) => currentUser);
+      when(() => mockFirebaseAuth.signOut()).thenAnswer((_) async {
+        currentUser = null;
+      });
+      when(() => mockFirebaseFunctions.httpsCallable('deleteAccount')).thenReturn(mockCallable);
+      when(mockCallable.call).thenAnswer((_) async => mockResult);
       when(() => mockAppStateService.setLoggingOut(any())).thenAnswer((_) {});
       when(() => mockAppStateService.resetSession()).thenAnswer((_) {});
       when(() => mockFirestoreService.clearFcmToken()).thenAnswer((_) async {});
       when(() => mockNotificationService.cancelAll()).thenAnswer((_) async {});
       when(() => mockGoogleSignIn.signOut()).thenAnswer((_) async {});
       when(() => mockPurchaseService.logout()).thenAnswer((_) async {});
-      when(() => mockFirestoreService.deleteUserData()).thenAnswer((_) async {});
       when(() => mockSharedPreferences.getKeys()).thenReturn({'streak_current', 'streak_longest', 'streak_last_active_date', 'onboarded', 'theme_mode'});
       when(() => mockSharedPreferences.remove(any())).thenAnswer((_) async => true);
-      when(() => mockFirebaseAuth.signOut()).thenAnswer((_) async {});
 
       await repository.deleteAccount();
 
-      verify(() => mockFirestoreService.deleteUserData()).called(1);
-      verify(mockUser.delete).called(1);
+      verify(() => mockFirebaseFunctions.httpsCallable('deleteAccount')).called(1);
       verify(() => mockFirebaseAuth.signOut()).called(1);
       verify(() => mockSharedPreferences.remove('streak_current')).called(1);
       verify(() => mockSharedPreferences.remove('streak_longest')).called(1);

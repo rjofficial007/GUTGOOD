@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
@@ -13,6 +12,7 @@ import 'package:gutgood/features/product_details/presentation/widgets/scan_resul
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ScanResultScreen extends StatefulWidget {
@@ -33,21 +33,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   void initState() {
     super.initState();
     _currentData = widget.scanData;
-    unawaited(
-      sl<AnalyticsService>().logEvent(
-        name: 'view_scan_result',
-        parameters: {
-          'product_name': _currentData.productName,
-          if (_currentData.scoreAvailable) 'score': _currentData.score,
-        },
-      ),
-    );
+    unawaited(sl<AnalyticsService>().logEvent(name: 'view_scan_result', parameters: {'product_name': _currentData.productName, if (_currentData.scoreAvailable) 'score': _currentData.score}));
 
     if (_currentData.scanId != null) {
-      final hasDetails =
-          _currentData.impacts.isNotEmpty ||
-          _currentData.nutrients != null ||
-          _currentData.swaps.isNotEmpty;
+      final hasDetails = _currentData.impacts.isNotEmpty || _currentData.nutrients != null || _currentData.swaps.isNotEmpty;
       if (!hasDetails || _currentData.displayImageUrl == null) {
         _isHydratingDetails = true;
         unawaited(_refreshData());
@@ -58,14 +47,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   Future<void> _refreshData() async {
     if (_currentData.scanId == null) return;
     try {
-      final fullData = await sl<HistoryRepository>().getScanById(
-        _currentData.scanId!,
-      );
+      final fullData = await sl<HistoryRepository>().getScanById(_currentData.scanId!);
       if (fullData != null && mounted) {
         setState(() {
-          _currentData = fullData.copyWith(
-            userImageUrl: fullData.userImageUrl ?? _currentData.userImageUrl,
-          );
+          _currentData = fullData.copyWith(userImageUrl: fullData.userImageUrl ?? _currentData.userImageUrl);
         });
       }
     } catch (e) {
@@ -92,14 +77,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
     return Consumer<SavedFoodsProvider>(
       builder: (context, savedProvider, _) {
-        final isSaved = savedProvider.isSaved(
-          _currentData.productName,
-          barcode: _currentData.barcode,
-        );
+        final isSaved = savedProvider.isSaved(_currentData.productName, barcode: _currentData.barcode);
         return Scaffold(
-          backgroundColor: isDark
-              ? scheme.cardBackground
-              : const Color(0xFFFCFCFD),
+          backgroundColor: isDark ? scheme.cardBackground : const Color(0xFFFCFCFD),
           body: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
@@ -122,11 +102,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 ],
               ),
               SliverToBoxAdapter(
-                child: ScanResultView(
-                  scanData: _currentData,
-                  cycleSyncEnabled: cycleSyncEnabled,
-                  isLoading: _isHydratingDetails,
-                ),
+                child: ScanResultView(scanData: _currentData, cycleSyncEnabled: cycleSyncEnabled, isLoading: _isHydratingDetails),
               ),
             ],
           ),

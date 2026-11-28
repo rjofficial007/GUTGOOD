@@ -14,14 +14,13 @@ class MockUser extends Mock implements User {}
 
 class MockFirestore extends Mock implements FirebaseFirestore {}
 
-class MockCollection extends Mock
-    implements CollectionReference<Map<String, dynamic>> {}
+class MockCollection extends Mock implements CollectionReference<Map<String, dynamic>> {}
 
-class MockDocument extends Mock
-    implements DocumentReference<Map<String, dynamic>> {}
+class MockDocument extends Mock implements DocumentReference<Map<String, dynamic>> {}
 
-class MockSnapshot extends Mock
-    implements DocumentSnapshot<Map<String, dynamic>> {}
+class MockSnapshot extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
+
+class MockTransaction extends Mock implements Transaction {}
 
 void main() {
   late MockAuth auth;
@@ -47,22 +46,15 @@ void main() {
     reason: 'A whole-grain option with a similar texture.',
     category: 'Grain',
     imageKeyword: 'quinoa',
+    tag: 'Whole grain',
     benefitTags: ['Whole grain'],
-    benefits: [
-      SwapBenefit(
-        title: 'Whole grain',
-        description: 'Contains fiber.',
-        icon: 'leaf',
-      ),
-    ],
     whyBetterOption: 'A source-specific comparison with tradeoffs.',
-    nutrition: SwapNutrition(
-      calories: 120,
-      protein: '4 g',
-      carbohydrates: '21 g',
-      basis: 'per serving',
-    ),
   );
+
+  setUpAll(() {
+    registerFallbackValue(MockDocument());
+    registerFallbackValue(Duration.zero);
+  });
 
   setUp(() {
     auth = MockAuth();
@@ -89,67 +81,60 @@ void main() {
     when(() => snapshot.exists).thenReturn(true);
     when(snapshot.data).thenAnswer((_) => savedData);
     when(() => cacheDoc.set(any())).thenAnswer((invocation) async {
-      savedData = Map<String, dynamic>.from(
-        invocation.positionalArguments.first as Map,
-      );
+      savedData = Map<String, dynamic>.from(invocation.positionalArguments.first as Map);
+    });
+    final transaction = MockTransaction();
+    when(() => transaction.get(cacheDoc)).thenAnswer((_) async => snapshot);
+    when(() => transaction.set<Map<String, dynamic>>(any(), captureAny())).thenAnswer((invocation) {
+      savedData = Map<String, dynamic>.from(invocation.positionalArguments[1] as Map);
+      return transaction;
+    });
+    when(() => transaction.set(any(), captureAny())).thenAnswer((invocation) {
+      savedData = Map<String, dynamic>.from(invocation.positionalArguments[1] as Map);
+      return transaction;
+    });
+    when(() => db.runTransaction<bool>(any())).thenAnswer((invocation) async {
+      final handler = invocation.positionalArguments.first as TransactionHandler<bool>;
+      final res = await handler(transaction);
+      return res;
     });
     service = SwapRecommendationFirestoreServiceImpl(auth: auth, db: db);
   });
 
-  test(
-    'saves and reuses source-food swaps while invalidating changed context',
-    () async {
-      await service.saveSwaps(
-        sourceFoodName: 'Steel Cut Oats',
-        requestContext: context,
-        promptVersion: 1,
-        alternatives: const [alternative],
-      );
+  test('saves and reuses source-food swaps while invalidating changed context', () async {
+    await service.saveSwaps(sourceFoodName: 'Steel Cut Oats', requestContext: context, promptVersion: 1, alternatives: const [alternative]);
 
-      expect(savedDocumentId, isNotNull);
-      final sourceDocumentId = savedDocumentId;
-      expect(savedData?['sourceFoodName'], 'Steel Cut Oats');
-      expect(savedData?['alternatives'], hasLength(1));
-      final sameContext = await service.getCachedSwaps(
-        sourceFoodName: 'steel   cut oats',
-        requestContext: const {
-          'pattern': {'observations': 3, 'reaction': 'Bloating'},
-          'goals': ['fiber'],
-        },
-        promptVersion: 1,
-      );
-      expect(sameContext, [alternative]);
-      expect(savedDocumentId, sourceDocumentId);
+    expect(savedDocumentId, isNotNull);
+    final sourceDocumentId = savedDocumentId;
+    expect(savedData?['sourceFoodName'], 'Steel Cut Oats');
+    expect(savedData?['alternatives'], hasLength(1));
+    final sameContext = await service.getCachedSwaps(
+      sourceFoodName: 'steel   cut oats',
+      requestContext: const {
+        'pattern': {'observations': 3, 'reaction': 'Bloating'},
+        'goals': ['fiber'],
+      },
+      promptVersion: 1,
+    );
+    expect(sameContext, [alternative]);
+    expect(savedDocumentId, sourceDocumentId);
 
-      final changedContext = await service.getCachedSwaps(
-        sourceFoodName: 'Steel Cut Oats',
-        requestContext: const {
-          'goals': ['low sugar'],
-        },
-        promptVersion: 1,
-      );
-      expect(changedContext, isNull);
-      expect(savedDocumentId, sourceDocumentId);
-    },
-  );
+    final changedContext = await service.getCachedSwaps(
+      sourceFoodName: 'Steel Cut Oats',
+      requestContext: const {
+        'goals': ['low sugar'],
+      },
+      promptVersion: 1,
+    );
+    expect(changedContext, isNull);
+    expect(savedDocumentId, sourceDocumentId);
+  });
 
   test('a missing profile never reads or writes a shared cache', () async {
     when(() => auth.currentUser).thenReturn(null);
 
-    expect(
-      await service.getCachedSwaps(
-        sourceFoodName: 'Oats',
-        requestContext: context,
-        promptVersion: 1,
-      ),
-      isNull,
-    );
-    await service.saveSwaps(
-      sourceFoodName: 'Oats',
-      requestContext: context,
-      promptVersion: 1,
-      alternatives: const [alternative],
-    );
+    expect(await service.getCachedSwaps(sourceFoodName: 'Oats', requestContext: context, promptVersion: 1), isNull);
+    await service.saveSwaps(sourceFoodName: 'Oats', requestContext: context, promptVersion: 1, alternatives: const [alternative]);
     verifyNever(() => db.collection('user_profiles'));
   });
 }

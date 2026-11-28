@@ -624,33 +624,45 @@ The server-side layer protects sensitive operations and provides the AI proxy bo
 
 ## 14. Notifications
 
-Notifications have several separate responsibilities.
+GutGood uses a **100% client-side, event-driven notification architecture** managed via `flutter_local_notifications`. All legacy clock-based reminders (breakfast, lunch, dinner, daily check-in, streak saver) have been removed in favor of 3 activity-triggered notification types with a strict daily budget cap of **max 2 notifications per day**.
 
-### Firebase and remote notification service
+### The 3 Notification Types
+
+1. **Pattern Alerts (*"We noticed something..."*)**:
+   - **Trigger**: Generated on-device by `GenerateInsightUseCase` when rules identify meaningful patterns across recent meals, scans, or symptoms (fiber, protein, added sugar, sodium, additives, NOVA 3/4 ultra-processed scans, or symptom correlations).
+   - **Requirement**: Requires sufficient baseline data (e.g. $\ge 3$ recent meals/scans, or $\ge 3$ pattern occurrences with medium/high confidence).
+   - **Tap Behavior**: Decodes structured payload details and opens `InsightDetailsScreen` (**"What We're Noticing"**).
+
+2. **Post-Meal Check-Ins (*"Quick gut check. How are you feeling after that meal?"*)**:
+   - **Trigger**: Scheduled strictly 2 hours after a meal log is persisted via `DomainEventPersister` or `PersistAiResponseUseCase`.
+   - **Overnight Protection**: If scheduled between 10:00 PM and 8:00 AM, it automatically reschedules to 8:00 AM the next morning.
+   - **Tap Behavior**: Opens Chat screen (`AppRoutes.chat`).
+
+3. **Insight Summaries (*"Your food has a story. Your latest food patterns are ready."*)**:
+   - **Trigger**: Fired locally when `GenerateInsightUseCase` updates baseline insights.
+   - **Tap Behavior**: Opens Insights tab (`AppRoutes.insights`).
+
+---
+
+### Core Notification Components
+
+#### Service Contract & FCM Adapter
 
 ```text
 lib/infrastructure/firebase/notification_service.dart
 ```
 
-Handles:
+Handles local notifications initialization, permission requests, foreground notification handling, and token management. (Server-side Cloud Function push triggers have been removed so notifications remain 100% client-side and offline-reliable).
 
-- Firebase Messaging initialization;
-- notification permissions;
-- foreground notifications;
-- background notification handling;
-- public notification service contract.
-
-### Payload routing
+#### Payload Routing
 
 ```text
 lib/infrastructure/firebase/notification_payload_router.dart
 ```
 
-Maps notification payload values to application destinations.
+Maps notification payloads to application routes (`InsightDetailsScreen` for pattern alerts, Chat for check-ins, Insights tab for summaries) using `NotificationNavigationPort`.
 
-It uses a navigation port supplied by the app composition layer instead of importing the concrete router directly.
-
-### Local scheduling
+#### Local Scheduling & Budget Manager
 
 ```text
 lib/infrastructure/firebase/notification_scheduler.dart
@@ -658,15 +670,13 @@ lib/infrastructure/firebase/notification_scheduler.dart
 
 Handles:
 
-- daily reminders;
-- meal reminders;
-- scan reminders;
-- no-meal reminders;
-- streak-saver reminders;
-- cancellation;
-- local notification display.
+- Event-anchored scheduling for post-meal check-ins;
+- Display of dynamic pattern alerts and insight summaries;
+- Enforcing the daily budget cap (**max 2 notifications/day**) via `_consumeNotificationSlot`;
+- Automated purging of legacy scheduled notifications;
+- Local notification display with `flutter_local_notifications`.
 
-Stable notification IDs are kept in:
+Stable notification IDs and range definitions live in:
 
 ```text
 lib/infrastructure/firebase/notification_ids.dart

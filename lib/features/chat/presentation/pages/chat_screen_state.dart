@@ -186,8 +186,6 @@ class ChatScreenState extends State<ChatScreen> {
     }
   }
 
-
-
   /// Positions the conversation at the newest content after the initial
   /// history load. Waits for the history list to replace its loading view and
   /// attach its scroll position before marking the initial scroll complete.
@@ -557,52 +555,60 @@ class ChatScreenState extends State<ChatScreen> {
   // ===========================================================================
 
   @override
-  Widget build(BuildContext context) => UpgradeAlert(
-    dialogStyle: AppVisualStyle.useCupertinoLook ? UpgradeDialogStyle.cupertino : UpgradeDialogStyle.material,
-    barrierDismissible: !RemoteConfigService.instance.isForceUpdateApp,
-    showReleaseNotes: !kReleaseMode,
-    showIgnore: !RemoteConfigService.instance.isForceUpdateApp,
-    showLater: !RemoteConfigService.instance.isForceUpdateApp,
-    shouldPopScope: () => !RemoteConfigService.instance.isForceUpdateApp,
-    onIgnore: () => true,
-    onLater: () => true,
-    onUpdate: () => true,
-    upgrader: Upgrader(
-      durationUntilAlertAgain: RemoteConfigService.instance.isForceUpdateApp ? Duration.zero : const Duration(days: 3),
-      debugLogging: !kReleaseMode,
-      debugDisplayAlways: false,
-      messages: UpgraderMessages(),
-    ),
-    child: Scaffold(
-      backgroundColor: context.appColorScheme.cardBackground,
-      appBar: const _ChatAppBar(),
-      body: SafeArea(
-        // CupertinoTabBar includes the system bottom inset on both platforms.
-        // Do not add a second safe-area gap above the chat composer.
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  NotificationListener<ScrollNotification>(onNotification: _handleScrollNotification, child: const _MessageListView()),
-                  if (_showJumpToLatest)
-                    Positioned(
-                      right: AppSizes.p16,
-                      bottom: AppSizes.p12,
-                      child: _JumpToLatestButton(onTap: _jumpToLatest),
-                    ),
-                ],
+  Widget build(BuildContext context) {
+    final composerNotifier = context.watch<ChatComposerNotifier>();
+    if (_controller.text.isEmpty && composerNotifier.pendingAttachments.isNotEmpty) {
+      final type = composerNotifier.pendingAttachments.first.source;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.text.isEmpty) {
+          _controller.text = composerNotifier.getPromptForType(type);
+        }
+      });
+    }
+
+    return UpgradeAlert(
+      dialogStyle: AppVisualStyle.useCupertinoLook ? UpgradeDialogStyle.cupertino : UpgradeDialogStyle.material,
+      barrierDismissible: !RemoteConfigService.instance.isForceUpdateApp,
+      showReleaseNotes: !kReleaseMode,
+      showIgnore: !RemoteConfigService.instance.isForceUpdateApp,
+      showLater: !RemoteConfigService.instance.isForceUpdateApp,
+      shouldPopScope: () => !RemoteConfigService.instance.isForceUpdateApp,
+      onIgnore: () => true,
+      onLater: () => true,
+      onUpdate: () => true,
+      upgrader: Upgrader(
+        durationUntilAlertAgain: RemoteConfigService.instance.isForceUpdateApp ? Duration.zero : const Duration(days: 3),
+        debugLogging: !kReleaseMode,
+        debugDisplayAlways: false,
+        messages: UpgraderMessages(),
+      ),
+      child: Scaffold(
+        backgroundColor: context.appColorScheme.cardBackground,
+        appBar: const _ChatAppBar(),
+        body: SafeArea(
+          // CupertinoTabBar includes the system bottom inset on both platforms.
+          // Do not add a second safe-area gap above the chat composer.
+          bottom: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    NotificationListener<ScrollNotification>(onNotification: _handleScrollNotification, child: const _MessageListView()),
+                    if (_showJumpToLatest)
+                      Positioned(
+                        right: AppSizes.p16,
+                        bottom: AppSizes.p12,
+                        child: _JumpToLatestButton(onTap: _jumpToLatest),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            _ChatComposer(controller: _controller, onChanged: _scheduleDraftSave, onCamera: handleCamera, onGallery: _pickImages, onSend: _send),
-          ],
+              _ChatComposer(controller: _controller, onChanged: _scheduleDraftSave, onCamera: handleCamera, onGallery: _pickImages, onSend: _send),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
-
-// =============================================================================
-// SUGGESTION CHIPS
-// =============================================================================

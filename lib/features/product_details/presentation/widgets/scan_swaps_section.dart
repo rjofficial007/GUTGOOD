@@ -16,35 +16,31 @@ class ScanSwapsSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: t.orange.withAlpha(26), shape: BoxShape.circle),
-              child: Icon(AppIcons.lightbulb, size: 22.sp, color: t.orange),
-            ),
-            Gap.w12,
+            Icon(AppIcons.lightbulb, color: t.orange, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     AppStrings.betterSwapsLabel,
-                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: t.textPrimary, fontSize: 17.sp),
                   ),
+                  Gap.h2,
                   Text(
-                    'Options based on the available food data.',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                    AppStrings.availableFoodDataSubtitle,
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary, fontSize: 13.sp),
                   ),
                 ],
               ),
             ),
           ],
         ),
+
         Gap.h12,
         ...alternatives.map((alternative) {
           final swap = ProductSwap.fromMap(alternative.toMap());
-          final tag = alternative.tag?.trim().isNotEmpty == true
-              ? alternative.tag!.trim()
-              : 'TRY THIS';
+          final tag = alternative.tag?.trim().isNotEmpty == true ? alternative.tag!.trim() : AppStrings.tryThisTag;
           return Padding(
             padding: EdgeInsets.only(bottom: 8.h),
             child: _ScanSwapRecommendationCard(
@@ -64,14 +60,7 @@ class ScanSwapsSection extends StatelessWidget {
 
 /// Full-width scan-result swap card, styled like the scan's other factor rows.
 class _ScanSwapRecommendationCard extends StatelessWidget {
-  const _ScanSwapRecommendationCard({
-    required this.title,
-    required this.subtitle,
-    required this.imageKeyword,
-    required this.imageUrl,
-    required this.tag,
-    required this.onTap,
-  });
+  const _ScanSwapRecommendationCard({required this.title, required this.subtitle, required this.imageKeyword, required this.imageUrl, required this.tag, required this.onTap});
 
   final String title;
   final String subtitle;
@@ -83,7 +72,6 @@ class _ScanSwapRecommendationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tagColor = t.positive;
     final cleanSubtitle = subtitle.trim();
     final cleanTag = tag.trim();
@@ -97,9 +85,9 @@ class _ScanSwapRecommendationCard extends StatelessWidget {
         borderRadius: radius,
         child: Ink(
           decoration: BoxDecoration(
-            color: t.cardBackground,
+            color: t.heroGlowCool,
             borderRadius: radius,
-            border: Border.all(color: t.border.withValues(alpha: isDark ? 0.9 : 0.75)),
+            // border: Border.all(color: t.border.withValues(alpha: isDark ? 0.9 : 0.75)),
           ),
           child: Padding(
             padding: EdgeInsets.all(10.w),
@@ -152,18 +140,11 @@ class _ScanSwapRecommendationCard extends StatelessWidget {
                       ],
                       if (showTag) ...[
                         Gap.h6,
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                          decoration: BoxDecoration(
-                            color: tagColor.withValues(alpha: isDark ? 0.24 : 0.11),
-                            borderRadius: BorderRadius.circular(100.r),
-                          ),
-                          child: Text(
-                            cleanTag.capitalizeFirst(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: tagColor),
-                          ),
+                        Text(
+                          cleanTag.capitalizeFirst(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: tagColor),
                         ),
                       ],
                     ],

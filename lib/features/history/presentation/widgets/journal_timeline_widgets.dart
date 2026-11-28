@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -16,7 +15,9 @@ import 'package:gutgood/core/utils/insight_pattern_visuals.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/app_pill_tab_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shimmer/shimmer.dart';
 
 class JournalFilterBar extends StatelessWidget {
   const JournalFilterBar({super.key, required this.selectedFilter, required this.onFilterChanged});
@@ -167,8 +168,6 @@ class JournalTimelineEntry extends StatelessWidget {
     Color? typeColor;
     InsightPatternVisual? symptomVisual;
 
-    var fallbackIcon = AppIcons.salad;
-
     switch (entry.type) {
       case JournalEntryType.scan:
         final scan = entry.scan!;
@@ -180,39 +179,27 @@ class JournalTimelineEntry extends StatelessWidget {
         // the catalog's food photo, then resolve a food image by product name.
         final isBarcodeScan = scan.isBarcodeScan;
         imageUrl = scan.displayImageUrl ?? (isBarcodeScan ? null : scan.userImageUrl?.trim());
-        if (isBarcodeScan && scan.productName.trim().isNotEmpty) foodImageKeyword = scan.productName.trim();
+        if (scan.productName.trim().isNotEmpty) foodImageKeyword = scan.productName.trim();
 
         if (category == 'label' || scanSource == 'label') {
           type = AppStrings.labelAudit;
           typeColor = AppPalette.blue;
           trailing = null; // No score for labels usually
-          fallbackIcon = AppIcons.fileText;
         } else if (category == 'menu' || scanSource == 'menu') {
           type = AppStrings.menuGuide;
           typeColor = AppPalette.orange;
           trailing = null;
-          fallbackIcon = AppIcons.bookOpen;
         } else {
           type = scan.source == 'barcode' ? AppStrings.barcodeScan : AppStrings.foodScan;
           typeColor = scan.source == 'barcode' ? AppPalette.purple : AppPalette.green500;
-          trailing = _ScoreBadge(
-            score: scan.score,
-            scoreAvailable: scan.scoreAvailable,
-          );
-          fallbackIcon = scan.source == 'barcode' ? AppIcons.barcode : AppIcons.scan;
+          trailing = _ScoreBadge(score: scan.score, scoreAvailable: scan.scoreAvailable);
         }
         break;
       case JournalEntryType.meal:
         final meal = entry.meal!;
         title = meal.items.isNotEmpty ? meal.items.first : (meal.mealType ?? AppStrings.meal);
-        final linkedScan = context
-            .read<HistoryNotifier>()
-            .allScans
-            .where((scan) => meal.representsScanId(scan.scanId))
-            .firstOrNull;
-        final isBarcodeMeal = linkedScan?.isBarcodeScan == true ||
-            (meal.source?.toLowerCase().contains('barcode') ?? false) ||
-            (meal.scanCategory?.toLowerCase().contains('barcode') ?? false);
+        final linkedScan = context.read<HistoryNotifier>().allScans.where((scan) => meal.representsScanId(scan.scanId)).firstOrNull;
+        final isBarcodeMeal = linkedScan?.isBarcodeScan == true || (meal.source?.toLowerCase().contains('barcode') ?? false) || (meal.scanCategory?.toLowerCase().contains('barcode') ?? false);
         final isSwapMeal = meal.source?.toLowerCase() == 'swap';
         type = isSwapMeal ? 'Meal logged' : AppStrings.meal;
         if (isBarcodeMeal) {
@@ -221,12 +208,10 @@ class JournalTimelineEntry extends StatelessWidget {
           imageUrl = linkedScan?.displayImageUrl;
           foodImageKeyword = title.trim().isNotEmpty ? title.trim() : linkedScan?.productName;
         } else {
-          imageUrl = meal.photoUrl?.trim().isNotEmpty == true
-              ? meal.photoUrl!.trim()
-              : (linkedScan?.displayImageUrl ?? linkedScan?.userImageUrl);
+          imageUrl = meal.photoUrl?.trim().isNotEmpty == true ? meal.photoUrl!.trim() : (linkedScan?.displayImageUrl ?? linkedScan?.userImageUrl);
+          foodImageKeyword = title.trim().isNotEmpty ? title.trim() : linkedScan?.productName;
         }
         typeColor = isSwapMeal ? AppPalette.green500 : AppPalette.orange;
-        fallbackIcon = AppIcons.utensils;
         break;
       case JournalEntryType.symptom:
         final symptom = entry.symptom!;
@@ -244,10 +229,7 @@ class JournalTimelineEntry extends StatelessWidget {
     final symptomBackground = symptomVisual == null
         ? context.appColorScheme.errorSubtle
         : isDark
-        ? Color.alphaBlend(
-            symptomVisual.accent.withValues(alpha: 0.18),
-            context.appColorScheme.cardBackground,
-          )
+        ? Color.alphaBlend(symptomVisual.accent.withValues(alpha: 0.18), context.appColorScheme.cardBackground)
         : symptomVisual.background;
 
     return Semantics(
@@ -270,19 +252,11 @@ class JournalTimelineEntry extends StatelessWidget {
                 Container(
                   width: imageSize,
                   height: imageSize,
-                  decoration: BoxDecoration(
-                    color: symptomBackground,
-                    borderRadius: BorderRadius.circular(AppSizes.r12),
-                  ),
+                  decoration: BoxDecoration(color: symptomBackground, borderRadius: BorderRadius.circular(AppSizes.r12)),
                   alignment: Alignment.center,
-                  child: Image.asset(
-                    symptomVisual!.iconAsset,
-                    width: 46,
-                    height: 46,
-                    fit: BoxFit.contain,
-                  ),
+                  child: Image.asset(symptomVisual!.iconAsset, width: 46, height: 46, fit: BoxFit.contain),
                 )
-              else if (foodImageKeyword != null)
+              else if (foodImageKeyword != null && foodImageKeyword.isNotEmpty)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppSizes.r12),
                   child: DynamicFoodImage(
@@ -291,26 +265,24 @@ class JournalTimelineEntry extends StatelessWidget {
                     width: imageSize,
                     height: imageSize,
                     fit: BoxFit.cover,
-                    placeholder: Container(color: context.appColorScheme.borderSubtle),
-                    errorWidget: imageUrl != null
-                        ? DynamicFoodImage(
-                            keyword: foodImageKeyword,
-                            width: imageSize,
-                            height: imageSize,
-                            fit: BoxFit.cover,
-                            placeholder: Container(color: context.appColorScheme.borderSubtle),
-                            errorWidget: Container(
-                              color: context.appColorScheme.borderSubtle,
-                              child: Icon(AppIcons.salad, color: context.appColorScheme.textPrimary, size: 20),
-                            ),
-                          )
-                        : Container(
-                            color: context.appColorScheme.borderSubtle,
-                            child: Icon(AppIcons.salad, color: context.appColorScheme.textPrimary, size: 20),
-                          ),
+                    placeholder: Shimmer.fromColors(
+                      baseColor: AppPalette.shimmerBase(context),
+                      highlightColor: AppPalette.shimmerHighlight(context),
+                      child: Container(width: imageSize, height: imageSize, color: AppPalette.white),
+                    ),
+                    errorWidget: ColoredBox(
+                      color: context.appColorScheme.elevatedSurface,
+                      child: SizedBox(
+                        width: imageSize,
+                        height: imageSize,
+                        child: Center(
+                          child: Icon(AppIcons.utensils, color: context.appColorScheme.textMuted, size: 20.w),
+                        ),
+                      ),
+                    ),
                   ),
                 )
-              else if (imageUrl != null)
+              else if (imageUrl != null && imageUrl.isNotEmpty)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppSizes.r12),
                   child: CachedNetworkImage(
@@ -318,19 +290,36 @@ class JournalTimelineEntry extends StatelessWidget {
                     width: imageSize,
                     height: imageSize,
                     fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(color: context.appColorScheme.borderSubtle),
-                    errorWidget: (context, url, error) => Container(
-                      color: context.appColorScheme.borderSubtle,
-                      child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
+                    placeholder: (context, url) => Shimmer.fromColors(
+                      baseColor: AppPalette.shimmerBase(context),
+                      highlightColor: AppPalette.shimmerHighlight(context),
+                      child: Container(width: imageSize, height: imageSize, color: AppPalette.white),
+                    ),
+                    errorWidget: (context, url, error) => ColoredBox(
+                      color: context.appColorScheme.elevatedSurface,
+                      child: SizedBox(
+                        width: imageSize,
+                        height: imageSize,
+                        child: Center(
+                          child: Icon(AppIcons.utensils, color: context.appColorScheme.textMuted, size: 20.w),
+                        ),
+                      ),
                     ),
                   ),
                 )
               else
-                Container(
-                  width: imageSize,
-                  height: imageSize,
-                  decoration: BoxDecoration(color: context.appColorScheme.borderSubtle, borderRadius: BorderRadius.circular(AppSizes.r12)),
-                  child: Icon(fallbackIcon, color: context.appColorScheme.textPrimary, size: 20),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSizes.r12),
+                  child: ColoredBox(
+                    color: context.appColorScheme.elevatedSurface,
+                    child: SizedBox(
+                      width: imageSize,
+                      height: imageSize,
+                      child: Center(
+                        child: Icon(AppIcons.utensils, color: context.appColorScheme.textMuted, size: 20.w),
+                      ),
+                    ),
+                  ),
                 ),
               Gap.w8,
 
@@ -366,14 +355,10 @@ class JournalTimelineEntry extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({
-    required this.score,
-    required this.scoreAvailable,
-  });
+  const _ScoreBadge({required this.score, required this.scoreAvailable});
   final int score;
   final bool scoreAvailable;
 
@@ -395,16 +380,9 @@ class _ScoreBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          Text(scoreAvailable ? '$score' : '—', style: context.bodyBold.copyWith(color: color)),
           Text(
-            scoreAvailable
-                ? '$score'
-                : '—',
-            style: context.bodyBold.copyWith(color: color),
-          ),
-          Text(
-            scoreAvailable
-                ? band.label
-                : 'Unavailable',
+            scoreAvailable ? band.label : 'Unavailable',
             maxLines: 1,
             style: context.captionTiny.copyWith(fontSize: 8, color: color, fontWeight: AppTextWeight.semibold.fontWeight),
           ),

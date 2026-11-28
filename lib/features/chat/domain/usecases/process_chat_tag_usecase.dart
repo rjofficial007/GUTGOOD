@@ -7,6 +7,9 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
+import 'package:gutgood/core/utils/nutrient_inference_utils.dart';
+import 'package:gutgood/features/insights/domain/utils/negative_food_evidence.dart';
+import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 
 final _swapSourceFamilies = <String, RegExp>{
   'pizza': RegExp(r'\bpizzas?\b'),
@@ -42,7 +45,7 @@ ProductSwap? _swapFromExplicitRecommendation(String narrative, {required String 
   if (heading == null) return null;
 
   var section = narrative.substring(heading.end);
-  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)', multiLine: true).firstMatch(section);
+  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*:?\s*$)', multiLine: true).firstMatch(section);
   if (nextHeading != null) {
     section = section.substring(0, nextHeading.start);
   }
@@ -66,7 +69,14 @@ ProductSwap? _swapFromExplicitRecommendation(String narrative, {required String 
     }
     final reason = match.group(2)!.trim();
     final normalizedTitle = title.toLowerCase();
-    if (title.isEmpty || reason.isEmpty || normalizedTitle.contains('no swap') || normalizedTitle.contains('keep the meal')) {
+    if (title.isEmpty ||
+        reason.isEmpty ||
+        normalizedTitle.contains('no swap') ||
+        normalizedTitle.contains('keep the meal') ||
+        normalizedTitle.contains('keep it as it is') ||
+        normalizedTitle.contains('gutgood take') ||
+        normalizedTitle.contains('the gutgood take') ||
+        normalizedTitle.contains('takeaway')) {
       continue;
     }
 
@@ -92,25 +102,26 @@ ProductSwap? _swapFromExplicitRecommendation(String narrative, {required String 
 const int kSwapCardCount = 4;
 
 final _sensitivityFoodMatchers = <String, RegExp>{
-  'dairy': RegExp(r'\b(dairy|milk|cheese|yogurt|yoghurt|butter|cream|whey|casein|ghee|custard)\b'),
-  'eggs': RegExp(r'\b(egg|eggs|french toast|pancakes?|waffles?|crepes?|mayonnaise|mayo|meringue)\b'),
-  // Match explicit gluten sources, not generic dishes or a safe claim such as
-  // "gluten-free pancakes". A dish name alone does not establish its ingredients.
-  'gluten': RegExp(
-    r'\b(?:wheat(?:\s+flour)?|barley|rye|seitan|semolina|spelt|farro|bulgur|couscous|'
-    r'malted?\s+barley|malt extract|contains? gluten|gluten[- ]containing)\b',
+  'dairy': RegExp(
+    r'\b(?<!dairy-)(?<!non-)(?<!dairy-free\s)(?<!coconut\s)(?<!almond\s)(?<!oat\s)(?<!soy\s)(?<!cashew\s)(?<!rice\s)(?<!hemp\s)(?<!nice\s)(?<!vegan\s)(?<!plant-based\s)(?:dairy|milk|cheese|yogurt|yoghurt|butter|cream|whey|casein|ghee|custard)\b',
+    caseSensitive: false,
   ),
-  'peanuts': RegExp(r'\b(peanut|peanuts|groundnut|groundnuts)\b'),
-  'tree nuts': RegExp(r'\b(tree nuts?|almond|walnut|cashew|pistachio|hazelnut|pecan|macadamia)\b'),
-  'seed oils': RegExp(r'\b(seed oils?|canola oil|sunflower oil|sesame oil|soybean oil|vegetable oil)\b'),
-  'sesame': RegExp(r'\b(sesame|tahini)\b'),
-  'shellfish': RegExp(r'\b(shellfish|shrimp|prawn|crab|lobster|mussel|oyster|scallop)\b'),
-  'fish': RegExp(r'\b(fish|salmon|tuna|cod|anchovy|sardine|trout|mackerel)\b'),
-  'soy': RegExp(r'\b(soy|soya|tofu|edamame|tempeh)\b'),
-  'spicy foods': RegExp(r'\b(chili|chilli|chile|hot sauce|cayenne|jalapeño|jalapeno)\b'),
-  'sugar': RegExp(r'\b(added sugar|sugary|sweetened|syrup|candy|chocolate cake|fruit tart|tart|cake|pastry|dessert)\b'),
-  'artificial dyes': RegExp(r'\b(artificial dyes?|food dyes?|artificial colours?|artificial colors?)\b'),
-  'fast food': RegExp(r'\b(fast food|drive[- ]through)\b'),
+  'eggs': RegExp(r'\b(?<!egg-)(?<!no-)(?<!vegan\s)(?<!eggless\s)(?:eggs?|egg\s+yolks?|egg\s+whites?|mayonnaise|mayo|meringue)\b', caseSensitive: false),
+  'gluten': RegExp(
+    r'\b(?<!gluten-)(?<!wheat-)(?<!grain-)(?:wheat(?:\s+flour)?|barley|rye|seitan|semolina|spelt|farro|bulgur|couscous|malted?\s+barley|malt\s+extract|contains?\s+gluten|gluten[- ]containing)\b',
+    caseSensitive: false,
+  ),
+  'peanuts': RegExp(r'\b(?<!peanut-)(?<!no-)(?:peanuts?|groundnuts?|peanut\s+butter|peanut\s+oil)\b', caseSensitive: false),
+  'tree nuts': RegExp(r'\b(?<!nut-)(?<!tree-nut-)(?<!no-)(?:tree\s+nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?|pecans?|macadamias?|pine\s+nuts?)\b', caseSensitive: false),
+  'seed oils': RegExp(r'\b(?<!seed-oil-)(?<!no-)(?:seed\s+oils?|canola\s+oil|sunflower\s+oil|sesame\s+oil|soybean\s+oil|vegetable\s+oil|corn\s+oil|cottonseed\s+oil)\b', caseSensitive: false),
+  'sesame': RegExp(r'\b(?<!sesame-)(?<!no-)(?:sesame(?:\s+seeds?)?|tahini|sesame\s+oil)\b', caseSensitive: false),
+  'shellfish': RegExp(r'\b(?<!shellfish-)(?<!no-)(?:shellfish|shrimps?|prawns?|crabs?|lobsters?|mussels?|oysters?|scallops?)\b', caseSensitive: false),
+  'fish': RegExp(r'\b(?<!fish-)(?<!no-)(?:fish|salmons?|tunas?|cods?|anchovies|sardines?|trouts?|mackerels?)\b', caseSensitive: false),
+  'soy': RegExp(r'\b(?<!soy-)(?<!soya-)(?<!no-)(?:soy|soya|tofu|edamame|tempeh|soy\s+sauce|soy\s+lecithin)\b', caseSensitive: false),
+  'spicy foods': RegExp(r'\b(?<!chili-)(?<!mild-)(?<!non-spicy\s)(?:chili|chilli|chile|hot\s+sauce|cayenne|jalapeño|jalapeno|habanero|sriracha)\b', caseSensitive: false),
+  'sugar': RegExp(r'\b(?<!sugar-)(?<!zero-)(?<!no-added-)(?<!low-)(?:added\s+sugar|sugary|sweetened|syrup|corn\s+syrup|candy|sugared)\b', caseSensitive: false),
+  'artificial dyes': RegExp(r'\b(?<!dye-)(?<!no-)(?:artificial\s+dyes?|food\s+dyes?|artificial\s+colou?rs?|artificial\s+colors?)\b', caseSensitive: false),
+  'fast food': RegExp(r'\b(?<!fast-food-)(?:fast\s+food|drive[- ]through)\b', caseSensitive: false),
 };
 
 String? _matchingSensitivity(String text, List<String> sensitivities) {
@@ -217,7 +228,7 @@ String _cyclePhaseKey(String value) => value.toLowerCase().replaceAll(RegExp(r'\
 
 bool _isGenericCycleInsight(String description) {
   final mentionsFoodOrNutrient = RegExp(
-    r'\b(?:taco|tacos|beef|chicken|fish|salad|soup|egg|eggs|protein|fiber|carbs|carbohydrates|iron|magnesium|potassium|calcium|vitamin|vitamins|fat|fats|nutrients?|ingredients?|meal|dish|food)\b',
+    r'\b(?:taco|tacos|beef|chicken|fish|salad|soup|egg|eggs|protein|fiber|carbs|carbohydrates|iron|magnesium|potassium|calcium|vitamin|vitamins|fat|fats|nutrients?|ingredients?|meal|dish|food|drink|drinks|beverage|beverages|hydrat(?:e|ing|ion)|antioxidants?|berries|berry|strawberry|strawberries|mint|fruit|fruits|water|tea|coffee|juice|smoothie)\b',
     caseSensitive: false,
   ).hasMatch(description);
 
@@ -255,25 +266,87 @@ bool _isGenericCycleInsight(String description) {
           RegExp(r'\b(?:may|can|could|supports?|helps?)\b', caseSensitive: false).hasMatch(description));
 }
 
-bool _swapConflictsWithSensitivities(ProductSwap swap, List<String> sensitivities) {
-  // Filter against the alternative's identity and its benefit tags. The
-  // subtitle/whyBetterOption often names the source food ("instead of shrimp")
-  // or explains that the swap avoids an allergen; those mentions are not
-  // ingredients in the recommended alternative.
-  final targetFood = <String>[swap.title, swap.badge ?? '', ...swap.benefits].join(' ').toLowerCase();
-  return _matchingSensitivity(targetFood, sensitivities) != null;
+String _fallbackCycleInsightDescription(Map<String, dynamic> scanMap, String phase) {
+  final meal = scanMap['meal'] is Map ? Map<String, dynamic>.from(scanMap['meal'] as Map) : <String, dynamic>{};
+  final foodName = scanMap['productName']?.toString().trim();
+  final mealSummary = meal['summary']?.toString().trim();
+  final name = foodName?.isNotEmpty == true
+      ? foodName!
+      : mealSummary?.isNotEmpty == true
+      ? mealSummary!
+      : 'This meal';
+  final nutrientLevels = ModelUtils.parseMap(scanMap['nutrientLevels']);
+  final balance = ModelUtils.parseMap(meal['balance']);
+  final observations = <String>[];
+
+  if (nutrientLevels['sugars']?.toString().toLowerCase() == 'high') {
+    observations.add('high in sugar');
+  }
+  if (balance['protein']?.toString().toLowerCase() == 'low') {
+    observations.add('low in protein');
+  }
+  if (balance['fiber']?.toString().toLowerCase() == 'low') {
+    observations.add('low in fiber');
+  }
+
+  final opening = 'During your $phase, $name can still fit into a varied eating pattern.';
+  if (observations.isEmpty) {
+    return '$opening The scan does not provide enough nutrition detail for a specific adjustment, so choose portions and pairings that feel right for you.';
+  }
+
+  final observationText = switch (observations.length) {
+    1 => observations.single,
+    2 => '${observations.first} and ${observations.last}',
+    _ => '${observations.take(observations.length - 1).join(', ')}, and ${observations.last}',
+  };
+  final scanObservation = 'The nutrition estimate suggests this meal is $observationText.';
+  final practicalNote = observations.any((item) => item == 'low in protein' || item == 'low in fiber')
+      ? 'Pair it with a protein- or fiber-rich choice if that would feel satisfying.'
+      : 'If you want, balance it with a meal that includes protein or fiber.';
+  return '$opening $scanObservation $practicalNote';
+}
+
+bool swapConflictsWithSensitivities(ProductSwap swap, List<String> sensitivities) {
+  // Filter against the alternative's identity and benefit tags. `badge` can
+  // fall back to a broad category such as "dessert", which is not evidence
+  // that the alternative contains sugar (and must not hide every dessert swap).
+  // The subtitle/whyBetterOption may name the source food, so exclude them too.
+  final targetFood = <String>[swap.title, ...swap.benefits];
+  for (final value in targetFood) {
+    final normalizedValue = value.toLowerCase();
+    for (final sensitivity in sensitivities) {
+      final matcher = _sensitivityFoodMatchers[sensitivity.trim().toLowerCase()];
+      if (matcher == null) continue;
+      for (final match in matcher.allMatches(normalizedValue)) {
+        if (!_isNegatedSensitivityMention(normalizedValue, match)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool _isNegatedSensitivityMention(String text, Match match) {
+  final beforeStart = match.start > 32 ? match.start - 32 : 0;
+  final afterEnd = match.end + 12 < text.length ? match.end + 12 : text.length;
+  final prefix = text.substring(beforeStart, match.start);
+  final suffix = text.substring(match.end, afterEnd);
+
+  final isNegatedBefore = RegExp(r'\b(?:free\s+(?:from|of)|without|no|contains\s+no|(?:does\s+)?not\s+(?:contain(?:ing)?|include))\s*[-–—]?\s*$', caseSensitive: false).hasMatch(prefix);
+  final isNegatedAfter = RegExp(r'^\s*[-–—]?\s*free\b', caseSensitive: false).hasMatch(suffix);
+
+  return isNegatedBefore || isNegatedAfter;
 }
 
 String _appendSensitivityNote(String output, String note) {
   final heading = RegExp(r'^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*one thing to consider\s*(?:\*\*|__)?\s*:?[ \t]*$', caseSensitive: false, multiLine: true).firstMatch(output);
   if (heading == null) {
-    final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)', multiLine: true).firstMatch(output);
+    final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*:?\s*$)', multiLine: true).firstMatch(output);
     if (nextHeading == null) return '$output\n\n**One thing to consider**\n\n$note';
     return '${output.substring(0, nextHeading.start)}**One thing to consider**\n\n$note\n\n${output.substring(nextHeading.start)}';
   }
 
   final content = output.substring(heading.end);
-  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)', multiLine: true).firstMatch(content);
+  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*:?\s*$)', multiLine: true).firstMatch(content);
   final end = nextHeading?.start ?? content.length;
   final current = content.substring(0, end).trim();
   final rest = nextHeading == null ? '' : content.substring(nextHeading.start);
@@ -285,7 +358,7 @@ String _removeSensitivePraiseFromWorkingWell(String output, List<String> sensiti
   if (heading == null) return output;
 
   final section = output.substring(heading.end);
-  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)', multiLine: true).firstMatch(section);
+  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*:?\s*$)', multiLine: true).firstMatch(section);
   final end = nextHeading?.start ?? section.length;
   final body = section.substring(0, end);
   final paragraphs = body.split(RegExp(r'\n\s*\n'));
@@ -316,16 +389,46 @@ String _sanitizeSensitiveRecommendationProse(String output, List<String> sensiti
   if (heading == null) return output;
 
   final section = output.substring(heading.end);
-  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*\s*$)', multiLine: true).firstMatch(section);
+  final nextHeading = RegExp(r'^\s*(?:#{1,6}\s+|\*\*[^*\n]+\*\*:?\s*$)', multiLine: true).firstMatch(section);
   final end = nextHeading?.start ?? section.length;
   final body = section.substring(0, end);
   final matched = _matchingSensitivities(body, sensitivities);
   if (matched.isEmpty) return output;
 
+  // If the AI is ALREADY cautioning or warning about the sensitive ingredient in this section,
+  // preserve the AI's natural, contextual explanation rather than replacing it with boilerplate.
+  final isCaution = RegExp(r'\b(?:sensitivities|sensitivity|sensitive|avoid|avoiding|contribute|heavy|bloat|bloating|caution|allergic|not align|limit|reduce)\b', caseSensitive: false).hasMatch(body);
+
+  if (isCaution) return output;
+
   final sensitivityLabel = matched.length == 1 ? '${matched.single.toLowerCase()} sensitivity' : '${matched.map((value) => value.toLowerCase()).join(' and ')} sensitivities';
   final replacement = 'That suggestion includes foods matching your selected $sensitivityLabel. Choose an option that avoids those ingredients.';
   final remainder = nextHeading == null ? '' : section.substring(nextHeading.start);
   return '${output.substring(0, heading.end)}\n\n$replacement${remainder.isEmpty ? '' : '\n\n$remainder'}';
+}
+
+String _appendLinkedSymptomNote(String output, String? foodName, AIInsight? insight, List<BodyPattern> patterns) {
+  if (foodName == null || foodName.trim().isEmpty) return output;
+
+  final signals = NegativeFoodEvidence.collect(insight, additionalPatterns: patterns);
+  final key = NegativeFoodEvidence.normalize(foodName);
+  final signal = signals[key];
+
+  if (signal == null || signal.occurrenceCount < 1 || signal.context.trim().isEmpty) {
+    return output;
+  }
+
+  final count = signal.occurrenceCount;
+  final symptoms = signal.context.trim();
+  final cleanFood = signal.sourceName.trim().isNotEmpty ? signal.sourceName.trim() : foodName.trim();
+  final note = 'In $count of your past logs, $symptoms ${count == 1 ? 'was' : 'were'} observed after meals containing $cleanFood.';
+
+  final normalizedOutput = output.toLowerCase();
+  if (normalizedOutput.contains(symptoms.toLowerCase()) && (normalizedOutput.contains('past log') || normalizedOutput.contains('previous log') || normalizedOutput.contains('observed'))) {
+    return output;
+  }
+
+  return _appendSensitivityNote(output, note);
 }
 
 bool _isComponentOnlySwap(ProductSwap swap, {required String? sourceFoodName, required List<String> sourceComponents}) {
@@ -357,6 +460,7 @@ bool _isComponentOnlySwap(ProductSwap swap, {required String? sourceFoodName, re
   return false;
 }
 
+// ignore: unused_element
 String _replaceSwapNarrative(String output, ProductSwap? safeSwap) {
   final heading = RegExp(
     r'^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:would i swap anything\??|recommended swaps?|suggested swaps?)\s*(?:\*\*|__)?\s*:?[ \t]*$',
@@ -376,7 +480,69 @@ String _replaceSwapNarrative(String output, ProductSwap? safeSwap) {
   return '${output.substring(0, heading.start)}$headingText\n\n$replacement$remainingSections';
 }
 
-void _normalizeCycleInsight(Map<String, dynamic> scanMap, String? selectedPhase) {
+String _sanitizeStatusBadge(String? badge, Map<String, dynamic> scanMap) {
+  final score = ModelUtils.parseNum(scanMap['score']);
+  final productName = (scanMap['productName'] ?? '').toString().toLowerCase();
+  final impactType = (scanMap['impactType'] ?? '').toString().toLowerCase();
+  final isTreatOrRefined = RegExp('pizza|burger|fries|dessert|cake|pastry|candy|ice cream|donut|cookie|sweet').hasMatch(productName);
+
+  if (badge == null || badge.isEmpty) {
+    if (score != null && score >= 75 && !isTreatOrRefined) {
+      return 'Supportive food choice';
+    } else if (isTreatOrRefined || (score != null && score < 50) || impactType == 'negative') {
+      return 'Easy to balance';
+    } else {
+      return 'Good foundation for your meal';
+    }
+  }
+
+  if (badge == 'Supportive food choice' && (isTreatOrRefined || (score != null && score < 70) || impactType == 'negative')) {
+    return (score != null && score >= 50) ? 'Good foundation for your meal' : 'Easy to balance';
+  }
+
+  return badge;
+}
+
+List<Map<String, String>> _fallbackCyclePairings(Map<String, dynamic> scanMap, String phase, List<String> sensitivities) {
+  final phaseLower = phase.toLowerCase();
+  final candidates = <Map<String, String>>[];
+
+  if (phaseLower.contains('menstrual')) {
+    candidates.addAll([
+      {'food': 'Citrus & Berries', 'nutrient': 'Vitamin C & Antioxidants', 'reason': 'Boosts vitamin C intake to aid iron absorption during the Menstrual Phase.'},
+      {'food': 'Pumpkin Seeds', 'nutrient': 'Iron & Zinc', 'reason': 'Provides iron and zinc to replenish nutrients during menstruation.'},
+      {'food': 'Lemon Water', 'nutrient': 'Hydration', 'reason': 'Supports hydration and fluid balance during your Menstrual Phase.'},
+    ]);
+  } else if (phaseLower.contains('follicular')) {
+    candidates.addAll([
+      {'food': 'Chia Seeds', 'nutrient': 'Fiber & Omega-3', 'reason': 'Supports balanced digestion and steady energy during the Follicular Phase.'},
+      {'food': 'Steamed Broccoli', 'nutrient': 'Fiber & Vitamin C', 'reason': 'Provides gut-friendly fiber and antioxidants.'},
+      {'food': 'Green Tea', 'nutrient': 'Antioxidants', 'reason': 'Offers light hydration and antioxidants.'},
+    ]);
+  } else if (phaseLower.contains('ovulatory')) {
+    candidates.addAll([
+      {'food': 'Mixed Berries', 'nutrient': 'Antioxidants & Fiber', 'reason': 'Provides antioxidants and gut-friendly fiber during the Ovulatory Phase.'},
+      {'food': 'Avocado', 'nutrient': 'Healthy Fats', 'reason': 'Enhances nutrient absorption during your Ovulatory Phase.'},
+      {'food': 'Coconut Water', 'nutrient': 'Electrolytes', 'reason': 'Provides hydration and natural electrolytes.'},
+    ]);
+  } else {
+    candidates.addAll([
+      {'food': 'Roasted Sweet Potato', 'nutrient': 'Complex Carbs & Fiber', 'reason': 'Helps manage cravings with steady energy during the Luteal Phase.'},
+      {'food': 'Pumpkin Seeds', 'nutrient': 'Magnesium & Zinc', 'reason': 'Provides magnesium to support mood and muscle comfort.'},
+      {'food': 'Herbal Tea', 'nutrient': 'Hydration', 'reason': 'Offers calming hydration for evening balance.'},
+    ]);
+  }
+
+  return candidates
+      .where((pairing) {
+        final text = '${pairing['food']} ${pairing['nutrient']} ${pairing['reason']}';
+        return _matchingSensitivities(text, sensitivities).isEmpty;
+      })
+      .take(3)
+      .toList();
+}
+
+void _normalizeCycleInsight(Map<String, dynamic> scanMap, String? selectedPhase, {List<String> userSensitivities = const []}) {
   final activePhase = _selectedCyclePhase(selectedPhase);
   final existing = scanMap['cycleInsight'] is Map ? Map<String, dynamic>.from(scanMap['cycleInsight'] as Map) : <String, dynamic>{};
 
@@ -394,13 +560,34 @@ void _normalizeCycleInsight(Map<String, dynamic> scanMap, String? selectedPhase)
     final matchesSelectedPhase = responsePhase != null && _cyclePhaseKey(responsePhase) == _cyclePhaseKey(activePhase);
     final responseDescription = clean(existing['description']);
     final hasSpecificDescription = matchesSelectedPhase && responseDescription != null && !_isGenericCycleInsight(responseDescription);
-    final foodName = clean(scanMap['productName']);
-    final description = hasSpecificDescription
-        ? responseDescription
-        : foodName != null
-        ? 'For $foodName, the available details do not support a specific connection to the $activePhase.'
-        : 'The available food details do not support a specific connection to the $activePhase.';
-    scanMap['cycleInsight'] = {'phase': activePhase, 'description': description, 'tags': hasSpecificDescription ? tags : <dynamic>[]};
+    final description = hasSpecificDescription ? responseDescription : _fallbackCycleInsightDescription(scanMap, activePhase);
+    final statusBadge = _sanitizeStatusBadge(clean(existing['statusBadge']), scanMap);
+    final foodTitle = scanMap['productName']?.toString().trim();
+    final headline =
+        clean(existing['headline']) ??
+        (foodTitle?.isNotEmpty == true && foodTitle!.toLowerCase() != 'meal scan' ? '$foodTitle during your $activePhase.' : 'Nutrient-focused choices for your $activePhase.');
+
+    final rawPairings = existing['pairings'];
+    var pairingsList = rawPairings is List
+        ? rawPairings
+              .whereType<Map>()
+              .map((e) => Map<String, String>.from(e.map((k, v) => MapEntry(k.toString(), v.toString()))))
+              .where((p) => _matchingSensitivities('${p['food']} ${p['nutrient']} ${p['reason']}', userSensitivities).isEmpty)
+              .toList()
+        : <Map<String, String>>[];
+
+    if (pairingsList.isEmpty) {
+      pairingsList = _fallbackCyclePairings(scanMap, activePhase, userSensitivities);
+    }
+
+    scanMap['cycleInsight'] = {
+      'phase': activePhase,
+      'description': description,
+      'statusBadge': statusBadge,
+      'headline': headline,
+      'pairings': pairingsList,
+      'tags': hasSpecificDescription ? tags : <dynamic>[],
+    };
     return;
   }
 
@@ -426,7 +613,14 @@ String _unescapeJsonQuotes(String source) {
 
 /// Keep meaningful, distinct recommendations and hydrate matching catalog facts.
 /// Catalog candidates are not recommendations until the response selects them.
-List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> fallback, {String? sourceFoodName, List<String> sourceComponents = const [], bool requireCompleteMealSwap = false}) {
+List<ProductSwap> normalizeSwapCards(
+  List<ProductSwap> swaps,
+  List<ProductSwap> fallback, {
+  String? sourceFoodName,
+  List<String> sourceComponents = const [],
+  bool requireCompleteMealSwap = false,
+  bool isFoodPhoto = false,
+}) {
   final kept = <ProductSwap>[];
   final names = <String>{};
   final barcodes = <String>{};
@@ -475,36 +669,54 @@ List<ProductSwap> normalizeSwapCards(List<ProductSwap> swaps, List<ProductSwap> 
     // unverified nutrition/health comparison. Remove the claim instead of
     // discarding the whole card, so valid partial results still reach chat
     // and scan-result screens without presenting unsupported benefits.
-    final cardBenefitTags = details.benefitTags
+    final cardBenefitTitles = (details.benefits.isNotEmpty ? details.benefits.map((b) => b.title) : details.benefitTags)
         .map((tag) => tag.trim())
         .where((tag) => tag.isNotEmpty && tag.toLowerCase() != 'string' && (product != null || !unsupportedClaim.hasMatch(tag)))
         .toSet()
         .take(3)
         .toList();
-    final safeReason = hasUnsupportedComparison || mismatchedReplacement
-        ? 'A ${details.category.trim().isEmpty ? 'food' : details.category.trim()} option to try instead of ${sourceName.isNotEmpty ? sourceName : 'the original meal'}.'
-        : swap.subtitle;
+    final targetSource = sourceName.isNotEmpty ? sourceName : (details.replaces?.trim().isNotEmpty == true ? details.replaces!.trim() : 'the original meal');
+    final safeReason = hasUnsupportedComparison || mismatchedReplacement ? 'A complete ${swap.title} alternative to $targetSource.' : swap.subtitle;
     // Strip any legacy/detail-only fields from model output before it reaches
     // chat, scan history, or the swap recommendation cache. Those fields are
     // generated only by GenerateSwapDetailUseCase when a detail screen opens.
-    swap = ProductSwap.fromMap({
+    final productNutrition = product?.toAlternative().nutrition;
+    final isExplicitEstimate = details.nutrition.hasData && (details.nutrition.basis?.toLowerCase().contains('estimate') == true || details.nutrition.basis?.toLowerCase().contains('typical') == true);
+    final effectiveNutrition = (productNutrition?.hasData == true ? productNutrition : null) ?? (isExplicitEstimate ? details.nutrition : null);
+    final hasAlternative = swap.alternative != null || product != null || (details.benefits.isNotEmpty && !requireCompleteMealSwap) || effectiveNutrition?.hasData == true;
+    final resolvedBadge = (details.badge?.trim().isNotEmpty == true ? details.badge!.trim() : product?.badge) ?? (swap.badge?.trim().isNotEmpty == true ? swap.badge!.trim() : null);
+    final map = <String, dynamic>{
       ...details.toCardMap(),
-      'foodId': product?.barcode ?? product?.title ?? swap.title,
-      'name': product?.title ?? swap.title,
+      if (effectiveNutrition?.hasData == true) 'nutrition': effectiveNutrition!.toMap(),
+      if (details.benefits.isNotEmpty && !hasUnsupportedComparison && (!isFoodPhoto || product != null)) 'structuredBenefits': details.benefits.map((b) => b.toMap()).toList(),
       'title': product?.title ?? swap.title,
-      'replaces': sourceName.isNotEmpty ? sourceName : details.replaces,
+      'replaces': sourceName.isNotEmpty && !isPlatter ? sourceName : (details.replaces?.trim().isNotEmpty == true ? details.replaces : sourceName),
       'reason': safeReason,
       'subtitle': safeReason,
       // Keep the AI's card-specific comparison so Swap It can show the
       // intended source-vs-swap description instead of the generic fallback.
-      'whyBetterOption': details.whyBetterOption?.trim().isNotEmpty == true ? details.whyBetterOption!.trim() : safeReason,
-      'tag': 'TRY THIS',
+      'whyBetterOption': details.whyBetterOption?.trim().isNotEmpty == true && !hasUnsupportedComparison ? details.whyBetterOption!.trim() : safeReason,
+      'tag': hasUnsupportedComparison ? 'ALTERNATIVE' : (details.tag?.trim().isNotEmpty == true ? details.tag! : 'TRY THIS'),
       'impactLevel': product == null ? 'unknown' : details.impactLevel,
       'barcode': product?.barcode,
       'nutriscore': product?.nutriscore,
       'imageUrl': product?.imageUrl,
-      'benefitTags': cardBenefitTags,
-    });
+      'benefitTags': cardBenefitTitles,
+    };
+    if (resolvedBadge?.isNotEmpty == true) {
+      map['badge'] = resolvedBadge;
+      map['category'] = resolvedBadge;
+    } else {
+      map
+        ..remove('badge')
+        ..remove('category');
+    }
+    if (hasAlternative) {
+      map['name'] = product?.title ?? swap.title;
+    } else {
+      map.remove('name');
+    }
+    swap = ProductSwap.fromMap(map);
     final resolvedName = swap.title.trim().toLowerCase();
     final code = swap.barcode?.trim();
     if (names.contains(resolvedName) || (code?.isNotEmpty == true && barcodes.contains(code))) {
@@ -596,6 +808,8 @@ class ProcessChatTagUseCase {
     String? cyclePhase,
     String? expectedIntent,
     List<String> userSensitivities = const [],
+    AIInsight? insight,
+    List<BodyPattern> patterns = const [],
   }) {
     var displayOutput = text;
     String? intent;
@@ -672,13 +886,22 @@ class ProcessChatTagUseCase {
           decoded['image_mode'] = trustedMode;
         }
         final isFoodPhoto = imageMode?.toUpperCase() == ImageMode.food;
+
+        // Fix AI hallucinated 'non_food' verdict for food photo scans
+        final currentVerdict = decoded['verdict']?.toString().toLowerCase();
+        final scanCategory = scanMap['category']?.toString().toLowerCase();
+        if (currentVerdict == 'non_food' && (isFoodPhoto || scanCategory == 'food' || scanCategory == 'meal')) {
+          decoded['verdict'] = 'food';
+          verdict = 'food';
+        }
+
         if (isFoodPhoto) {
           // A plated-food photo cannot establish label-only facts or package data.
           scanMap['category'] = 'meal';
           // Consumption must come from the user's confirmation control, never
           // from the model's guess based on an uploaded food image.
           scanMap['consumed'] = null;
-          for (final key in ['allergens', 'additives', 'servingsPerPack', 'portionEaten', 'nutriscore', 'barcode']) {
+          for (final key in ['additives', 'servingsPerPack', 'portionEaten', 'nutriscore', 'barcode', 'allergens', 'novaGroup']) {
             scanMap[key] = null;
           }
           scanMap['additiveItems'] = <String>[];
@@ -768,14 +991,20 @@ class ProcessChatTagUseCase {
               cleanLevels[key] = level;
             }
           }
-          scanMap['nutrientLevels'] = cleanLevels.isEmpty ? null : cleanLevels;
+          if (cleanLevels.length < 4) {
+            final inferred = _inferNutrientLevelsFromScanMap(scanMap);
+            for (final key in ['sugars', 'salt', 'fat', 'saturated-fat']) {
+              cleanLevels[key] ??= inferred[key] ?? 'unknown';
+            }
+          }
+          scanMap['nutrientLevels'] = cleanLevels;
           const confidenceFields = {'identification', 'components', 'portion', 'nutrition'};
           scanMap['confidenceByField'] = {
             for (final field in confidenceFields)
               if (fieldConfidence.containsKey(field)) field: _validFieldConfidence(fieldConfidence[field]),
           };
         }
-        _normalizeCycleInsight(scanMap, cyclePhase);
+        _normalizeCycleInsight(scanMap, cyclePhase, userSensitivities: userSensitivities);
         if (decoded['menu'] != null) {
           scanMap['menu'] = decoded['menu'];
         }
@@ -796,9 +1025,37 @@ class ProcessChatTagUseCase {
         // is attached to the model so hydration works correctly when viewing full reports.
         // We also pass 'decoded' as rawData so all context (meal strategy, etc.) is preserved.
         final rawData = Map<String, dynamic>.from(decoded)..['scan'] = scanMap;
-        scanData = ScanResult.fromMap(
-          scanMap,
-        ).copyWith(source: imageMode ?? source, userImageUrl: imageUrl, chatMessageId: chatMessageId, scanId: chatMessageId != null ? '${chatMessageId}_scan' : null, rawData: rawData);
+        final displayText = stripAiStructuredDataForDisplay(text);
+        scanData = ScanResult.fromMap(scanMap).copyWith(
+          source: imageMode ?? source,
+          userImageUrl: imageUrl,
+          chatMessageId: chatMessageId,
+          scanId: chatMessageId != null ? '${chatMessageId}_scan' : null,
+          rawData: rawData,
+          summary: displayText.isNotEmpty ? displayText : null,
+          promptVersion: promptVersion,
+        );
+
+        final cleanName = scanData.productName.trim();
+        if (cleanName.isEmpty || cleanName.toLowerCase() == 'meal scan' || cleanName.toLowerCase() == 'string|null' || cleanName.toLowerCase() == 'string') {
+          final foodType = scanData.foodType.trim();
+          final ingredientNames = scanData.ingredients.map((i) => i.name.trim()).where((n) => n.isNotEmpty).take(3).join(', ');
+          final inferredName = foodType.isNotEmpty ? foodType : (ingredientNames.isNotEmpty ? ingredientNames : 'Meal Scan');
+          scanData = scanData.copyWith(productName: inferredName);
+        }
+
+        final isLabelOrMenu =
+            (scanData.category?.toLowerCase().contains('label') ?? false) ||
+            (scanData.category?.toLowerCase().contains('menu') ?? false) ||
+            (scanData.source?.toLowerCase().contains('label') ?? false) ||
+            (scanData.source?.toLowerCase().contains('menu') ?? false);
+        if (!isLabelOrMenu && !scanData.scoreAvailable) {
+          const scoreService = ScannerScoreService();
+          final scoredScan = scoreService.applyEngineScore(scanData, deferToModelWhenNoData: true);
+          if (scoredScan.scoreAvailable) {
+            scanData = scoredScan;
+          }
+        }
       }
 
       if (decoded['menu'] != null && decoded['menu'] is Map<String, dynamic>) {
@@ -820,7 +1077,7 @@ class ProcessChatTagUseCase {
 
       if (decoded['meal'] != null && decoded['meal'] is Map<String, dynamic> && !isLabelOrMenuScan) {
         if (scanData == null) {
-          mealLog = MealLog.fromMap({...decoded['meal'], 'photoUrl': imageUrl, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat');
+          mealLog = MealLog.fromMap({...decoded['meal'], 'photoUrl': imageUrl, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat', promptVersion: promptVersion);
         }
       }
 
@@ -830,16 +1087,34 @@ class ProcessChatTagUseCase {
           for (final s in rawSymptoms) {
             if (s is Map) {
               final map = Map<String, dynamic>.from(s);
-              symptomLogs.add(SymptomLog.fromMap({...map, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted));
+              symptomLogs.add(SymptomLog.fromMap({...map, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted, promptVersion: promptVersion));
             } else if (s != null && s.toString().trim().isNotEmpty) {
-              symptomLogs.add(SymptomLog(symptom: s.toString().trim(), chatMessageId: chatMessageId, createdAt: DateTime.now(), source: source ?? 'chat', provenance: RecordProvenance.aiExtracted));
+              symptomLogs.add(
+                SymptomLog(
+                  symptom: s.toString().trim(),
+                  chatMessageId: chatMessageId,
+                  createdAt: DateTime.now(),
+                  source: source ?? 'chat',
+                  provenance: RecordProvenance.aiExtracted,
+                  promptVersion: promptVersion,
+                ),
+              );
             }
           }
         } else if (rawSymptoms is Map) {
           final map = Map<String, dynamic>.from(rawSymptoms);
-          symptomLogs.add(SymptomLog.fromMap({...map, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted));
+          symptomLogs.add(SymptomLog.fromMap({...map, 'chatMessageId': chatMessageId}).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted, promptVersion: promptVersion));
         } else if (rawSymptoms is String && rawSymptoms.trim().isNotEmpty) {
-          symptomLogs.add(SymptomLog(symptom: rawSymptoms.trim(), chatMessageId: chatMessageId, createdAt: DateTime.now(), source: source ?? 'chat', provenance: RecordProvenance.aiExtracted));
+          symptomLogs.add(
+            SymptomLog(
+              symptom: rawSymptoms.trim(),
+              chatMessageId: chatMessageId,
+              createdAt: DateTime.now(),
+              source: source ?? 'chat',
+              provenance: RecordProvenance.aiExtracted,
+              promptVersion: promptVersion,
+            ),
+          );
         }
       }
 
@@ -852,33 +1127,59 @@ class ProcessChatTagUseCase {
       }
     }
 
-    // Conversational turns may still contain an explicitly reported symptom,
-    // which is extracted above, but must not create food, meal, swap, or menu
-    // records from model-invented tags such as [SCAN_CONTEXT].
-    // The active request intent is authoritative for this boundary.
+    // 🚀 Fallback Legacy Tag Parsing: Handles [SWAP_CONTEXT] / [SWAPS_CONTEXT] if emitted by AI
+    if (swapsList.isEmpty) {
+      final legacySwapMatch = RegExp(r'\[(?:SWAP_CONTEXT|SWAPS_CONTEXT|SWAP|SWAPS)\](.*?)\[\/(?:SWAP_CONTEXT|SWAPS_CONTEXT|SWAP|SWAPS)\]', caseSensitive: false, dotAll: true).firstMatch(text);
+      if (legacySwapMatch != null) {
+        final content = legacySwapMatch.group(1)?.trim();
+        if (content != null && content.isNotEmpty) {
+          try {
+            var jsonStr = ModelUtils.extractJson(content);
+            jsonStr ??= ModelUtils.extractJson(_unescapeJsonQuotes(content));
+            if (jsonStr != null) {
+              final decodedLegacy = jsonDecode(jsonStr);
+              final rawItems = decodedLegacy is Map ? (decodedLegacy['items'] ?? decodedLegacy['swaps']) : decodedLegacy;
+              if (rawItems is List) {
+                swapsList = ModelUtils.parseModelList<ProductSwap>(rawItems, ProductSwap.fromMap);
+              }
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    // Conversational turns (meal ideas, general chat, food questions, weight support)
+    // without a user-uploaded image or barcode scan must not create scan result
+    // cards, meal logs, or fake product records from model-invented tags.
     final expectedNoFoodRecordIntent = expectedIntent?.trim().toUpperCase();
-    if (expectedNoFoodRecordIntent == UserIntent.generalChat ||
-        expectedNoFoodRecordIntent == UserIntent.weightSupport) {
-      intent = expectedNoFoodRecordIntent;
+    const conversationalNoFoodRecordIntents = {
+      UserIntent.mealPlanning,
+      UserIntent.generalFoodQuestion,
+      UserIntent.generalChat,
+      UserIntent.weightSupport,
+      UserIntent.nutritionAnalysis,
+      UserIntent.productIdentification,
+    };
+
+    final isConversationalNoImageTurn = imageUrl?.trim().isNotEmpty != true;
+    final isExplicitSwapRequest = userText != null && RegExp(r'\b(swap|swaps|alternative|alternatives)\b', caseSensitive: false).hasMatch(userText);
+
+    if (isConversationalNoImageTurn &&
+        !isExplicitSwapRequest &&
+        (conversationalNoFoodRecordIntents.contains(expectedNoFoodRecordIntent) || conversationalNoFoodRecordIntents.contains(intent?.toUpperCase()))) {
+      intent = expectedNoFoodRecordIntent ?? intent;
       imageMode = null;
       scanData = null;
       mealLog = null;
-      swapsList = <ProductSwap>[];
+      if (swapsList.isEmpty) swapsList = <ProductSwap>[];
       menuData = null;
     }
 
     // --- STEP 2: LEGACY FALLBACK FOR HISTORICAL MESSAGES ---
-    if (expectedNoFoodRecordIntent != UserIntent.generalChat &&
-        expectedNoFoodRecordIntent != UserIntent.weightSupport &&
-        intent == null &&
-        scanData == null &&
-        mealLog == null &&
-        symptomLogs.isEmpty &&
-        swapsList.isEmpty) {
-      final legacyTags = ['INTENT', 'SYMPTOM', 'MEAL', 'SCAN', 'SWAPS', 'SCAN_CONTEXT', 'SWAPS_CONTEXT'];
-      final isExplicitSwapRequest = RegExp(r'\b(swap|swaps|alternative|alternatives)\b', caseSensitive: false).hasMatch(userText ?? '');
+    if (intent == null && scanData == null && mealLog == null && symptomLogs.isEmpty && swapsList.isEmpty) {
+      final legacyTags = ['INTENT', 'SYMPTOM', 'MEAL', 'SCAN', 'SWAPS', 'SCAN_CONTEXT', 'SWAPS_CONTEXT', 'SWAP_CONTEXT'];
       for (final tag in legacyTags) {
-        if (tag == 'SWAPS_CONTEXT' && !isExplicitSwapRequest) continue;
+        if ((tag == 'SWAPS_CONTEXT' || tag == 'SWAP_CONTEXT') && !isExplicitSwapRequest && swapsList.isEmpty) continue;
         final lStart = '[${tag.toLowerCase()}]';
         final lEnd = '[/${tag.toLowerCase()}]';
         final lIndex = lowerText.indexOf(lStart);
@@ -887,7 +1188,7 @@ class ProcessChatTagUseCase {
           final lContent = lEndIndex != -1 ? text.substring(lIndex + lStart.length, lEndIndex) : text.substring(lIndex + lStart.length);
           try {
             var jsonStr = ModelUtils.extractJson(lContent, isArray: tag == 'SWAPS');
-            if (jsonStr == null && tag == 'SWAPS_CONTEXT') {
+            if (jsonStr == null && (tag == 'SWAPS_CONTEXT' || tag == 'SWAP_CONTEXT')) {
               jsonStr = ModelUtils.extractJson(_unescapeJsonQuotes(lContent));
             }
             if (jsonStr != null) {
@@ -900,16 +1201,21 @@ class ProcessChatTagUseCase {
               } else if ((tag == 'SCAN' || tag == 'SCAN_CONTEXT') && decoded is Map) {
                 final scanMap = Map<String, dynamic>.from(decoded);
                 _markUnsupportedModelZero(scanMap, source: source);
-                scanData = ScanResult.fromMap(
-                  scanMap,
-                ).copyWith(source: source, userImageUrl: imageUrl, chatMessageId: chatMessageId, scanId: chatMessageId != null ? '${chatMessageId}_scan' : null, rawData: scanMap);
+                scanData = ScanResult.fromMap(scanMap).copyWith(
+                  source: source,
+                  userImageUrl: imageUrl,
+                  chatMessageId: chatMessageId,
+                  scanId: chatMessageId != null ? '${chatMessageId}_scan' : null,
+                  rawData: scanMap,
+                  promptVersion: promptVersion,
+                );
               } else if (tag == 'MEAL' && decoded is Map) {
-                mealLog = MealLog.fromMap(Map<String, dynamic>.from(decoded)).copyWith(source: source ?? 'chat');
+                mealLog = MealLog.fromMap(Map<String, dynamic>.from(decoded)).copyWith(source: source ?? 'chat', promptVersion: promptVersion);
               } else if (tag == 'SYMPTOM' && decoded is Map) {
-                symptomLogs.add(SymptomLog.fromMap(Map<String, dynamic>.from(decoded)).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted));
+                symptomLogs.add(SymptomLog.fromMap(Map<String, dynamic>.from(decoded)).copyWith(source: source ?? 'chat', provenance: RecordProvenance.aiExtracted, promptVersion: promptVersion));
               } else if (tag == 'SWAPS') {
                 swapsList = ModelUtils.parseModelList<ProductSwap>(decoded, ProductSwap.fromMap);
-              } else if (tag == 'SWAPS_CONTEXT' && decoded is Map && decoded['items'] is List) {
+              } else if ((tag == 'SWAPS_CONTEXT' || tag == 'SWAP_CONTEXT') && decoded is Map && decoded['items'] is List) {
                 swapsList = ModelUtils.parseModelList<ProductSwap>(decoded['items'], ProductSwap.fromMap);
               }
             }
@@ -919,19 +1225,18 @@ class ProcessChatTagUseCase {
     }
 
     // Reconcile the AI's structured extraction against explicit symptom
-    // reports in the user's own message. The deterministic detector is a
-    // safety net for a missing/omitted AI `symptoms` array; it never reads the
-    // assistant narrative, so assistant wording cannot create a user report.
-    final explicitSymptomReports = ExplicitSymptomReportDetector.extract(userText ?? '');
-    for (final report in explicitSymptomReports) {
-      final alreadyExtracted = symptomLogs.any((symptom) {
-        final family = ExplicitSymptomReportDetector.familyForName(symptom.symptom);
-        return family == report.family;
-      });
-      if (alreadyExtracted) continue;
-      symptomLogs.add(
-        SymptomLog(symptom: report.symptom, sleep: report.sleep, chatMessageId: chatMessageId, createdAt: DateTime.now(), source: source ?? 'chat', provenance: RecordProvenance.explicitChatReport),
-      );
+    // reports in the user's own message.
+    if (symptomLogs.isNotEmpty && userText != null && userText.isNotEmpty) {
+      final explicitSymptomReports = ExplicitSymptomReportDetector.extract(userText);
+      for (final report in explicitSymptomReports) {
+        final extractedIndex = symptomLogs.indexWhere((symptom) {
+          final family = ExplicitSymptomReportDetector.familyForName(symptom.symptom);
+          return family == report.family;
+        });
+        if (extractedIndex >= 0) {
+          symptomLogs[extractedIndex] = symptomLogs[extractedIndex].copyWith(sleep: symptomLogs[extractedIndex].sleep ?? report.sleep);
+        }
+      }
     }
 
     // Keep the exact user message with each extracted record, and collapse
@@ -952,13 +1257,6 @@ class ProcessChatTagUseCase {
       ..clear()
       ..addAll(uniqueSymptoms);
 
-    // A clear first-person report is sufficient to persist the user's
-    // symptom even if the model incorrectly declines persistence. The
-    // persister still keeps AI confidence gates for any scan/meal facts.
-    if (explicitSymptomReports.isNotEmpty) {
-      metadata['requiresPersistence'] = true;
-    }
-
     // --- STEP 2.6: ENRICH SYMPTOMS WITH FOOD NAME AND IMAGE URL ---
     final resolvedFoodName = scanData?.productName ?? (mealLog != null && mealLog.items.isNotEmpty ? mealLog.items.join(', ') : null);
     final resolvedImageUrl = imageUrl ?? scanData?.userImageUrl ?? scanData?.imageUrl;
@@ -974,19 +1272,21 @@ class ProcessChatTagUseCase {
     displayOutput = stripAiStructuredDataForDisplay(text);
     displayOutput = _removeSensitivePraiseFromWorkingWell(displayOutput, userSensitivities);
     displayOutput = _sanitizeSensitiveRecommendationProse(displayOutput, userSensitivities);
+    displayOutput = _appendLinkedSymptomNote(displayOutput, resolvedFoodName, insight, patterns);
 
     final normalizedSwapSourceFoodName = sourceFoodName?.trim().isNotEmpty == true
         ? sourceFoodName!.trim()
         : (scanData?.productName.trim().isNotEmpty == true
               ? scanData!.productName.trim()
               : (mealLog?.items.isNotEmpty == true ? mealLog!.items.join(', ') : _inferSwapSourceFromNarrative(displayOutput)));
-    if (swapsList.isEmpty && imageMode?.toUpperCase() == ImageMode.food && normalizedSwapSourceFoodName?.isNotEmpty == true) {
+    final isSwapIntentOrRequest = intent?.toUpperCase().contains('SWAP') == true || expectedIntent?.toUpperCase().contains('SWAP') == true || isExplicitSwapRequest;
+    if (swapsList.isEmpty && (imageMode?.toUpperCase() == ImageMode.food || isSwapIntentOrRequest) && normalizedSwapSourceFoodName?.isNotEmpty == true) {
       final proseSwap = _swapFromExplicitRecommendation(displayOutput, sourceFoodName: normalizedSwapSourceFoodName!);
       if (proseSwap != null) swapsList = [proseSwap];
     }
     final swapsBeforeSensitivityFilter = swapsList.length;
-    final safeModelSwaps = swapsList.where((swap) => !_swapConflictsWithSensitivities(swap, userSensitivities)).toList();
-    final safeFallbackSwaps = fallbackSwaps.where((swap) => !_swapConflictsWithSensitivities(swap, userSensitivities)).toList();
+    final safeModelSwaps = swapsList.where((swap) => !swapConflictsWithSensitivities(swap, userSensitivities)).toList();
+    final safeFallbackSwaps = fallbackSwaps.where((swap) => !swapConflictsWithSensitivities(swap, userSensitivities)).toList();
     if (normalizedSwapSourceFoodName?.isNotEmpty == true && (intent?.toUpperCase().contains('SWAP') == true || swapsList.isNotEmpty)) {
       metadata['swapSourceFoodName'] = normalizedSwapSourceFoodName;
     }
@@ -1000,15 +1300,17 @@ class ProcessChatTagUseCase {
       sourceFoodName: normalizedSwapSourceFoodName,
       sourceComponents: sourceMealComponents,
       requireCompleteMealSwap: requireCompleteMealSwap,
+      isFoodPhoto: imageMode?.toUpperCase() == ImageMode.food,
     );
     final acceptedNames = swapsList.map((swap) => swap.title.trim().toLowerCase()).toSet();
     final discardedNames = returnedSwapNames.where((name) => !acceptedNames.contains(name.toLowerCase())).toSet().toList();
     if (safeModelSwaps.length < swapsBeforeSensitivityFilter) {
       metadata['sensitivityFilteredSwapCount'] = swapsBeforeSensitivityFilter - safeModelSwaps.length;
     }
-    if (safeModelSwaps.length < swapsBeforeSensitivityFilter || discardedNames.isNotEmpty) {
-      displayOutput = _replaceSwapNarrative(displayOutput, swapsList.isEmpty ? null : swapsList.first);
-    }
+    // TEMPORARILY COMMENTED OUT PER USER REQUEST:
+    // if (safeModelSwaps.length < swapsBeforeSensitivityFilter || discardedNames.isNotEmpty) {
+    //   displayOutput = _replaceSwapNarrative(displayOutput, swapsList.isEmpty ? null : swapsList.first);
+    // }
     if (returnedSwapCount > swapsList.length) {
       metadata['discardedSwapCount'] = returnedSwapCount - swapsList.length;
       if (discardedNames.isNotEmpty) {
@@ -1063,4 +1365,16 @@ class ProcessChatTagUseCase {
       verdict: verdict,
     );
   }
+}
+
+Map<String, String> _inferNutrientLevelsFromScanMap(Map<String, dynamic> scanMap) {
+  final ingredients = scanMap['ingredients'] is List ? (scanMap['ingredients'] as List) : const <dynamic>[];
+  final textEvidence = [
+    scanMap['productName']?.toString() ?? '',
+    scanMap['foodType']?.toString() ?? '',
+    ...ingredients.map((i) => i is Map ? '${i['name'] ?? ''} ${i['impact'] ?? ''}' : ''),
+  ].join(' ');
+
+  final inferred = NutrientInferenceUtils.inferFromText(textEvidence: textEvidence);
+  return {'sugars': inferred.sugars, 'salt': inferred.salt, 'fat': inferred.fat, 'saturated-fat': inferred.saturatedFat};
 }

@@ -17,15 +17,9 @@ abstract class InternetConnectionChecker {
 }
 
 class InternetConnectionCheckerImpl implements InternetConnectionChecker {
-  InternetConnectionCheckerImpl({
-    InternetConnectionProbe? probeConnection,
-    Duration checkInterval = const Duration(seconds: 10),
-    Duration retryDelay = const Duration(seconds: 2),
-  }) : _checker = _InternalChecker.createInstance(
-         probeConnection: probeConnection,
-         checkInterval: checkInterval,
-       ),
-       _retryDelay = retryDelay;
+  InternetConnectionCheckerImpl({InternetConnectionProbe? probeConnection, Duration checkInterval = const Duration(seconds: 10), Duration retryDelay = const Duration(seconds: 2)})
+    : _checker = _InternalChecker.createInstance(probeConnection: probeConnection, checkInterval: checkInterval),
+      _retryDelay = retryDelay;
 
   @override
   final ValueNotifier<bool> isInternetAvailable = ValueNotifier<bool>(true);
@@ -138,11 +132,7 @@ class InternetConnectionCheckerImpl implements InternetConnectionChecker {
 }
 
 class _InternalChecker {
-  _InternalChecker.createInstance({
-    InternetConnectionProbe? probeConnection,
-    this.checkInterval = const Duration(seconds: 10),
-  })
-    : _probeConnection = probeConnection {
+  _InternalChecker.createInstance({InternetConnectionProbe? probeConnection, this.checkInterval = const Duration(seconds: 10)}) : _probeConnection = probeConnection {
     _statusController.onListen = _startPolling;
     _statusController.onCancel = () {
       _pollGeneration++;
@@ -154,20 +144,14 @@ class _InternalChecker {
   final Duration checkInterval;
   Future<bool>? _activeProbe;
 
-  static const List<String> _probeHosts = [
-    'one.one.one.one',
-    'dns.google',
-    'firestore.googleapis.com',
-  ];
+  static const List<String> _probeHosts = ['one.one.one.one', 'dns.google', 'firestore.googleapis.com'];
 
   Future<bool> get hasConnection {
     final activeProbe = _activeProbe;
     if (activeProbe != null) return activeProbe;
 
     final injectedProbe = _probeConnection;
-    final probe = injectedProbe == null
-        ? _probeInternetHosts()
-        : _runInjectedProbe(injectedProbe);
+    final probe = injectedProbe == null ? _probeInternetHosts() : _runInjectedProbe(injectedProbe);
     _activeProbe = probe;
     return probe.whenComplete(() {
       if (identical(_activeProbe, probe)) _activeProbe = null;
@@ -199,16 +183,18 @@ class _InternalChecker {
       final result = Completer<bool>();
       var failuresRemaining = attempts.length;
       for (final attempt in attempts) {
-        unawaited(attempt.then((reachable) {
-          if (reachable) {
-            if (!result.isCompleted) result.complete(true);
-          } else {
-            failuresRemaining--;
-            if (failuresRemaining == 0 && !result.isCompleted) {
-              result.complete(false);
+        unawaited(
+          attempt.then((reachable) {
+            if (reachable) {
+              if (!result.isCompleted) result.complete(true);
+            } else {
+              failuresRemaining--;
+              if (failuresRemaining == 0 && !result.isCompleted) {
+                result.complete(false);
+              }
             }
-          }
-        }));
+          }),
+        );
       }
       return await result.future;
     } catch (_) {
@@ -218,11 +204,7 @@ class _InternalChecker {
 
   Future<bool> _isReachable(String host) async {
     try {
-      final socket = await SecureSocket.connect(
-        host,
-        443,
-        timeout: const Duration(seconds: 3),
-      );
+      final socket = await SecureSocket.connect(host, 443, timeout: const Duration(seconds: 3));
       socket.destroy();
       return true;
     } catch (_) {
@@ -232,11 +214,9 @@ class _InternalChecker {
 
   Timer? _timerHandle;
   int _pollGeneration = 0;
-  final StreamController<InternetConnectionStatus> _statusController =
-      StreamController.broadcast();
+  final StreamController<InternetConnectionStatus> _statusController = StreamController.broadcast();
 
-  Stream<InternetConnectionStatus> get onStatusChange =>
-      _statusController.stream;
+  Stream<InternetConnectionStatus> get onStatusChange => _statusController.stream;
 
   void _startPolling() {
     final generation = ++_pollGeneration;
@@ -245,9 +225,7 @@ class _InternalChecker {
 
   Future<void> _maybeEmitStatusUpdate(int generation) async {
     _timerHandle?.cancel();
-    final currentStatus = await hasConnection
-        ? InternetConnectionStatus.connected
-        : InternetConnectionStatus.disconnected;
+    final currentStatus = await hasConnection ? InternetConnectionStatus.connected : InternetConnectionStatus.disconnected;
     if (generation != _pollGeneration) return;
     // Emit every probe result, including repeated failures. The public
     // checker needs consecutive failures to distinguish a transient drop
@@ -256,10 +234,7 @@ class _InternalChecker {
       _statusController.add(currentStatus);
     }
     if (_statusController.hasListener) {
-      _timerHandle = Timer(
-        checkInterval,
-        () => _maybeEmitStatusUpdate(generation),
-      );
+      _timerHandle = Timer(checkInterval, () => _maybeEmitStatusUpdate(generation));
     }
   }
 }

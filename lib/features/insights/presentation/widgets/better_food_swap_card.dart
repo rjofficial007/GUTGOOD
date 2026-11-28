@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/insights/food_swap.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/pages/swap_detail_screen.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shimmer/shimmer.dart';
 
 /// Shared food-swap presentation used in the Insights feed and detail screen.
 class BetterFoodSwapCard extends StatelessWidget {
@@ -29,6 +31,8 @@ class BetterFoodSwapCard extends StatelessWidget {
         ? alternative.whyBetterOption!.trim()
         : 'A possible alternative for this food.';
 
+    final sourceImageUrl = swap.source.effectiveImageUrl;
+
     Widget foodTile({required String keyword, required String? imageUrl, required String name, required String label, required bool recommended}) => ClipRRect(
       borderRadius: BorderRadius.circular(14.w),
       child: AspectRatio(
@@ -36,15 +40,25 @@ class BetterFoodSwapCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            DynamicFoodImage(keyword: keyword, imageUrl: imageUrl, fit: BoxFit.cover),
+            DynamicFoodImage(
+              keyword: keyword,
+              imageUrl: imageUrl,
+              fit: BoxFit.cover,
+              placeholder: Shimmer.fromColors(
+                baseColor: AppPalette.shimmerBase(context),
+                highlightColor: AppPalette.shimmerHighlight(context),
+                child: Container(color: AppPalette.shimmerBase(context)),
+              ),
+              errorWidget: ColoredBox(
+                color: context.appColorScheme.elevatedSurface,
+                child: Center(
+                  child: Icon(AppIcons.utensils, color: context.appColorScheme.textMuted, size: 22.w),
+                ),
+              ),
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x16000000), Color(0xCC000000)],
-                  stops: [0.2, 1],
-                ),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x16000000), Color(0xCC000000)], stops: [0.2, 1]),
               ),
             ),
             Positioned(
@@ -57,14 +71,10 @@ class BetterFoodSwapCard extends StatelessWidget {
                 children: [
                   Container(
                     padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.w),
-                    decoration: BoxDecoration(
-                      color: recommended ? const Color(0xFFC9FF3B) : Colors.black.withValues(alpha: 0.74),
-                      borderRadius: BorderRadius.circular(100.w),
-                    ),
+                    decoration: BoxDecoration(color: recommended ? const Color(0xFFC9FF3B) : Colors.black.withValues(alpha: 0.74), borderRadius: BorderRadius.circular(100.w)),
                     child: Text(
                       label,
-                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold)
-                          .copyWith(color: recommended ? const Color(0xFF11111A) : Colors.white, fontSize: 10),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: recommended ? const Color(0xFF11111A) : Colors.white, fontSize: 10),
                     ),
                   ),
                   Gap.h4,
@@ -72,8 +82,7 @@ class BetterFoodSwapCard extends StatelessWidget {
                     name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold)
-                        .copyWith(color: Colors.white, height: 1.2),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: Colors.white, height: 1.2),
                   ),
                 ],
               ),
@@ -86,13 +95,7 @@ class BetterFoodSwapCard extends StatelessWidget {
     final pair = Row(
       children: [
         Expanded(
-          child: foodTile(
-            keyword: sourceName,
-            imageUrl: swap.source.imageUrl,
-            name: sourceName,
-            label: 'INSTEAD OF',
-            recommended: false,
-          ),
+          child: foodTile(keyword: sourceName, imageUrl: sourceImageUrl, name: sourceName, label: 'INSTEAD OF', recommended: false),
         ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 5.w),
@@ -101,17 +104,11 @@ class BetterFoodSwapCard extends StatelessWidget {
             height: 30.w,
             decoration: BoxDecoration(color: context.appColorScheme.lavender, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Icon(LucideIcons.arrowRight, size: 16.w, color: context.appColorScheme.textPrimary),
+            child: Icon(AppIcons.arrowRight, size: 16.w, color: context.appColorScheme.textPrimary),
           ),
         ),
         Expanded(
-          child: foodTile(
-            keyword: targetKeyword,
-            imageUrl: alternative.imageUrl,
-            name: targetName,
-            label: 'TRY THIS',
-            recommended: true,
-          ),
+          child: foodTile(keyword: targetKeyword, imageUrl: alternative.imageUrl, name: targetName, label: 'TRY THIS', recommended: true),
         ),
       ],
     );
@@ -141,10 +138,7 @@ class BetterFoodSwapCard extends StatelessWidget {
     void openSwapDetails() {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => SwapDetailScreen(
-            alternative: alternative,
-            sourceFoodName: swap.source.name.trim(),
-          ),
+          builder: (_) => SwapDetailScreen(alternative: alternative, sourceFoodName: swap.source.name.trim()),
         ),
       );
     }
@@ -159,11 +153,7 @@ class BetterFoodSwapCard extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: cardBorderRadius,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: openSwapDetails,
-          borderRadius: cardBorderRadius,
-          child: content,
-        ),
+        child: InkWell(onTap: openSwapDetails, borderRadius: cardBorderRadius, child: content),
       ),
     );
   }

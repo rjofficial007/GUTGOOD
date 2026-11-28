@@ -62,20 +62,6 @@ class AiProxyClient implements AiClient {
     return {'Authorization': 'Bearer $token', 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey};
   }
 
-  /// 🟢 FIXED (Finding #5): previously this only forwarded `m.text`, so once
-  /// a scan's `[SCAN]` JSON block was stripped out of the displayed bubble
-  /// text (by `_processChatTagUseCase`), the structured product details
-  /// (score, nutriscore, flagged ingredients, etc.) were PERMANENTLY
-  /// invisible to the model on every subsequent turn — directly hurting
-  /// the "why do I feel bloated after this?" / "what should I eat
-  /// instead?" quick-reply chips, which depend on the model still knowing
-  /// what "this" refers to. `scanData` is now serialized inline via the
-  /// existing (previously unused) `ChatMessage.toAiMap()` helper.
-  ///
-  /// 🟢 NEW (Production Audit Update): Now includes `mealLogs` and
-  /// `symptomLogs` context via the enhanced `toAiMap()` to ensure follow-up
-  /// questions about specific nutritional values or symptom severities are
-  /// grounded in the structured truth, not just the natural language summary.
   List<Map<String, dynamic>> _historyToPayload(List<ChatMessage> history) =>
       history.where((m) => m.text.isNotEmpty || m.scanData != null || m.mealLogs.isNotEmpty || m.symptomLogs.isNotEmpty).map((m) => m.toAiMap()).toList();
 
@@ -100,7 +86,7 @@ class AiProxyClient implements AiClient {
   }
 
   bool _isRetryable(DioException e) {
-    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.connectionError || e.type == DioExceptionType.sendTimeout) {
+    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.connectionError || e.type == DioExceptionType.sendTimeout || e.type == DioExceptionType.unknown) {
       return true;
     }
     // 🟢 Also retry on transient server errors (502 Bad Gateway, 503 Service Unavailable, 504 Gateway Timeout)
@@ -144,9 +130,9 @@ class AiProxyClient implements AiClient {
       'promptVersion': ?promptVersion,
     });
 
-    // The system instruction includes user-selected health personalization.
-    // Keep the full prompt in the local debug console only; never send this
-    // diagnostic to Crashlytics or Analytics.
+    // The server appends the authenticated profile preferences to this system
+    // instruction. Keep only the client-built prompt in the local debug
+    // console; never send this diagnostic to Crashlytics or Analytics.
     if (kDebugMode) {
       AppLogger.ai(
         'AI_SYSTEM_PROMPT '

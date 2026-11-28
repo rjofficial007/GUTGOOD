@@ -73,7 +73,7 @@ class _ScoresBody extends StatelessWidget {
         // Component table (which nutrients pushed the score)
         if (components.isNotEmpty) ...[
           Gap.h12,
-          Text('Components', style: context.labelBold.copyWith(fontSize: AppTextRole.caption.fontSize)),
+          Text(AppStrings.componentsLabel, style: context.labelBold.copyWith(fontSize: AppTextRole.caption.fontSize)),
           Gap.h8,
           for (var i = 0; i < components.length; i++) ...[if (i > 0) Divider(height: AppSizes.p16, color: scheme.borderSubtle), _componentRow(context, components[i], scheme)],
           Gap.h8,
@@ -105,7 +105,10 @@ class _ScoresBody extends StatelessWidget {
         Expanded(
           child: Text(c.label, style: context.bodySm.copyWith(color: scheme.textPrimary)),
         ),
-        Text(c.value, style: context.labelBold.copyWith(color: amountColor, fontSize: AppTextRole.caption.fontSize)),
+        Text(
+          c.value,
+          style: context.labelBold.copyWith(color: amountColor, fontSize: AppTextRole.caption.fontSize),
+        ),
       ],
     );
   }
@@ -119,7 +122,10 @@ class _ScoresBody extends StatelessWidget {
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
       Gap.w4,
-      Text(label, style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontSize: AppTextRole.caption.fontSize)),
+      Text(
+        label,
+        style: context.bodySm.copyWith(color: context.appColorScheme.textMuted, fontSize: AppTextRole.caption.fontSize),
+      ),
     ],
   );
 }
@@ -142,4 +148,3 @@ Widget _gradeChip(BuildContext context, {required String label, required Color c
 // -----------------------------------------------------------------------------
 // Nutrition facts (levels chips + per 100 g ↔ per serving table)
 // -----------------------------------------------------------------------------
-

@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
 import 'package:gutgood/features/insights/presentation/widgets/better_food_swap_card.dart';
 import 'package:gutgood/features/insights/presentation/widgets/gutgood_score_instagram_share.dart';
@@ -16,7 +18,7 @@ import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/features/profile/presentation/widgets/cycle_sync_summary_card.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -68,29 +70,57 @@ class _InsightsSectionsSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Cycle Sync Card Shimmer ──
+          _InsightsPlaceholder(height: 96.w, radius: 20.w),
+          Gap.h24,
+
+          // ── "What we're noticing" Header + 3 Pattern Cards Shimmer ──
           _InsightsPlaceholder(width: 148.w, height: 18.w, radius: 8.w),
           Gap.h12,
-          Column(
-            children: [
-              for (var row = 0; row < 2; row++) ...[
-                Row(
-                  children: [
-                    for (var column = 0; column < 3; column++) ...[
-                      Expanded(
-                        child: _InsightsPlaceholder(height: 184.w, radius: 20.w),
-                      ),
-                      if (column < 2) Gap.w8,
-                    ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final gap = 8.w;
+              final cardWidth = (constraints.maxWidth - gap * 2) / 3;
+              return Row(
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    SizedBox(
+                      width: cardWidth,
+                      child: _InsightsPlaceholder(height: 184.w, radius: 20.w),
+                    ),
+                    if (i < 2) Gap.w8,
                   ],
-                ),
-                if (row == 0) Gap.h8,
-              ],
-            ],
+                ],
+              );
+            },
           ),
-          Gap.h20,
-          _InsightsPlaceholder(width: 126.w, height: 18.w, radius: 8.w),
+          Gap.h24,
+
+          // ── "Better food swaps" Header + Swap Card Shimmer ──
+          _InsightsPlaceholder(width: 136.w, height: 18.w, radius: 8.w),
           Gap.h12,
-          _InsightsPlaceholder(height: 126.w, radius: 22.w),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tileWidth = (constraints.maxWidth - 48.w) / 2;
+              final tileHeight = tileWidth / 1.55;
+              return Row(
+                children: [
+                  Expanded(
+                    child: _InsightsPlaceholder(height: tileHeight, radius: 17.w),
+                  ),
+                  SizedBox(
+                    width: 48.w,
+                    child: Center(
+                      child: _InsightsPlaceholder(width: 34.w, height: 34.w, radius: 100.w),
+                    ),
+                  ),
+                  Expanded(
+                    child: _InsightsPlaceholder(height: tileHeight, radius: 17.w),
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -171,8 +201,9 @@ class InsightsHomeFeed extends StatelessWidget {
         : dailyScoreComparison != null
         ? _dailyScoreTag(dailyScoreComparison)
         : fallbackTagResult;
-    final noticingItems = _resolveNoticingItems(patterns);
-    final swapState = context.read<InsightsNotifier>().betterFoodSwapsListenable;
+    final insightsNotifier = context.watch<InsightsNotifier>();
+    final noticingItems = _resolveNoticingItems(patterns, foodPattern: insightsNotifier.foodPatternSummary, hasRecentSymptoms: insightsNotifier.recentSymptoms > 0);
+    final swapState = insightsNotifier.betterFoodSwapsListenable;
 
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(16.w, 6.w, 16.w, 28.w),
@@ -201,8 +232,9 @@ class InsightsHomeFeed extends StatelessWidget {
               ),
             ),
           ],
-          if (noticingItems.isNotEmpty) ...[Gap.h24, _GenzStaggeredEntrance(index: 3, child: _NoticingSection(items: noticingItems))],
-          if (noticingItems.isEmpty) ...[Gap.h10, const _GenzStaggeredEntrance(index: 3, child: _KeepLoggingInsightsCard())],
+          if (noticingItems.isNotEmpty) ...[Gap.h16, _GenzStaggeredEntrance(index: 3, child: _NoticingSection(items: noticingItems))],
+          if (noticingItems.isEmpty) ...[Gap.h16, const _GenzStaggeredEntrance(index: 3, child: _KeepLoggingInsightsCard())],
+          Gap.h16,
           _GenzStaggeredEntrance(
             index: 4,
             child: _BetterSwapsFeedSection(data: data, swapState: swapState),
@@ -349,7 +381,7 @@ class _InsightsScoreCard extends StatelessWidget {
     final progressCopy = _scoreProgressCopy(score, hasScore: hasScore, tagResult: tagResult);
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(22.w),
+      padding: EdgeInsets.all(15.w),
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1747E8), Color(0xFF2866F2)]),
         borderRadius: BorderRadius.circular(28.w),
@@ -364,19 +396,11 @@ class _InsightsScoreCard extends StatelessWidget {
                 'GUTGOOD SCORE',
                 style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.2).copyWith(color: Colors.white.withValues(alpha: 0.86)),
               ),
-              Gap.w6,
-              GestureDetector(
-                onTap: onWhyTap,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: EdgeInsets.all(3.w),
-                  child: Icon(LucideIcons.info, size: 17.w, color: Colors.white.withValues(alpha: 0.92)),
-                ),
-              ),
+
               // if (dailyScoreComparison != null) ...[const Spacer(), _RecentScoreComparisonPill(comparison: dailyScoreComparison!)],
             ],
           ),
-          Gap.h18,
+          Gap.h10,
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -439,14 +463,14 @@ class _InsightsScoreCard extends StatelessWidget {
             children: [
               Expanded(
                 flex: 5,
-                child: _ScoreActionButton(label: 'Why this score?', icon: LucideIcons.arrowUpRight, background: const Color(0xFFC9FF3B), foreground: const Color(0xFF0B0B12), onTap: onWhyTap),
+                child: _ScoreActionButton(label: 'Why this score?', icon: AppIcons.arrowUpRight, background: const Color(0xFFC9FF3B), foreground: const Color(0xFF0B0B12), onTap: onWhyTap),
               ),
               Gap.w10,
               Expanded(
                 flex: 4,
                 child: _ScoreActionButton(
                   label: 'Share',
-                  icon: LucideIcons.upload,
+                  icon: AppIcons.upload,
                   background: Colors.white.withValues(alpha: 0.16),
                   foreground: Colors.white,
                   onTap: () => shareGutGoodScoreImage(context, score: score, hasScore: hasScore, tagResult: tagResult, weeklyScores: weeklyScores),
@@ -554,33 +578,6 @@ GutScoreTagResult _dailyScoreTag(_RecentScoreComparison comparison) {
   );
 }
 
-class _RecentScoreComparisonPill extends StatelessWidget {
-  const _RecentScoreComparisonPill({required this.comparison});
-
-  final _RecentScoreComparison comparison;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 5.w),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12.w)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'YESTERDAY → TODAY',
-          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold, letterSpacing: 0.45).copyWith(color: Colors.white.withValues(alpha: 0.78), fontSize: 8),
-        ),
-        Gap.h2,
-        Text(
-          '${comparison.yesterdayScore} → ${comparison.todayScore ?? '—'}',
-          style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: Colors.white, fontSize: 12),
-        ),
-      ],
-    ),
-  );
-}
-
 class _ScoreCategoryPill extends StatelessWidget {
   const _ScoreCategoryPill({required this.score});
 
@@ -642,7 +639,7 @@ class _ScoreComparisonBanner extends StatelessWidget {
     final match = RegExp(r'^\s*([+-]?\d+)\s+vs\b', caseSensitive: false).firstMatch(text);
     final change = int.tryParse(match?.group(1) ?? '');
     if (change == null || change == 0) return null;
-    return change > 0 ? LucideIcons.trendingUp : LucideIcons.trendingDown;
+    return change > 0 ? AppIcons.trendingUp : AppIcons.trendingDown;
   }
 
   @override
@@ -772,7 +769,7 @@ Future<void> _showPreviousScoreDetails(BuildContext context, {required int score
 );
 
 class _NoticingItem {
-  const _NoticingItem({required this.title, required this.description, required this.summary, required this.background, required this.accent, required this.iconAsset, required this.pattern});
+  const _NoticingItem({required this.title, required this.description, required this.summary, required this.background, required this.accent, required this.iconAsset, this.pattern});
 
   final String title;
   final String description;
@@ -780,20 +777,39 @@ class _NoticingItem {
   final Color background;
   final Color accent;
   final String iconAsset;
-  final BodyPattern pattern;
+  final BodyPattern? pattern;
 }
 
-List<_NoticingItem> _resolveNoticingItems(List<BodyPattern> patterns) {
+List<_NoticingItem> _resolveNoticingItems(List<BodyPattern> patterns, {FoodPatternSummary? foodPattern, bool hasRecentSymptoms = false}) {
   final items = <_NoticingItem>[];
   final seen = <String>{};
 
-  void add({required String title, required String description, required InsightSummary summary, required String kind, required BodyPattern pattern}) {
+  void add({required String title, required String description, required InsightSummary summary, required String kind, BodyPattern? pattern}) {
     final cleanTitle = title.trim();
     if (!_hasDynamicValue(cleanTitle) || !_hasDynamicValue(description)) return;
     final key = cleanTitle.toLowerCase();
     if (!seen.add(key)) return;
     final visual = insightPatternVisual(kind);
     items.add(_NoticingItem(title: cleanTitle, description: description.trim(), summary: summary, background: visual.background, accent: visual.accent, iconAsset: visual.iconAsset, pattern: pattern));
+  }
+
+  if (foodPattern?.isReady == true) {
+    final description = hasRecentSymptoms ? 'Early food observations from all your confirmed food logs.' : 'Early food observations from all your confirmed food logs (no recent symptoms reported).';
+    final foods = foodPattern!.meals.expand((meal) => meal.foods).toSet().take(5).toList(growable: false);
+    add(
+      title: 'Your Food Patterns',
+      description: description,
+      kind: FoodPatternSummary.domain,
+      summary: InsightSummary(
+        title: 'Your Food Patterns',
+        description: description,
+        observation: 'Nutrition patterns in confirmed food logs',
+        type: FoodPatternSummary.domain,
+        domain: FoodPatternSummary.domain,
+        involvedFoods: foods,
+        frequency: foodPattern.mealCount,
+      ),
+    );
   }
 
   for (final pattern in patterns) {
@@ -873,7 +889,7 @@ class _NoticingSection extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 3;
+        final columns = visibleItems.length == 2 ? 2 : 3;
         final gap = 8.w;
         final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
 
@@ -882,17 +898,23 @@ class _NoticingSection extends StatelessWidget {
           children: [
             const _InsightsSectionHeader(title: 'What we’re noticing'),
             Gap.h12,
-            Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final item in visibleItems)
-                  SizedBox(
-                    width: cardWidth,
-                    child: _NoticingCard(item: item),
-                  ),
-              ],
-            ),
+            if (visibleItems.length == 1)
+              SizedBox(
+                width: constraints.maxWidth,
+                child: _NoticingCard(item: visibleItems.single, fullWidth: true),
+              )
+            else
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final item in visibleItems)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _NoticingCard(item: item),
+                    ),
+                ],
+              ),
           ],
         );
       },
@@ -901,9 +923,10 @@ class _NoticingSection extends StatelessWidget {
 }
 
 class _NoticingCard extends StatelessWidget {
-  const _NoticingCard({required this.item});
+  const _NoticingCard({required this.item, this.fullWidth = false});
 
   final _NoticingItem item;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -911,22 +934,44 @@ class _NoticingCard extends StatelessWidget {
     final colors = context.appColorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? Color.alphaBlend(item.accent.withValues(alpha: 0.12), colors.elevatedSurface) : item.background;
-
-    return Semantics(
-      button: true,
-      label: '${item.title}. ${item.description}',
-      onTap: onTap,
-      child: _GenzPressScale(
-        onTap: onTap,
-        child: Container(
-          height: 184.w,
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(20.w),
-            border: isDark ? Border.all(color: colors.border) : null,
-          ),
-          child: Column(
+    Widget buildChevron() => Container(
+      width: 24.w,
+      height: 24.w,
+      decoration: BoxDecoration(color: isDark ? colors.cardBackground : Colors.white.withValues(alpha: 0.88), shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(AppIcons.chevronRight, size: 15.w, color: colors.textPrimary),
+    );
+    final content = fullWidth
+        ? Row(
+            children: [
+              Image.asset(item.iconAsset, width: 68.w, height: 68.w, fit: BoxFit.contain),
+              Gap.w12,
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.genzSubheading.copyWith(color: colors.textPrimary, fontSize: 16, height: 1.2),
+                    ),
+                    Gap.h4,
+                    Text(
+                      item.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.genzCardDescription.copyWith(color: colors.textSecondary, fontSize: 13, height: 1.4, fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+              Gap.w8,
+              buildChevron(),
+            ],
+          )
+        : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Align(
@@ -950,18 +995,26 @@ class _NoticingCard extends StatelessWidget {
                 ),
               ),
               Gap.h4,
-              Align(
-                alignment: AlignmentDirectional.bottomEnd,
-                child: Container(
-                  width: 24.w,
-                  height: 24.w,
-                  decoration: BoxDecoration(color: isDark ? colors.cardBackground : Colors.white.withValues(alpha: 0.88), shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: Icon(LucideIcons.chevronRight, size: 15.w, color: colors.textPrimary),
-                ),
-              ),
+              Align(alignment: AlignmentDirectional.bottomEnd, child: buildChevron()),
             ],
+          );
+
+    return Semantics(
+      button: true,
+      label: '${item.title}. ${item.description}',
+      onTap: onTap,
+      child: _GenzPressScale(
+        onTap: onTap,
+        child: Container(
+          constraints: fullWidth ? BoxConstraints(minHeight: 100.w) : null,
+          height: fullWidth ? null : 184.w,
+          padding: EdgeInsets.all(fullWidth ? 14.w : 10.w),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20.w),
+            border: isDark ? Border.all(color: colors.border) : null,
           ),
+          child: content,
         ),
       ),
     );
@@ -1010,7 +1063,7 @@ class _SeeAllButton extends StatelessWidget {
               ).copyWith(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9BAEFF) : const Color(0xFF244FE4)),
             ),
             Gap.w4,
-            Icon(LucideIcons.chevronRight, size: 16.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9BAEFF) : const Color(0xFF244FE4)),
+            Icon(AppIcons.chevronRight, size: 16.w, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF9BAEFF) : const Color(0xFF244FE4)),
           ],
         ),
       ),
@@ -1042,25 +1095,22 @@ class _FoodSwapPair {
 }
 
 List<_FoodSwapPair> _resolveSwapPairs(AIInsight data, {required List<FoodSwap> recommendations}) {
-  final rawList = recommendations.isNotEmpty ? recommendations : data.foodSwaps;
+  final combined = <FoodSwap>[...recommendations, ...data.foodSwaps];
   final pairs = <_FoodSwapPair>[];
-  final seenSources = <String>{};
-  final seenTargets = <String>{};
+  final seenPairKeys = <String>{};
 
-  for (final swap in rawList) {
+  for (final swap in combined) {
     final alt = swap.alternatives.firstOrNull;
     if (!_hasDynamicValue(swap.source.name) || !_hasDynamicValue(alt?.name)) continue;
     final cleanSource = _cleanFoodName(swap.source.name).toLowerCase();
     final cleanTarget = _cleanFoodName(alt!.name).toLowerCase();
 
     if (cleanSource.isEmpty || cleanTarget.isEmpty) continue;
-    if (seenSources.contains(cleanSource) || seenTargets.contains(cleanTarget)) continue;
+    final pairKey = '${cleanSource}_$cleanTarget';
+    if (!seenPairKeys.add(pairKey)) continue;
 
-    seenSources.add(cleanSource);
-    seenTargets.add(cleanTarget);
     pairs.add(_FoodSwapPair(swap: swap));
-
-    if (pairs.length >= 8) break;
+    if (pairs.length >= 20) break;
   }
   return pairs;
 }
@@ -1080,12 +1130,7 @@ class _BetterSwapsFeedSection extends StatelessWidget {
         return const SizedBox.shrink();
       }
 
-      return Column(
-        children: [
-          Gap.h24,
-          _BetterSwapsSection(pairs: pairs, isLoading: state.isLoading, quotaExceeded: state.quotaExceeded),
-        ],
-      );
+      return _BetterSwapsSection(pairs: pairs, isLoading: state.isLoading, quotaExceeded: state.quotaExceeded);
     },
   );
 }
@@ -1107,9 +1152,9 @@ class _BetterSwapsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (pairs.isEmpty)
-          Text('Better food swaps', style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary, fontSize: 23))
+          Text(AppStrings.betterFoodSwapsHeader, style: AppTextStyles.genzSectionTitle.copyWith(color: context.appColorScheme.textPrimary, fontSize: 23))
         else
-          _InsightsSectionHeader(title: 'Better food swaps', onTap: pairs.length > 1 ? () => _showAllSwaps(context, pairs) : null),
+          _InsightsSectionHeader(title: AppStrings.betterFoodSwapsHeader, onTap: pairs.length > 1 ? () => _showAllSwaps(context, pairs) : null),
         Gap.h12,
         if (pairs.isNotEmpty)
           BetterFoodSwapCard(swap: pairs.first.swap)
@@ -1155,12 +1200,31 @@ void _showAllSwaps(BuildContext context, List<_FoodSwapPair> pairs) {
     backgroundColor: context.appColorScheme.cardBackground,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26.w))),
     builder: (sheetContext) => Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 20.w, 16.w, 20.w),
+      padding: EdgeInsets.fromLTRB(16.w, 16.w, 16.w, 20.w),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Better food swaps', style: AppTextStyles.genzSectionTitle.copyWith(color: sheetContext.appColorScheme.textPrimary)),
+          Row(
+            children: [
+              Semantics(
+                label: 'Back to Insights',
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.of(sheetContext).pop(),
+                  borderRadius: BorderRadius.circular(100.w),
+                  child: Padding(
+                    padding: EdgeInsets.all(8.w),
+                    child: Icon(AppIcons.arrowLeft, size: 22.w, color: sheetContext.appColorScheme.textPrimary),
+                  ),
+                ),
+              ),
+              Gap.w8,
+              Expanded(
+                child: Text(AppStrings.betterFoodSwapsHeader, style: AppTextStyles.genzSectionTitle.copyWith(color: sheetContext.appColorScheme.textPrimary)),
+              ),
+            ],
+          ),
           Gap.h14,
           SizedBox(
             height: MediaQuery.sizeOf(sheetContext).height * 0.68,

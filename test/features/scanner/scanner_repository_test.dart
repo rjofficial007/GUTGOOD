@@ -124,14 +124,7 @@ void main() {
         score: 80,
         impactType: ImpactType.positive,
         impact: 'Good',
-        swaps: const [
-          ProductSwap(
-            title: 'Alternative Product',
-            subtitle: 'A complete alternative.',
-            imageKeyword: 'alternative product',
-            tag: 'ALTERNATIVE',
-          ),
-        ],
+        swaps: const [ProductSwap(title: 'Alternative Product', subtitle: 'A complete alternative.', imageKeyword: 'alternative product', tag: 'ALTERNATIVE')],
         createdAt: DateTime.now(),
       );
       final result = AiAnalysisResult(text: 'Analysis', scan: scanResult);
@@ -145,16 +138,13 @@ void main() {
         ),
       ).thenAnswer((_) async => true);
       when(() => mockAppStateService.notifyChatUpdated()).thenAnswer((_) {});
-      when(() => mockNotificationService.scheduleNoMealLoggedReminder()).thenAnswer((_) async {});
+      when(() => mockNotificationService.scheduleNoMealLoggedReminder(activityLoggedToday: true)).thenAnswer((_) async {});
       when(() => mockNotificationService.schedulePostMealCheckIn()).thenAnswer((_) async {});
       when(() => mockStreakService.markActivityToday()).thenAnswer((_) async {});
 
       await repository.saveScanResult(result);
 
-      final savedMessage =
-          verify(() => mockChatFirestoreService.saveMessage(captureAny()))
-              .captured
-              .single as ChatMessage;
+      final savedMessage = verify(() => mockChatFirestoreService.saveMessage(captureAny())).captured.single as ChatMessage;
       expect(savedMessage.swapData, hasLength(1));
       expect(savedMessage.swapData!.single.title, 'Alternative Product');
       expect(savedMessage.isSwap, isTrue);

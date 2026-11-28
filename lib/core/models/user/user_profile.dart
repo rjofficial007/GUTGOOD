@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
+import 'package:gutgood/core/models/user/ai_preferences.dart';
 import 'package:gutgood/core/models/user/notification_preferences.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
@@ -30,6 +30,7 @@ class UserProfile extends Equatable {
     this.cyclePhaseCheckInDismissedAt,
     this.insightsDisabled = false,
     this.notificationPreferences = const {},
+    this.aiPreferences = const {},
     this.chatSummary,
     this.gutScore = 0,
     this.streak = 0,
@@ -59,6 +60,7 @@ class UserProfile extends Equatable {
     cyclePhaseCheckInDismissedAt: map['cyclePhaseCheckInDismissedAt'] == null ? null : DateTimeUtils.parse(map['cyclePhaseCheckInDismissedAt']),
     insightsDisabled: ModelUtils.parseBool(map['insightsDisabled']),
     notificationPreferences: map['notificationPreferences'] is String ? jsonDecode(map['notificationPreferences']) : Map<String, dynamic>.from(map['notificationPreferences'] ?? {}),
+    aiPreferences: map['aiPreferences'] is String ? jsonDecode(map['aiPreferences']) : Map<String, dynamic>.from(map['aiPreferences'] ?? {}),
     chatSummary: map['chatSummary'],
     gutScore: map['gutScore'] ?? 0,
     streak: map['streak'] ?? 0,
@@ -125,6 +127,14 @@ class UserProfile extends Equatable {
   /// Strongly-typed getter for notification preferences.
   NotificationPreferences get notifPrefs => NotificationPreferences.fromMap(notificationPreferences);
 
+  /// User-controlled AI response preferences (detail level, tone, standing
+  /// notes). Synced to Firestore so the aiProxy Cloud Function can inject
+  /// them into every AI prompt server-side.
+  final Map<String, dynamic> aiPreferences;
+
+  /// Strongly-typed getter for AI response preferences.
+  AiPreferences get aiPrefs => AiPreferences.fromMap(aiPreferences);
+
   /// A short AI-generated summary of the user's recent chat history.
   final String? chatSummary;
 
@@ -170,6 +180,7 @@ class UserProfile extends Equatable {
     DateTime? cyclePhaseCheckInDismissedAt,
     bool? insightsDisabled,
     Map<String, dynamic>? notificationPreferences,
+    Map<String, dynamic>? aiPreferences,
     String? chatSummary,
     int? gutScore,
     int? streak,
@@ -197,6 +208,7 @@ class UserProfile extends Equatable {
     cyclePhaseCheckInDismissedAt: cyclePhaseCheckInDismissedAt ?? this.cyclePhaseCheckInDismissedAt,
     insightsDisabled: insightsDisabled ?? this.insightsDisabled,
     notificationPreferences: notificationPreferences ?? this.notificationPreferences,
+    aiPreferences: aiPreferences ?? this.aiPreferences,
     chatSummary: chatSummary ?? this.chatSummary,
     gutScore: gutScore ?? this.gutScore,
     streak: streak ?? this.streak,
@@ -226,6 +238,7 @@ class UserProfile extends Equatable {
     'cyclePhaseCheckInDismissedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseCheckInDismissedAt),
     'insightsDisabled': insightsDisabled,
     'notificationPreferences': notificationPreferences,
+    'aiPreferences': aiPreferences,
     'chatSummary': chatSummary,
     'gutScore': gutScore,
     'streak': streak,
@@ -237,31 +250,25 @@ class UserProfile extends Equatable {
     'createdAt': DateTimeUtils.toTimestamp(createdAt),
   };
 
-  /// Returns a map of fields that the client is allowed to update.
-  /// Excludes server-authoritative fields like streak, longestStreak, gutScore,
-  /// and lastActivityDate
-  /// to prevent race-condition overwrites.
-  Map<String, dynamic> toUpdateMap() => {
-    'onboarded': onboarded,
-    'isAnonymous': isAnonymous,
-    'displayName': displayName,
-    'email': email,
-    'photoUrl': photoUrl,
-    'authProvider': authProvider,
-    'goals': goals,
-    'sensitivities': sensitivities,
-    'lifestyle': lifestyle,
-    'cycleSyncEnabled': cycleSyncEnabled,
-    'cyclePhase': cyclePhase,
-    'cyclePhaseLastConfirmedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseLastConfirmedAt),
-    'cyclePhaseCheckInDismissedAt': DateTimeUtils.toNullableTimestamp(cyclePhaseCheckInDismissedAt),
-    'insightsDisabled': insightsDisabled,
-    'notificationPreferences': notificationPreferences,
-    'chatSummary': chatSummary,
-    'timezoneOffset': timezoneOffset,
-    'updatedAt': FieldValue.serverTimestamp(),
-  };
-
   @override
-  List<Object?> get props => [uid, onboarded, isPremium, isAnonymous, goals, sensitivities, lifestyle, cycleSyncEnabled, cyclePhase, cyclePhaseLastConfirmedAt, cyclePhaseCheckInDismissedAt, chatSummary, gutScore, streak, longestStreak, lastActivityDate, timezoneOffset];
+  List<Object?> get props => [
+    uid,
+    onboarded,
+    isPremium,
+    isAnonymous,
+    goals,
+    sensitivities,
+    lifestyle,
+    cycleSyncEnabled,
+    cyclePhase,
+    cyclePhaseLastConfirmedAt,
+    cyclePhaseCheckInDismissedAt,
+    aiPreferences,
+    chatSummary,
+    gutScore,
+    streak,
+    longestStreak,
+    lastActivityDate,
+    timezoneOffset,
+  ];
 }

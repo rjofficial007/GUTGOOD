@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CyclePhaseGuidance {
   const CyclePhaseGuidance({required this.phase, required this.description, required this.benefits, required this.symptoms, required this.focus, required this.include, required this.limit});
@@ -50,13 +50,7 @@ class CycleFoodItem {
 }
 
 class CycleFoodDetail {
-  const CycleFoodDetail({
-    required this.descriptions,
-    required this.nutrients,
-    required this.reasons,
-    required this.ways,
-    this.phaseReasons = const {},
-  });
+  const CycleFoodDetail({required this.descriptions, required this.nutrients, required this.reasons, required this.ways, this.phaseReasons = const {}});
 
   final Map<String, String> descriptions;
   final List<String> nutrients;
@@ -107,9 +101,19 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
     nutrients: ['Fiber', 'Vitamin C', 'Anthocyanins'],
     reasons: ['Adds fruit and fiber to meals or snacks.', 'Provides vitamin C and colorful plant compounds.', 'Fresh or frozen berries both work well.'],
     phaseReasons: {
-      'menstrual': ['Adds fruit and fiber to meals or snacks.', 'Provides vitamin C and colorful plant compounds.', 'Fresh or frozen berries both work well.', 'Pairs well with iron-containing foods like lentils.'],
+      'menstrual': [
+        'Adds fruit and fiber to meals or snacks.',
+        'Provides vitamin C and colorful plant compounds.',
+        'Fresh or frozen berries both work well.',
+        'Pairs well with iron-containing foods like lentils.',
+      ],
       'follicular': ['Adds fruit and fiber to meals or snacks.', 'Provides vitamin C and colorful plant compounds.', 'Fresh or frozen berries both work well.', 'Pairs well with oats or yogurt.'],
-      'ovulatory': ['Adds fruit and fiber to meals or snacks.', 'Provides vitamin C and colorful plant compounds.', 'Fresh or frozen berries both work well.', 'Pairs well with yogurt for a filling snack.'],
+      'ovulatory': [
+        'Adds fruit and fiber to meals or snacks.',
+        'Provides vitamin C and colorful plant compounds.',
+        'Fresh or frozen berries both work well.',
+        'Pairs well with yogurt for a filling snack.',
+      ],
     },
     ways: [
       CycleFoodWay('Top Greek yogurt with berries', '🥣', imageAsset: AppAssets.cycleSyncWayBerriesGreekYogurt),
@@ -128,9 +132,24 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
     nutrients: ['Plant protein', 'Fiber', 'Folate'],
     reasons: ['Plant protein and fiber make meals more satisfying.', 'Beans provide folate and other useful nutrients.', 'Canned beans are convenient; rinse before using.'],
     phaseReasons: {
-      'menstrual': ['Plant protein and fiber make meals more satisfying.', 'Beans provide folate and iron.', 'Pair with tomatoes or peppers for vitamin C.', 'Canned beans are convenient; rinse before using.'],
-      'follicular': ['Plant protein and fiber make meals more satisfying.', 'Beans provide folate and other useful nutrients.', 'Pair with grains and vegetables.', 'Canned beans are convenient; rinse before using.'],
-      'ovulatory': ['Plant protein and fiber make meals more satisfying.', 'Beans provide folate and other useful nutrients.', 'Pair with grains and vegetables.', 'Canned beans are convenient; rinse before using.'],
+      'menstrual': [
+        'Plant protein and fiber make meals more satisfying.',
+        'Beans provide folate and iron.',
+        'Pair with tomatoes or peppers for vitamin C.',
+        'Canned beans are convenient; rinse before using.',
+      ],
+      'follicular': [
+        'Plant protein and fiber make meals more satisfying.',
+        'Beans provide folate and other useful nutrients.',
+        'Pair with grains and vegetables.',
+        'Canned beans are convenient; rinse before using.',
+      ],
+      'ovulatory': [
+        'Plant protein and fiber make meals more satisfying.',
+        'Beans provide folate and other useful nutrients.',
+        'Pair with grains and vegetables.',
+        'Canned beans are convenient; rinse before using.',
+      ],
     },
     ways: [
       CycleFoodWay('Add to a grain bowl', '🥗', imageAsset: AppAssets.cycleSyncWayBeansGrainBowl),
@@ -147,12 +166,7 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
       'default': 'A whole-grain source of fiber and carbohydrates that works in both sweet and savory meals.',
     },
     nutrients: ['Fiber', 'Complex Carbs', 'B Vitamins'],
-    reasons: [
-      'Slow-digesting carbs for longer energy.',
-      'High in fiber to support digestion.',
-      'Can help reduce cravings.',
-      'Good source of vitamins and minerals.',
-    ],
+    reasons: ['Slow-digesting carbs for longer energy.', 'High in fiber to support digestion.', 'Can help reduce cravings.', 'Good source of vitamins and minerals.'],
     phaseReasons: {
       'menstrual': ['Slow-digesting carbs for longer energy.', 'High in fiber to support digestion.', 'Can help reduce cravings.', 'Good source of vitamins and minerals.'],
       'follicular': ['Slow-digesting carbs for longer energy.', 'High in fiber to support digestion.', 'Can help reduce cravings.', 'Good source of vitamins and minerals.'],
@@ -173,12 +187,7 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
       'default': 'A versatile way to add folate, fiber, and color to everyday meals.',
     },
     nutrients: ['Iron', 'Folate', 'Magnesium'],
-    reasons: [
-      'Supports energy and reduces fatigue.',
-      'Helps with bloating and digestion.',
-      'Rich in folate and magnesium.',
-      'Supports mood and hormone balance.',
-    ],
+    reasons: ['Supports energy and reduces fatigue.', 'Helps with bloating and digestion.', 'Rich in folate and magnesium.', 'Supports mood and hormone balance.'],
     phaseReasons: {
       'menstrual': ['Supports energy and reduces fatigue.', 'Helps with bloating and digestion.', 'Rich in folate and magnesium.', 'Supports mood and hormone balance.'],
       'follicular': ['Supports energy and reduces fatigue.', 'Helps with bloating and digestion.', 'Rich in folate and magnesium.', 'Supports mood and hormone balance.'],
@@ -222,9 +231,24 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
     nutrients: ['Fiber', 'Beta-carotene', 'Carbs'],
     reasons: ['Adds carbohydrates and fiber to meals.', 'Beta-carotene is converted to vitamin A in the body.', 'Roasting brings out a naturally sweet flavor.'],
     phaseReasons: {
-      'menstrual': ['Adds carbohydrates and fiber to meals.', 'Beta-carotene is converted to vitamin A in the body.', 'Pairs well with beans or eggs.', 'Roasting brings out a naturally sweet flavor.'],
-      'follicular': ['Adds carbohydrates and fiber to meals.', 'Beta-carotene is converted to vitamin A in the body.', 'Pairs well with a protein source.', 'Roasting brings out a naturally sweet flavor.'],
-      'ovulatory': ['Adds carbohydrates and fiber to meals.', 'Beta-carotene is converted to vitamin A in the body.', 'Pairs well with beans or eggs.', 'Roasting brings out a naturally sweet flavor.'],
+      'menstrual': [
+        'Adds carbohydrates and fiber to meals.',
+        'Beta-carotene is converted to vitamin A in the body.',
+        'Pairs well with beans or eggs.',
+        'Roasting brings out a naturally sweet flavor.',
+      ],
+      'follicular': [
+        'Adds carbohydrates and fiber to meals.',
+        'Beta-carotene is converted to vitamin A in the body.',
+        'Pairs well with a protein source.',
+        'Roasting brings out a naturally sweet flavor.',
+      ],
+      'ovulatory': [
+        'Adds carbohydrates and fiber to meals.',
+        'Beta-carotene is converted to vitamin A in the body.',
+        'Pairs well with beans or eggs.',
+        'Roasting brings out a naturally sweet flavor.',
+      ],
     },
     ways: [
       CycleFoodWay('Roast as wedges', '🍠', imageAsset: AppAssets.cycleSyncWaySweetPotatoWedges),
@@ -311,9 +335,24 @@ const Map<String, CycleFoodDetail> _cycleFoodDetails = {
       'Provides iron and folate as part of a varied diet.',
     ],
     phaseReasons: {
-      'menstrual': ['Provides plant-based protein for a satisfying meal.', 'Fiber contributes to normal digestion and fullness.', 'Provides complex carbohydrates as a source of energy.', 'Contains iron and folate; pair with tomatoes or peppers for vitamin C.'],
-      'follicular': ['Provides plant-based protein for a satisfying meal.', 'Fiber contributes to normal digestion and fullness.', 'Provides complex carbohydrates as a source of energy.', 'Contains iron and folate; pair with tomatoes or peppers for vitamin C.'],
-      'ovulatory': ['Provides plant-based protein for a satisfying meal.', 'Fiber contributes to normal digestion and fullness.', 'Provides complex carbohydrates as a source of energy.', 'Contains iron and folate; pair with tomatoes or peppers for vitamin C.'],
+      'menstrual': [
+        'Provides plant-based protein for a satisfying meal.',
+        'Fiber contributes to normal digestion and fullness.',
+        'Provides complex carbohydrates as a source of energy.',
+        'Contains iron and folate; pair with tomatoes or peppers for vitamin C.',
+      ],
+      'follicular': [
+        'Provides plant-based protein for a satisfying meal.',
+        'Fiber contributes to normal digestion and fullness.',
+        'Provides complex carbohydrates as a source of energy.',
+        'Contains iron and folate; pair with tomatoes or peppers for vitamin C.',
+      ],
+      'ovulatory': [
+        'Provides plant-based protein for a satisfying meal.',
+        'Fiber contributes to normal digestion and fullness.',
+        'Provides complex carbohydrates as a source of energy.',
+        'Contains iron and folate; pair with tomatoes or peppers for vitamin C.',
+      ],
       'luteal': [
         'Provides plant-based protein for a satisfying meal.',
         'Fiber contributes to normal digestion and fullness.',
@@ -367,9 +406,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'Convenient foods can still fit into balanced meals.',
     ],
     phaseReasons: {
-      'menstrual': ['Nutrition can vary widely between products.', 'Some options are high in sodium or added sugar.', 'Checking labels helps compare similar foods.', 'Convenient foods can still fit into balanced meals.'],
-      'follicular': ['Nutrition can vary widely between products.', 'Some options are high in sodium or added sugar.', 'Checking labels helps compare similar foods.', 'Convenient foods can still fit into balanced meals.'],
-      'ovulatory': ['Nutrition can vary widely between products.', 'Some options are high in sodium or added sugar.', 'Checking labels helps compare similar foods.', 'Convenient foods can still fit into balanced meals.'],
+      'menstrual': [
+        'Nutrition can vary widely between products.',
+        'Some options are high in sodium or added sugar.',
+        'Checking labels helps compare similar foods.',
+        'Convenient foods can still fit into balanced meals.',
+      ],
+      'follicular': [
+        'Nutrition can vary widely between products.',
+        'Some options are high in sodium or added sugar.',
+        'Checking labels helps compare similar foods.',
+        'Convenient foods can still fit into balanced meals.',
+      ],
+      'ovulatory': [
+        'Nutrition can vary widely between products.',
+        'Some options are high in sodium or added sugar.',
+        'Checking labels helps compare similar foods.',
+        'Convenient foods can still fit into balanced meals.',
+      ],
     },
     ways: [
       CycleFoodWay('Build a quinoa and vegetable bowl', '🥗', imageAsset: AppAssets.cycleSyncLimitAltGrainBowl),
@@ -386,16 +440,26 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'default': 'Fried foods can be higher in fat. Baked, grilled, or air-fried options are alternatives to try.',
     },
     nutrients: ['Higher fat', 'Fried preparation', 'Portion varies'],
-    reasons: [
-      'Heavy fats can slow digestion.',
-      'Some people find fried foods feel heavier.',
-      'Baking or grilling uses a different cooking method.',
-      'Pair with vegetables or another side you enjoy.',
-    ],
+    reasons: ['Heavy fats can slow digestion.', 'Some people find fried foods feel heavier.', 'Baking or grilling uses a different cooking method.', 'Pair with vegetables or another side you enjoy.'],
     phaseReasons: {
-      'menstrual': ['Heavy fats can slow digestion.', 'Some people find fried foods feel heavier.', 'Baking or grilling uses a different cooking method.', 'Pair with vegetables or another side you enjoy.'],
-      'follicular': ['Heavy fats can slow digestion.', 'Some people find fried foods feel heavier.', 'Baking or grilling uses a different cooking method.', 'Pair with vegetables or another side you enjoy.'],
-      'ovulatory': ['Heavy fats can slow digestion.', 'Some people find fried foods feel heavier.', 'Baking or grilling uses a different cooking method.', 'Pair with vegetables or another side you enjoy.'],
+      'menstrual': [
+        'Heavy fats can slow digestion.',
+        'Some people find fried foods feel heavier.',
+        'Baking or grilling uses a different cooking method.',
+        'Pair with vegetables or another side you enjoy.',
+      ],
+      'follicular': [
+        'Heavy fats can slow digestion.',
+        'Some people find fried foods feel heavier.',
+        'Baking or grilling uses a different cooking method.',
+        'Pair with vegetables or another side you enjoy.',
+      ],
+      'ovulatory': [
+        'Heavy fats can slow digestion.',
+        'Some people find fried foods feel heavier.',
+        'Baking or grilling uses a different cooking method.',
+        'Pair with vegetables or another side you enjoy.',
+      ],
     },
     ways: [
       CycleFoodWay('Baked sweet potato fries', '🍠', imageAsset: AppAssets.cycleSyncLimitAltSweetPotatoFries),
@@ -419,9 +483,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'Flavor water with citrus or mint if you prefer.',
     ],
     phaseReasons: {
-      'menstrual': ['Sweetened drinks can add sugar without much fiber.', 'Drink choices vary in added sugar.', 'Water and unsweetened tea are easy alternatives.', 'Flavor water with citrus or mint if you prefer.'],
-      'follicular': ['Sweetened drinks can add sugar without much fiber.', 'Drink choices vary in added sugar.', 'Water and unsweetened tea are easy alternatives.', 'Flavor water with citrus or mint if you prefer.'],
-      'ovulatory': ['Sweetened drinks can add sugar without much fiber.', 'Drink choices vary in added sugar.', 'Water and unsweetened tea are easy alternatives.', 'Flavor water with citrus or mint if you prefer.'],
+      'menstrual': [
+        'Sweetened drinks can add sugar without much fiber.',
+        'Drink choices vary in added sugar.',
+        'Water and unsweetened tea are easy alternatives.',
+        'Flavor water with citrus or mint if you prefer.',
+      ],
+      'follicular': [
+        'Sweetened drinks can add sugar without much fiber.',
+        'Drink choices vary in added sugar.',
+        'Water and unsweetened tea are easy alternatives.',
+        'Flavor water with citrus or mint if you prefer.',
+      ],
+      'ovulatory': [
+        'Sweetened drinks can add sugar without much fiber.',
+        'Drink choices vary in added sugar.',
+        'Water and unsweetened tea are easy alternatives.',
+        'Flavor water with citrus or mint if you prefer.',
+      ],
     },
     ways: [
       CycleFoodWay('Lemon and mint water', '🍋', imageAsset: AppAssets.cycleSyncLimitAltLemonMintWater),
@@ -445,9 +524,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'Check labels to compare products you enjoy.',
     ],
     phaseReasons: {
-      'menstrual': ['Packaged snacks can vary in sodium and fiber.', 'Some options contain refined grains or added sugar.', 'Fruit or vegetables add variety to snack time.', 'Check labels to compare products you enjoy.'],
-      'follicular': ['Packaged snacks can vary in sodium and fiber.', 'Some options contain refined grains or added sugar.', 'Fruit or vegetables add variety to snack time.', 'Check labels to compare products you enjoy.'],
-      'ovulatory': ['Packaged snacks can vary in sodium and fiber.', 'Some options contain refined grains or added sugar.', 'Fruit or vegetables add variety to snack time.', 'Check labels to compare products you enjoy.'],
+      'menstrual': [
+        'Packaged snacks can vary in sodium and fiber.',
+        'Some options contain refined grains or added sugar.',
+        'Fruit or vegetables add variety to snack time.',
+        'Check labels to compare products you enjoy.',
+      ],
+      'follicular': [
+        'Packaged snacks can vary in sodium and fiber.',
+        'Some options contain refined grains or added sugar.',
+        'Fruit or vegetables add variety to snack time.',
+        'Check labels to compare products you enjoy.',
+      ],
+      'ovulatory': [
+        'Packaged snacks can vary in sodium and fiber.',
+        'Some options contain refined grains or added sugar.',
+        'Fruit or vegetables add variety to snack time.',
+        'Check labels to compare products you enjoy.',
+      ],
     },
     ways: [
       CycleFoodWay('Apple slices with almond butter', '🍎', imageAsset: AppAssets.cycleSyncLimitAltAppleAlmondButter),
@@ -471,9 +565,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'Add more if you are still hungry; there is no single right portion.',
     ],
     phaseReasons: {
-      'menstrual': ['A large serving may feel uncomfortable for some people.', 'Appetite and serving needs differ from day to day.', 'A balanced plate can include foods you enjoy.', 'Add more if you are still hungry; there is no single right portion.'],
-      'follicular': ['A large serving may feel uncomfortable for some people.', 'Appetite and serving needs differ from day to day.', 'A balanced plate can include foods you enjoy.', 'Add more if you are still hungry; there is no single right portion.'],
-      'ovulatory': ['A large serving may feel uncomfortable for some people.', 'Appetite and serving needs differ from day to day.', 'A balanced plate can include foods you enjoy.', 'Add more if you are still hungry; there is no single right portion.'],
+      'menstrual': [
+        'A large serving may feel uncomfortable for some people.',
+        'Appetite and serving needs differ from day to day.',
+        'A balanced plate can include foods you enjoy.',
+        'Add more if you are still hungry; there is no single right portion.',
+      ],
+      'follicular': [
+        'A large serving may feel uncomfortable for some people.',
+        'Appetite and serving needs differ from day to day.',
+        'A balanced plate can include foods you enjoy.',
+        'Add more if you are still hungry; there is no single right portion.',
+      ],
+      'ovulatory': [
+        'A large serving may feel uncomfortable for some people.',
+        'Appetite and serving needs differ from day to day.',
+        'A balanced plate can include foods you enjoy.',
+        'Add more if you are still hungry; there is no single right portion.',
+      ],
     },
     ways: [
       CycleFoodWay('A balanced plate with vegetables', '🍽️', imageAsset: AppAssets.cycleSyncLimitAltBalancedSmallPlate),
@@ -497,9 +606,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'No food needs to be completely off limits.',
     ],
     phaseReasons: {
-      'menstrual': ['Sweet snacks vary in added sugar and fiber.', 'Pairing fruit with yogurt or nuts adds variety.', 'Dark chocolate can be enjoyed in a small portion if you like it.', 'No food needs to be completely off limits.'],
-      'follicular': ['Sweet snacks vary in added sugar and fiber.', 'Pairing fruit with yogurt or nuts adds variety.', 'Dark chocolate can be enjoyed in a small portion if you like it.', 'No food needs to be completely off limits.'],
-      'ovulatory': ['Sweet snacks vary in added sugar and fiber.', 'Pairing fruit with yogurt or nuts adds variety.', 'Dark chocolate can be enjoyed in a small portion if you like it.', 'No food needs to be completely off limits.'],
+      'menstrual': [
+        'Sweet snacks vary in added sugar and fiber.',
+        'Pairing fruit with yogurt or nuts adds variety.',
+        'Dark chocolate can be enjoyed in a small portion if you like it.',
+        'No food needs to be completely off limits.',
+      ],
+      'follicular': [
+        'Sweet snacks vary in added sugar and fiber.',
+        'Pairing fruit with yogurt or nuts adds variety.',
+        'Dark chocolate can be enjoyed in a small portion if you like it.',
+        'No food needs to be completely off limits.',
+      ],
+      'ovulatory': [
+        'Sweet snacks vary in added sugar and fiber.',
+        'Pairing fruit with yogurt or nuts adds variety.',
+        'Dark chocolate can be enjoyed in a small portion if you like it.',
+        'No food needs to be completely off limits.',
+      ],
     },
     ways: [
       CycleFoodWay('Greek yogurt with berries', '🫐', imageAsset: AppAssets.cycleSyncLimitAltGreekYogurtBerries),
@@ -523,9 +647,24 @@ const Map<String, CycleFoodDetail> _cycleFoodLimitDetails = {
       'Compare labels to find an option that suits you.',
     ],
     phaseReasons: {
-      'menstrual': ['Packaged salty snacks can be high in sodium.', 'Sodium content varies between brands and serving sizes.', 'Unsalted nuts or vegetables with dip are alternatives.', 'Compare labels to find an option that suits you.'],
-      'follicular': ['Packaged salty snacks can be high in sodium.', 'Sodium content varies between brands and serving sizes.', 'Unsalted nuts or vegetables with dip are alternatives.', 'Compare labels to find an option that suits you.'],
-      'ovulatory': ['Packaged salty snacks can be high in sodium.', 'Sodium content varies between brands and serving sizes.', 'Unsalted nuts or vegetables with dip are alternatives.', 'Compare labels to find an option that suits you.'],
+      'menstrual': [
+        'Packaged salty snacks can be high in sodium.',
+        'Sodium content varies between brands and serving sizes.',
+        'Unsalted nuts or vegetables with dip are alternatives.',
+        'Compare labels to find an option that suits you.',
+      ],
+      'follicular': [
+        'Packaged salty snacks can be high in sodium.',
+        'Sodium content varies between brands and serving sizes.',
+        'Unsalted nuts or vegetables with dip are alternatives.',
+        'Compare labels to find an option that suits you.',
+      ],
+      'ovulatory': [
+        'Packaged salty snacks can be high in sodium.',
+        'Sodium content varies between brands and serving sizes.',
+        'Unsalted nuts or vegetables with dip are alternatives.',
+        'Compare labels to find an option that suits you.',
+      ],
     },
     ways: [
       CycleFoodWay('Unsalted mixed nuts', '🥜', imageAsset: AppAssets.cycleSyncLimitAltUnsaltedNuts),
@@ -706,12 +845,7 @@ CyclePhaseGuidance cycleGuidanceFor(int index) {
           CycleBenefit('Protein\nchoices', AppIcons.beef, Color(0xFFECA51A), Color(0xFFFFF7E8)),
           CycleBenefit('Hydration', AppIcons.droplet, Color(0xFF8060DF), Color(0xFFF3F0FF)),
         ],
-        symptoms: [
-          CycleSymptom('Cramps', AppIcons.activity),
-          CycleSymptom('Low energy', AppIcons.batteryLow),
-          CycleSymptom('Headaches', AppIcons.brain),
-          CycleSymptom('Mood changes', AppIcons.smile),
-        ],
+        symptoms: [CycleSymptom('Cramps', AppIcons.activity), CycleSymptom('Low energy', AppIcons.batteryLow), CycleSymptom('Headaches', AppIcons.brain), CycleSymptom('Mood changes', AppIcons.smile)],
         focus: [
           CycleGuidanceItem('Iron-containing foods', 'Lentils and beans add filling plant-based iron.', AppIcons.leaf, Color(0xFF24A568)),
           CycleGuidanceItem('Protein', 'Pair with meals and snacks for balance.', AppIcons.beef, Color(0xFFE84B83)),

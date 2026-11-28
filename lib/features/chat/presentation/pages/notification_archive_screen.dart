@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -8,6 +7,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class NotificationArchiveScreen extends StatefulWidget {
@@ -36,7 +36,6 @@ class _NotificationArchiveScreenState extends State<NotificationArchiveScreen> {
       ],
     ),
   );
-
 
   Widget _buildBody(BuildContext context) {
     final notifier = context.watch<InsightsNotifier>();
@@ -108,13 +107,7 @@ class _AlertTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          alert.title,
-                          softWrap: true,
-                          style: context.labelBold,
-                        ),
-                      ),
+                      Expanded(child: Text(alert.title, softWrap: true, style: context.labelBold)),
                       if (!alert.isRead)
                         Container(
                           margin: const EdgeInsets.only(left: 8),
@@ -126,11 +119,7 @@ class _AlertTile extends StatelessWidget {
                   ),
 
                   Gap.h4,
-                  Text(
-                    '${alert.type.replaceAll('_', ' ')} • ${DateFormatter.formatFull(alert.createdAt)}',
-                    softWrap: true,
-                    style: context.caption.copyWith(color: context.appColorScheme.textMuted),
-                  ),
+                  Text('${alert.type.replaceAll('_', ' ')} • ${DateFormatter.formatFull(alert.createdAt)}', softWrap: true, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                 ],
               ),
             ),

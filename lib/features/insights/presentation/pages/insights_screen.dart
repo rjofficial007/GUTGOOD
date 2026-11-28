@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
@@ -8,7 +8,7 @@ import 'package:gutgood/features/insights/presentation/providers/insights_notifi
 import 'package:gutgood/features/insights/presentation/widgets/insights_genz_empty_state.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_home_feed.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The Insights tab — presenting the GutGood Insights feed.
@@ -82,11 +82,7 @@ class InsightsScreen extends StatelessWidget {
               else if (showEmptyState)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: InsightsGenzEmptyState(
-                      recentMeals: notifier.recentMeals,
-                    ),
-                  ),
+                  child: Center(child: InsightsGenzEmptyState(recentMeals: notifier.recentMeals)),
                 )
               else
                 InsightsHomeFeed(data: feedData, patterns: prioritizedPatterns, series: scoreSeries),
@@ -119,7 +115,7 @@ class _InsightsTodayAction extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(LucideIcons.calendarDays, size: 14, color: colors.textPrimary),
+                  Icon(AppIcons.calendarDays, size: 14, color: colors.textPrimary),
                   const SizedBox(width: 7),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,

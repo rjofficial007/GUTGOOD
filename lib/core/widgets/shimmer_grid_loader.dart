@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 enum ShimmerVariant { grid, list, hero, card, recap, scanResult, scanHistory }

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A reusable centered empty state with an optional guidance banner.
 ///
@@ -58,30 +58,19 @@ class GuidedEmptyState extends StatelessWidget {
           children: [
             Text(
               headline,
-              style: AppTextStyles.resolve(
-                AppTextRole.metricMedium,
-                weight: AppTextWeight.bold,
-                height: 1.12,
-              ).copyWith(color: foreground),
+              style: AppTextStyles.resolve(AppTextRole.metricMedium, weight: AppTextWeight.bold, height: 1.12).copyWith(color: foreground),
               textAlign: TextAlign.center,
             ),
             Gap.h12,
             Text(
               description,
-              style: AppTextStyles.resolve(
-                AppTextRole.footnote,
-                weight: AppTextWeight.regular,
-                height: 1.4,
-              ).copyWith(color: foreground),
+              style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.regular, height: 1.4).copyWith(color: foreground),
               textAlign: TextAlign.center,
             ),
             if (progressItems.isNotEmpty) ...[
               Gap.h20,
               for (var index = 0; index < progressItems.length; index++) ...[
-                _GuidedEmptyStateProgress(
-                  item: progressItems[index],
-                  isLoading: progressIsLoading,
-                ),
+                _GuidedEmptyStateProgress(item: progressItems[index], isLoading: progressIsLoading),
                 if (index < progressItems.length - 1) Gap.h12,
               ],
             ],
@@ -99,12 +88,7 @@ class GuidedEmptyState extends StatelessWidget {
       ),
     );
 
-    final footer = _buildFooter(
-      foreground: foreground,
-      muted: muted,
-      surface: surface,
-      border: context.appColorScheme.borderSubtle,
-    );
+    final footer = _buildFooter(foreground: foreground, muted: muted, surface: surface, border: context.appColorScheme.borderSubtle);
 
     return Padding(
       padding: padding,
@@ -115,19 +99,17 @@ class GuidedEmptyState extends StatelessWidget {
           if (fillAvailableHeight)
             Expanded(child: centeredCopy)
           else
-            Padding(padding: EdgeInsets.symmetric(vertical: 28.w), child: centeredCopy),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 28.w),
+              child: centeredCopy,
+            ),
           if (footer != null) ...[Gap.h20, footer],
         ],
       ),
     );
   }
 
-  Widget? _buildFooter({
-    required Color foreground,
-    required Color muted,
-    required Color surface,
-    required Color border,
-  }) {
+  Widget? _buildFooter({required Color foreground, required Color muted, required Color surface, required Color border}) {
     if (footerTitle == null && footerDescription == null) return null;
 
     return Container(
@@ -145,10 +127,7 @@ class GuidedEmptyState extends StatelessWidget {
             width: 38.w,
             height: 38.w,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: foreground,
-              borderRadius: BorderRadius.circular(11.w),
-            ),
+            decoration: BoxDecoration(color: foreground, borderRadius: BorderRadius.circular(11.w)),
             child: Icon(footerIcon, size: 18.w, color: surface),
           ),
           Gap.w12,
@@ -159,20 +138,10 @@ class GuidedEmptyState extends StatelessWidget {
                 if (footerTitle != null)
                   Text(
                     footerTitle!,
-                    style: AppTextStyles.resolve(
-                      AppTextRole.bodySmall,
-                      weight: AppTextWeight.semibold,
-                    ).copyWith(color: foreground),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: foreground),
                   ),
                 if (footerTitle != null && footerDescription != null) Gap.h3,
-                if (footerDescription != null)
-                  Text(
-                    footerDescription!,
-                    style: AppTextStyles.resolve(
-                      AppTextRole.footnote,
-                      height: 1.3,
-                    ).copyWith(color: muted),
-                  ),
+                if (footerDescription != null) Text(footerDescription!, style: AppTextStyles.resolve(AppTextRole.footnote, height: 1.3).copyWith(color: muted)),
               ],
             ),
           ),
@@ -183,11 +152,7 @@ class GuidedEmptyState extends StatelessWidget {
 }
 
 class GuidedEmptyStateProgressItem {
-  const GuidedEmptyStateProgressItem({
-    required this.label,
-    required this.count,
-    required this.target,
-  });
+  const GuidedEmptyStateProgressItem({required this.label, required this.count, required this.target});
 
   final String label;
   final int count;
@@ -195,10 +160,7 @@ class GuidedEmptyStateProgressItem {
 }
 
 class _GuidedEmptyStateProgress extends StatelessWidget {
-  const _GuidedEmptyStateProgress({
-    required this.item,
-    required this.isLoading,
-  });
+  const _GuidedEmptyStateProgress({required this.item, required this.isLoading});
 
   final GuidedEmptyStateProgressItem item;
   final bool isLoading;
@@ -206,9 +168,7 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.appColorScheme;
-    final progressColor = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    final progressColor = Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
     final currentCount = item.count < 0 ? 0 : item.count;
     final target = item.target <= 0 ? 1 : item.target;
     final progress = (currentCount / target).clamp(0.0, 1.0).toDouble();
@@ -221,10 +181,7 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
             Expanded(
               child: Text(
                 item.label,
-                style: AppTextStyles.resolve(
-                  AppTextRole.footnote,
-                  weight: AppTextWeight.medium,
-                ).copyWith(color: scheme.textSecondary),
+                style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.medium).copyWith(color: scheme.textSecondary),
               ),
             ),
             if (isLoading)
@@ -234,10 +191,7 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
                   child: Container(
                     width: 42.w,
                     height: 22.w,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
+                    decoration: BoxDecoration(color: scheme.surfaceSubtle, borderRadius: BorderRadius.circular(100)),
                   ),
                 ),
               )
@@ -247,16 +201,10 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Container(
                     padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.w),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
+                    decoration: BoxDecoration(color: scheme.surfaceSubtle, borderRadius: BorderRadius.circular(100)),
                     child: Text(
                       '$currentCount/$target',
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.semibold,
-                      ).copyWith(color: scheme.textPrimary),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: scheme.textPrimary),
                     ),
                   ),
                 ),
@@ -266,14 +214,7 @@ class _GuidedEmptyStateProgress extends StatelessWidget {
         Gap.h6,
         ClipRRect(
           borderRadius: BorderRadius.circular(100),
-          child: isLoading
-              ? Container(height: 6.w, color: scheme.borderSubtle)
-              : LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6.w,
-                  backgroundColor: scheme.borderSubtle,
-                  color: progressColor,
-                ),
+          child: isLoading ? Container(height: 6.w, color: scheme.borderSubtle) : LinearProgressIndicator(value: progress, minHeight: 6.w, backgroundColor: scheme.borderSubtle, color: progressColor),
         ),
       ],
     );

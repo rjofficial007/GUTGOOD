@@ -18,7 +18,7 @@ class _SymptomFactorRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(isNeg ? Icons.remove_rounded : Icons.add_rounded, size: 10.sp, color: color),
+            child: Icon(isNeg ? AppIcons.removeRounded : AppIcons.addRounded, size: 10.sp, color: color),
           ),
           Gap.w10,
           Expanded(

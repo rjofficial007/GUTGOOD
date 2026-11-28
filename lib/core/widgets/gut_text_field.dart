@@ -1,11 +1,11 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GutTextField extends StatefulWidget {
   const GutTextField({
@@ -58,8 +58,7 @@ class GutTextField extends StatefulWidget {
 class _GutTextFieldState extends State<GutTextField> {
   TextEditingController? _internalController;
 
-  TextEditingController get _effectiveController =>
-      widget.controller ?? (_internalController ??= TextEditingController());
+  TextEditingController get _effectiveController => widget.controller ?? (_internalController ??= TextEditingController());
 
   @override
   void didUpdateWidget(covariant GutTextField oldWidget) {
@@ -97,21 +96,12 @@ class _GutTextFieldState extends State<GutTextField> {
         onSubmitted: (_) => field.onSubmitted?.call(),
         style: inputStyle.copyWith(color: inputStyle.color ?? colors.textPrimary),
         placeholder: field.hintText,
-        placeholderStyle: inputStyle.copyWith(
-          color: field.hintColor ?? colors.textDisabled,
-        ),
+        placeholderStyle: inputStyle.copyWith(color: field.hintColor ?? colors.textDisabled),
         prefix: field.prefixIcon == null
             ? null
             : Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: AppSizes.p12,
-                  end: AppSizes.p8,
-                ),
-                child: Icon(
-                  field.prefixIcon,
-                  size: AppSizes.icon20,
-                  color: colors.textMuted,
-                ),
+                padding: EdgeInsetsDirectional.only(start: AppSizes.p12, end: AppSizes.p8),
+                child: Icon(field.prefixIcon, size: AppSizes.icon20, color: colors.textMuted),
               ),
         clearButtonMode: cupertino.OverlayVisibilityMode.never,
         suffix: field.showClearButton && !field.obscureText
@@ -130,20 +120,12 @@ class _GutTextFieldState extends State<GutTextField> {
                             if (hadText) field.onChanged?.call(controller.text);
                           }
                         : null,
-                    icon: Icon(
-                      AppIcons.x,
-                      size: 18,
-                      color: colors.textMuted,
-                    ),
+                    icon: Icon(AppIcons.x, size: 18, color: colors.textMuted),
                   );
                 },
               )
             : null,
-        padding: field.contentPadding ??
-            EdgeInsets.symmetric(
-              vertical: AppSizes.p18,
-              horizontal: AppSizes.p18,
-            ),
+        padding: field.contentPadding ?? EdgeInsets.symmetric(vertical: AppSizes.p18, horizontal: AppSizes.p18),
         cursorColor: field.cursorColor ?? colors.textPrimary,
         decoration: field.borderless
             ? null
@@ -164,10 +146,7 @@ class _GutTextFieldState extends State<GutTextField> {
 
               return IconButton(
                 tooltip: 'Clear text',
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 onPressed: field.enabled
                     ? () {
@@ -176,13 +155,7 @@ class _GutTextFieldState extends State<GutTextField> {
                         if (hadText) field.onChanged?.call(controller.text);
                       }
                     : null,
-                icon: Icon(
-                  AppIcons.x,
-                  size: 18,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white.withValues(alpha: 0.2)
-                      : Colors.black.withValues(alpha: 0.2),
-                ),
+                icon: Icon(AppIcons.x, size: 18, color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.2)),
               );
             },
           )
@@ -203,37 +176,19 @@ class _GutTextFieldState extends State<GutTextField> {
       cursorColor: field.cursorColor ?? colors.textPrimary,
       decoration: InputDecoration(
         hintText: field.hintText,
-        hintStyle: inputStyle.copyWith(
-          color: field.hintColor ?? colors.textDisabled,
-        ),
+        hintStyle: inputStyle.copyWith(color: field.hintColor ?? colors.textDisabled),
         prefixIcon: field.prefixIcon == null
             ? null
             : Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: AppSizes.p12,
-                  end: AppSizes.p8,
-                ),
-                child: Icon(
-                  field.prefixIcon,
-                  size: AppSizes.icon20,
-                  color: colors.textMuted,
-                ),
+                padding: EdgeInsetsDirectional.only(start: AppSizes.p12, end: AppSizes.p8),
+                child: Icon(field.prefixIcon, size: AppSizes.icon20, color: colors.textMuted),
               ),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 40,
-          minHeight: 40,
-        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
         suffixIcon: clearButton,
-        suffixIconConstraints: clearButton == null
-            ? null
-            : const BoxConstraints(minWidth: 0, minHeight: 0),
+        suffixIconConstraints: clearButton == null ? null : const BoxConstraints(minWidth: 0, minHeight: 0),
         filled: !field.borderless,
         fillColor: field.borderless ? AppPalette.transparent : colors.elevatedSurface,
-        contentPadding: field.contentPadding ??
-            EdgeInsets.symmetric(
-              vertical: AppSizes.p18,
-              horizontal: AppSizes.p18,
-            ),
+        contentPadding: field.contentPadding ?? EdgeInsets.symmetric(vertical: AppSizes.p18, horizontal: AppSizes.p18),
         border: _buildBorder(context, colors.border),
         enabledBorder: _buildBorder(context, colors.border),
         focusedBorder: _buildBorder(context, colors.border),

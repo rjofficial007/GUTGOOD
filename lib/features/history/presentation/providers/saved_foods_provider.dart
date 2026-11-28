@@ -1,24 +1,22 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/saved_food_key.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SavedFoodsProvider with ChangeNotifier {
-  SavedFoodsProvider({
-    required HistoryRepository repository,
-    required AppStateService appStateService,
-    required AuthRepository authRepository,
-  }) : _repository = repository,
-       _appStateService = appStateService {
+  SavedFoodsProvider({required HistoryRepository repository, required AppStateService appStateService, required AuthRepository authRepository})
+    : _repository = repository,
+      _appStateService = appStateService,
+      _authRepository = authRepository {
     _loadSavedFoods();
     _appStateService.savedFoodsUpdated.addListener(_onSavedFoodsUpdated);
-    _appStateService.sessionReset.addListener(_resetSession);
-    _authSubscription = authRepository.authStateChanges.listen((user) {
+    _appStateService.sessionReset.addListener(_onSessionReset);
+    _authSubscription = _authRepository.authStateChanges.listen((user) {
       _resetSession();
       if (user != null) _loadSavedFoods();
     });
@@ -26,6 +24,7 @@ class SavedFoodsProvider with ChangeNotifier {
 
   final HistoryRepository _repository;
   final AppStateService _appStateService;
+  final AuthRepository _authRepository;
 
   List<ScanResult> _savedFoods = [];
   bool _isLoading = false;
@@ -63,10 +62,7 @@ class SavedFoodsProvider with ChangeNotifier {
 
   bool isSaved(String? productName, {String? barcode}) {
     final key = savedFoodKey(barcode: barcode, productName: productName ?? '');
-    return _savedFoods.any(
-      (f) =>
-          savedFoodKey(barcode: f.barcode, productName: f.productName) == key,
-    );
+    return _savedFoods.any((f) => savedFoodKey(barcode: f.barcode, productName: f.productName) == key);
   }
 
   Future<void> toggleSave(ScanResult scanData) async {
@@ -87,12 +83,19 @@ class SavedFoodsProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  void _onSessionReset() {
+    _resetSession();
+    if (_authRepository.currentUser != null && !_appStateService.isLoggingOut.value) {
+      unawaited(_loadSavedFoods());
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _authSubscription?.cancel();
     _appStateService.savedFoodsUpdated.removeListener(_onSavedFoodsUpdated);
-    _appStateService.sessionReset.removeListener(_resetSession);
+    _appStateService.sessionReset.removeListener(_onSessionReset);
     super.dispose();
   }
 }

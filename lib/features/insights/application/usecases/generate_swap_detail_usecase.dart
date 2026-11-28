@@ -53,11 +53,13 @@ class GenerateSwapDetailUseCase {
     );
     if (cached != null && _isComplete(cached)) return cached;
 
+    final promptContext = Map<String, Object?>.from(requestContext)
+      ..remove('personalization');
     final response = StringBuffer();
     await for (final chunk in _chatRepository.sendMessageStream(
       systemInstruction: _instruction,
       history: const [],
-      userText: ModelUtils.safeJsonEncode(requestContext),
+      userText: ModelUtils.safeJsonEncode(promptContext),
       intent: 'meal_swaps',
       usageType: 'system',
       promptVersion: AiVersions.swapDetailPromptVersion,
@@ -158,7 +160,8 @@ class GenerateSwapDetailUseCase {
       lifestyle: profile?.lifestyle ?? const [],
       cyclePhase: profile?.cyclePhase,
       cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
-    ).toPromptMap(use: AiPersonalizationUse.recommendation),
+      aiPreferences: profile?.aiPrefs,
+    ).toCacheMap(use: AiPersonalizationUse.recommendation),
   };
 
   static const String _instruction = '''
@@ -197,13 +200,13 @@ Requirements:
 - Estimate calories, protein, total fat, and carbohydrates for one clearly described typical serving. Return every nutrition field shown, with realistic rounded values, units, servingSize, and an explicit typical-serving basis.
 - Return `gutGoodTip` as one short, practical sentence (about 8–18 words) that helps the user enjoy or round out this specific alternative. Base it on the named alternative, its typical ingredients, nutrition, and the source-food comparison supplied in the request. Avoid generic filler, unsupported medical or symptom claims, guarantees, and claims that are not supported by the response data. If there is no meaningful nutrition-specific tip, give a useful serving or pairing suggestion grounded in the dish.
 - Personalization may affect the selection and wording of `benefits` and `gutGoodTip` only. Do not use profile data to alter the ingredient list or nutrition estimate.
-- Use `personalization.goal_guidance`, `sensitivity_guidance`, and `lifestyle_guidance` as concise interpretations of the selected profile labels. Apply only guidance relevant to this alternative; do not repeat profile labels mechanically.
+- The server appends the caller's authoritative profile context to the system instruction. Use it as the only source for profile preferences, applying only relevant guidance without repeating profile labels mechanically.
 - When a supplied goal or lifestyle is meaningfully relevant to the alternative, make at least one of the three benefits explain that specific fit using a listed ingredient or returned nutrition value. Keep the other benefits distinct and food-specific; do not force personalization when there is no real connection.
 - Treat listed sensitivities as constraints for both benefits and the tip. Never claim the alternative is safe, free of an allergen, or suitable for a sensitivity based on a typical ingredient list. If a typical ingredient may conflict, avoid presenting it as a benefit and clearly advise checking the actual recipe or preparation.
-- Mention cycle phase in a benefit or tip only when `personalization.cycle_sync_enabled` is true, a `cycle_phase` is supplied, and the food has a reasonable, specific connection to that phase. Do not infer hormonal effects, symptoms, or medical benefits.
-- Before writing `gutGoodTip`, inspect `personalization.goals`, `personalization.sensitivities`, and `personalization.lifestyle`. When any supplied item is relevant to the dish, the tip must give a concrete action that clearly addresses at least one such item; a generic pairing suggestion is not acceptable in that case. Name the goal or lifestyle naturally when that makes the relevance clear.
+- Mention cycle phase in a benefit or tip only when Cycle Sync is enabled and the server profile supplies an active phase, and the food has a reasonable, specific connection to that phase. Do not infer hormonal effects, symptoms, or medical benefits.
+- Before writing `gutGoodTip`, inspect the profile context appended by the server. When a supplied goal, sensitivity, or lifestyle factor is relevant to the dish, the tip must give a concrete action that clearly addresses it; a generic pairing suggestion is not acceptable in that case. Name the goal or lifestyle naturally when that makes the relevance clear.
 - Ground the personalized tip in the alternative's listed typical ingredients and returned nutrition; use only those listed ingredients and nutrients, and do not repeat profile values without useful advice.
-- If profile context is empty or unrelated, still return a practical tip specific to the alternative and its food composition; never invent a goal, sensitivity, lifestyle factor, or cycle phase.
+- If the server profile context is empty or unrelated, still return a practical tip specific to the alternative and its food composition; never invent a goal, sensitivity, lifestyle factor, or cycle phase.
 - Do not include fiber, sugars, saturatedFat, sodium, or any fields outside this exact response shape. Do not include prose, Markdown, or null values.
 ''';
 }

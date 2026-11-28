@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InsightSectionHeader extends StatelessWidget {
   const InsightSectionHeader({super.key, required this.title, required this.subtitle, this.trailing, this.icon = AppIcons.chartPie, this.iconColor = const Color(0xFF16A765)});
@@ -33,10 +33,7 @@ class InsightSectionHeader extends StatelessWidget {
               softWrap: true,
               style: AppTextStyles.resolve(AppTextRole.label, weight: AppTextWeight.bold).copyWith(color: context.insightColor(const Color(0xFF0F172A))),
             ),
-            if (subtitle.isNotEmpty) ...[
-              Gap.h2,
-              Text(subtitle, softWrap: true, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: context.insightColor(const Color(0xFF64748B)))),
-            ],
+            if (subtitle.isNotEmpty) ...[Gap.h2, Text(subtitle, softWrap: true, style: AppTextStyles.resolve(AppTextRole.caption).copyWith(color: context.insightColor(const Color(0xFF64748B))))],
           ],
         ),
       ),

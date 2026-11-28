@@ -14,6 +14,8 @@ class AppRoutes {
 
   // Insights Sub-routes
   static const String insightDetails = '/insight-details';
+  static const String insightDetailsNotificationParameter = 'notificationDetails';
+  static String insightDetailsFromNotification(String encodedDetails) => '$insightDetails?$insightDetailsNotificationParameter=$encodedDetails';
   static const String scoreBreakdown = '/insight-score-breakdown';
   static const String highlightDetail = '/highlight-detail';
 

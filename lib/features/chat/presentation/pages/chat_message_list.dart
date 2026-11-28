@@ -46,7 +46,7 @@ class _MessageListView extends StatelessWidget {
                     onPressed: context
                         .read<ChatHistoryNotifier>()
                         .refreshHistory,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(AppIcons.refreshIcon),
                     label: const Text(AppStrings.retry),
                   ),
                 ],
@@ -100,7 +100,7 @@ class _MessageListView extends StatelessWidget {
                       onPressed: () => unawaited(
                         chatScreenState._loadMorePreservingViewport(),
                       ),
-                      icon: const Icon(Icons.refresh, size: 16),
+                      icon: const Icon(AppIcons.refreshIcon, size: 16),
                       label: const Text(AppStrings.retry),
                     ),
                   ),
@@ -378,7 +378,7 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                 symptomTimePrompts:
                     msg.role == 'ai' && !isLoading && !isStreaming
                     ? msg.symptomLogs
-                          .where((symptom) => symptom.firestoreId != null)
+                          .where((symptom) => symptom.symptom.trim().isNotEmpty)
                           .toList()
                     : const [],
                 onSymptomDetailsPressed: (symptom) {
@@ -469,7 +469,7 @@ class _MessageSliverListState extends State<_MessageSliverList> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
-                      icon: const Icon(Icons.schedule, size: 16),
+                      icon: const Icon(AppIcons.schedule, size: 16),
                       label: Text(
                         meal.occurredAtProvenance == OccurrenceProvenance.user
                             ? 'Meal time · ${MaterialLocalizations.of(ctx).formatMediumDate(meal.eventTime.toLocal())}${TimeOfDay.fromDateTime(meal.eventTime.toLocal()).format(ctx)}'

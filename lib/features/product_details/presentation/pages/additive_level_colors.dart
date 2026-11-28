@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared concern-level palette for the additives list + detail screens.
 class AdditiveLevelColors {

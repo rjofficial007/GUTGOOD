@@ -115,9 +115,13 @@ void main() {
           promptVersion: any(named: 'promptVersion'),
           servedModel: any(named: 'servedModel'),
         ),
-      ).thenReturn(AiAnalysisResult(text: 'analysis text', scan: modelScan));
+      ).thenAnswer((invocation) {
+        final text = invocation.positionalArguments.first as String;
+        final src = invocation.namedArguments[#source] as String?;
+        return ProcessChatTagUseCase()(text, source: src);
+      });
 
-      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', goals: const [], sensitivities: const [], lifestyle: const [], cyclePhase: 'none');
+      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', sensitivities: const [], cyclePhase: 'none');
       return result.scan;
     }
 
@@ -167,7 +171,7 @@ void main() {
           },
         })}[/GUTGOOD_DATA]';
       });
-      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', goals: [], sensitivities: [], lifestyle: [], cyclePhase: 'none');
+      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', sensitivities: [], cyclePhase: 'none');
       expect(calls, 1);
       expect(systemInstructions.single, contains('Prioritize the primary score and key takeaway first'));
       expect(result.scan!.productName, 'Meatball Rice Bowl');
@@ -177,34 +181,19 @@ void main() {
     });
 
     test('food photo retries once when the initial score is missing', () async {
-      final repo = buildRepository(
-        ai: mockAiService,
-        classifier: mockClassifier,
-        tagUseCase: ProcessChatTagUseCase(),
-        analytics: mockAnalytics,
-      );
+      final repo = buildRepository(ai: mockAiService, classifier: mockClassifier, tagUseCase: ProcessChatTagUseCase(), analytics: mockAnalytics);
       when(
         () => mockClassifier.classifyImage(
           imageBytes: any(named: 'imageBytes'),
           userText: any(named: 'userText'),
           modeHint: any(named: 'modeHint'),
         ),
-      ).thenAnswer(
-        (_) async => const AiClassificationResult(
-          imageMode: 'FOOD',
-          intent: 'COMPLETE_ANALYSIS',
-          confidence: 1,
-        ),
-      );
+      ).thenAnswer((_) async => const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 1));
       var calls = 0;
       String response(int? score) =>
           '[GUTGOOD_DATA]${jsonEncode({
             'image_mode': 'FOOD',
-            'scan': {
-              'productName': 'Chicken and rice bowl',
-              'category': 'meal',
-              'score': ?score,
-            },
+            'scan': {'productName': 'Chicken and rice bowl', 'category': 'meal', 'score': ?score},
           })}[/GUTGOOD_DATA]';
       when(
         () => mockAiService.generateContent(
@@ -217,14 +206,7 @@ void main() {
         ),
       ).thenAnswer((_) async => response(calls++ == 0 ? null : 78));
 
-      final result = await repo.analyzeImageWithAi(
-        imageBytes: Uint8List.fromList([1, 2, 3]),
-        mode: 'FOOD',
-        goals: const [],
-        sensitivities: const [],
-        lifestyle: const [],
-        cyclePhase: 'none',
-      );
+      final result = await repo.analyzeImageWithAi(imageBytes: Uint8List.fromList([1, 2, 3]), mode: 'FOOD', sensitivities: const [], cyclePhase: 'none');
 
       expect(calls, 2);
       expect(result.scan!.scoreAvailable, isTrue);
@@ -313,13 +295,21 @@ void main() {
       when(
         () => mockTagUseCase(
           any(),
+          userText: any(named: 'userText'),
           source: any(named: 'source'),
           promptVersion: any(named: 'promptVersion'),
           servedModel: any(named: 'servedModel'),
         ),
-      ).thenReturn(AiAnalysisResult(text: 'analysis text', scan: modelScan));
+      ).thenAnswer((invocation) {
+        final text = invocation.positionalArguments.first as String;
+        final src = invocation.namedArguments[#source] as String?;
+        if (text == 'analysis text') {
+          return AiAnalysisResult(text: 'analysis text', scan: modelScan);
+        }
+        return ProcessChatTagUseCase()(text, source: src);
+      });
 
-      final result = await repo.analyzeProductWithAi(product: product, goals: const [], sensitivities: const [], lifestyle: const [], cyclePhase: 'none');
+      final result = await repo.analyzeProductWithAi(product: product, sensitivities: const [], cyclePhase: 'none');
       return result.scan;
     }
 

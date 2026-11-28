@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Concern level → UI color.
 Color additiveConcernColor(BuildContext context, AdditiveConcernLevel level) {
@@ -28,9 +28,7 @@ IngredientImpactTone ingredientImpactTone(String impact) {
   final normalized = impact.trim().toLowerCase();
   if (normalized.isEmpty) return IngredientImpactTone.neutral;
 
-  final label = RegExp(
-    r'^(positive|negative|neutral|caution|moderate|warning)\b',
-  ).firstMatch(normalized)?.group(1);
+  final label = RegExp(r'^(positive|negative|neutral|caution|moderate|warning)\b').firstMatch(normalized)?.group(1);
   switch (label) {
     case 'positive':
       return IngredientImpactTone.positive;
@@ -44,14 +42,10 @@ IngredientImpactTone ingredientImpactTone(String impact) {
       return IngredientImpactTone.neutral;
   }
 
-  if (RegExp(
-    r'\b(trigger|irritat|high-glycemic|low fiber|ultra-processed|highly processed|excessive|harmful|concern)\b',
-  ).hasMatch(normalized)) {
+  if (RegExp(r'\b(trigger|irritat|high-glycemic|low fiber|ultra-processed|highly processed|excessive|harmful|concern)\b').hasMatch(normalized)) {
     return IngredientImpactTone.negative;
   }
-  if (RegExp(
-    r'\b(high|elevated)\s+(?:in\s+)?(?:sodium|salt|sugar|saturated fat|trans fat)\b|\b(added sugar|preservative|artificial|engineered additive)\b',
-  ).hasMatch(normalized)) {
+  if (RegExp(r'\b(high|elevated)\s+(?:in\s+)?(?:sodium|salt|sugar|saturated fat|trans fat)\b|\b(added sugar|preservative|artificial|engineered additive)\b').hasMatch(normalized)) {
     return IngredientImpactTone.caution;
   }
   if (RegExp(

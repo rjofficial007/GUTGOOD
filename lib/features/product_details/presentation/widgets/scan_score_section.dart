@@ -24,12 +24,8 @@ class ScanScoreSection extends StatelessWidget {
       additiveConcerns: scanData.additiveConcerns,
       isOrganic: scanData.isOrganic,
       novaGroup: int.tryParse(scanData.novaGroup ?? ''),
-      areAdditivesUnreliable:
-          scanData.additiveDataReliable == false ||
-          (scanData.additiveDataReliable == null && scanData.isBarcodeScan),
-      isBeverage: YukaScore.isBeverageCategory(
-        '${scanData.foodType} ${scanData.category ?? ''}',
-      ),
+      areAdditivesUnreliable: scanData.additiveDataReliable == false || (scanData.additiveDataReliable == null && scanData.isBarcodeScan),
+      isBeverage: YukaScore.isBeverageCategory('${scanData.foodType} ${scanData.category ?? ''}'),
       isWater: YukaScore.isPlainWater(
         productName: scanData.productName,
         category: '${scanData.foodType} ${scanData.category ?? ''}',
@@ -45,14 +41,7 @@ class ScanScoreSection extends StatelessWidget {
     // Ensure the breakdown factors sum up to the actual displayed score
     final diff = scanData.score - recomputed.score;
     if (diff != 0 && showBreakdown) {
-      factors.add(
-        ScoreFactor(
-          label:
-              'Difference from current calculation · ${diff > 0 ? '+' : ''}$diff pts',
-          delta: diff,
-          phrase: 'recorded score differs from the current calculation',
-        ),
-      );
+      factors.add(ScoreFactor(label: 'Difference from current calculation · ${diff > 0 ? '+' : ''}$diff pts', delta: diff, phrase: 'recorded score differs from the current calculation'));
     }
 
     // Use the backend AI narrative explanation if provided, otherwise clean up recomputed text.
@@ -62,30 +51,14 @@ class ScanScoreSection extends StatelessWidget {
         ? 'Based on the foods shown in this photo.'
         : recomputed.explanation;
     if (explanation.startsWith('Score ')) {
-      explanation = explanation.replaceFirst(
-        'Score ${recomputed.score} out of 100',
-        'Score ${scanData.score} out of 100',
-      );
+      explanation = explanation.replaceFirst('Score ${recomputed.score} out of 100', 'Score ${scanData.score} out of 100');
     }
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            band.color.withValues(alpha: 0.14),
-            band.color.withValues(alpha: 0.05),
-          ],
-        ),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [band.color.withValues(alpha: 0.14), band.color.withValues(alpha: 0.05)]),
         borderRadius: BorderRadius.circular(BentoMetrics.radius.w),
-        boxShadow: [
-          BoxShadow(
-            color: band.color.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: band.color.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       padding: EdgeInsets.all(BentoMetrics.padding.w),
       child: Column(
@@ -96,11 +69,7 @@ class ScanScoreSection extends StatelessWidget {
             children: [
               SizedBox(
                 width: 96.w,
-                child: ScoreGauge(
-                  score: scanData.score,
-                  color: band.color,
-                  fontSize: AppTextRole.metricSmall.fontSize,
-                ),
+                child: ScoreGauge(score: scanData.score, color: band.color, fontSize: AppTextRole.metricSmall.fontSize),
               ),
               Gap.w14,
               Expanded(
@@ -110,50 +79,31 @@ class ScanScoreSection extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8.w,
-                            vertical: 3.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: band.color,
-                            borderRadius: BorderRadius.circular(100.r),
-                          ),
+                          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                          decoration: BoxDecoration(color: band.color, borderRadius: BorderRadius.circular(100.r)),
                           child: Text(
                             band.label,
-                            style: AppTextStyles.resolve(
-                              AppTextRole.caption,
-                              weight: AppTextWeight.bold,
-                            ).copyWith(color: Colors.white),
+                            style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: Colors.white),
                           ),
                         ),
                         Gap.w6,
                         Text(
                           '${scanData.score}/100',
-                          style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            weight: AppTextWeight.bold,
-                          ).copyWith(color: band.color),
+                          style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: band.color),
                         ),
                       ],
                     ),
                     Gap.h6,
                     Text(
                       explanation,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.footnote,
-                        weight: AppTextWeight.medium,
-                        height: 1.4,
-                      ).copyWith(color: t.textPrimary),
+                      style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.medium, height: 1.4).copyWith(color: t.textPrimary),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          if (showBreakdown) ...[
-            Gap.h14,
-            _WhyScoreExpander(factors: factors, bandColor: band.color),
-          ],
+          if (showBreakdown) ...[Gap.h14, _WhyScoreExpander(factors: factors, bandColor: band.color)],
         ],
       ),
     );
@@ -178,10 +128,7 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
     final isCupertino = AppVisualStyle.useCupertinoLook;
     final visual = Container(
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: BoxDecoration(
-        color: widget.bandColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10.r),
-      ),
+      decoration: BoxDecoration(color: widget.bandColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10.r)),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -189,24 +136,13 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
           Gap.w6,
           Text(
             AppStrings.whyThisScore,
-            style: AppTextStyles.resolve(
-              AppTextRole.footnote,
-              weight: AppTextWeight.semibold,
-              height: 1.2,
-            ).copyWith(color: t.textPrimary),
+            style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.semibold, height: 1.2).copyWith(color: t.textPrimary),
           ),
           Gap.w4,
           AnimatedRotation(
             turns: _open ? 0.5 : 0.0,
-            duration: AccessibilityMotion.duration(
-              context,
-              const Duration(milliseconds: 200),
-            ),
-            child: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20.sp,
-              color: t.textSecondary,
-            ),
+            duration: AccessibilityMotion.duration(context, const Duration(milliseconds: 200)),
+            child: Icon(AppIcons.keyboardArrowDown, size: 20.sp, color: t.textSecondary),
           ),
         ],
       ),
@@ -222,9 +158,7 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
           child: InkWell(
             onTap: () => setState(() => _open = !_open),
             borderRadius: BorderRadius.circular(10.r),
-            child: isCupertino
-                ? SizedBox(height: 44, child: Center(child: visual))
-                : visual,
+            child: isCupertino ? SizedBox(height: 44, child: Center(child: visual)) : visual,
           ),
         ),
         if (_open) ...[
@@ -239,20 +173,13 @@ class _WhyScoreExpanderState extends State<_WhyScoreExpander> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var index = 0; index < widget.factors.length; index++) ...[
-                  if (index > 0) Gap.h10,
-                  _ScoreFactorRow(factor: widget.factors[index]),
-                ],
+                for (var index = 0; index < widget.factors.length; index++) ...[if (index > 0) Gap.h10, _ScoreFactorRow(factor: widget.factors[index])],
                 Gap.h12,
                 Divider(color: t.border.withValues(alpha: 0.4), height: 1),
                 Gap.h10,
                 Text(
                   AppStrings.scoreFootnote,
-                  style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.regular,
-                    height: 1.35,
-                  ).copyWith(color: t.textSecondary),
+                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular, height: 1.35).copyWith(color: t.textSecondary),
                   textAlign: TextAlign.start,
                 ),
               ],
@@ -284,15 +211,8 @@ class _ScoreFactorRow extends StatelessWidget {
           Container(
             width: 22.w,
             height: 22.w,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isPos ? AppIcons.plus : AppIcons.minus,
-              size: 12.sp,
-              color: color,
-            ),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Icon(isPos ? AppIcons.plus : AppIcons.minus, size: 12.sp, color: color),
           ),
           Gap.w10,
           Expanded(
@@ -301,21 +221,13 @@ class _ScoreFactorRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: AppTextStyles.resolve(
-                    AppTextRole.footnote,
-                    weight: AppTextWeight.semibold,
-                    height: 1.25,
-                  ).copyWith(color: t.textPrimary),
+                  style: AppTextStyles.resolve(AppTextRole.footnote, weight: AppTextWeight.semibold, height: 1.25).copyWith(color: t.textPrimary),
                 ),
                 if (detail.isNotEmpty) ...[
                   Gap.h2,
                   Text(
                     detail,
-                    style: AppTextStyles.resolve(
-                      AppTextRole.caption,
-                      weight: AppTextWeight.regular,
-                      height: 1.3,
-                    ).copyWith(color: t.textSecondary),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular, height: 1.3).copyWith(color: t.textSecondary),
                   ),
                 ],
               ],
@@ -324,16 +236,10 @@ class _ScoreFactorRow extends StatelessWidget {
           Gap.w8,
           Container(
             padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8.r),
-            ),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8.r)),
             child: Text(
               '${isPos ? '+' : ''}${factor.delta}',
-              style: AppTextStyles.resolve(
-                AppTextRole.caption,
-                weight: AppTextWeight.bold,
-              ).copyWith(color: color),
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold).copyWith(color: color),
             ),
           ),
         ],

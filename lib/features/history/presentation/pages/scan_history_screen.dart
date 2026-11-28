@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
@@ -16,6 +15,8 @@ import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/journal_timeline_widgets.dart';
+import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ScanHistoryScreen extends StatefulWidget {
@@ -76,7 +77,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     _scheduleViewportFillCheck(notifier);
 
     final scrollView = CustomScrollView(
-      scrollCacheExtent: const ScrollCacheExtent.pixels(600), controller: _scrollController,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
         const GutSliverAppBar(title: AppStrings.history),
@@ -102,9 +104,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Could not load symptoms. Check your connection and try again.'),
+                    const Text(AppStrings.errorLoadSymptoms),
                     Gap.h12,
-                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text('Try again')),
+                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text(AppStrings.tryAgain)),
                   ],
                 ),
               ),
@@ -121,8 +123,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                 padding: EdgeInsets.fromLTRB(16.w, 8.w, 16.w, 12.w),
                 child: Row(
                   children: [
-                    const Expanded(child: Text('Some symptoms could not be loaded.')),
-                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text('Retry')),
+                    const Expanded(child: Text(AppStrings.someSymptomsFailed)),
+                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text(AppStrings.retry)),
                   ],
                 ),
               ),
@@ -142,7 +144,16 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       ],
     );
 
-    return Scaffold(backgroundColor: context.appColorScheme.cardBackground, body: scrollView);
+    return Scaffold(
+      backgroundColor: context.appColorScheme.cardBackground,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await sl<InternetConnectionChecker>().checkConnection();
+          await notifier.refreshAll();
+        },
+        child: scrollView,
+      ),
+    );
   }
 }
 
@@ -315,11 +326,9 @@ class _HistoryEmptyState extends StatelessWidget {
     final copy = switch (filter) {
       HistoryFilter.all => (
         headline: AppStrings.noEntriesFound,
-        description:
-            'Log a meal, scan a product, or share how you feel to see it here.',
+        description: 'Log a meal, scan a product, or share how you feel to see it here.',
         footerTitle: 'Your history grows over time',
-        footerDescription:
-            'Meals, scans, and body signals you record will appear here.',
+        footerDescription: 'Meals, scans, and body signals you record will appear here.',
       ),
       HistoryFilter.scans => (
         headline: 'No food scans yet',
@@ -347,19 +356,15 @@ class _HistoryEmptyState extends StatelessWidget {
       ),
       HistoryFilter.meals => (
         headline: 'No meals logged yet',
-        description:
-            'Log a meal in Chat or confirm a scanned meal to see it here.',
+        description: 'Log a meal in Chat or confirm a scanned meal to see it here.',
         footerTitle: 'Build your meal history',
-        footerDescription:
-            'Meals you log or confirm after a scan will appear here.',
+        footerDescription: 'Meals you log or confirm after a scan will appear here.',
       ),
       HistoryFilter.body => (
         headline: 'No body signals yet',
-        description:
-            'Share symptoms or how you feel in Chat to track them here.',
+        description: 'Share symptoms or how you feel in Chat to track them here.',
         footerTitle: 'Track how you feel',
-        footerDescription:
-            'Symptoms and feelings you report will appear here.',
+        footerDescription: 'Symptoms and feelings you report will appear here.',
       ),
     };
 

@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -8,6 +7,7 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/accessibility_motion_animate.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CycleSyncOnboardingPage extends StatelessWidget {
   const CycleSyncOnboardingPage({super.key, required this.cycleSyncEnabled, required this.selectedCyclePhase, required this.cyclePhases, required this.onToggleEnabled, required this.onPhaseSelected});

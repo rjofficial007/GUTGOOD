@@ -5,23 +5,29 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/insight_evidence_fingerprint.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_ai_interpretation_usecase.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
+import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAiClient extends Mock implements AiClient {}
 
 class MockInsightRepository extends Mock implements InsightRepository {}
 
+class MockAuthFirestoreService extends Mock implements AuthFirestoreService {}
+
 void main() {
   test('returns today’s saved summary without making another AI request', () async {
     final baseInsight = _insight(patterns: [_pattern('bloating'), _pattern('sleep')]);
+    final auth = MockAuthFirestoreService();
+    when(auth.getUserMetadata).thenAnswer((_) async => null);
     final saved = InsightAiInterpretation(
       summary: 'Saved for today.',
       generatedAt: DateTime.now(),
       promptVersion: AiVersions.insightInterpretationPromptVersion,
       evidenceFingerprint: InsightEvidenceFingerprint.forInsight(baseInsight),
+      personalizationFingerprint: GenerateInsightAiInterpretationUseCase.personalizationFingerprint(null),
     );
     final insight = baseInsight.copyWith(aiInterpretation: saved);
-    final useCase = GenerateInsightAiInterpretationUseCase(aiClient: MockAiClient(), insightRepository: MockInsightRepository());
+    final useCase = GenerateInsightAiInterpretationUseCase(aiClient: MockAiClient(), insightRepository: MockInsightRepository(), authFirestoreService: auth);
 
     expect(await useCase.execute(insight), same(saved));
   });
@@ -68,8 +74,16 @@ void main() {
   });
 }
 
-AIInsight _insight({required List<BodyPattern> patterns, String origin = AIInsight.originRuleBased}) =>
-    AIInsight(firestoreId: 'rule_based_latest', uid: 'user-1', gutScore: 70, detectedPatterns: patterns, updatedAt: DateTime.utc(2026, 1, 1), status: AIInsight.statusReady, origin: origin);
+AIInsight _insight({required List<BodyPattern> patterns, String origin = AIInsight.originRuleBased}) => AIInsight(
+  firestoreId: 'rule_based_latest',
+  uid: 'user-1',
+  gutScore: 70,
+  detectedPatterns: patterns,
+  updatedAt: DateTime.utc(2026, 1, 1),
+  periodTo: DateTime.utc(2026, 1, 7),
+  status: AIInsight.statusReady,
+  origin: origin,
+);
 
 BodyPattern _pattern(String type, {int frequency = 2}) => BodyPattern(
   type: type,

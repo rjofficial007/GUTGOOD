@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared evidence metric row used by the Insights detail screens.
 ///
@@ -48,37 +48,15 @@ class InsightEvidenceMetricRow extends StatelessWidget {
           children: [
             Text(
               title,
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    weight: AppTextWeight.semibold,
-                    height: 1.1,
-                  )
-                  .copyWith(
-                    color: titleColor,
-                  ),
+              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold, height: 1.1).copyWith(color: titleColor),
             ),
-            Text(
-              subtitle,
-              style: AppTextStyles.resolve(
-                    AppTextRole.caption,
-                    height: 1.1,
-                  )
-                  .copyWith(
-                    color: subtitleColor,
-                  ),
-            ),
+            Text(subtitle, style: AppTextStyles.resolve(AppTextRole.caption, height: 1.1).copyWith(color: subtitleColor)),
           ],
         ),
       ),
       Text(
         value,
-        style: AppTextStyles.resolve(
-              AppTextRole.bodySmall,
-              weight: AppTextWeight.bold,
-            )
-            .copyWith(
-              color: valueColor,
-            ),
+        style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: valueColor),
       ),
     ],
   );

@@ -1,10 +1,10 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/chat/presentation/widgets/chat_components.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('chat composer controls expose labeled semantic tap actions', (tester) async {
@@ -25,20 +25,9 @@ void main() {
               return Scaffold(
                 body: Wrap(
                   children: [
-                    ChatSuggestionChip(
-                      label: 'Show ideas',
-                      onTap: () => suggestionActivations++,
-                    ),
-                    ComposerIconButton(
-                      icon: Icons.attach_file,
-                      label: 'Add attachment',
-                      onTap: () => attachmentActivations++,
-                    ),
-                    ComposerActionCircle(
-                      label: 'Send message',
-                      icon: const Icon(Icons.send),
-                      onTap: () => sendActivations++,
-                    ),
+                    ChatSuggestionChip(label: 'Show ideas', onTap: () => suggestionActivations++),
+                    ComposerIconButton(icon: Icons.attach_file, label: 'Add attachment', onTap: () => attachmentActivations++),
+                    ComposerActionCircle(label: 'Send message', icon: const Icon(Icons.send), onTap: () => sendActivations++),
                   ],
                 ),
               );
@@ -73,11 +62,7 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme,
         home: const Scaffold(
-          body: ComposerActionCircle(
-            label: 'Loading',
-            enabled: false,
-            child: CircularProgressIndicator(),
-          ),
+          body: ComposerActionCircle(label: 'Loading', enabled: false, child: CircularProgressIndicator()),
         ),
       ),
     );

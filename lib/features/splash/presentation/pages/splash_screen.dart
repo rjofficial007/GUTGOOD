@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/premium_test_config.dart';
@@ -16,6 +17,7 @@ import 'package:gutgood/infrastructure/firebase/remote_config_service.dart';
 import 'package:gutgood/infrastructure/payments/purchase_service.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -50,15 +52,12 @@ class _SplashScreenState extends State<SplashScreen> {
       await Future.wait([notificationService.init(), linkService.init(), purchaseService.initialize()]);
 
       final prefs = sl<SharedPreferences>();
-      final premiumDebugOverride = PremiumTestConfig.isEnabled
-          ? prefs.getBool(StorageKeys.premiumDebugOverride)
-          : null;
+      final premiumDebugOverride = PremiumTestConfig.isEnabled ? prefs.getBool(StorageKeys.premiumDebugOverride) : null;
       if (premiumDebugOverride != null) {
         // Keep the explicit debug switch usable without a store purchase.
         purchaseService.setProStatusForDebug(premiumDebugOverride);
       }
-      final shouldSyncPremiumStatus =
-          purchaseService.hasResolvedPremiumStatus || premiumDebugOverride != null;
+      final shouldSyncPremiumStatus = purchaseService.hasResolvedPremiumStatus || premiumDebugOverride != null;
       if (shouldSyncPremiumStatus) {
         await prefs.setBool(StorageKeys.isPremium, purchaseService.isPremium);
       }
@@ -90,16 +89,18 @@ class _SplashScreenState extends State<SplashScreen> {
         var profileReady = profile != null;
         if (profile == null && !profileReadTimedOut) {
           final now = DateTime.now();
-          await firestoreService.createUserProfileIfMissing(UserProfile(
-            uid: user.uid,
-            displayName: user.displayName ?? (user.isAnonymous ? 'Guest' : null),
-            email: user.email ?? (user.isAnonymous ? 'No email synced' : null),
-            isAnonymous: user.isAnonymous,
-            authProvider: user.authProvider ?? (user.isAnonymous ? 'anonymous' : null),
-            onboarded: false,
-            updatedAt: now,
-            createdAt: now,
-          ));
+          await firestoreService.createUserProfileIfMissing(
+            UserProfile(
+              uid: user.uid,
+              displayName: user.displayName ?? (user.isAnonymous ? 'Guest' : null),
+              email: user.email ?? (user.isAnonymous ? 'No email synced' : null),
+              isAnonymous: user.isAnonymous,
+              authProvider: user.authProvider ?? (user.isAnonymous ? 'anonymous' : null),
+              onboarded: false,
+              updatedAt: now,
+              createdAt: now,
+            ),
+          );
           profileReady = true;
           AppLogger.info('SplashScreen: Created missing profile for authenticated user.');
         }
@@ -111,11 +112,7 @@ class _SplashScreenState extends State<SplashScreen> {
           try {
             await firestoreService.updatePremiumStatus(purchaseService.isPremium);
           } catch (error, stackTrace) {
-            AppLogger.error(
-              'SplashScreen: Premium status reconciliation failed.',
-              error: error,
-              stackTrace: stackTrace,
-            );
+            AppLogger.error('SplashScreen: Premium status reconciliation failed.', error: error, stackTrace: stackTrace);
           }
         }
       }
@@ -133,6 +130,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (mounted) {
       context.go(AppRoutes.chat);
+      unawaited(sl<NotificationService>().handlePendingNotificationLaunch());
     }
   }
 

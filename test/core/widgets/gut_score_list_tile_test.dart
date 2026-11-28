@@ -1,10 +1,10 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_score_list_tile.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('score tile exposes a descriptive button and a single tap action', (tester) async {
@@ -20,13 +20,7 @@ void main() {
             builder: (context) {
               Responsive.init(context);
               return Scaffold(
-                body: GutScoreListTile(
-                  leading: const Icon(Icons.local_dining),
-                  title: 'Oatmeal',
-                  subtitle: 'Breakfast today',
-                  score: 84,
-                  onTap: () => activationCount++,
-                ),
+                body: GutScoreListTile(leading: const Icon(Icons.local_dining), title: 'Oatmeal', subtitle: 'Breakfast today', score: 84, onTap: () => activationCount++),
               );
             },
           ),
@@ -34,9 +28,7 @@ void main() {
       ),
     );
 
-    final buttonFinder = find.bySemanticsLabel(
-      'Oatmeal, Breakfast today, Gut score 84 out of 100',
-    );
+    final buttonFinder = find.bySemanticsLabel('Oatmeal, Breakfast today, Gut score 84 out of 100');
     expect(buttonFinder, findsOneWidget);
 
     final button = tester.getSemantics(buttonFinder);
@@ -59,14 +51,7 @@ void main() {
             builder: (context) {
               Responsive.init(context);
               return Scaffold(
-                body: GutScoreListTile(
-                  leading: const Icon(Icons.local_dining),
-                  title: 'Unclear plate',
-                  subtitle: 'Scan today',
-                  score: 0,
-                  scoreAvailable: false,
-                  onTap: () {},
-                ),
+                body: GutScoreListTile(leading: const Icon(Icons.local_dining), title: 'Unclear plate', subtitle: 'Scan today', score: 0, scoreAvailable: false, onTap: () {}),
               );
             },
           ),
@@ -76,11 +61,6 @@ void main() {
 
     expect(find.text('—'), findsOneWidget);
     expect(find.text('0'), findsNothing);
-    expect(
-      find.bySemanticsLabel(
-        'Unclear plate, Scan today, Gut score unavailable',
-      ),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('Unclear plate, Scan today, Gut score unavailable'), findsOneWidget);
   });
 }

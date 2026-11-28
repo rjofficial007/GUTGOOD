@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/user/selection_option.dart';
 import 'package:gutgood/core/widgets/gut_chip.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SelectionWrap extends StatelessWidget {
   const SelectionWrap({super.key, required this.options, required this.selectedValues, required this.onToggle});

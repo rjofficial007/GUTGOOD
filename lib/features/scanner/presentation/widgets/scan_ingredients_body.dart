@@ -20,9 +20,9 @@ class _IngredientsBody extends StatelessWidget {
           spacing: AppSizes.p8,
           runSpacing: AppSizes.p8,
           children: [
-            if (product.ingredientAnalysisVegan != null) _analysisChip(context, 'Vegan', product.ingredientAnalysisVegan!, LucideIcons.sprout),
+            if (product.ingredientAnalysisVegan != null) _analysisChip(context, 'Vegan', product.ingredientAnalysisVegan!, AppIcons.sprout),
             if (product.ingredientAnalysisVegetarian != null) _analysisChip(context, 'Vegetarian', product.ingredientAnalysisVegetarian!, AppIcons.leaf),
-            if (product.ingredientAnalysisPalmOilFree != null) _analysisChip(context, 'Palm oil free', product.ingredientAnalysisPalmOilFree!, LucideIcons.treePalm),
+            if (product.ingredientAnalysisPalmOilFree != null) _analysisChip(context, 'Palm oil free', product.ingredientAnalysisPalmOilFree!, AppIcons.treePalm),
           ],
         ),
         if (product.ingredientAnalysisVegan != null || product.ingredientAnalysisVegetarian != null || product.ingredientAnalysisPalmOilFree != null) Gap.h12,
@@ -30,7 +30,7 @@ class _IngredientsBody extends StatelessWidget {
           for (var i = 0; i < details.length; i++) ...[if (i > 0) Gap.h12, _ingredientRow(context, details[i], allergenHints, scheme)]
         else if ((product.ingredientsText ?? '').isNotEmpty)
           Text(product.ingredientsText!, style: context.bodySm.copyWith(height: 1.55)),
-        if (product.imageIngredientsUrl != null && details.isEmpty && (product.ingredientsText ?? '').isEmpty) Text('Ingredients listed on the packaging photo.', style: context.bodySm),
+        if (product.imageIngredientsUrl != null && details.isEmpty && (product.ingredientsText ?? '').isEmpty) Text(AppStrings.ingredientsPackagingNote, style: context.bodySm),
       ],
     );
   }
@@ -56,7 +56,10 @@ class _IngredientsBody extends StatelessWidget {
           Gap.w6,
           Text(label, style: context.bodySm.copyWith(color: scheme.textPrimary)),
           Gap.w4,
-          Text('· $verdictText', style: context.labelBold.copyWith(color: color, fontSize: AppTextRole.caption.fontSize)),
+          Text(
+            '· $verdictText',
+            style: context.labelBold.copyWith(color: color, fontSize: AppTextRole.caption.fontSize),
+          ),
         ],
       ),
     );
@@ -78,7 +81,13 @@ class _IngredientsBody extends StatelessWidget {
                 style: context.bodySm.copyWith(fontWeight: isAllergen ? AppTextWeight.bold.fontWeight : AppTextWeight.semibold.fontWeight, color: isAllergen ? scheme.error : scheme.textPrimary),
               ),
             ),
-            if (percentText != null) ...[Gap.w8, Text(percentText, style: context.labelBold.copyWith(color: scheme.textSecondary, fontSize: AppTextRole.caption.fontSize))],
+            if (percentText != null) ...[
+              Gap.w8,
+              Text(
+                percentText,
+                style: context.labelBold.copyWith(color: scheme.textSecondary, fontSize: AppTextRole.caption.fontSize),
+              ),
+            ],
           ],
         ),
         if (detail.subIngredients.isNotEmpty)
@@ -109,4 +118,3 @@ class _IngredientsBody extends StatelessWidget {
 // -----------------------------------------------------------------------------
 // Additives (resolved against the in-app concern database)
 // -----------------------------------------------------------------------------
-

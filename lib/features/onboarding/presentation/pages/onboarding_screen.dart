@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_config_data.dart';
@@ -22,7 +21,7 @@ import 'package:gutgood/features/onboarding/presentation/widgets/ai_personalizat
 import 'package:gutgood/features/onboarding/presentation/widgets/cycle_sync_onboarding_page.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
-import 'package:gutgood/infrastructure/firebase/notification_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -128,11 +127,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         markOnboarded: false, // 🟢 Delay onboarded status until after paywall
       );
 
-      // Notification scheduling is non-critical to entering the app. Start it
-      // after the profile is saved, but don't make the user wait for all of the
-      // platform notification requests before seeing the paywall.
-      _setupDefaultRemindersInBackground();
-
       if (mounted) {
         AppLogger.info('OnboardingScreen: Showing paywall...');
         // 🟢 Show the paywall while STILL on the Onboarding screen context.
@@ -161,21 +155,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _isFinishing = false);
       }
     }
-  }
-
-  void _setupDefaultRemindersInBackground() {
-    AppLogger.info('OnboardingScreen: Setting up reminders in background...');
-    unawaited(() async {
-      try {
-        await sl<NotificationService>().setupDefaultReminders();
-      } catch (error, stackTrace) {
-        AppLogger.error(
-          'OnboardingScreen: Non-critical failure setting up reminders',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }());
   }
 
   @override
@@ -271,7 +250,7 @@ class _OnboardingNamePage extends StatelessWidget {
                 Icon(AppIcons.lock, size: AppSizes.icon14, color: context.appColorScheme.textMuted),
                 Gap.w6,
                 Expanded(
-                  child: Text('Used to personalize your GutGood experience', style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
+                  child: Text(AppStrings.personalizeExperienceSubtitle, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
                 ),
               ],
             ),
@@ -298,31 +277,16 @@ class _OnboardingSelectionPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Gap.h16,
-        Text(title, style: AppTextStyles.displaySm)
-            .animateRespectingAccessibility(context)
-            .fadeIn(duration: 400.ms)
-            .slideY(begin: 0.2, end: 0),
+        Text(title, style: AppTextStyles.displaySm).animateRespectingAccessibility(context).fadeIn(duration: 400.ms).slideY(begin: 0.2, end: 0),
         Gap.h10,
         Text(
-              subtitle,
-              style: AppTextStyles.bodyLg.copyWith(
-                color: context.appColorScheme.textSecondary,
-              ),
-            )
-            .animateRespectingAccessibility(context)
-            .fadeIn(delay: 100.ms, duration: 400.ms)
-            .slideY(begin: 0.2, end: 0),
+          subtitle,
+          style: AppTextStyles.bodyLg.copyWith(color: context.appColorScheme.textSecondary),
+        ).animateRespectingAccessibility(context).fadeIn(delay: 100.ms, duration: 400.ms).slideY(begin: 0.2, end: 0),
         Gap.h32,
         Expanded(
           child: SingleChildScrollView(
-            child: SelectionWrap(
-              options: options,
-              selectedValues: selections,
-              onToggle: onToggle,
-            ).animateRespectingAccessibility(context).fadeIn(
-              delay: 200.ms,
-              duration: 500.ms,
-            ),
+            child: SelectionWrap(options: options, selectedValues: selections, onToggle: onToggle).animateRespectingAccessibility(context).fadeIn(delay: 200.ms, duration: 500.ms),
           ),
         ),
       ],

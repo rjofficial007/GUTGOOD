@@ -1,8 +1,9 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/gut_text_field.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -13,9 +14,7 @@ void main() {
           home: Builder(
             builder: (context) {
               Responsive.init(context);
-              return const Scaffold(
-                body: GutTextField(hintText: 'Email address'),
-              );
+              return const Scaffold(body: GutTextField(hintText: 'Email address'));
             },
           ),
         ),
@@ -43,11 +42,7 @@ void main() {
           builder: (context) {
             Responsive.init(context);
             return Scaffold(
-              body: GutTextField(
-                controller: controller,
-                hintText: 'Email address',
-                onChanged: changedValues.add,
-              ),
+              body: GutTextField(controller: controller, hintText: 'Email address', onChanged: changedValues.add),
             );
           },
         ),
@@ -93,7 +88,7 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Clear text'), findsOneWidget);
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byIcon(AppIcons.x), findsOneWidget);
     await tester.tap(find.byTooltip('Clear text'));
     await tester.pump();
 
@@ -107,9 +102,7 @@ void main() {
         home: Builder(
           builder: (context) {
             Responsive.init(context);
-            return const Scaffold(
-              body: GutTextField(hintText: 'Email address'),
-            );
+            return const Scaffold(body: GutTextField(hintText: 'Email address'));
           },
         ),
       ),

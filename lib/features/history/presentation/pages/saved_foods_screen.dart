@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
@@ -13,6 +13,7 @@ import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 import 'package:gutgood/features/history/presentation/widgets/scan_history_tile.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SavedFoodsScreen extends StatefulWidget {
   const SavedFoodsScreen({super.key});
@@ -79,7 +80,7 @@ class _SavedFoodsEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const SliverFillRemaining(
     hasScrollBody: false,
-    child: EmptyStateWidget(icon: Icons.bookmark_outline, title: AppStrings.noSavedItemsYet, description: AppStrings.tapHeartToSave),
+    child: EmptyStateWidget(icon: AppIcons.bookmarkOutline, title: AppStrings.noSavedItemsYet, description: AppStrings.tapHeartToSave),
   );
 }
 

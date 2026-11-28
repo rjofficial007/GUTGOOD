@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef InsightPatternVisual = ({Color accent, Color background, String iconAsset});
 
@@ -9,6 +9,11 @@ typedef InsightPatternVisual = ({Color accent, Color background, String iconAsse
 /// Colors are matched to the GutGood pattern illustration palette.
 InsightPatternVisual insightPatternVisual(String kind) {
   final value = kind.trim().toLowerCase().replaceAll(RegExp(r'[_\-]+'), ' ');
+
+  // Food patterns — Green
+  if (value.contains('food pattern')) {
+    return (accent: const Color(0xFF68A94E), background: const Color(0xFFEAF5DF), iconAsset: AppAssets.patternFood);
+  }
 
   // Bloating — Green
   if (value.contains('bloat')) {

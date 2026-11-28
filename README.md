@@ -23,7 +23,9 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 | [App data specification](docs/APP_DATA_SPECIFICATION.md) | Persisted models, structured AI envelopes, and screen data requirements. |
 | [Models and UI mapping](docs/MODELS_AND_UI_MAPPING.md) | Source model and presentation mapping with examples. |
 | [Firebase setup guide](docs/FIREBASE_SETUP_GUIDE.md) | Firebase, Secret Manager, Cloud Functions, rules, and emulator setup. |
+| [Server-side files map](docs/SERVER_SIDE_FILES_MAP.md) | Catalog and architecture map of Cloud Functions, Firestore rules, and backend files. |
 | [Architecture refactor report](docs/ARCHITECTURE_REFACTOR_REPORT.md) | Behavior-preserving architecture and naming refactor record. |
+| [Application codebase guide](docs/APP_CODEBASE_GUIDE.md) | Practical walkthrough of startup, architecture, DI, notifications, and navigation. |
 | [Senior architecture review](docs/SENIOR_ENGINEERING_ARCHITECTURE_REVIEW.md) | Risks, follow-up priorities, and validation status. |
 | [Screen gallery](docs/GUTGOOD_SCREENS.html) | Static gallery of the application screens. |
 | [Insights gallery](docs/INSIGHTS.html) | Static visual reference for the Insights experience. |
@@ -37,6 +39,7 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 - **Hybrid scanner:** Barcode lookup through Open Food Facts plus AI analysis for meals, labels, products, and restaurant menus.
 - **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data.
 - **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, next steps, and evidence.
+- **Activity-triggered notifications:** 100% client-side local notifications for dynamic Pattern Alerts (*"We noticed something..."*), Post-Meal Check-Ins (*"Quick gut check..."*), and Insight Summaries (*"Your food has a story..."*), with a strict daily budget cap of max 2/day.
 - **Cycle-aware guidance:** Optional cycle phase context for recommendations and interpretation.
 - **AI result reuse:** Chat, scans, swaps, and Insights have separate persistence rules; not every model response is saved as a complete raw response. See [AI data persistence](docs/AI_DATA_PERSISTENCE.md).
 - **Offline resilience:** Firestore persistence, SharedPreferences-backed metadata, and file-backed chat/image outboxes.
@@ -88,6 +91,7 @@ gutgood_app/
 │   ├── 1_prd.md through 5_feature_ticket_list.md
 │   ├── AI_MODES_OVERVIEW.md, APP_DATA_SPECIFICATION.md
 │   ├── MODELS_AND_UI_MAPPING.md, FIREBASE_SETUP_GUIDE.md
+│   ├── SERVER_SIDE_FILES_MAP.md, APP_CODEBASE_GUIDE.md
 │   ├── ARCHITECTURE_REFACTOR_REPORT.md, SENIOR_ENGINEERING_ARCHITECTURE_REVIEW.md
 │   └── GUTGOOD_SCREENS.html, INSIGHTS.html
 ├── functions/                    # Firebase Cloud Functions (TypeScript)

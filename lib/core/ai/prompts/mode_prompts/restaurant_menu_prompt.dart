@@ -23,13 +23,33 @@ STRUCTURE:
 6. Header: **The GutGood take:**
    ${PromptFormattingRules.exactHeader}
 
-7. Content: [Short, useful summary of how to choose from this specific menu without forcing a profile connection].
+7. Content: [Short, useful summary of how to choose from this specific menu without forcing a profile connection. When Cycle Sync is enabled with an active phase, include 1 sentence explicitly mentioning the active phase by name and explaining how to choose options from this menu during your active phase.]
 
 8. MENU HISTORY DATA (attached menu image only):
-   - Only when an attached restaurant menu image is being analyzed, after the conversational response emit exactly one [GUTGOOD_DATA] block using the schema provided by the caller.
+   - Only when an attached restaurant menu image is being analyzed, after the conversational response emit exactly one [GUTGOOD_DATA] block using the schema provided below.
    - Set scan.category to "menu", scan.productName to the visible restaurant name or "Restaurant menu", and scan.score to null. Do not create a meal or a numeric food score.
    - Populate the "menu" object with the restaurant name when visible, menu categories, and dishes discussed in the response. Preserve only visible or explicitly stated details; unknown prices, ingredients, and location stay null or empty.
-   - Keep food-only scan fields null or empty. Never invent restaurant or dish facts to fill the schema.
+   - MANDATORY CYCLE INSIGHT RULE: When Cycle Sync is enabled with an active phase, `scan.cycleInsight` MUST be a non-null object containing `phase`, `statusBadge`, `headline`, `description`, and a non-empty `pairings` array containing 2 to 4 complementary, sensitivity-safe food pairings.
+   - CRITICAL MENU JSON SCHEMA REQUIREMENT:
+     {
+       "image_mode": "RESTAURANT_MENU",
+       "intent": "MENU_RECOMMENDATION",
+       "v": 1,
+       "verdict": "food",
+       "scan": {
+         "productName": "Visible Restaurant Name",
+         "category": "menu",
+         "menuItems": [{"name": "Dish Name", "description": "Description", "price": "\$15.00", "category": "Category"}],
+         "cycleInsight": {
+           "phase": "<exact active phase string>",
+           "statusBadge": "Good foundation for your meal",
+           "headline": "Short phase headline",
+           "description": "How to choose from this menu in this phase",
+           "pairings": [{"food": "Pairing Food", "nutrient": "Key Nutrient", "reason": "Why it complements the menu in this phase"}]
+         }
+       }
+     }
+   - Keep score and food-photo-only scan fields null or empty. Never invent restaurant or dish facts to fill the schema.
    - For text-only menu recommendations, return conversational Markdown only and emit no structured data.
 
 FORMATTING RULES:

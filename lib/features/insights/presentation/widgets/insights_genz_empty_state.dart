@@ -1,13 +1,13 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/scanner/presentation/utils/scanner_route_handler.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Baseline state shown while Insights is waiting for useful food data.
 class InsightsGenzEmptyState extends StatelessWidget {
@@ -121,7 +121,7 @@ class _EmptyStateActionButton extends StatelessWidget {
                 label,
                 style: AppTextStyles.genzButtonLabel.copyWith(color: foreground, fontSize: 16, fontWeight: FontWeight.w900),
               ),
-              if (isPrimary) ...[Gap.w8, Icon(LucideIcons.arrowRight, color: foreground, size: 18.w)],
+              if (isPrimary) ...[Gap.w8, Icon(AppIcons.arrowRight, color: foreground, size: 18.w)],
             ],
           ),
         ),

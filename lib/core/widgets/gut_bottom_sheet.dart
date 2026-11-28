@@ -1,11 +1,11 @@
-import 'package:flutter/cupertino.dart' as cupertino;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GutSheetHeader extends StatelessWidget {
   const GutSheetHeader({super.key, required this.title, this.showCloseButton = true, this.onClose});
@@ -51,10 +51,7 @@ class GutSheetHeader extends StatelessWidget {
       child: Container(
         width: 32,
         height: 32,
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(16),
-        ),
+        decoration: BoxDecoration(color: colors.elevatedSurface, borderRadius: BorderRadius.circular(16)),
         alignment: Alignment.center,
         child: Icon(AppIcons.x, size: AppSizes.icon16, color: colors.textSecondary, semanticLabel: AppStrings.close),
       ),

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic type roles used throughout the app.
 enum AppTextRole {
@@ -25,17 +25,7 @@ enum AppTextRole {
   metricMax,
 }
 
-enum AppTextWeight {
-  thin,
-  extraLight,
-  light,
-  regular,
-  medium,
-  semibold,
-  bold,
-  heavy,
-  black,
-}
+enum AppTextWeight { thin, extraLight, light, regular, medium, semibold, bold, heavy, black }
 
 extension AppTextWeightValue on AppTextWeight {
   /// Resolve only to faces registered by the app. The font family ships 400,
@@ -134,27 +124,11 @@ class AppTextStyles {
   static const TextStyle inheritedStyle = TextStyle();
   static const TextStyle textFamily = TextStyle(fontFamily: fontFamily);
 
-  static TextStyle resolve(
-    AppTextRole role, {
-    AppTextWeight? weight,
-    double? height,
-    double? letterSpacing,
-  }) => fromSize(
-    role.fontSize,
-    weight: weight ?? role.defaultWeight,
-    height: height ?? role.lineHeight,
-    letterSpacing: letterSpacing,
-    tabularFigures: role.usesTabularFigures,
-  );
+  static TextStyle resolve(AppTextRole role, {AppTextWeight? weight, double? height, double? letterSpacing}) =>
+      fromSize(role.fontSize, weight: weight ?? role.defaultWeight, height: height ?? role.lineHeight, letterSpacing: letterSpacing, tabularFigures: role.usesTabularFigures);
 
   /// For content-driven numerals such as scores and chart annotations.
-  static TextStyle fromSize(
-    double fontSize, {
-    AppTextWeight weight = AppTextWeight.regular,
-    double? height,
-    double? letterSpacing,
-    bool tabularFigures = false,
-  }) => TextStyle(
+  static TextStyle fromSize(double fontSize, {AppTextWeight weight = AppTextWeight.regular, double? height, double? letterSpacing, bool tabularFigures = false}) => TextStyle(
     fontFamily: fontFamily,
     fontSize: fontSize,
     fontWeight: weight.fontWeight,
@@ -173,81 +147,21 @@ class AppTextStyles {
     _ => 1.4,
   };
 
-  static const TextStyle largeTitle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 33,
-    fontWeight: FontWeight.w700,
-    height: 1.1,
-    letterSpacing: -0.51,
-  );
-  static const TextStyle title1 = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 27,
-    fontWeight: FontWeight.w700,
-    height: 1.2,
-    letterSpacing: -0.42,
-  );
-  static const TextStyle title2 = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 21,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-  static const TextStyle title3 = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 17,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-  );
+  static const TextStyle largeTitle = TextStyle(fontFamily: fontFamily, fontSize: 33, fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -0.51);
+  static const TextStyle title1 = TextStyle(fontFamily: fontFamily, fontSize: 27, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -0.42);
+  static const TextStyle title2 = TextStyle(fontFamily: fontFamily, fontSize: 21, fontWeight: FontWeight.w600, height: 1.25);
+  static const TextStyle title3 = TextStyle(fontFamily: fontFamily, fontSize: 17, fontWeight: FontWeight.w600, height: 1.3);
   static const TextStyle headline = title3;
-  static const TextStyle bodyText = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 15,
-    fontWeight: FontWeight.w400,
-    height: 1.55,
-  );
-  static const TextStyle callout = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
-    height: 1.5,
-  );
+  static const TextStyle bodyText = TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w400, height: 1.55);
+  static const TextStyle callout = TextStyle(fontFamily: fontFamily, fontSize: 13, fontWeight: FontWeight.w400, height: 1.5);
   static const TextStyle subheadline = callout;
-  static const TextStyle footnote = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 12,
-    fontWeight: FontWeight.w400,
-    height: 1.4,
-  );
-  static const TextStyle caption1 = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w400,
-    height: 1.4,
-  );
+  static const TextStyle footnote = TextStyle(fontFamily: fontFamily, fontSize: 12, fontWeight: FontWeight.w400, height: 1.4);
+  static const TextStyle caption1 = TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w400, height: 1.4);
   static const TextStyle caption2 = caption1;
 
-  static const TextStyle displayHero = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 79,
-    fontWeight: FontWeight.w800,
-    height: 1.1,
-    letterSpacing: -1.2,
-  );
-  static const TextStyle displayLg = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 47,
-    fontWeight: FontWeight.w700,
-    height: 1.1,
-    letterSpacing: -0.72,
-  );
-  static const TextStyle displayMd = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 39,
-    fontWeight: FontWeight.w700,
-    height: 1.1,
-    letterSpacing: -0.6,
-  );
+  static const TextStyle displayHero = TextStyle(fontFamily: fontFamily, fontSize: 79, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -1.2);
+  static const TextStyle displayLg = TextStyle(fontFamily: fontFamily, fontSize: 47, fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -0.72);
+  static const TextStyle displayMd = TextStyle(fontFamily: fontFamily, fontSize: 39, fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -0.6);
   static const TextStyle displaySm = largeTitle;
   static const TextStyle headingLg = title1;
   static const TextStyle headingMd = title2;
@@ -257,156 +171,46 @@ class AppTextStyles {
   static const TextStyle body = bodyText;
   static const TextStyle bodySm = callout;
   static const TextStyle label = footnote;
-  static const TextStyle labelBold = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    height: 1.4,
-  );
+  static const TextStyle labelBold = TextStyle(fontFamily: fontFamily, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4);
   static const TextStyle caption = caption1;
-  static const TextStyle captionBold = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w600,
-    height: 1.4,
-  );
+  static const TextStyle captionBold = TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600, height: 1.4);
   static const TextStyle captionTiny = caption1;
   static const TextStyle captionMicro = caption1;
-  static const TextStyle overline = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w600,
-    height: 1.4,
-    letterSpacing: 0.6,
-  );
+  static const TextStyle overline = TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: 0.6);
   static const TextStyle eyebrow = overline;
-  static const TextStyle bodyBold = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
-    height: 1.5,
-  );
-  static const TextStyle button = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-  static const TextStyle buttonSmall = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-  );
-  static const TextStyle tabLabel = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w500,
-    height: 1.3,
-  );
-  static const TextStyle tabLabelSelected = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-  );
-  static const TextStyle underline = TextStyle(
-    fontFamily: fontFamily,
-    decoration: TextDecoration.underline,
-  );
+  static const TextStyle bodyBold = TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w600, height: 1.5);
+  static const TextStyle button = TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w600, height: 1.25);
+  static const TextStyle buttonSmall = TextStyle(fontFamily: fontFamily, fontSize: 13, fontWeight: FontWeight.w600, height: 1.3);
+  static const TextStyle tabLabel = TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w500, height: 1.3);
+  static const TextStyle tabLabelSelected = TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3);
+  static const TextStyle underline = TextStyle(fontFamily: fontFamily, decoration: TextDecoration.underline);
 
   // GenZ & Insight Specialized Styles
-  static const TextStyle genzHeroTitle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 31,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -1.4,
-    height: 1.05,
-  );
+  static const TextStyle genzHeroTitle = TextStyle(fontFamily: fontFamily, fontSize: 31, fontWeight: FontWeight.w900, letterSpacing: -1.4, height: 1.05);
 
-  static const TextStyle genzCardTitle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 25,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -1.2,
-    height: 1.05,
-  );
+  static const TextStyle genzCardTitle = TextStyle(fontFamily: fontFamily, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -1.2, height: 1.05);
 
-  static const TextStyle genzSectionTitle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 22,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.8,
-  );
+  static const TextStyle genzSectionTitle = TextStyle(fontFamily: fontFamily, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.8);
 
-  static const TextStyle appBarTitle = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 26,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -1,
-  );
+  static const TextStyle appBarTitle = TextStyle(fontFamily: fontFamily, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -1);
 
-  static const TextStyle genzSubheading = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 16,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.4,
-  );
+  static const TextStyle genzSubheading = TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -0.4);
 
-  static const TextStyle genzCardDescription = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    height: 1.35,
-  );
+  static const TextStyle genzCardDescription = TextStyle(fontFamily: fontFamily, fontSize: 13, fontWeight: FontWeight.w600, height: 1.35);
 
-  static const TextStyle genzSticker = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 11.5,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.1,
-  );
+  static const TextStyle genzSticker = TextStyle(fontFamily: fontFamily, fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: -0.1);
 
-  static const TextStyle genzMetricScore = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 103,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -6,
-    height: 0.82,
-  );
+  static const TextStyle genzMetricScore = TextStyle(fontFamily: fontFamily, fontSize: 103, fontWeight: FontWeight.w900, letterSpacing: 1.0, height: 0.85);
 
-  static const TextStyle genzMetricScoreSecondary = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 97,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -5,
-    height: 0.85,
-  );
+  static const TextStyle genzMetricScoreSecondary = TextStyle(fontFamily: fontFamily, fontSize: 97, fontWeight: FontWeight.w900, letterSpacing: 1.0, height: 0.85);
 
-  static const TextStyle genzMetricDenominator = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 23,
-    fontWeight: FontWeight.w900,
-  );
+  static const TextStyle genzMetricDenominator = TextStyle(fontFamily: fontFamily, fontSize: 23, fontWeight: FontWeight.w900);
 
-  static const TextStyle genzButtonLabel = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 15,
-    fontWeight: FontWeight.w900,
-    letterSpacing: -0.3,
-  );
+  static const TextStyle genzButtonLabel = TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: -0.3);
 
-  static const TextStyle genzButtonLabelSmall = TextStyle(
-    fontFamily: fontFamily,
-    fontSize: 12,
-    fontWeight: FontWeight.w800,
-  );
+  static const TextStyle genzButtonLabelSmall = TextStyle(fontFamily: fontFamily, fontSize: 12, fontWeight: FontWeight.w800);
 
-  static TextTheme materialTextTheme({
-    required Color primary,
-    required Color secondary,
-    required Color tertiary,
-  }) => TextTheme(
+  static TextTheme materialTextTheme({required Color primary, required Color secondary, required Color tertiary}) => TextTheme(
     displayLarge: largeTitle.copyWith(color: primary),
     displayMedium: title1.copyWith(color: primary),
     displaySmall: title2.copyWith(color: primary),

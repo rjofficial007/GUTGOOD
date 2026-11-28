@@ -312,7 +312,7 @@ service firebase.storage {
 ### 3.3 Hardware Permissions (Mobile Device)
 * **Camera Permission:** Required for live barcode scanning and ingredient label photo capture.
 * **Photo Library Permission:** Required for uploading food photos or menu images.
-* **Notification Permission:** Required for daily meal/symptom reminders and cycle phase alerts.
+* **Notification Permission:** Required for post-meal check-ins, dynamic pattern alerts, and insight summaries.
 
 ---
 

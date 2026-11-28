@@ -34,6 +34,7 @@ void initFirebaseDI({required NotificationNavigationPort notificationNavigation}
     ..registerLazySingleton<NotificationService>(
       () => NotificationServiceImpl(
         notifications: sl(),
+        auth: sl(),
         authFirestoreService: sl(),
         historyFirestoreService: sl(),
         prefs: sl(),

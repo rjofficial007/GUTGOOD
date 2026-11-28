@@ -13,30 +13,34 @@ class PromptFormattingRules {
 
   /// Used after "1. Greeting: **[...]**. [Single relevant emoji]" in every
   /// mode prompt's STRUCTURE section.
-  static const String boldGreeting = '(STRICT RULE: The greeting MUST be wrapped in double asterisks to be bold).';
+  static const String boldGreeting = '(STRICT RULE: Write a real personalized greeting string wrapped in double asterisks. NEVER output literal square brackets [] or placeholder text).';
 
   /// Used after a "Header: **...**" step whose text must appear verbatim,
   /// with no markdown "###" heading syntax.
-  static const String exactHeaderNoMarkdown = '(STRICT RULE: Use exactly this text as the header. No "###" or other markdown headers).';
+  static const String exactHeaderNoMarkdown =
+      '(STRICT RULE: Use a real header name like "Try Next: [Meal Name]". NEVER output literal square brackets [] or placeholder text. No "###" or other markdown headers).';
 
   /// Used after a "Header: **...**" step whose text must appear verbatim
   /// (shorter variant used mid-structure, where the "no markdown" caveat is
   /// already established earlier in the same prompt).
-  static const String exactHeader = '(STRICT RULE: Use exactly this text as the header).';
+  static const String exactHeader = '(STRICT RULE: Use a real header name. NEVER output literal square brackets [] or placeholder text).';
 
   /// Trailing instruction requiring the [GUTGOOD_DATA] tag pair with no
   /// leading header text, used by every mode that DOES emit structured data.
   static const String gutGoodDataBlockRequired =
       'The block MUST start with the opening tag [GUTGOOD_DATA] and end with the closing tag [/GUTGOOD_DATA]. (STRICT REQUIREMENT: Do not include any header text like "JSON:" or "Tags:" before the block).';
 
-  /// The three formatting rules present, byte-for-byte, at the bottom of
-  /// every mode prompt: spacing, one-emoji-per-line, and no lists.
-  static const String spacingRule = r'- Use double newlines (\n\n) between EVERY numbered step above for a spacious layout.';
+  /// The formatting rules present at the bottom of mode prompts:
+  /// spacing, one-emoji-per-line, dynamic emojis, no lists, and no placeholders.
+  static const String spacingRule =
+      r'- STRICT SPACING RULE: Always insert double newlines (\n\n) between EVERY section, heading, paragraph, greeting line, and emoji item for a spacious, clean layout. Never put headings and text on adjacent single-newline lines.';
   static const String singleEmojiRule = '- STRICT RULE: Never use more than ONE emoji per line.';
+  static const String dynamicEmojiRule =
+      '- STRICT DYNAMIC EMOJI RULE: Choose a DYNAMIC emoji that directly matches the specific food or item discussed (e.g. 🍓 for berries, 🥦 for broccoli, 🥗 for salad, 🍗 for chicken, 🐟 for fish, 🥣 for oats, 🍵 for tea, 💧 for hydration, 💪 for gym recovery). NEVER default to 🥑 or 🍳 unless avocado or eggs are the exact food item being discussed.';
   static const String noListsRule = '- NO numbered lists or bullet points. Use the "[Emoji] **Item**: Description" format.';
+  static const String noPlaceholdersRule = '- STRICT RULE: NEVER output literal square brackets [] or template placeholders in your Markdown output.';
 
-  /// Convenience bundle: the two rules shared by literally every mode prompt
-  /// (spacing + single-emoji), for prompts that then append their own
-  /// mode-specific extra rules before/after `noListsRule`.
-  static const String sharedHeader = '$spacingRule\n$singleEmojiRule';
+  /// Convenience bundle: the rules shared by mode prompts
+  /// (spacing + single-emoji + dynamic-emoji + no placeholders).
+  static const String sharedHeader = '$spacingRule\n$singleEmojiRule\n$dynamicEmojiRule\n$noPlaceholdersRule';
 }

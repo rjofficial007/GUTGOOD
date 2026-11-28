@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BentoCard extends StatelessWidget {
   const BentoCard({super.key, required this.child, this.backgroundColor, this.borderColor, this.padding, this.borderRadius, this.height, this.width, this.showShadow = false});
@@ -25,15 +25,7 @@ class BentoCard extends StatelessWidget {
         color: backgroundColor ?? scheme.cardBackground,
         borderRadius: BorderRadius.circular(borderRadius ?? 16),
         border: borderColor != null ? Border.all(color: borderColor!) : null,
-        boxShadow: showShadow
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
+        boxShadow: showShadow ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2))] : null,
       ),
       child: child,
     );

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
@@ -8,6 +7,7 @@ import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/chat/chat_bubble.dart';
 import 'package:gutgood/features/chat/presentation/widgets/cycle_sync_chat_card.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class TestProfileNotifier extends ChangeNotifier implements ProfileNotifier {

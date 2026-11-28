@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -12,7 +10,6 @@ import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/models/scans/scanner_mode.dart';
-import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -30,6 +27,7 @@ import 'package:gutgood/core/widgets/scan_result_inline_card.dart';
 import 'package:gutgood/core/widgets/swap_it_container.dart';
 import 'package:gutgood/features/chat/presentation/widgets/cycle_sync_chat_card.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ChatBubble extends StatelessWidget {
@@ -320,17 +318,7 @@ class ChatBubble extends StatelessWidget {
                             children: [
                               if (_isInitialGreeting) _buildGreetingHeader(context) else _buildMarkdownContent(context, displayText),
                               if (_isInitialGreeting) ...[Gap.h12, _buildGreetingActionCards(context)],
-                              if (showCycleSync) ...[
-                                Gap.h12,
-                                Divider(color: colorScheme.borderSubtle, height: 1),
-                                Gap.h16,
-                                CycleSyncChatCard(
-                                  insight: cycleInsight!,
-                                  onTap: () {
-                                    context.push(AppRoutes.cycleSyncDetails, extra: cycleInsight.phase);
-                                  },
-                                ),
-                              ],
+                              if (showCycleSync) ...[Gap.h12, Divider(color: colorScheme.borderSubtle, height: 1), Gap.h16, CycleSyncChatCard(insight: cycleInsight!)],
                               if (swapData != null && swapData!.isNotEmpty) ...[
                                 Gap.h12,
                                 Divider(color: colorScheme.borderSubtle, height: 1),
@@ -530,32 +518,7 @@ class ChatBubble extends StatelessWidget {
           ),
         ),
         Gap.h8,
-        SizedBox(
-          height: 58,
-          child: FilledButton(
-            onPressed: onSymptomTimePressed == null ? null : () => onSymptomTimePressed!(symptom),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.textPrimary,
-              foregroundColor: colors.cardBackground,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: Icon(AppIcons.clock, size: 14, color: colors.textPrimary),
-                ),
-                Gap.w12,
-                Text(wasConfirmedByUser ? 'Edit time' : 'Add time', style: AppTextStyles.buttonSmall),
-              ],
-            ),
-          ),
-        ),
+        _SymptomTimePromptButton(symptom: symptom, wasConfirmedByUser: wasConfirmedByUser, onPressed: onSymptomTimePressed),
       ],
     );
   }
@@ -719,8 +682,8 @@ class ChatBubble extends StatelessWidget {
 
   bool _shouldShowCycleSync(BuildContext context, CycleInsight? cycleInsight) {
     if (cycleInsight == null || !cycleInsight.hasUsableContent) return false;
-    final profile = Provider.of<ProfileNotifier?>(context)?.profile;
-    return profile?.cycleSyncEnabled == true;
+    final profile = Provider.of<ProfileNotifier?>(context, listen: false)?.profile;
+    return profile == null || profile.cycleSyncEnabled != false;
   }
 
   Widget _buildGreetingHeader(BuildContext context) {
@@ -728,9 +691,9 @@ class ChatBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('What’s good? 👋', style: context.headingSm.copyWith(color: colorScheme.textPrimary)),
+        Text(AppStrings.whatsGoodGreeting, style: context.headingSm.copyWith(color: colorScheme.textPrimary)),
         Gap.h4,
-        Text('Snap a meal, check a label, or explore a restaurant menu.', style: context.bodySm.copyWith(color: colorScheme.textMuted)),
+        Text(AppStrings.snapMealOrCheckLabelSubtitle, style: context.bodySm.copyWith(color: colorScheme.textMuted)),
       ],
     );
   }
@@ -819,6 +782,74 @@ class _IntelligenceStamp extends StatelessWidget {
       child: Text(
         AppStrings.appName,
         style: context.captionMicro.copyWith(color: colorScheme.cardBackground, fontWeight: AppTextWeight.semibold.fontWeight),
+      ),
+    );
+  }
+}
+
+class _SymptomTimePromptButton extends StatefulWidget {
+  const _SymptomTimePromptButton({required this.symptom, required this.wasConfirmedByUser, this.onPressed});
+
+  final SymptomLog symptom;
+  final bool wasConfirmedByUser;
+  final Future<void> Function(SymptomLog symptom)? onPressed;
+
+  @override
+  State<_SymptomTimePromptButton> createState() => _SymptomTimePromptButtonState();
+}
+
+class _SymptomTimePromptButtonState extends State<_SymptomTimePromptButton> {
+  bool _isLoading = false;
+
+  Future<void> _handlePressed() async {
+    if (widget.onPressed == null || _isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await widget.onPressed!(widget.symptom);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColorScheme;
+
+    return SizedBox(
+      height: 58,
+      child: FilledButton(
+        onPressed: widget.onPressed == null || _isLoading ? null : _handlePressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.textPrimary,
+          foregroundColor: colors.cardBackground,
+          disabledBackgroundColor: colors.textPrimary.withValues(alpha: 0.7),
+          disabledForegroundColor: colors.cardBackground,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+        ),
+        child: _isLoading
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: colors.cardBackground)),
+                  Gap.w12,
+                  Text(AppStrings.updatingStatus, style: AppTextStyles.buttonSmall.copyWith(color: colors.cardBackground)),
+                ],
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(color: colors.cardBackground, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: Icon(AppIcons.clock, size: 14, color: colors.textPrimary),
+                  ),
+                  Gap.w12,
+                  Text(widget.wasConfirmedByUser ? 'Edit time' : 'Add time', style: AppTextStyles.buttonSmall),
+                ],
+              ),
       ),
     );
   }

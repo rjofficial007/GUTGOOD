@@ -26,9 +26,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
         ? ImpactType.neutral
         : (band == GutScoreBand.excellent || band == GutScoreBand.great)
         ? ImpactType.positive
-        : (band == GutScoreBand.good || band == GutScoreBand.fair
-              ? ImpactType.neutral
-              : ImpactType.negative);
+        : (band == GutScoreBand.good || band == GutScoreBand.fair ? ImpactType.neutral : ImpactType.negative);
 
     return ScanResult(
       productName: p.productName,
@@ -37,9 +35,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
       scoreAvailable: breakdown.scoreAvailable,
       scoreEstimated: breakdown.scoreEstimated,
       impactType: impactType,
-      impact: breakdown.scoreAvailable
-          ? 'Product from Open Food Facts Database'
-          : breakdown.explanation,
+      impact: breakdown.scoreAvailable ? 'Product from Open Food Facts Database' : breakdown.explanation,
       category: p.categoryTag ?? 'food',
       imageUrl: p.imageUrl,
       nutriscore: p.nutriscore,
@@ -112,7 +108,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                               shape: BoxShape.circle,
                               border: Border.all(color: scheme.borderSubtle),
                             ),
-                            child: Icon(Icons.close_rounded, size: 18.sp, color: scheme.textPrimary),
+                            child: Icon(AppIcons.closeRounded, size: 18.sp, color: scheme.textPrimary),
                           ),
                           tooltip: 'Close Summary',
                           splashRadius: 20,
@@ -168,9 +164,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
   Widget _buildHeader(BuildContext context) {
     final scheme = context.appColorScheme;
     final scanData = _headerScanData;
-    final band = GutScoreBand.fromScore(
-      scanData.scoreAvailable ? scanData.score : 50,
-    );
+    final band = GutScoreBand.fromScore(scanData.scoreAvailable ? scanData.score : 50);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,15 +221,11 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        scanData.scoreAvailable
-                            ? '${scanData.score}/100'
-                            : 'Score unavailable',
+                        scanData.scoreAvailable ? '${scanData.score}/100' : 'Score unavailable',
                         style: context.title.copyWith(fontSize: AppTextRole.titleSmall.fontSize, fontWeight: AppTextWeight.bold.fontWeight, height: 1.0),
                       ),
                       Text(
-                        scanData.scoreAvailable
-                            ? band.label
-                            : 'Not enough nutrition data',
+                        scanData.scoreAvailable ? band.label : 'Not enough nutrition data',
                         style: context.body.copyWith(color: scheme.textMuted, fontSize: AppTextRole.bodySmall.fontSize, fontWeight: AppTextWeight.medium.fontWeight, height: 1.3),
                       ),
                     ],
@@ -293,7 +283,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
               Icon(AppIcons.salad, color: scheme.info, size: 16.sp),
               Gap.w10,
               Expanded(
-                child: Text('Health intelligence', softWrap: true, style: context.labelBold.copyWith(color: scheme.info)),
+                child: Text(AppStrings.healthIntelligenceLabel, softWrap: true, style: context.labelBold.copyWith(color: scheme.info)),
               ),
             ],
           ),
@@ -390,7 +380,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
           value: '${valSugar.toInt()}g',
           description: pSugar >= 5 ? 'Too much sugar' : 'High in sugar',
           color: pSugar >= 5 ? scheme.error : scheme.warning,
-          icon: LucideIcons.box,
+          icon: AppIcons.box,
           isPositive: false,
           points: pSugar,
         ),
@@ -433,7 +423,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
 
     // 6. Palm Oil (ingredient analysis)
     if (widget.product.ingredientAnalysisPalmOilFree == 'no') {
-      items.add(_HealthFactor(label: 'Palm oil', value: 'Present', description: 'Contains palm oil', color: scheme.warning, icon: LucideIcons.treePalm, isPositive: false));
+      items.add(_HealthFactor(label: 'Palm oil', value: 'Present', description: 'Contains palm oil', color: scheme.warning, icon: AppIcons.treePalm, isPositive: false));
     }
 
     // 7. Environmental Footprint (Eco-Score D/E)
@@ -477,27 +467,16 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
 
     // 10. Additives: distinguish absent evidence from a complete empty list.
     final additiveStatus = widget.product.additiveDataStatus;
-    final knownAdditives = (widget.product.additives ?? const <String>[])
-        .where((additive) => additive.trim().isNotEmpty)
-        .toList();
-    final additiveCount =
-        widget.product.additivesCount ?? knownAdditives.length;
-    final riskyAdditives = widget.product.additiveConcerns
-        .where(
-          (additive) =>
-              additive.level == AdditiveConcernLevel.higher ||
-              additive.level == AdditiveConcernLevel.moderate,
-        )
-        .toList();
+    final knownAdditives = (widget.product.additives ?? const <String>[]).where((additive) => additive.trim().isNotEmpty).toList();
+    final additiveCount = widget.product.additivesCount ?? knownAdditives.length;
+    final riskyAdditives = widget.product.additiveConcerns.where((additive) => additive.level == AdditiveConcernLevel.higher || additive.level == AdditiveConcernLevel.moderate).toList();
 
     if (additiveStatus == AdditiveDataStatus.unknown) {
       items.add(
         _HealthFactor(
           label: 'Additives',
           value: 'Unknown',
-          description: widget.product.ingredientDataIncomplete
-              ? 'Ingredient information is marked incomplete'
-              : 'Ingredient information is not available',
+          description: widget.product.ingredientDataIncomplete ? 'Ingredient information is marked incomplete' : 'Ingredient information is not available',
           color: scheme.warning,
           icon: AppIcons.flaskConical,
           details: const [],
@@ -510,9 +489,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
         _HealthFactor(
           label: 'Additives',
           value: additiveCount > 0 ? '$additiveCount found' : 'Partial',
-          description: names.isEmpty
-              ? 'Ingredient data is incomplete; other additives may be unlisted'
-              : 'Found $names; ingredient data is incomplete',
+          description: names.isEmpty ? 'Ingredient data is incomplete; other additives may be unlisted' : 'Found $names; ingredient data is incomplete',
           color: scheme.warning,
           icon: AppIcons.flaskConical,
           details: knownAdditives,
@@ -548,18 +525,9 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     final breakdown = widget.product.yukaBreakdown;
     final pts = breakdown.nutriScorePoints;
     final additiveStatus = widget.product.additiveDataStatus;
-    final knownAdditives = (widget.product.additives ?? const <String>[])
-        .where((additive) => additive.trim().isNotEmpty)
-        .toList();
-    final additiveCount =
-        widget.product.additivesCount ?? knownAdditives.length;
-    final riskyAdditives = widget.product.additiveConcerns
-        .where(
-          (additive) =>
-              additive.level == AdditiveConcernLevel.higher ||
-              additive.level == AdditiveConcernLevel.moderate,
-        )
-        .toList();
+    final knownAdditives = (widget.product.additives ?? const <String>[]).where((additive) => additive.trim().isNotEmpty).toList();
+    final additiveCount = widget.product.additivesCount ?? knownAdditives.length;
+    final riskyAdditives = widget.product.additiveConcerns.where((additive) => additive.level == AdditiveConcernLevel.higher || additive.level == AdditiveConcernLevel.moderate).toList();
 
     // 1. Personalized Insights (if analyzed)
     if (isAnalyzed && _analyzedResult!.impactType == ImpactType.positive) {
@@ -610,7 +578,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
           value: '${valSugar.toInt()}g',
           description: valSugar == 0 ? 'No sugar' : 'Low sugar',
           color: scheme.success,
-          icon: LucideIcons.box,
+          icon: AppIcons.box,
           isPositive: true,
           points: pSugar,
         ),
@@ -677,7 +645,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     // 8. Diet-friendly verdicts (OFF ingredient analysis)
     if (widget.product.ingredientAnalysisVegan == 'yes') {
       items.add(
-        _HealthFactor(label: 'Vegan', value: '', description: 'No animal-derived ingredients', color: scheme.success, icon: LucideIcons.sprout, isPositive: true, useTick: true, expandable: false),
+        _HealthFactor(label: 'Vegan', value: '', description: 'No animal-derived ingredients', color: scheme.success, icon: AppIcons.sprout, isPositive: true, useTick: true, expandable: false),
       );
     }
     if (widget.product.ingredientAnalysisVegetarian == 'yes') {
@@ -692,7 +660,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
           value: '',
           description: 'No palm oil in the ingredient list',
           color: scheme.success,
-          icon: LucideIcons.treePalm,
+          icon: AppIcons.treePalm,
           isPositive: true,
           useTick: true,
           expandable: false,
@@ -737,18 +705,13 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     }
 
     // 12. Additives (No Risky ones)
-    if (additiveStatus != AdditiveDataStatus.unknown &&
-        !widget.product.areAdditivesUnreliable &&
-        riskyAdditives.isEmpty) {
-      final noneDetected =
-          additiveStatus == AdditiveDataStatus.noneDetected;
+    if (additiveStatus != AdditiveDataStatus.unknown && !widget.product.areAdditivesUnreliable && riskyAdditives.isEmpty) {
+      final noneDetected = additiveStatus == AdditiveDataStatus.noneDetected;
       items.add(
         _HealthFactor(
           label: 'Additives',
           value: noneDetected ? 'None detected' : additiveCount.toString(),
-          description: noneDetected
-              ? 'No additives detected in the available ingredient data'
-              : 'No moderate or high concern additives detected',
+          description: noneDetected ? 'No additives detected in the available ingredient data' : 'No moderate or high concern additives detected',
           color: scheme.success,
           icon: noneDetected ? AppIcons.shieldCheck : AppIcons.flaskConical,
           details: knownAdditives,

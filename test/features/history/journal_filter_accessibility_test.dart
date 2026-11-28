@@ -1,17 +1,15 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/journal_timeline_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('iOS journal filters have 44pt targets and explicit semantics', (
-    tester,
-  ) async {
+  testWidgets('iOS journal filters have 44pt targets and explicit semantics', (tester) async {
     final semantics = tester.ensureSemantics();
     addTearDown(semantics.dispose);
 
@@ -34,10 +32,7 @@ void main() {
               Responsive.init(context);
               return Scaffold(
                 body: Center(
-                  child: JournalFilterBar(
-                    selectedFilter: HistoryFilter.all,
-                    onFilterChanged: (_) {},
-                  ),
+                  child: JournalFilterBar(selectedFilter: HistoryFilter.all, onFilterChanged: (_) {}),
                 ),
               );
             },
@@ -50,12 +45,7 @@ void main() {
     final allFilter = find.bySemanticsLabel('All');
     expect(allFilter, findsOneWidget);
 
-    final allFilterTarget = find
-        .ancestor(
-          of: find.text('All'),
-          matching: find.byType(GestureDetector),
-        )
-        .first;
+    final allFilterTarget = find.ancestor(of: find.text('All'), matching: find.byType(GestureDetector)).first;
     expect(tester.getSize(allFilterTarget).width, greaterThanOrEqualTo(44));
     expect(tester.getSize(allFilterTarget).height, 44);
 
@@ -65,9 +55,7 @@ void main() {
     expect(filterSemantics.flagsCollection.isSelected.toBoolOrNull(), isTrue);
   });
 
-  testWidgets('Android journal filters use the shared 44pt visual target', (
-    tester,
-  ) async {
+  testWidgets('Android journal filters use the shared 44pt visual target', (tester) async {
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = previousPlatform);
@@ -87,10 +75,7 @@ void main() {
               Responsive.init(context);
               return Scaffold(
                 body: Center(
-                  child: JournalFilterBar(
-                    selectedFilter: HistoryFilter.all,
-                    onFilterChanged: (_) {},
-                  ),
+                  child: JournalFilterBar(selectedFilter: HistoryFilter.all, onFilterChanged: (_) {}),
                 ),
               );
             },
@@ -100,12 +85,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final allFilterTarget = find
-        .ancestor(
-          of: find.text('All'),
-          matching: find.byType(GestureDetector),
-        )
-        .first;
+    final allFilterTarget = find.ancestor(of: find.text('All'), matching: find.byType(GestureDetector)).first;
     expect(tester.getSize(allFilterTarget).height, 44);
   });
 }

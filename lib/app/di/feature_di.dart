@@ -36,7 +36,6 @@ import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/usage_firestore_service.dart';
-import 'package:gutgood/infrastructure/firebase/notification_service.dart';
 
 void initFeatureDI() {
   // --- Auth ---
@@ -66,7 +65,6 @@ void initFeatureDI() {
         sl<HistoryFirestoreService>(),
         sl<GutScoreFirestoreService>(),
         sl<AppStateService>(),
-        sl<NotificationService>(),
         sl<AnalyticsService>(),
         sl<CrashlyticsService>(),
         sl<StreakService>(),
@@ -153,7 +151,6 @@ void initFeatureDI() {
         aiClassifierService: sl(),
         chatFirestoreService: sl(),
         historyFirestoreService: sl(),
-        notificationService: sl(),
         appStateService: sl(),
         analyticsService: sl(),
         streakService: sl(),
@@ -172,7 +169,7 @@ void initFeatureDI() {
       ),
     )
     // --- Logs ---
-    ..registerLazySingleton<LogRepository>(() => LogRepositoryImpl(firestoreService: sl(), analyticsService: sl(), streakService: sl(), notificationService: sl(), appStateService: sl()))
+    ..registerLazySingleton<LogRepository>(() => LogRepositoryImpl(firestoreService: sl(), analyticsService: sl(), streakService: sl(), appStateService: sl()))
     // --- History ---
     ..registerLazySingleton<HistoryRepository>(() => HistoryRepositoryImpl(firestoreService: sl()))
     ..registerLazySingleton(() => HistoryNotifier(repository: sl(), appStateService: sl(), auth: sl()))

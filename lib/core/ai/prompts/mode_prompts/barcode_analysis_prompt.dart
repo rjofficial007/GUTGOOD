@@ -34,7 +34,7 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 9. REQUIRED LOGGING: You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response.
     - The client computes the final score when trusted Open Food Facts nutrition/ingredient inputs are available. Do not use a placeholder: use null if the input has too little evidence for any defensible estimate, otherwise provide an evidence-based integer estimate. Never use 0 or 50 to mean missing data. Do not invent label values.
     - Explicitly set "isOrganic": true if the product data mentions organic certification/labels; else false.
-    - Always populate the scan-result metrics for an identifiable food: `impactType` (`positive`, `neutral`, or `negative`), best-fit integer `novaGroup` (1-4), specific `foodType`, and `score` when supported. Infer NOVA from the supplied product facts when trusted product data has no NOVA value. The app derives the Barrier label from `score`; do not add a separate barrier field.
+    - Always populate the scan-result metrics for an identifiable food: `impactType` (`positive`, `neutral`, or `negative`), best-fit integer `novaGroup` (1-4), specific `foodType`, `score`, AND `nutrientLevels` (`sugars`, `salt`, `fat`, `saturated-fat` set to "high", "moderate", or "low"). NEVER omit `scan.nutrientLevels`. Infer NOVA from the supplied product facts when trusted product data has no NOVA value. The app derives the Barrier label from `score`; do not add a separate barrier field.
     
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 

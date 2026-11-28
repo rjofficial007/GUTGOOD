@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' as cupertino;
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
@@ -31,6 +30,7 @@ import 'package:gutgood/features/profile/presentation/providers/profile_provider
 import 'package:gutgood/features/scanner/presentation/utils/scanner_capture_result_bridge.dart';
 import 'package:gutgood/infrastructure/firebase/remote_config_service.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upgrader/upgrader.dart';

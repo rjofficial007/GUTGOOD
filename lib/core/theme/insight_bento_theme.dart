@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One of the six bento surfaces from the v4 Insights design.
 ///

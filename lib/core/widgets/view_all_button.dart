@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact, consistent action used to open the full list behind a section.
 class ViewAllButton extends StatelessWidget {
@@ -43,17 +44,10 @@ class ViewAllButton extends StatelessWidget {
                     Text(
                       AppStrings.viewAll,
                       maxLines: 1,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.semibold,
-                      ).copyWith(color: theme.textSecondary),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
                     ),
                     Gap.w3,
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 12.w,
-                      color: theme.textSecondary,
-                    ),
+                    Icon(AppIcons.arrowForward, size: 12.w, color: theme.textSecondary),
                   ],
                 ),
               ),

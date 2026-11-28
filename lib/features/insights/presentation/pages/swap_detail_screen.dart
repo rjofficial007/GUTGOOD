@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -15,7 +16,7 @@ import 'package:gutgood/features/insights/application/usecases/generate_swap_det
 import 'package:gutgood/features/insights/presentation/widgets/insight_ai_quota_notice.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_feed/insight_ui_kit.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
-import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -117,10 +118,10 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
     final theme = context.insightTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final benefits = _swapDetails?.benefits ?? const <SwapBenefit>[];
+    final benefits = _swapDetails?.benefits ?? alternative.benefits;
     // Swap-generation payloads are card-only. Nutrition belongs to the
     // cached detail enrichment generated when this screen is opened.
-    final nutrition = _swapDetails?.nutrition ?? const SwapNutrition();
+    final nutrition = _swapDetails?.nutrition ?? alternative.nutrition;
     final mainNutrition = <(String, String, Color, double)>[
       if (nutrition.protein?.trim().isNotEmpty == true) ('Protein', nutrition.protein!, const Color(0xFF3DC369), _proteinDailyReference),
       if (nutrition.totalFat?.trim().isNotEmpty == true) ('Fat', nutrition.totalFat!, const Color(0xFFFFCD0E), _fatDailyReference),
@@ -128,7 +129,9 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
       if (nutrition.calories != null) ('Calories', nutrition.calories.toString(), const Color(0xFF9A98A5), _calorieDailyReference),
     ];
 
-    final heroDescription = alternative.reason?.trim().isNotEmpty == true
+    final heroDescription = alternative.whyBetterOption?.trim().isNotEmpty == true
+        ? alternative.whyBetterOption!.trim()
+        : alternative.reason?.trim().isNotEmpty == true
         ? alternative.reason!.trim()
         : sourceFoodName.trim().isNotEmpty
         ? 'A suggested swap for $sourceFoodName.'
@@ -159,7 +162,14 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (mainNutrition.isNotEmpty) ...[_SwapMacroRow(items: mainNutrition), Gap.h12] else if (_isLoadingSwapDetails) ...[_SwapMacroRow.shimmer(isDark: isDark), Gap.h12],
+                          if (mainNutrition.isNotEmpty) ...[
+                            _SwapMacroRow(items: mainNutrition),
+                            if (nutrition.basis?.trim().isNotEmpty == true) ...[Gap.h4, Text(nutrition.basis!.trim(), style: context.caption.copyWith(color: theme.textSecondary))],
+                            Gap.h12,
+                          ] else if (_isLoadingSwapDetails) ...[
+                            _SwapMacroRow.shimmer(isDark: isDark),
+                            Gap.h12,
+                          ],
 
                           if (_swapDetailsQuotaExceeded) ...[const InsightAiQuotaNotice(), Gap.h12],
 
@@ -209,7 +219,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
               child: Semantics(
                 label: 'Go back',
                 button: true,
-                child: _SwapHeroCircleButton(icon: PhosphorIconsBold.arrowLeft, label: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+                child: _SwapHeroCircleButton(icon: AppIcons.arrowLeftBold, label: 'Back', onPressed: () => Navigator.of(context).maybePop()),
               ),
             ),
           ],
@@ -312,7 +322,7 @@ class _SwapHeroHeader extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
                   decoration: BoxDecoration(color: const Color(0xFFCAF659), borderRadius: BorderRadius.circular(100.w)),
-                  child: Text('Try this instead', style: labelStyle),
+                  child: Text(AppStrings.tryThisInstead, style: labelStyle),
                 ),
                 Gap.h8,
                 Text(alternative.name, style: titleStyle),
@@ -674,7 +684,7 @@ class _SwapDetailsRetryCard extends StatelessWidget {
               style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(onPressed: onRetry, child: const Text(AppStrings.retry)),
         ],
       ),
     );
@@ -861,7 +871,7 @@ class _GutGoodTipCard extends StatelessWidget {
             height: 42.w,
             decoration: BoxDecoration(color: isDark ? const Color(0xFF1F3A27) : const Color(0xFFE4F7E3), shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Icon(PhosphorIconsFill.lightbulb, size: 22.w, color: const Color(0xFF11B226)),
+            child: Icon(AppIcons.lightbulbFill, size: 22.w, color: const Color(0xFF11B226)),
           ),
           Gap.w12,
           Expanded(
@@ -925,22 +935,22 @@ class _TipShimmerLine extends StatelessWidget {
 (IconData, Color) _benefitVisual(SwapBenefit benefit, InsightTheme theme, bool isDark) {
   final copy = '${benefit.title} ${benefit.description}'.toLowerCase();
   if (copy.contains('protein') || copy.contains('fullness') || copy.contains('muscle')) {
-    return (PhosphorIconsFill.heart, isDark ? theme.error : _proteinBenefitAccent);
+    return (AppIcons.heartFill, isDark ? theme.error : _proteinBenefitAccent);
   }
   if (copy.contains('fiber') || copy.contains('grain') || copy.contains('carb')) {
-    return (PhosphorIconsFill.grains, isDark ? theme.warning : _grainBenefitAccent);
+    return (AppIcons.grainsFill, isDark ? theme.warning : _grainBenefitAccent);
   }
   if (copy.contains('flavor') || copy.contains('balanced')) {
-    return (PhosphorIconsFill.bowlFood, _balancedFoodAccent);
+    return (AppIcons.bowlFoodFill, _balancedFoodAccent);
   }
   if (copy.contains('fat') || copy.contains('nutrient') || copy.contains('vegetable') || copy.contains('topping')) {
-    return (PhosphorIconsFill.leaf, isDark ? theme.success : _plantBenefitAccent);
+    return (AppIcons.leafFill, isDark ? theme.success : _plantBenefitAccent);
   }
 
   final icon = _getBenefitIcon(benefit.icon);
-  final accent = icon == PhosphorIconsFill.heart
+  final accent = icon == AppIcons.heartFill
       ? (isDark ? theme.error : _proteinBenefitAccent)
-      : icon == PhosphorIconsFill.trendDown || icon == PhosphorIconsFill.flame
+      : icon == AppIcons.trendDownFill || icon == AppIcons.flameFill
       ? (isDark ? theme.warning : _grainBenefitAccent)
       : (isDark ? theme.success : _plantBenefitAccent);
   return (icon, accent);
@@ -949,21 +959,21 @@ class _TipShimmerLine extends StatelessWidget {
 IconData _getBenefitIcon(String iconStr) {
   switch (iconStr.toLowerCase()) {
     case 'heart':
-      return PhosphorIconsFill.heart;
+      return AppIcons.heartFill;
     case 'dumbbell':
     case 'muscle':
-      return PhosphorIconsFill.barbell;
+      return AppIcons.barbellFill;
     case 'arrow_down':
     case 'trending_down':
-      return PhosphorIconsFill.trendDown;
+      return AppIcons.trendDownFill;
     case 'fiber':
     case 'sprout':
-      return PhosphorIconsFill.plant;
+      return AppIcons.plantFill;
     case 'leaf':
-      return PhosphorIconsFill.leaf;
+      return AppIcons.leafFill;
     case 'flame':
-      return PhosphorIconsFill.flame;
+      return AppIcons.flameFill;
     default:
-      return PhosphorIconsFill.checkCircle;
+      return AppIcons.checkCircleFill;
   }
 }

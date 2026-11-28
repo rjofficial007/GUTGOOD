@@ -125,8 +125,10 @@ gutgood_app/
     "cycleLengthDays": "number"
   },
   "notificationPreferences": {
-    "dailyReminders": "boolean",
-    "insightAlerts": "boolean"
+    "enableAll": "boolean",
+    "patternAlerts": "boolean",
+    "postMealCheckIns": "boolean",
+    "insightSummaries": "boolean"
   }
 }
 ```

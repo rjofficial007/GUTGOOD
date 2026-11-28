@@ -46,6 +46,7 @@ import {
   UsageType,
 } from './config';
 import { checkAndConsume, isPremiumUser, recordTokens, refund } from './usage';
+import { AiProfileFields, buildAiProfileBlock, mergeProfileIntoSystem } from './profile_context';
 
 interface HistoryMessage {
   role: 'user' | 'assistant';
@@ -108,23 +109,27 @@ function responseCacheKey(
   usageType: UsageType,
   servedModel: string,
   body: ProxyRequest,
+  systemInstruction: string,
   images: string[],
   maxOutputTokens: number,
 ): string {
   const imageHashes = images.map((image) => createHash('sha256').update(image).digest('hex'));
+  const isVisionOrJson = mode === 'json' || mode === 'stream-json' || images.length > 0;
+  const effectiveTemperature = isVisionOrJson ? 0.0 : 0.1;
   const material = JSON.stringify({
     uid,
     mode,
     usageType,
     servedModel,
-    systemInstruction: body.systemInstruction ?? '',
+    systemInstruction,
     messages: Array.isArray(body.messages) ? body.messages : [],
     userText: body.userText ?? body.prompt ?? '',
     imageHashes,
     intent: body.intent ?? null,
     promptVersion: body.promptVersion ?? null,
     maxOutputTokens,
-    temperature: 0.2,
+    temperature: effectiveTemperature,
+    seed: isVisionOrJson ? 42 : null,
   });
   return createHash('sha256').update(material).digest('hex');
 }
@@ -149,9 +154,9 @@ function findCachedAiResponse(key: string, now: number): AiResponseCacheEntry | 
   return entry;
 }
 
-function buildOpenAIMessages(body: ProxyRequest): OpenAIMessage[] {
+function buildOpenAIMessages(body: ProxyRequest, systemInstruction: string): OpenAIMessage[] {
   const messages: OpenAIMessage[] = [];
-  const rawSystem = body.systemInstruction ?? '';
+  const rawSystem = systemInstruction;
   if (rawSystem) messages.push({ role: 'system', content: rawSystem });
 
   const history = Array.isArray(body.messages) ? body.messages : [];
@@ -191,6 +196,18 @@ async function authenticate(req: functions.Request): Promise<{ uid: string; isAn
   } catch {
     return null;
   }
+}
+
+/**
+ * Loads the caller's profile so EVERY aiProxy response can be personalized,
+ * regardless of which prompt builder the client used. A missing document uses
+ * safe defaults. A read error fails the request so user-specific preferences
+ * are never silently skipped.
+ */
+async function loadUserProfile(uid: string): Promise<AiProfileFields | null> {
+  const doc = await admin.firestore().collection('user_profiles').doc(uid).get();
+  if (!doc.exists) return null;
+  return doc.data() as AiProfileFields;
 }
 
 export const aiProxy = functions
@@ -306,7 +323,26 @@ export const aiProxy = functions
       }
     }
 
-    const messages = buildOpenAIMessages(body);
+    // Personalize EVERY AI response: the server injects the caller's profile
+    // into the system instruction, so chat, scan, vision, swap, and Insights
+    // prompts all receive consistent user context — even when the client
+    // prompt builder did not include it. A client-provided personalization
+    // block is replaced with this authoritative, up-to-date copy. If the
+    // profile cannot be read, fail and refund rather than silently sending an
+    // unpersonalized request. A missing profile still receives safe defaults.
+    let profileBlock: string;
+    try {
+      profileBlock = buildAiProfileBlock(await loadUserProfile(auth.uid));
+    } catch (e) {
+      functions.logger.error('aiProxy: refusing AI request because profile preferences are unavailable', e);
+      await giveCreditBack();
+      fail(res, 503, 'service_unavailable', {
+        message: 'Your profile preferences could not be loaded. Please retry shortly.',
+      });
+      return;
+    }
+    const mergedSystemInstruction = mergeProfileIntoSystem(body.systemInstruction ?? '', profileBlock);
+    const messages = buildOpenAIMessages(body, mergedSystemInstruction);
     if (messages.length === 0) {
       fail(res, 400, 'invalid_argument', { message: 'Empty message payload.' });
       return;
@@ -321,7 +357,7 @@ export const aiProxy = functions
       ? Math.min(body.maxTokens!, MAX_OUTPUT_TOKENS)
       : MAX_OUTPUT_TOKENS;
     const cacheKey = streaming
-      ? responseCacheKey(auth.uid, mode, meteredType, servedModel, body, images, requestedMaxTokens)
+      ? responseCacheKey(auth.uid, mode, meteredType, servedModel, body, mergedSystemInstruction, images, requestedMaxTokens)
       : null;
     if (cacheKey != null) {
       const cached = findCachedAiResponse(cacheKey, Date.now());
@@ -353,6 +389,9 @@ export const aiProxy = functions
       }
     }
 
+    const isVisionOrJson = mode === 'json' || mode === 'stream-json' || images.length > 0;
+    const effectiveTemperature = isVisionOrJson ? 0.0 : 0.1;
+
     const payload: Record<string, unknown> = {
       // Allowlisted: the client's model (Remote Config) can no longer select an
       // expensive model by accident or by tampering.
@@ -361,7 +400,8 @@ export const aiProxy = functions
       stream: streaming,
       // No per-intent budget: replies are never cut short (see config.ts).
       max_tokens: requestedMaxTokens,
-      temperature: 0.2, // Increased consistency for JSON responses
+      temperature: effectiveTemperature,
+      ...(isVisionOrJson ? { seed: 42 } : {}),
       // Lets OpenAI flag abusive per-end-user traffic patterns.
       user: auth.uid,
     };
@@ -496,7 +536,7 @@ export const aiProxy = functions
                 usageCheckMs,
                 upstreamHeadersMs,
                 firstContentMs,
-                systemInstructionChars: (body.systemInstruction ?? '').length,
+                systemInstructionChars: mergedSystemInstruction.length,
                 userTextChars: (body.userText ?? body.prompt ?? '').length,
                 imageBase64Chars: images.reduce((total, image) => total + image.length, 0),
                 imageCount: images.length,

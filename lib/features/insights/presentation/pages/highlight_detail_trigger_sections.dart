@@ -136,7 +136,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.triangleAlert, size: 10.w, color: pillFg),
+                            Icon(AppIcons.triangleAlert, size: 10.w, color: pillFg),
                             Gap.w4,
                             Text(
                               pattern == null
@@ -216,7 +216,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: !hasFoodName
-                      ? Icon(LucideIcons.utensils, size: 28.w, color: pillFg)
+                      ? Icon(AppIcons.utensils, size: 28.w, color: pillFg)
                       : InsightUiKit.foodImage(
                           foodName,
                           imageUrl: foodImageUrl,
@@ -225,7 +225,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                           placeholder: Container(color: context.insightColor(const Color(0xFFF1F5F9))),
                           errorWidget: Container(
                             color: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.20) : const Color(0xFFFEE2E2),
-                            child: Icon(LucideIcons.utensils, size: 28.w, color: pillFg),
+                            child: Icon(AppIcons.utensils, size: 28.w, color: pillFg),
                           ),
                         ),
                 ),
@@ -242,15 +242,15 @@ extension HighlightTriggerSections on HighlightDetailScreen {
                   child: Column(
                     children: [
                       Row(children: [
-                        Expanded(child: _TriggerStatCol(icon: LucideIcons.barChart2, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Observations', value: frequencyText, subtext: pattern == null ? 'No matching pattern' : (pattern.timeframeDays > 0 ? 'Last ${pattern.timeframeDays} days' : 'Period unavailable'))),
+                        Expanded(child: _TriggerStatCol(icon: AppIcons.barChart2, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Observations', value: frequencyText, subtext: pattern == null ? 'No matching pattern' : (pattern.timeframeDays > 0 ? 'Last ${pattern.timeframeDays} days' : 'Period unavailable'))),
                         Gap.w8,
-                        Expanded(child: _TriggerStatCol(icon: LucideIcons.activity, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Reaction', value: reactionText, subtext: pattern == null ? 'No matching pattern' : 'Observed symptom')),
+                        Expanded(child: _TriggerStatCol(icon: AppIcons.activity, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Reaction', value: reactionText, subtext: pattern == null ? 'No matching pattern' : 'Observed symptom')),
                       ]),
                       Gap.h8,
                       Row(children: [
-                        Expanded(child: _TriggerStatCol(icon: LucideIcons.clock, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Typical delay', value: delayText, subtext: observationCount < 2 ? 'More logs needed' : 'Across observations')),
+                        Expanded(child: _TriggerStatCol(icon: AppIcons.clock, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Typical delay', value: delayText, subtext: observationCount < 2 ? 'More logs needed' : 'Across observations')),
                         Gap.w8,
-                        Expanded(child: _TriggerStatCol(icon: LucideIcons.leaf, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Evidence tier', value: evidenceLabel, subtext: observationCount < 2 ? 'Early observation' : 'Repeated log entries')),
+                        Expanded(child: _TriggerStatCol(icon: AppIcons.leaf, iconBg: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2), iconColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626), label: 'Evidence tier', value: evidenceLabel, subtext: observationCount < 2 ? 'Early observation' : 'Repeated log entries')),
                       ]),
                     ],
                   ),
@@ -284,7 +284,7 @@ extension HighlightTriggerSections on HighlightDetailScreen {
           const InsightSectionHeader(
             title: 'Latest Observation',
             subtitle: 'Your latest logged food responses.',
-            icon: LucideIcons.clock,
+            icon: AppIcons.clock,
             iconColor: Color(0xFF2563EB),
           ),
           Gap.h10,
@@ -321,7 +321,7 @@ class _LatestObservationRow extends StatelessWidget {
         : isNegative
         ? (isDark ? const Color(0xFFF87171) : const Color(0xFFB42318))
         : theme.textTertiary;
-    final statusIcon = isPositive ? LucideIcons.leaf : isNegative ? LucideIcons.triangleAlert : LucideIcons.info;
+    final statusIcon = isPositive ? AppIcons.leaf : isNegative ? AppIcons.triangleAlert : AppIcons.info;
     final statusLabel = isPositive ? 'Positive' : isNegative ? 'Negative' : 'Observed';
     final date = occurrence.dateLabel?.trim().isNotEmpty == true ? occurrence.dateLabel!.trim() : occurrence.date;
     final time = occurrence.mealTime?.trim().isNotEmpty == true ? occurrence.mealTime!.trim() : occurrence.mealType?.trim() ?? '';
@@ -337,7 +337,7 @@ class _LatestObservationRow extends StatelessWidget {
             height: 46.w,
             fit: BoxFit.cover,
             placeholder: Container(color: theme.cardSubtle),
-            errorWidget: Container(color: theme.cardSubtle, alignment: Alignment.center, child: Icon(LucideIcons.utensils, size: 18.w, color: theme.textTertiary)),
+            errorWidget: Container(color: theme.cardSubtle, alignment: Alignment.center, child: Icon(AppIcons.utensils, size: 18.w, color: theme.textTertiary)),
           ),
         ),
         Gap.w10,

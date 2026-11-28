@@ -3,7 +3,8 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/prompt_formatting_rules.dar
 class ProductComparisonPrompt {
   ProductComparisonPrompt._();
 
-  static const String instruction = '''
+  static const String instruction =
+      '''
 PURPOSE:
 Compare two specific food products or meals and recommend the best option based on the user's health goals and sensitivities.
 
@@ -31,7 +32,7 @@ STRUCTURE (ABSOLUTELY MANDATORY ORDER):
 9. Content: [Short summary of the final verdict and any suggested modifications to make the chosen option even better].
 
 10. REQUIRED LOGGING: You MUST output exactly ONE [GUTGOOD_DATA] block at the very end of your response. 
-    - Populate the "scan" object for the WINNING product. If both are acceptable, choose the most goal-aligned one.
+    - Populate the "scan" object for the WINNING product. If both are acceptable, choose the most goal-aligned one. Strictly populate all core scan metrics in `scan`: `impactType`, `novaGroup`, `foodType`, `score`, AND `nutrientLevels` (`sugars`, `salt`, `fat`, `saturated-fat` set to "high", "moderate", or "low"). NEVER omit `scan.nutrientLevels`.
     
 ${PromptFormattingRules.gutGoodDataBlockRequired}
 

@@ -54,38 +54,16 @@ abstract final class InsightUiKit {
   /// Insights card shadow: `0 1px 2px rgba(23,23,27,.04)`.
   static List<BoxShadow> shadow(BuildContext context) => [BoxShadow(color: const Color(0xFF17171B).withValues(alpha: 0.04), blurRadius: 2.w, offset: Offset(0, 1.w))];
 
-  static TextStyle text(
-    BuildContext context, {
-    double? size,
-    AppTextRole? role,
-    AppTextWeight? weight,
-    Color? color,
-    double? height,
-    double? letterSpacing,
-  }) {
+  static TextStyle text(BuildContext context, {double? size, AppTextRole? role, AppTextWeight? weight, Color? color, double? height, double? letterSpacing}) {
     final TextStyle style;
     if (role != null) {
-      style = AppTextStyles.resolve(
-        role,
-        weight: weight,
-        height: height,
-      );
+      style = AppTextStyles.resolve(role, weight: weight, height: height);
     } else if (size == null) {
-      style = AppTextStyles.textFamily.copyWith(
-        fontWeight: (weight ?? AppTextWeight.regular).fontWeight,
-      );
+      style = AppTextStyles.textFamily.copyWith(fontWeight: (weight ?? AppTextWeight.regular).fontWeight);
     } else {
-      style = AppTextStyles.fromSize(
-        size.readableSp,
-        weight: weight ?? AppTextWeight.regular,
-        height: height,
-      );
+      style = AppTextStyles.fromSize(size.readableSp, weight: weight ?? AppTextWeight.regular, height: height);
     }
-    return style.copyWith(
-      color: color ?? context.insightTheme.textPrimary,
-      height: height,
-      letterSpacing: letterSpacing,
-    );
+    return style.copyWith(color: color ?? context.insightTheme.textPrimary, height: height, letterSpacing: letterSpacing);
   }
 }
 
@@ -210,11 +188,8 @@ class InsightFoodImage extends StatelessWidget {
             color: bg,
             child: Center(
               child: (emoji != null && emoji!.isNotEmpty)
-                  ? Text(emoji!, style: AppTextStyles.fromSize(
-                        (size * 0.45).readableSp,
-                        height: 1,
-                      ))
-                  : Icon(Icons.image_outlined, size: size.w * 0.5, color: t.textTertiary),
+                  ? Text(emoji!, style: AppTextStyles.fromSize((size * 0.45).readableSp, height: 1))
+                  : Icon(AppIcons.imageOutlined, size: size.w * 0.5, color: t.textTertiary),
             ),
           ),
         ),

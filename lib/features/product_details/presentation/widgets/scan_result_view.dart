@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -6,6 +5,7 @@ import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ScanResultView extends StatelessWidget {
@@ -38,41 +38,39 @@ class ScanResultView extends StatelessWidget {
           Gap.h20,
 
           // 2. Score gauge + band + "here's why" + expandable breakdown
-          if (scanData.scoreAvailable) ...[
-            DashboardEntrance(delay: 100, child: ScanScoreSection(scanData: scanData)),
-            Gap.h20,
-          ],
+          if (scanData.scoreAvailable) ...[DashboardEntrance(delay: 100, child: ScanScoreSection(scanData: scanData)), Gap.h20],
 
           // 3. Quick-signal metric cards (Gut Impact, NOVA, Gut Barrier, Processing)
           DashboardEntrance(delay: 150, child: ScanMetricsRow(scanData: scanData)),
           Gap.h20,
 
-          // 4. What works for you (Positives)
+          // 4. Personalized cycle context belongs near the core scan assessment,
+          // before the supporting detail sections below.
+          if (hasCycle) ...[DashboardEntrance(delay: 190, child: CycleInsightSection(insight: cycleInsight!)), Gap.h20],
+
+          // 5. What works for you (Positives)
           if (hasWorking) ...[DashboardEntrance(delay: 200, child: ScanWorkingSection(scanData: scanData)), Gap.h20],
 
-          // 5. What to watch (Negatives + tappable additives/allergens)
+          // 6. What to watch (Negatives + tappable additives/allergens)
           if (hasWatch) ...[DashboardEntrance(delay: 250, child: ScanWatchSection(scanData: scanData)), Gap.h20],
 
-          // 6. Cycle Insight (Hormonal Phase Advice if Enabled)
-          if (hasCycle) ...[DashboardEntrance(delay: 320, child: CycleInsightSection(insight: cycleInsight!)), Gap.h20],
-
-          // 8. Better Swaps (tappable cards + working "+ Add")
+          // 7. Better Swaps (tappable cards + working "+ Add")
           if (hasSwaps) ...[DashboardEntrance(delay: 340, child: ScanSwapsSection(foodSwap: foodSwap!)), Gap.h20],
 
-          // 9. Additives (tappable rows → additive detail)
+          // 8. Additives (tappable rows → additive detail)
           if (hasAdditives) ...[DashboardEntrance(delay: 360, child: ScanAdditivesSection(scanData: scanData)), Gap.h20],
 
-          // 10. Ingredients section (modern cards → ingredient list)
+          // 9. Ingredients section (modern cards → ingredient list)
           if (hasIngredients) ...[DashboardEntrance(delay: 380, child: ScanIngredientsSection(scanData: scanData)), Gap.h20],
 
-          // 11. Allergens section (modern cards → allergen list)
+          // 10. Allergens section (modern cards → allergen list)
           if (hasAllergens) ...[DashboardEntrance(delay: 400, child: ScanAllergensSection(scanData: scanData)), Gap.h20],
 
-          // 12. Scan details (provenance footer)
+          // 11. Scan details (provenance footer)
           DashboardEntrance(delay: 420, child: ScanDetailsCard(scanData: scanData)),
           Gap.h20,
 
-          // 13. Footer nudge into chat
+          // 12. Footer nudge into chat
           const DashboardEntrance(delay: 440, child: ScanFooterCard()),
         ],
       ),
@@ -254,19 +252,13 @@ class _ScanResultLoadingSkeleton extends StatelessWidget {
     width: double.infinity,
     height: height,
     padding: padding ?? EdgeInsets.all(16.w),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20.w),
-    ),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20.w)),
     child: child,
   );
 
   Widget _block({required double height, double? width, double? radius}) => Container(
     width: width,
     height: height,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(radius ?? 7.w),
-    ),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius ?? 7.w)),
   );
 }

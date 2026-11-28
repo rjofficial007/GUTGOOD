@@ -24,12 +24,30 @@ extension ChatComposerStream on ChatComposerNotifier {
     final openTag = rawText.lastIndexOf('[');
     if (openTag < 0) return displayText;
 
-    final suffix = rawText.substring(openTag + 1).toUpperCase();
-    const structuredTags = ['GUTGOOD_DATA', 'INTENT', 'INTENT_CONTEXT', 'SYMPTOM', 'SYMPTOM_CONTEXT', 'MEAL', 'MEAL_CONTEXT', 'SCAN', 'SCAN_CONTEXT', 'SWAPS', 'SWAPS_CONTEXT'];
-    if (suffix.isEmpty || suffix.contains(']') || !structuredTags.any((tag) => tag.startsWith(suffix))) {
-      return displayText;
+    final rawSuffix = rawText.substring(openTag + 1);
+    final suffix = rawSuffix.toUpperCase();
+    const structuredTags = [
+      'GUTGOOD_DATA',
+      'INTENT',
+      'INTENT_CONTEXT',
+      'SYMPTOM',
+      'SYMPTOM_CONTEXT',
+      'MEAL',
+      'MEAL_CONTEXT',
+      'SCAN',
+      'SCAN_CONTEXT',
+      'SWAP',
+      'SWAP_CONTEXT',
+      'SWAPS',
+      'SWAPS_CONTEXT',
+      'GENERAL_FOOD_QUESTION_CONTEXT',
+    ];
+    final startsUppercaseTag = rawSuffix == suffix && RegExp(r'^[A-Z][A-Z0-9_-]*$').hasMatch(rawSuffix);
+    final isIncompleteStructuredTag = suffix.isEmpty || (!suffix.contains(']') && (startsUppercaseTag || structuredTags.any((tag) => tag.startsWith(suffix))));
+    if (isIncompleteStructuredTag) {
+      return stripAiStructuredDataForDisplay(rawText.substring(0, openTag));
     }
-    return stripAiStructuredDataForDisplay(rawText.substring(0, openTag));
+    return displayText;
   }
 
   /// Shows the `content` string while a JSON-wrapped response is still
@@ -153,11 +171,11 @@ extension ChatComposerStream on ChatComposerNotifier {
     final previouslyShownSwaps = !statelessScan && _activeTurnIsSwapRequest ? ChatPromptContext.swapsShownForLatestMeal(promptContextMessages) : const <ProductSwap>[];
     final repeatPreviouslyShownSwaps = ChatPromptContext.explicitlyRequestsSwapRepeat(userText);
     final systemInstruction = Prompts.chatSystemInstruction(
-      userGoals: _historyNotifier.userGoals,
-      userSensitivities: _historyNotifier.userSensitivities,
-      userLifestyle: _historyNotifier.userLifestyle,
+      goals: _historyNotifier.userGoals,
+      sensitivities: _historyNotifier.userSensitivities,
+      lifestyle: _historyNotifier.userLifestyle,
+      cycleSyncEnabled: _historyNotifier.cycleSyncEnabled,
       cyclePhase: _historyNotifier.cyclePhase,
-      communicationStyle: _historyNotifier.commStyle,
       historySummary: _historyNotifier.cachedSummary,
       pinnedEntities: statelessScan ? null : _pinnedEntities(),
       latestMealContext: statelessScan ? null : ChatPromptContext.buildLatestMealContext(promptContextMessages),
@@ -304,6 +322,8 @@ extension ChatComposerStream on ChatComposerNotifier {
         cyclePhase: _historyNotifier.cyclePhase,
         expectedIntent: turnIntent,
         userSensitivities: _historyNotifier.userSensitivities,
+        insight: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().latestInsight : null,
+        patterns: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().prioritizedPatterns : const [],
       );
 
       final initialScoredScan = result.scan == null
@@ -351,6 +371,8 @@ extension ChatComposerStream on ChatComposerNotifier {
             cyclePhase: _historyNotifier.cyclePhase,
             expectedIntent: turnIntent,
             userSensitivities: _historyNotifier.userSensitivities,
+            insight: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().latestInsight : null,
+            patterns: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().prioritizedPatterns : const [],
           );
           final retryScan = retried.scan;
           final scoredRetryScan = retryScan == null
@@ -384,8 +406,7 @@ extension ChatComposerStream on ChatComposerNotifier {
           responseText = 'Here are the swaps I suggested earlier.';
         }
 
-        final allSuggestionsFilteredForSensitivity =
-            (result.metadata['sensitivityFilteredSwapCount'] as num? ?? 0) > 0;
+        final allSuggestionsFilteredForSensitivity = (result.metadata['sensitivityFilteredSwapCount'] as num? ?? 0) > 0;
         if (swapsToDisplay.isEmpty && !allSuggestionsFilteredForSensitivity) {
           final imageMealName = result.scan?.productName.trim().isNotEmpty == true
               ? result.scan!.productName.trim()
@@ -424,7 +445,7 @@ EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
             try {
               final retryText = StringBuffer();
               final retryStream = _sendMessageStreamUseCase(
-                systemInstruction: '${turnSystemInstruction ?? ''}\n\n$retryInstruction',
+                systemInstruction: turnSystemInstruction ?? '',
                 history: _activeTurnHasImages ? const [] : _buildHistory(),
                 userText: retryUserText,
                 images: _activeTurnHasImages ? turnImages : null,
@@ -461,11 +482,14 @@ EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
                 cyclePhase: _historyNotifier.cyclePhase,
                 expectedIntent: turnIntent,
                 userSensitivities: _historyNotifier.userSensitivities,
+                insight: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().latestInsight : null,
+                patterns: sl.isRegistered<InsightsNotifier>() ? sl<InsightsNotifier>().prioritizedPatterns : const [],
               );
               final freshSwaps = ChatPromptContext.unseenSwaps(retried.swaps, rejectedSwaps);
               if (freshSwaps.isNotEmpty) {
                 swapsToDisplay = freshSwaps;
-                responseText = 'Here are some fresh options for your meal.';
+                final aiText = retried.text.trim();
+                responseText = aiText.isNotEmpty ? aiText : 'Here are some fresh options for your meal.';
                 result = retried.copyWith(
                   text: responseText,
                   swaps: freshSwaps,
@@ -483,15 +507,14 @@ EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
             }
           }
         } else if ((result.metadata['discardedSwapCount'] as num? ?? 0) > 0) {
-          responseText = 'Here are options that fit your meal.';
-        } else if (!allSuggestionsFilteredForSensitivity &&
-            !explicitlyRepeating &&
-            !retriedForFreshSwaps &&
-            (alreadyShown.isNotEmpty || hadDuplicates || reportedNoMoreSwaps)) {
-          responseText = 'Here are a few other options for your meal.';
+          final aiText = result.text.trim();
+          responseText = aiText.isNotEmpty ? aiText : 'Here are options that fit your meal.';
+        } else if (!allSuggestionsFilteredForSensitivity && !explicitlyRepeating && !retriedForFreshSwaps && (alreadyShown.isNotEmpty || hadDuplicates || reportedNoMoreSwaps)) {
+          final aiText = result.text.trim();
+          responseText = aiText.isNotEmpty ? aiText : 'Here are a few other options for your meal.';
         }
 
-        result = result.copyWith(text: responseText, swaps: swapsToDisplay);
+        result = result.copyWith(text: responseText.isNotEmpty ? responseText : result.text, swaps: swapsToDisplay);
       }
       if (_activeTurnIsContextualFollowUp) {
         result = result.copyWith(clearScan: true, clearMeal: true);

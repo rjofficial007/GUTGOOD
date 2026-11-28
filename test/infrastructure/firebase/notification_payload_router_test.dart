@@ -31,6 +31,12 @@ void main() {
     expect(navigation.pushedRoutes, [AppRoutes.insights]);
   });
 
+  test('routes insight summaries to Insights', () {
+    router.handle('insight_summary');
+
+    expect(navigation.pushedRoutes, [AppRoutes.insights]);
+  });
+
   test('routes health alerts to the notification archive', () {
     router.handle('health_alert');
 

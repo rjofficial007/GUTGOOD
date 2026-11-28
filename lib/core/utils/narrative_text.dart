@@ -16,24 +16,10 @@ import 'package:gutgood/core/utils/gut_score_utils.dart';
 class NarrativeText {
   NarrativeText._();
 
-  static final RegExp _existingRatingLine = RegExp(
-    r'^[^\n]*GutGood Rating:[^\n]*(?:\n|$)',
-    caseSensitive: false,
-    multiLine: true,
-  );
-  static final RegExp _identificationLine = RegExp(
-    r"^[^\n]*(?:I'm seeing|I’m seeing)[^\n]*$",
-    caseSensitive: false,
-    multiLine: true,
-  );
-  static final RegExp _inlineIdentificationAfterRating = RegExp(
-    r"(GutGood Rating:[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)",
-    caseSensitive: false,
-  );
-  static final RegExp _swapHeading = RegExp(
-    r'(?:\*\*|__)?\s*Would I swap anything\?(?:\*\*|__)?',
-    caseSensitive: false,
-  );
+  static final RegExp _existingRatingLine = RegExp(r'^[^\n]*GutGood Rating:[^\n]*(?:\n|$)', caseSensitive: false, multiLine: true);
+  static final RegExp _identificationLine = RegExp(r"^[^\n]*(?:I'm seeing|I’m seeing)[^\n]*$", caseSensitive: false, multiLine: true);
+  static final RegExp _inlineIdentificationAfterRating = RegExp(r"(GutGood Rating:[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)", caseSensitive: false);
+  static final RegExp _swapHeading = RegExp(r'(?:\*\*|__)?\s*Would I swap anything\?(?:\*\*|__)?', caseSensitive: false);
 
   /// Matches whitespace + one or more emoji-ish codepoints (pictographs,
   /// ZWJ chains, variation selectors, skin tones) inside square brackets,
@@ -47,6 +33,7 @@ class NarrativeText {
   /// they leave behind. Standalone emoji (e.g. a greeting's 🥞) are kept —
   /// only the bracket form was flagged as noise.
   static String sanitize(String text) => text
+      .replaceAll('[?]', '')
       .replaceAll(_emojiBrackets, '')
       .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
@@ -54,13 +41,11 @@ class NarrativeText {
 
   /// Removes any model-authored rating line when this response does not have
   /// a supported score or the active intent is score-free.
-  static String withoutRating(String text) =>
-      sanitize(text).replaceAll(_existingRatingLine, '').trim();
+  static String withoutRating(String text) => sanitize(text).replaceAll(_existingRatingLine, '').trim();
 
   /// The canonical rating line — single source for the prose version of the
   /// deterministic engine score.
-  static String ratingLine(int score) =>
-      '**GutGood Rating: $score/100 — ${GutScoreBand.fromScore(score).label}**';
+  static String ratingLine(int score) => '**GutGood Rating: $score/100 — ${GutScoreBand.fromScore(score).label}**';
 
   /// Meal-photo rating used in chat narratives, matching the prompt's 0–100
   /// score format and the structured scan score shown elsewhere in the app.
@@ -72,11 +57,7 @@ class NarrativeText {
 
     final before = text.substring(0, heading.start).trim();
     final after = text.substring(heading.end).trim();
-    return <String>[
-      if (before.isNotEmpty) before,
-      '**Would I swap anything?**',
-      if (after.isNotEmpty) after,
-    ].join('\n\n');
+    return <String>[if (before.isNotEmpty) before, '**Would I swap anything?**', if (after.isNotEmpty) after].join('\n\n');
   }
 
   /// Keeps the scan greeting and rating visually prominent even when the
@@ -89,14 +70,9 @@ class NarrativeText {
     // Markdown treats a single newline as a soft break, so an identification
     // that follows the rating on the same line can appear inline. Separate it
     // into its own paragraph for consistent chat rendering.
-    final normalizedText = swapFormattedText.replaceAllMapped(
-      _inlineIdentificationAfterRating,
-      (match) => '${match.group(1)}\n\n${match.group(2)}',
-    );
+    final normalizedText = swapFormattedText.replaceAllMapped(_inlineIdentificationAfterRating, (match) => '${match.group(1)}\n\n${match.group(2)}');
     final lines = normalizedText.split('\n');
-    final ratingIndex = lines.indexWhere(
-      (line) => line.contains('GutGood Rating:'),
-    );
+    final ratingIndex = lines.indexWhere((line) => line.contains('GutGood Rating:'));
     if (ratingIndex == -1) return normalizedText;
 
     final greetingIndex = lines.indexWhere((line) => line.trim().isNotEmpty);
@@ -117,22 +93,13 @@ class NarrativeText {
   /// model-authored rating and bolding only the food list in the identification line.
   static String injectRating(String text, int score) {
     final sanitized = withoutRating(text);
-    final normalized = sanitized.replaceFirstMapped(_identificationLine, (
-      match,
-    ) {
+    final normalized = sanitized.replaceFirstMapped(_identificationLine, (match) {
       final line = match.group(0)!.replaceAll('**', '').trim();
-      final identification = RegExp(
-        r"^(?:Identification:\s*)?(I'm seeing|I’m seeing)\s*(.*)$",
-        caseSensitive: false,
-      ).firstMatch(line);
+      final identification = RegExp(r"^(?:Identification:\s*)?(I'm seeing|I’m seeing)\s*(.*)$", caseSensitive: false).firstMatch(line);
       if (identification == null) return match.group(0)!;
 
       final lead = identification.group(1)!;
-      final items = identification
-          .group(2)!
-          .trim()
-          .replaceFirst(RegExp(r'[.!?]+$'), '')
-          .trim();
+      final items = identification.group(2)!.trim().replaceFirst(RegExp(r'[.!?]+$'), '').trim();
       if (items.isEmpty) return line;
       return '$lead **$items.**';
     });

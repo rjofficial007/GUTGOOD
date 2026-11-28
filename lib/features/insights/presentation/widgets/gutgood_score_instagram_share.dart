@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 const _ink = Color(0xFF0B0B12);
@@ -32,7 +32,7 @@ Future<void> shareGutGoodScoreImage(BuildContext context, {required int score, r
   } catch (error) {
     debugPrint('GutGood score image share failed: $error');
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not prepare your score image. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.errorPrepareScoreImage)));
     }
   }
 }
@@ -84,18 +84,23 @@ class _GutGoodScorePosterPainter {
 
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
-    canvas..drawRect(
-      canvasRect,
-      Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), const [Color(0xFFF8F8FD), Color(0xFFEFF3FF), Color(0xFFF3F8F5)], const [0, 0.55, 1]),
-    )
-    ..drawCircle(const Offset(1000, 160), 250, Paint()..shader = ui.Gradient.radial(const Offset(1000, 160), 250, const [Color(0x333E63FF), Color(0x003E63FF)], const [0, 1]))
-    ..drawCircle(const Offset(85, 1240), 230, Paint()..shader = ui.Gradient.radial(const Offset(85, 1240), 230, const [Color(0x22B5EBD4), Color(0x00B5EBD4)], const [0, 1]));
+    canvas
+      ..drawRect(canvasRect, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), const [Color(0xFFF8F8FD), Color(0xFFEFF3FF), Color(0xFFF3F8F5)], const [0, 0.55, 1]))
+      ..drawCircle(const Offset(1000, 160), 250, Paint()..shader = ui.Gradient.radial(const Offset(1000, 160), 250, const [Color(0x333E63FF), Color(0x003E63FF)], const [0, 1]))
+      ..drawCircle(const Offset(85, 1240), 230, Paint()..shader = ui.Gradient.radial(const Offset(85, 1240), 230, const [Color(0x22B5EBD4), Color(0x00B5EBD4)], const [0, 1]));
 
     final cardRect = Rect.fromLTWH(42, 42, size.width - 84, size.height - 84);
     final card = RRect.fromRectAndRadius(cardRect, const Radius.circular(58));
-    canvas..drawShadow(Path()..addRRect(card), const Color(0x24121735), 28, true)
-    ..drawRRect(card, Paint()..color = _panel)
-    ..drawRRect(card, Paint()..color = const Color(0xFFE9ECF5)..style = PaintingStyle.stroke..strokeWidth = 2);
+    canvas
+      ..drawShadow(Path()..addRRect(card), const Color(0x24121735), 28, true)
+      ..drawRRect(card, Paint()..color = _panel)
+      ..drawRRect(
+        card,
+        Paint()
+          ..color = const Color(0xFFE9ECF5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
 
     _drawBrandHeader(canvas);
     _drawScoreRing(canvas);
@@ -110,12 +115,7 @@ class _GutGoodScorePosterPainter {
       ..drawRRect(iconRadius, Paint()..color = _ink)
       ..save()
       ..clipRRect(iconRadius)
-      ..drawImageRect(
-        appIconImage,
-        Rect.fromLTWH(0, 0, appIconImage.width.toDouble(), appIconImage.height.toDouble()),
-        iconRect,
-        Paint()..filterQuality = FilterQuality.high,
-      )
+      ..drawImageRect(appIconImage, Rect.fromLTWH(0, 0, appIconImage.width.toDouble(), appIconImage.height.toDouble()), iconRect, Paint()..filterQuality = FilterQuality.high)
       ..restore();
 
     _drawText(canvas, AppStrings.appName, const Offset(202, 87), AppTextStyles.resolve(AppTextRole.titleLarge, weight: AppTextWeight.heavy).copyWith(fontSize: 43, color: _ink, height: 1.1));
@@ -136,7 +136,13 @@ class _GutGoodScorePosterPainter {
     );
     badgeText.paint(canvas, Offset(766 + (225 - _lineWidth(badgeText)) / 2, 108));
 
-    canvas.drawLine(const Offset(88, 208), const Offset(992, 208), Paint()..color = const Color(0xFFEDEFf5)..strokeWidth = 2);
+    canvas.drawLine(
+      const Offset(88, 208),
+      const Offset(992, 208),
+      Paint()
+        ..color = const Color(0xFFEDEFf5)
+        ..strokeWidth = 2,
+    );
     _drawCenteredText(
       canvas,
       'YOUR GUTGOOD SCORE',
@@ -154,10 +160,27 @@ class _GutGoodScorePosterPainter {
     final progress = hasScore ? (score.clamp(0, 100) / 100).toDouble() : 0.0;
     final sweep = math.pi * 2 * progress;
 
-    canvas..drawCircle(center, radius + 31, Paint()..color = const Color(0xFFFAFBFF))
-    ..drawCircle(center, radius + 31, Paint()..color = const Color(0xFFEEF0F8)..style = PaintingStyle.stroke..strokeWidth = 2);
+    canvas
+      ..drawCircle(center, radius + 31, Paint()..color = const Color(0xFFFAFBFF))
+      ..drawCircle(
+        center,
+        radius + 31,
+        Paint()
+          ..color = const Color(0xFFEEF0F8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
     final ringRect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawArc(ringRect, startAngle, math.pi * 2, false, Paint()..color = const Color(0xFFEDEFF6)..style = PaintingStyle.stroke..strokeWidth = strokeWidth);
+    canvas.drawArc(
+      ringRect,
+      startAngle,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = const Color(0xFFEDEFF6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth,
+    );
 
     if (sweep > 0) {
       final progressPaint = Paint()
@@ -174,17 +197,11 @@ class _GutGoodScorePosterPainter {
         ..drawCircle(endPoint, 12, Paint()..color = const Color(0xFF35BFA2));
     }
 
-    _drawCenteredText(
-      canvas,
-      'THIS WEEK',
-      493,
-      AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.8).copyWith(fontSize: 19, color: _muted),
-      maxWidth: 500,
-    );
+    _drawCenteredText(canvas, 'THIS WEEK', 493, AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, letterSpacing: 1.8).copyWith(fontSize: 19, color: _muted), maxWidth: 500);
 
     final scoreText = hasScore ? '$score' : '—';
     final scoreSize = scoreText.length >= 3 ? 177.0 : 220.0;
-    final scoreStyle = AppTextStyles.genzMetricScoreSecondary.copyWith(fontSize: scoreSize, height: 0.94, color: _ink, letterSpacing: scoreText.length >= 3 ? -7 : -5, fontFeatures: const [ui.FontFeature.tabularFigures()]);
+    final scoreStyle = AppTextStyles.genzMetricScoreSecondary.copyWith(fontSize: scoreSize, height: 0.94, color: _ink, letterSpacing: 1.0, fontFeatures: const [ui.FontFeature.tabularFigures()]);
     final numberPainter = _layoutText(scoreText, scoreStyle, maxWidth: 440);
     final numberWidth = _lineWidth(numberPainter);
     final suffixPainter = hasScore ? _layoutText('/100', AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.semibold).copyWith(fontSize: 37, color: _muted), maxWidth: 130) : null;
@@ -196,10 +213,7 @@ class _GutGoodScorePosterPainter {
     if (suffixPainter != null) {
       final numberMetrics = numberPainter.computeLineMetrics().first;
       final suffixMetrics = suffixPainter.computeLineMetrics().first;
-      suffixPainter.paint(
-        canvas,
-        Offset(center.dx - contentWidth / 2 + numberWidth + 12, scoreTop + numberMetrics.baseline - suffixMetrics.baseline),
-      );
+      suffixPainter.paint(canvas, Offset(center.dx - contentWidth / 2 + numberWidth + 12, scoreTop + numberMetrics.baseline - suffixMetrics.baseline));
     }
 
     _drawScoreTag(canvas);
@@ -227,7 +241,13 @@ class _GutGoodScorePosterPainter {
       ..drawRRect(tagRect.shift(const Offset(0, 4)), Paint()..color = _ink.withValues(alpha: 0.09))
       ..drawRRect(tagRect, Paint()..color = tagBackground);
     if (hasScore && tagResult.tone == GenzTone.blue) {
-      canvas.drawRRect(tagRect, Paint()..color = const Color(0xFFD5DFFF)..style = PaintingStyle.stroke..strokeWidth = 2);
+      canvas.drawRRect(
+        tagRect,
+        Paint()
+          ..color = const Color(0xFFD5DFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
     }
     _drawCenteredText(canvas, tagText, 749, tagStyle, maxWidth: 540);
   }
@@ -242,20 +262,8 @@ class _GutGoodScorePosterPainter {
     const startX = (1080 - chartWidth) / 2;
     final todayIndex = DateTime.now().weekday % 7;
 
-    _drawText(
-      canvas,
-      'Your week at a glance',
-      const Offset(92, 877),
-      AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(fontSize: 31, color: _ink),
-      maxWidth: 640,
-    );
-    _drawText(
-      canvas,
-      'Daily GutGood Scores',
-      const Offset(94, 918),
-      AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.medium).copyWith(fontSize: 22, color: _muted),
-      maxWidth: 500,
-    );
+    _drawText(canvas, 'Your week at a glance', const Offset(92, 877), AppTextStyles.resolve(AppTextRole.titleSmall, weight: AppTextWeight.bold).copyWith(fontSize: 31, color: _ink), maxWidth: 640);
+    _drawText(canvas, 'Daily GutGood Scores', const Offset(94, 918), AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.medium).copyWith(fontSize: 22, color: _muted), maxWidth: 500);
 
     for (var index = 0; index < dayLabels.length; index++) {
       final scoreValue = index < weeklyScores.length ? weeklyScores[index].clamp(0, 100).toDouble() : 0.0;
@@ -280,7 +288,13 @@ class _GutGoodScorePosterPainter {
       );
     }
 
-    canvas.drawLine(const Offset(88, 1205), const Offset(992, 1205), Paint()..color = const Color(0xFFEDEFf5)..strokeWidth = 2);
+    canvas.drawLine(
+      const Offset(88, 1205),
+      const Offset(992, 1205),
+      Paint()
+        ..color = const Color(0xFFEDEFf5)
+        ..strokeWidth = 2,
+    );
   }
 
   void _drawFooter(Canvas canvas) {

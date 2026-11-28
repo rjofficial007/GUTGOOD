@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/usage_firestore_service.dart';
+import 'package:material_ui/material_ui.dart';
 
 class UsageNotifier with ChangeNotifier {
   UsageNotifier(this._firestoreService, this._authRepository, this._appStateService) {
@@ -26,19 +26,27 @@ class UsageNotifier with ChangeNotifier {
   DailyUsage? _usage;
   StreamSubscription<DailyUsage?>? _usageSub;
   StreamSubscription? _authSub;
+  int _streamGeneration = 0;
 
   void _initUsageStream() {
+    final generation = ++_streamGeneration;
     _usageSub?.cancel();
     final user = _authRepository.currentUser;
-    if (user == null) return;
+    _usage = null;
+    if (user == null) {
+      notifyListeners();
+      return;
+    }
 
     if (user.isAnonymous) {
       _usageSub = _firestoreService.getLifetimeUsageStream().listen((usage) {
+        if (generation != _streamGeneration || _authRepository.currentUser?.uid != user.uid) return;
         _usage = usage;
         notifyListeners();
       });
     } else {
       _usageSub = _firestoreService.getUsageTodayStream().listen((usage) {
+        if (generation != _streamGeneration || _authRepository.currentUser?.uid != user.uid) return;
         _usage = usage;
         notifyListeners();
       });
@@ -59,8 +67,12 @@ class UsageNotifier with ChangeNotifier {
   }
 
   void _onSessionReset() {
+    _streamGeneration++;
     _usageSub?.cancel();
     _usage = null;
     notifyListeners();
+    if (_authRepository.currentUser != null && !_appStateService.isLoggingOut.value) {
+      _initUsageStream();
+    }
   }
 }

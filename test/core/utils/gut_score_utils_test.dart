@@ -12,8 +12,8 @@ void main() {
       expect(GutScoreBand.fromScore(50), GutScoreBand.good);
       expect(GutScoreBand.fromScore(49), GutScoreBand.fair);
       expect(GutScoreBand.fromScore(30), GutScoreBand.fair);
-      expect(GutScoreBand.fromScore(29), GutScoreBand.trigger);
-      expect(GutScoreBand.fromScore(0), GutScoreBand.trigger);
+      expect(GutScoreBand.fromScore(29), GutScoreBand.bad);
+      expect(GutScoreBand.fromScore(0), GutScoreBand.bad);
     });
 
     test('getStatus returns correct label for score', () {
@@ -21,7 +21,7 @@ void main() {
       expect(GutScoreUtils.getStatus(75), 'Great');
       expect(GutScoreUtils.getStatus(55), 'Good');
       expect(GutScoreUtils.getStatus(35), 'Fair');
-      expect(GutScoreUtils.getStatus(15), 'Trigger');
+      expect(GutScoreUtils.getStatus(15), 'Bad');
     });
   });
 }

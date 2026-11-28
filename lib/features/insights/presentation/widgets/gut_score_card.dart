@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -9,6 +9,7 @@ import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_style.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Style variants for displaying the Gut Score widget.
 enum GutScoreCardStyle {
@@ -221,7 +222,7 @@ class GutScoreCard extends StatelessWidget {
                                         height: 24.w,
                                         decoration: BoxDecoration(color: isDark ? Colors.white : const Color(0xFF0F172A), shape: BoxShape.circle),
                                         child: Center(
-                                          child: Icon(Icons.north_east_rounded, size: 12.w, color: isDark ? const Color(0xFF0F172A) : Colors.white),
+                                          child: Icon(AppIcons.northEast, size: 12.w, color: isDark ? const Color(0xFF0F172A) : Colors.white),
                                         ),
                                       ),
                                       Gap.w8,

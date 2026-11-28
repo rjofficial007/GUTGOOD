@@ -9,6 +9,7 @@ import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/menu_scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 
 /// Why a turn's records were deliberately kept out of permanent history.
@@ -23,7 +24,15 @@ enum ChatOnlyReason {
 
 /// Outcome of [DomainEventPersister.persist].
 class PersistOutcome {
-  const PersistOutcome({required this.result, this.persistedScan = false, this.persistedMeal = false, this.persistedSymptoms = false, this.chatOnlyReason, this.validationReasons = const [], this.persistenceFailures = const []});
+  const PersistOutcome({
+    required this.result,
+    this.persistedScan = false,
+    this.persistedMeal = false,
+    this.persistedSymptoms = false,
+    this.chatOnlyReason,
+    this.validationReasons = const [],
+    this.persistenceFailures = const [],
+  });
 
   /// The result with Firestore IDs hydrated (scanId/chatMessageId/firestoreIds),
   /// or cleared records when the turn went chat-only.
@@ -127,15 +136,9 @@ class DomainEventPersister {
   /// The response headings are a narrow recovery path for a model that follows
   /// the requested analysis format but omits the structured envelope.
   String _labelOrMenuMode(AiAnalysisResult result, {String? source}) {
-    final imageSignals = [
-      source,
-      result.imageMode,
-      result.scan?.category,
-      result.scan?.source,
-    ].whereType<String>().map((value) => value.trim().toUpperCase());
+    final imageSignals = [source, result.imageMode, result.scan?.category, result.scan?.source].whereType<String>().map((value) => value.trim().toUpperCase());
     final modes = imageSignals.toList(growable: false);
-    if (modes.any((value) =>
-        value.contains('INGREDIENT') || value.contains('LABEL'))) {
+    if (modes.any((value) => value.contains('INGREDIENT') || value.contains('LABEL'))) {
       return ImageMode.ingredientsLabel;
     }
     if (modes.any((value) => value.contains('MENU'))) {
@@ -148,27 +151,17 @@ class DomainEventPersister {
     if (intent.contains('MENU')) return ImageMode.restaurantMenu;
 
     final response = result.text.toLowerCase();
-    if (RegExp(r'(^|\n)\s*\*{0,2}ingredient audit\*{0,2}', multiLine: true)
-        .hasMatch(response)) {
+    if (RegExp(r'(^|\n)\s*\*{0,2}ingredient audit\*{0,2}', multiLine: true).hasMatch(response)) {
       return ImageMode.ingredientsLabel;
     }
-    if (RegExp(r'(^|\n)\s*\*{0,2}top 3 gut-friendly picks\*{0,2}', multiLine: true)
-        .hasMatch(response)) {
+    if (RegExp(r'(^|\n)\s*\*{0,2}top 3 gut-friendly picks\*{0,2}', multiLine: true).hasMatch(response)) {
       return ImageMode.restaurantMenu;
     }
     return '';
   }
 
   /// Builds the meal projection after the user confirms a scan was eaten.
-  MealLog mealFromScan(
-    ScanResult scan, {
-    required String? chatMessageId,
-    required String? source,
-    required String? scanId,
-    String? photoUrl,
-    double? scanConfidence,
-    String? scanVerdict,
-  }) {
+  MealLog mealFromScan(ScanResult scan, {required String? chatMessageId, required String? source, required String? scanId, String? photoUrl, double? scanConfidence, String? scanVerdict}) {
     final items = <String>[];
     if (scan.productName.trim().isNotEmpty) items.add(scan.productName.trim());
     for (final ingredient in scan.ingredients) {
@@ -236,11 +229,7 @@ class DomainEventPersister {
     if (symptom.occurredAt == null || symptom.occurredAtProvenance != OccurrenceProvenance.user) return null;
 
     try {
-      final meals = await _history.getRecentMealLogs(
-        limit: 50,
-        since: symptom.eventTime.subtract(journalSymptomMealLinkWindow),
-        before: symptom.eventTime.add(const Duration(seconds: 1)),
-      );
+      final meals = await _history.getRecentMealLogs(limit: 50, since: symptom.eventTime.subtract(journalSymptomMealLinkWindow), before: symptom.eventTime.add(const Duration(seconds: 1)));
       final userTimedMeals = meals.where((meal) => meal.occurredAt != null && meal.occurredAtProvenance == OccurrenceProvenance.user);
       return nearestMealJournalEntryId(symptomTime: symptom.eventTime, meals: userTimedMeals);
     } catch (e) {
@@ -260,19 +249,11 @@ class DomainEventPersister {
     // still running. The stable chat-derived scan ID keeps upload retries
     // idempotent; the later upload callback patches the image URL onto it.
     final normalizedMode = _labelOrMenuMode(result, source: source);
-    final normalizedImageUrl = imageUrl?.trim().isNotEmpty == true
-        ? imageUrl!.trim()
-        : null;
-    final hasAttachedLabelImage =
-        hasAttachedImage && normalizedMode == ImageMode.ingredientsLabel;
-    final hasAttachedMenuImage =
-        hasAttachedImage && normalizedMode == ImageMode.restaurantMenu;
-    if (result.scan == null &&
-        hasAttachedLabelImage &&
-        result.text.trim().isNotEmpty) {
-      AppLogger.ai(
-        'DomainEventPersister: label image omitted structured scan; creating label history record',
-      );
+    final normalizedImageUrl = imageUrl?.trim().isNotEmpty == true ? imageUrl!.trim() : null;
+    final hasAttachedLabelImage = hasAttachedImage && normalizedMode == ImageMode.ingredientsLabel;
+    final hasAttachedMenuImage = hasAttachedImage && normalizedMode == ImageMode.restaurantMenu;
+    if (result.scan == null && hasAttachedLabelImage && result.text.trim().isNotEmpty) {
+      AppLogger.ai('DomainEventPersister: label image omitted structured scan; creating label history record');
       result = result.copyWith(
         imageMode: ImageMode.ingredientsLabel,
         scan: ScanResult(
@@ -293,36 +274,24 @@ class DomainEventPersister {
           scanVerdict: result.verdict,
           createdAt: DateTime.now(),
           nutritionEstimated: false,
-          rawData: {
-            'analysisText': result.text.trim(),
-            'imageMode': normalizedMode,
-          },
+          rawData: {'analysisText': result.text.trim(), 'imageMode': normalizedMode},
         ),
       );
     }
 
-    if (result.scan == null &&
-        hasAttachedMenuImage &&
-        result.text.trim().isNotEmpty) {
+    if (result.scan == null && hasAttachedMenuImage && result.text.trim().isNotEmpty) {
       final rawMenu = result.menu;
       MenuScanResult? menuDetails;
       if (rawMenu != null) {
         try {
           menuDetails = MenuScanResult.fromMap(rawMenu);
         } catch (error) {
-          AppLogger.warning(
-            'DomainEventPersister: invalid structured menu details; saving the analysis text',
-            error: error,
-          );
+          AppLogger.warning('DomainEventPersister: invalid structured menu details; saving the analysis text', error: error);
         }
       }
       final restaurantName = menuDetails?.restaurantName?.trim();
-      final usableRestaurantName = restaurantName?.isNotEmpty == true
-          ? restaurantName
-          : null;
-      AppLogger.ai(
-        'DomainEventPersister: menu image omitted structured scan; creating menu history record',
-      );
+      final usableRestaurantName = restaurantName?.isNotEmpty == true ? restaurantName : null;
+      AppLogger.ai('DomainEventPersister: menu image omitted structured scan; creating menu history record');
       result = result.copyWith(
         imageMode: ImageMode.restaurantMenu,
         scan: ScanResult(
@@ -344,11 +313,7 @@ class DomainEventPersister {
           createdAt: DateTime.now(),
           nutritionEstimated: false,
           menuDetails: menuDetails,
-          rawData: {
-            'analysisText': result.text.trim(),
-            'imageMode': normalizedMode,
-            'menu': ?rawMenu,
-          },
+          rawData: {'analysisText': result.text.trim(), 'imageMode': normalizedMode, 'menu': ?rawMenu},
         ),
       );
     }
@@ -364,16 +329,11 @@ class DomainEventPersister {
         try {
           menuDetails = MenuScanResult.fromMap(rawMenu);
         } catch (error) {
-          AppLogger.warning(
-            'DomainEventPersister: invalid structured menu details; keeping the analysis text',
-            error: error,
-          );
+          AppLogger.warning('DomainEventPersister: invalid structured menu details; keeping the analysis text', error: error);
         }
       }
       final restaurantName = menuDetails?.restaurantName?.trim();
-      final usableRestaurantName = restaurantName?.isNotEmpty == true
-          ? restaurantName
-          : null;
+      final usableRestaurantName = restaurantName?.isNotEmpty == true ? restaurantName : null;
       result = result.copyWith(
         clearMeal: true,
         imageMode: ImageMode.restaurantMenu,
@@ -387,18 +347,11 @@ class DomainEventPersister {
           scoreEstimated: false,
           impactType: ImpactType.neutral,
           source: 'menu',
-          summary: result.text.trim().isNotEmpty
-              ? result.text.trim()
-              : scan.summary,
+          summary: result.text.trim().isNotEmpty ? result.text.trim() : scan.summary,
           userImageUrl: normalizedImageUrl,
           clearConsumed: true,
           menuDetails: menuDetails,
-          rawData: {
-            ...?scan.rawData,
-            'analysisText': result.text.trim(),
-            'imageMode': normalizedMode,
-            'menu': ?rawMenu,
-          },
+          rawData: {...?scan.rawData, 'analysisText': result.text.trim(), 'imageMode': normalizedMode, 'menu': ?rawMenu},
         ),
       );
     }
@@ -419,38 +372,19 @@ class DomainEventPersister {
           source: 'label',
           imageUrl: normalizedImageUrl,
           userImageUrl: normalizedImageUrl,
-          summary: result.text.trim().isNotEmpty
-              ? result.text.trim()
-              : scan.summary,
+          summary: result.text.trim().isNotEmpty ? result.text.trim() : scan.summary,
           clearConsumed: true,
-          rawData: {
-            ...?scan.rawData,
-            'analysisText': result.text.trim(),
-            'imageMode': ImageMode.ingredientsLabel,
-          },
+          rawData: {...?scan.rawData, 'analysisText': result.text.trim(), 'imageMode': ImageMode.ingredientsLabel},
         ),
       );
     }
 
     List<SymptomLog> persistableSymptoms(AiAnalysisResult value) {
       final allowAiExtraction = value.metadata['requiresPersistence'] != false;
-      return value.symptoms
-          .where(
-            (symptom) =>
-                symptom.provenance == RecordProvenance.explicitChatReport ||
-                (allowAiExtraction &&
-                    symptom.provenance == RecordProvenance.aiExtracted),
-          )
-          .toList();
+      return value.symptoms.where((symptom) => symptom.provenance == RecordProvenance.explicitChatReport || (allowAiExtraction && symptom.provenance == RecordProvenance.aiExtracted)).toList();
     }
 
-    List<SymptomLog> explicitUserSymptoms(AiAnalysisResult value) => value
-        .symptoms
-        .where(
-          (symptom) =>
-              symptom.provenance == RecordProvenance.explicitChatReport,
-        )
-        .toList();
+    List<SymptomLog> explicitUserSymptoms(AiAnalysisResult value) => value.symptoms.where((symptom) => symptom.provenance == RecordProvenance.explicitChatReport).toList();
 
     // 1. Label/menu turns remain chat-only unless the user's message contains
     // an explicit symptom report or the AI returned a validated extraction.
@@ -467,40 +401,24 @@ class DomainEventPersister {
         if (directlyReported.isEmpty) {
           AppLogger.ai('DomainEventPersister: label/menu symptom data rejected (${validated.reasons.join('; ')})');
           return PersistOutcome(
-            result: validated.result.copyWith(
-              clearScan: true,
-              clearMeal: true,
-              symptoms: const [],
-            ),
+            result: validated.result.copyWith(clearScan: true, clearMeal: true, symptoms: const []),
             chatOnlyReason: ChatOnlyReason.validationFailed,
             validationReasons: validated.reasons,
           );
         }
         AppLogger.ai('DomainEventPersister: saving explicit user symptom despite rejected label/menu analysis; other records remain chat-only');
-        updated = validated.result.copyWith(
-          clearScan: true,
-          clearMeal: true,
-          symptoms: directlyReported,
-        );
+        updated = validated.result.copyWith(clearScan: true, clearMeal: true, symptoms: directlyReported);
       } else {
         final extractedSymptoms = persistableSymptoms(validated.result);
         if (extractedSymptoms.isEmpty) {
           AppLogger.ai('DomainEventPersister: label/menu turn — chat_history only');
           return PersistOutcome(
-            result: validated.result.copyWith(
-              clearScan: true,
-              clearMeal: true,
-              symptoms: const [],
-            ),
+            result: validated.result.copyWith(clearScan: true, clearMeal: true, symptoms: const []),
             chatOnlyReason: ChatOnlyReason.labelMenu,
             validationReasons: validated.reasons,
           );
         }
-        updated = validated.result.copyWith(
-          clearScan: true,
-          clearMeal: true,
-          symptoms: extractedSymptoms,
-        );
+        updated = validated.result.copyWith(clearScan: true, clearMeal: true, symptoms: extractedSymptoms);
       }
     } else {
       // 2. Validate malformed fields, but keep every scan record even when the
@@ -510,31 +428,17 @@ class DomainEventPersister {
         final directlyReported = explicitUserSymptoms(validated.result);
         if (directlyReported.isNotEmpty) {
           AppLogger.ai('DomainEventPersister: saving explicit user symptom despite rejected AI analysis; scan and meal records remain chat-only');
-          updated = validated.result.copyWith(
-            clearScan: true,
-            clearMeal: true,
-            symptoms: directlyReported,
-          );
+          updated = validated.result.copyWith(clearScan: true, clearMeal: true, symptoms: directlyReported);
         } else {
-          AppLogger.ai(
-            'DomainEventPersister: chat-only (${validated.reasons.join('; ')})',
-          );
-          return PersistOutcome(
-            result: validated.result,
-            chatOnlyReason: ChatOnlyReason.validationFailed,
-            validationReasons: validated.reasons,
-          );
+          AppLogger.ai('DomainEventPersister: chat-only (${validated.reasons.join('; ')})');
+          return PersistOutcome(result: validated.result, chatOnlyReason: ChatOnlyReason.validationFailed, validationReasons: validated.reasons);
         }
       } else {
-        updated = validated.result.copyWith(
-          symptoms: persistableSymptoms(validated.result),
-        );
+        updated = validated.result.copyWith(symptoms: persistableSymptoms(validated.result));
       }
     }
     final scan = updated.scan;
-    final stableScanId = scan == null
-        ? null
-        : (chatMessageId != null ? '${chatMessageId}_scan' : (scan.scanId ?? 'scan_${scan.createdAt.millisecondsSinceEpoch}_${scan.score}'));
+    final stableScanId = scan == null ? null : (chatMessageId != null ? '${chatMessageId}_scan' : (scan.scanId ?? 'scan_${scan.createdAt.millisecondsSinceEpoch}_${scan.score}'));
 
     // Scan analysis alone does not establish that the food was eaten. Ignore
     // model-supplied meal blocks until the user confirms consumption.
@@ -546,15 +450,7 @@ class DomainEventPersister {
       updated = updated.copyWith(clearMeal: true);
     } else if (scan != null && updated.meal == null) {
       updated = updated.copyWith(
-        meal: mealFromScan(
-          scan,
-          chatMessageId: chatMessageId,
-          source: source,
-          scanId: stableScanId,
-          photoUrl: imageUrl,
-          scanConfidence: updated.confidence,
-          scanVerdict: updated.verdict,
-        ),
+        meal: mealFromScan(scan, chatMessageId: chatMessageId, source: source, scanId: stableScanId, photoUrl: imageUrl, scanConfidence: updated.confidence, scanVerdict: updated.verdict),
       );
     }
 
@@ -564,34 +460,53 @@ class DomainEventPersister {
 
     // 3. Scan record.
     if (scan != null) {
-      final key = 'SCAN_${stableScanId ?? '${scan.productName}_${scan.score}'}';
-      final resolvedImage = scan.userImageUrl ?? imageUrl;
-      final persistedScanData = scan.copyWith(
+      var scanToPersist = scan;
+
+      // Ensure specific food title if productName is generic/empty
+      final cleanName = scanToPersist.productName.trim();
+      if (cleanName.isEmpty || cleanName.toLowerCase() == 'meal scan' || cleanName.toLowerCase() == 'string|null' || cleanName.toLowerCase() == 'string') {
+        final foodType = scanToPersist.foodType.trim();
+        final ingredientNames = scanToPersist.ingredients.map((i) => i.name.trim()).where((n) => n.isNotEmpty).take(3).join(', ');
+        final inferredName = foodType.isNotEmpty ? foodType : (ingredientNames.isNotEmpty ? ingredientNames : 'Meal Scan');
+        if (inferredName != 'Meal Scan') {
+          scanToPersist = scanToPersist.copyWith(productName: inferredName);
+        }
+      }
+
+      // Ensure GutGood score is calculated from meal evidence if unavailable
+      final isLabelOrMenu =
+          (scanToPersist.category?.toLowerCase().contains('label') ?? false) ||
+          (scanToPersist.category?.toLowerCase().contains('menu') ?? false) ||
+          (scanToPersist.source?.toLowerCase().contains('label') ?? false) ||
+          (scanToPersist.source?.toLowerCase().contains('menu') ?? false);
+      if (!isLabelOrMenu && !scanToPersist.scoreAvailable) {
+        const scoreService = ScannerScoreService();
+        final scored = scoreService.applyEngineScore(scanToPersist, deferToModelWhenNoData: true);
+        if (scored.scoreAvailable) {
+          scanToPersist = scored;
+        }
+      }
+
+      final key = 'SCAN_${stableScanId ?? '${scanToPersist.productName}_${scanToPersist.score}'}';
+      final resolvedImage = scanToPersist.userImageUrl ?? imageUrl;
+      final persistedScanData = scanToPersist.copyWith(
         scanId: stableScanId,
         chatMessageId: chatMessageId,
         userImageUrl: resolvedImage,
-        source: _scanSource(scan, source),
-        scanConfidence: _validScanConfidence(updated.confidence) ?? scan.scanConfidence,
-        scanVerdict: updated.verdict ?? scan.scanVerdict,
-        foodTags: updated.scan?.foodTags ?? scan.foodTags,
+        source: _scanSource(scanToPersist, source),
+        scanConfidence: _validScanConfidence(updated.confidence) ?? scanToPersist.scanConfidence,
+        scanVerdict: updated.verdict ?? scanToPersist.scanVerdict,
+        foodTags: updated.scan?.foodTags ?? scanToPersist.foodTags,
       );
       if (!tags.contains(key)) {
-        AppLogger.ai('DomainEventPersister: saving scan to scan_history — ${scan.productName}');
-        var didPersist = await _history.trySaveToScanHistory(
-          persistedScanData,
-          userImageUrl: resolvedImage,
-          scanId: stableScanId,
-        );
+        AppLogger.ai('DomainEventPersister: saving scan to scan_history — ${scanToPersist.productName}');
+        var didPersist = await _history.trySaveToScanHistory(persistedScanData, userImageUrl: resolvedImage, scanId: stableScanId);
         if (!didPersist) {
           // A scan write uses a deterministic document ID, so retrying after a
           // short transient Firestore failure is safe and cannot create a
           // duplicate History entry.
           await Future<void>.delayed(const Duration(milliseconds: 250));
-          didPersist = await _history.trySaveToScanHistory(
-            persistedScanData,
-            userImageUrl: resolvedImage,
-            scanId: stableScanId,
-          );
+          didPersist = await _history.trySaveToScanHistory(persistedScanData, userImageUrl: resolvedImage, scanId: stableScanId);
         }
         if (didPersist) {
           persistedScan = true;
@@ -615,9 +530,7 @@ class DomainEventPersister {
       final key = scanIsConsumedFood && stableScanId != null && stableScanId.isNotEmpty
           ? 'MEAL_SCAN_$stableScanId'
           : (meal.scanId != null && meal.scanId!.isNotEmpty ? 'MEAL_SCAN_${meal.scanId}' : 'MEAL_${meal.items.join('_')}_${meal.createdAt.millisecondsSinceEpoch}');
-      final stableMealId = chatMessageId != null
-          ? '${chatMessageId}_meal'
-          : (meal.journalEntryId ?? (stableScanId != null ? '${stableScanId}_meal' : null));
+      final stableMealId = chatMessageId != null ? '${chatMessageId}_meal' : (meal.journalEntryId ?? (stableScanId != null ? '${stableScanId}_meal' : null));
       meal = meal.copyWith(
         chatMessageId: chatMessageId ?? meal.chatMessageId,
         source: (updated.scan != null ? (_scanSource(updated.scan!, source) ?? 'scan') : source) ?? meal.source,
@@ -660,24 +573,14 @@ class DomainEventPersister {
       final updatedSymptoms = <SymptomLog>[];
       for (var i = 0; i < updated.symptoms.length; i++) {
         var symptom = updated.symptoms[i];
-        final stableSymptomId = chatMessageId != null
-            ? '${chatMessageId}_symptom_$i'
-            : null;
-        final key = stableSymptomId != null
-            ? 'SYMPTOM_$stableSymptomId'
-            : 'SYMPTOM_${i}_${symptom.symptom}_${symptom.createdAt.millisecondsSinceEpoch}';
+        final stableSymptomId = chatMessageId != null ? '${chatMessageId}_symptom_$i' : null;
+        final key = stableSymptomId != null ? 'SYMPTOM_$stableSymptomId' : 'SYMPTOM_${i}_${symptom.symptom}_${symptom.createdAt.millisecondsSinceEpoch}';
         if (!tags.contains(key)) {
           AppLogger.ai('DomainEventPersister: saving symptom — ${symptom.symptom}');
           final resolvedFood = symptom.foodName ?? updated.scan?.productName ?? (updated.meal != null && updated.meal!.items.isNotEmpty ? updated.meal!.items.join(', ') : null);
           final resolvedImage = symptom.imageUrl ?? imageUrl ?? updated.scan?.userImageUrl ?? updated.scan?.imageUrl;
           final journalEntryId = await _resolveJournalEntryId(symptom, currentMeal: mealForSymptomLink);
-          symptom = symptom.copyWith(
-            chatMessageId: chatMessageId,
-            journalEntryId: journalEntryId,
-            lastMealFirestoreId: journalEntryId,
-            foodName: resolvedFood,
-            imageUrl: resolvedImage,
-          );
+          symptom = symptom.copyWith(chatMessageId: chatMessageId, journalEntryId: journalEntryId, lastMealFirestoreId: journalEntryId, foodName: resolvedFood, imageUrl: resolvedImage);
           var id = await _history.logSymptom(symptom, docId: stableSymptomId);
           if (id == null) {
             // Firestore writes use deterministic IDs, so a retry is safe even
@@ -700,6 +603,13 @@ class DomainEventPersister {
       updated = updated.copyWith(symptoms: updatedSymptoms);
     }
 
-    return PersistOutcome(result: updated, persistedScan: persistedScan, persistedMeal: persistedMeal, persistedSymptoms: persistedSymptoms, validationReasons: validated.reasons, persistenceFailures: persistenceFailures);
+    return PersistOutcome(
+      result: updated,
+      persistedScan: persistedScan,
+      persistedMeal: persistedMeal,
+      persistedSymptoms: persistedSymptoms,
+      validationReasons: validated.reasons,
+      persistenceFailures: persistenceFailures,
+    );
   }
 }

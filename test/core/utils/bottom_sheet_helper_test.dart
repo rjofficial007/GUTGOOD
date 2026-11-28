@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
@@ -17,10 +17,7 @@ void main() {
                   result = await BottomSheetHelper.showAdaptiveModalSheet<int>(
                     context: context,
                     builder: (sheetContext) => Center(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(sheetContext).pop(23),
-                        child: const Text('Finish'),
-                      ),
+                      child: TextButton(onPressed: () => Navigator.of(sheetContext).pop(23), child: const Text('Finish')),
                     ),
                   );
                 },

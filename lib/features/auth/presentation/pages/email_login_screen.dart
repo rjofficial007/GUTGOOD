@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_assets.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -22,6 +21,7 @@ import 'package:gutgood/features/auth/data/utils/auth_error_handler.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/features/auth/presentation/providers/auth_provider.dart';
 import 'package:gutgood/features/auth/presentation/widgets/auth_bottom_sheets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,18 +32,20 @@ class EmailLoginScreen extends StatefulWidget {
   State<EmailLoginScreen> createState() => _EmailLoginScreenState();
 }
 
-class _EmailLoginScreenState extends State<EmailLoginScreen> {
+class _EmailLoginScreenState extends State<EmailLoginScreen> with WidgetsBindingObserver {
   final _emailController = TextEditingController();
   final _nameController = TextEditingController();
   bool _linkSent = false;
   GutAuthNotifier? _authNotifier;
 
   int _cooldownSeconds = 0;
+  DateTime? _cooldownEndTime;
   Timer? _cooldownTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final appStateService = sl<AppStateService>();
     appStateService.emailLinkError.addListener(_onLinkError);
     appStateService.pendingEmailLink.addListener(_onPendingLinkReceived);
@@ -56,6 +58,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final appStateService = sl<AppStateService>();
     appStateService.emailLinkError.removeListener(_onLinkError);
     appStateService.pendingEmailLink.removeListener(_onPendingLinkReceived);
@@ -67,6 +70,13 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _updateCooldown();
+    }
+  }
+
   Future<void> _onMergeConflict() async {
     final conflict = sl<AppStateService>().pendingMergeConflict.value;
     if (conflict == null || !mounted) return;
@@ -76,27 +86,19 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     appState.setPendingMergeConflict(null);
 
     try {
-      final shouldMerge = await showMergeConfirmationSheet(
-        context,
-        conflict['email'] ?? '',
-      );
+      final shouldMerge = await showMergeConfirmationSheet(context, conflict['email'] ?? '');
       if (!mounted) return;
       final authNotifier = context.read<GutAuthNotifier>();
       if (shouldMerge == true) {
         try {
-          await authNotifier.confirmMerge(
-            conflict['anonymousUid']!,
-            conflict['permanentUid']!,
-          );
+          await authNotifier.confirmMerge(conflict['anonymousUid']!, conflict['permanentUid']!);
           if (mounted && context.canPop()) {
             // 🟢 Fix: Pop with result to allow the sheet to dismiss itself cleanly.
             context.pop(authNotifier.user);
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text(AppStrings.authSyncDelayedMessage)),
-            );
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.authSyncDelayedMessage)));
           }
         }
       } else if (shouldMerge == false) {
@@ -117,9 +119,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
   }
 
   void _onAuthChanged() {
-    if (_authNotifier?.isAuthenticated == true &&
-        !(_authNotifier?.isAnonymous ?? true) &&
-        mounted) {
+    if (_authNotifier?.isAuthenticated == true && !(_authNotifier?.isAnonymous ?? true) && mounted) {
       context.pop(_authNotifier?.user);
     }
   }
@@ -134,15 +134,37 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     }
   }
 
-  void _startCooldown() {
-    setState(() => _cooldownSeconds = 60);
-    _cooldownTimer?.cancel();
-    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_cooldownSeconds > 0) {
-        setState(() => _cooldownSeconds--);
-      } else {
-        timer.cancel();
+  void _updateCooldown() {
+    if (!mounted) return;
+
+    if (_cooldownEndTime == null) {
+      if (_cooldownSeconds != 0) {
+        setState(() => _cooldownSeconds = 0);
       }
+      return;
+    }
+
+    final remaining = _cooldownEndTime!.difference(DateTime.now()).inSeconds;
+    if (remaining > 0) {
+      if (_cooldownSeconds != remaining) {
+        setState(() => _cooldownSeconds = remaining);
+      }
+    } else {
+      _cooldownEndTime = null;
+      _cooldownTimer?.cancel();
+      _cooldownTimer = null;
+      if (_cooldownSeconds != 0) {
+        setState(() => _cooldownSeconds = 0);
+      }
+    }
+  }
+
+  void _startCooldown([int seconds = 60]) {
+    _cooldownEndTime = DateTime.now().add(Duration(seconds: seconds));
+    _updateCooldown();
+    _cooldownTimer?.cancel();
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _updateCooldown();
     });
   }
 
@@ -152,23 +174,17 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     final appStateService = sl<AppStateService>();
 
     if (name.isEmpty && appStateService.pendingEmailLink.value == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.enterNameContinuePrompt)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.enterNameContinuePrompt)));
       return;
     }
 
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.enterEmailToContinue)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.enterEmailToContinue)));
       return;
     }
 
     if (!email.isValidEmail) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text(AppStrings.invalidEmail)));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.invalidEmail)));
       return;
     }
 
@@ -185,10 +201,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
         } on AuthMergeConflictException catch (e) {
           appStateService.setPendingEmailLink(null);
           if (mounted) {
-            final shouldMerge = await showMergeConfirmationSheet(
-              context,
-              e.email,
-            );
+            final shouldMerge = await showMergeConfirmationSheet(context, e.email);
             if (shouldMerge == true && mounted) {
               await authNotifier.confirmMerge(e.anonymousUid, e.permanentUid);
             } else if (shouldMerge == false && mounted) {
@@ -223,9 +236,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     } catch (e) {
       if (mounted) {
         final message = AuthErrorHandler.mapException(e);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
@@ -237,10 +248,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       leading: IconButton(
         tooltip: AppStrings.back,
-        icon: Icon(
-          AppIcons.chevronLeft,
-          color: context.appColorScheme.textPrimary,
-        ),
+        icon: Icon(AppIcons.chevronLeft, color: context.appColorScheme.textPrimary),
         onPressed: () {
           sl<AppStateService>().setPendingEmailLink(null);
           context.pop();
@@ -249,14 +257,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     ),
     body: SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.p24,
-          vertical: AppSizes.p20,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: AppSizes.p24, vertical: AppSizes.p20),
         child: AnimatedSwitcher(
-          duration: AccessibilityMotion.shouldReduceMotion(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 300),
+          duration: AccessibilityMotion.shouldReduceMotion(context) ? Duration.zero : const Duration(milliseconds: 300),
           child: _linkSent ? _buildSentState() : _buildInputState(),
         ),
       ),
@@ -272,23 +275,11 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          pendingLink != null
-              ? AppStrings.completeSignIn
-              : AppStrings.welcomeBack,
-          style: context.headingMd.copyWith(
-            fontWeight: AppTextWeight.semibold.fontWeight,
-            fontSize: AppTextRole.metricSmall.fontSize,
-          ),
+          pendingLink != null ? AppStrings.completeSignIn : AppStrings.welcomeBack,
+          style: context.headingMd.copyWith(fontWeight: AppTextWeight.semibold.fontWeight, fontSize: AppTextRole.metricSmall.fontSize),
         ),
         Gap.h8,
-        Text(
-          pendingLink != null
-              ? AppStrings.completeSignInSubtitle
-              : AppStrings.signInSubtitle,
-          style: context.body.copyWith(
-            color: context.appColorScheme.textSecondary,
-          ),
-        ),
+        Text(pendingLink != null ? AppStrings.completeSignInSubtitle : AppStrings.signInSubtitle, style: context.body.copyWith(color: context.appColorScheme.textSecondary)),
         Gap.h32,
         if (pendingLink == null) ...[
           _buildLabel(AppStrings.labelYourName),
@@ -303,21 +294,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
           Gap.h20,
         ],
         _buildLabel(AppStrings.emailAddress),
-        GutTextField(
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          style: context.bodyBold,
-          hintText: AppStrings.enterEmail,
-          prefixIcon: AppIcons.mail,
-        ),
+        GutTextField(controller: _emailController, keyboardType: TextInputType.emailAddress, style: context.bodyBold, hintText: AppStrings.enterEmail, prefixIcon: AppIcons.mail),
         Gap.h40,
         _LoginButton(onTap: _sendLink, isConfirm: pendingLink != null),
-        if (pendingLink == null) ...[
-          Gap.h32,
-          const _SocialLoginDivider(),
-          Gap.h20,
-          _SocialLoginButtons(isDark: isDark),
-        ],
+        if (pendingLink == null) ...[Gap.h32, const _SocialLoginDivider(), Gap.h20, _SocialLoginButtons(isDark: isDark)],
       ],
     );
   }
@@ -328,15 +308,8 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       Gap.h40,
       Container(
         padding: EdgeInsets.all(AppSizes.p24),
-        decoration: BoxDecoration(
-          color: context.appColorScheme.elevatedSurface,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          AppIcons.mailCheck,
-          size: 48,
-          color: context.appColorScheme.textPrimary,
-        ),
+        decoration: BoxDecoration(color: context.appColorScheme.elevatedSurface, shape: BoxShape.circle),
+        child: Icon(AppIcons.mailCheck, size: 48, color: context.appColorScheme.textPrimary),
       ),
       Gap.h32,
       Text(
@@ -348,15 +321,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       Text(
         AppStrings.linkSentSubtitle,
         textAlign: TextAlign.center,
-        style: context.body.copyWith(
-          color: context.appColorScheme.textSecondary,
-        ),
+        style: context.body.copyWith(color: context.appColorScheme.textSecondary),
       ),
       Gap.h40,
-      _ResendButton(
-        cooldownSeconds: _cooldownSeconds,
-        onResend: () => setState(() => _linkSent = false),
-      ),
+      _ResendButton(cooldownSeconds: _cooldownSeconds, onResend: () => setState(() => _linkSent = false)),
       Gap.h16,
       GutButton(
         label: AppStrings.backToSignIn,
@@ -385,16 +353,9 @@ class _LoginButton extends StatelessWidget {
     selector: (_, n) => n.isLoading,
     builder: (context, isLoading, _) {
       if (isLoading) {
-        return Center(
-          child: CircularProgressIndicator(
-            color: context.appColorScheme.textPrimary,
-          ),
-        );
+        return Center(child: CircularProgressIndicator(color: context.appColorScheme.textPrimary));
       }
-      return GutButton(
-        label: isConfirm ? AppStrings.confirmEmail : AppStrings.sendLink,
-        onTap: onTap,
-      );
+      return GutButton(label: isConfirm ? AppStrings.confirmEmail : AppStrings.sendLink, onTap: onTap);
     },
   );
 }
@@ -405,12 +366,8 @@ class _ResendButton extends StatelessWidget {
   final VoidCallback onResend;
 
   @override
-  Widget build(BuildContext context) => GutButton(
-    label: cooldownSeconds > 0
-        ? '${AppStrings.resendIn}$cooldownSeconds${AppStrings.secondUnit}'
-        : AppStrings.resendLink,
-    onTap: cooldownSeconds > 0 ? null : onResend,
-  );
+  Widget build(BuildContext context) =>
+      GutButton(label: cooldownSeconds > 0 ? '${AppStrings.resendIn}$cooldownSeconds${AppStrings.secondUnit}' : AppStrings.resendLink, onTap: cooldownSeconds > 0 ? null : onResend);
 }
 
 class _SocialLoginDivider extends StatelessWidget {
@@ -418,10 +375,7 @@ class _SocialLoginDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Text(
-      AppStrings.orContinueWith,
-      style: context.caption.copyWith(color: context.appColorScheme.textMuted),
-    ),
+    child: Text(AppStrings.orContinueWith, style: context.caption.copyWith(color: context.appColorScheme.textMuted)),
   );
 }
 
@@ -435,30 +389,16 @@ class _SocialLoginButtons extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _SocialIcon(
-          assetPath: AppAssets.appleLogo,
-          label: AppStrings.signInWithApple,
-          imageColor: isDark ? AppPalette.white : null,
-          onTap: authNotifier.signInWithApple,
-        ),
+        _SocialIcon(assetPath: AppAssets.appleLogo, label: AppStrings.signInWithApple, imageColor: isDark ? AppPalette.white : null, onTap: authNotifier.signInWithApple),
         Gap.w16,
-        _SocialIcon(
-          assetPath: AppAssets.googleLogo,
-          label: AppStrings.signInWithGoogle,
-          onTap: authNotifier.signInWithGoogle,
-        ),
+        _SocialIcon(assetPath: AppAssets.googleLogo, label: AppStrings.signInWithGoogle, onTap: authNotifier.signInWithGoogle),
       ],
     );
   }
 }
 
 class _SocialIcon extends StatelessWidget {
-  const _SocialIcon({
-    required this.assetPath,
-    required this.label,
-    required this.onTap,
-    this.imageColor,
-  });
+  const _SocialIcon({required this.assetPath, required this.label, required this.onTap, this.imageColor});
 
   final String assetPath;
   final String label;
@@ -478,22 +418,14 @@ class _SocialIcon extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppSizes.r12),
         child: Container(
-          constraints: BoxConstraints(
-            minWidth: isCupertino ? 44 : 0,
-            minHeight: isCupertino ? 44 : 0,
-          ),
+          constraints: BoxConstraints(minWidth: isCupertino ? 44 : 0, minHeight: isCupertino ? 44 : 0),
           alignment: Alignment.center,
           padding: EdgeInsets.all(AppSizes.p12),
           decoration: BoxDecoration(
             border: Border.all(color: context.appColorScheme.border),
             borderRadius: BorderRadius.circular(AppSizes.r12),
           ),
-          child: Image.asset(
-            assetPath,
-            width: AppSizes.icon24,
-            height: AppSizes.icon24,
-            color: imageColor,
-          ),
+          child: Image.asset(assetPath, width: AppSizes.icon24, height: AppSizes.icon24, color: imageColor),
         ),
       ),
     );

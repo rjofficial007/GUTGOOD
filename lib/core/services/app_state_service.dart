@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/models/insights/ai_insight.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract class AppStateService {
   ValueNotifier<bool> get chatUpdated;

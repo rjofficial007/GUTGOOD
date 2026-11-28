@@ -67,7 +67,7 @@ class GenerateInsightAiInterpretationUseCase {
     final inFlight = _inFlight[cacheKey];
     if (inFlight != null) return inFlight;
 
-    final request = _generateAndSave(insight, evidenceFingerprint, personalizationFingerprint, profile);
+    final request = _generateAndSave(insight, evidenceFingerprint, personalizationFingerprint);
     _inFlight[cacheKey] = request;
     try {
       final interpretation = await request;
@@ -123,7 +123,7 @@ class GenerateInsightAiInterpretationUseCase {
     final inFlight = _patternInFlight[cacheKey];
     if (inFlight != null) return inFlight;
 
-    final request = _generateAndSavePatternExplanation(insight, pattern, patternKey, fingerprint, personalizationFingerprint, profile);
+    final request = _generateAndSavePatternExplanation(insight, pattern, patternKey, fingerprint, personalizationFingerprint);
     _patternInFlight[cacheKey] = request;
     try {
       final explanation = await request;
@@ -139,18 +139,11 @@ class GenerateInsightAiInterpretationUseCase {
     }
   }
 
-  Future<PatternDetailExplanation> _generateAndSavePatternExplanation(
-    AIInsight insight,
-    BodyPattern pattern,
-    String patternKey,
-    String fingerprint,
-    String personalizationFingerprint,
-    UserProfile? profile,
-  ) async {
+  Future<PatternDetailExplanation> _generateAndSavePatternExplanation(AIInsight insight, BodyPattern pattern, String patternKey, String fingerprint, String personalizationFingerprint) async {
     final responseText = await _aiClient.generateContent(
       systemInstruction: _patternDetailSystemInstruction,
       prompt:
-          'Write the requested fields using only this rule-detected observation and relevant supplied preferences. Return valid JSON only.\n\nObservation:\n${jsonEncode(PatternDetailEvidence.payloadFor(pattern))}\n\nUser preferences:\n${jsonEncode(_profileContext(profile))}',
+          'Write the requested fields using only this rule-detected observation and relevant profile context appended to the system instruction by the server. Return valid JSON only.\n\nObservation:\n${jsonEncode(PatternDetailEvidence.payloadFor(pattern))}',
       usageType: 'system',
       mode: 'json',
       promptVersion: AiVersions.patternDetailExplanationPromptVersion,
@@ -247,13 +240,13 @@ class GenerateInsightAiInterpretationUseCase {
       value.foodsToTryInstead.length == 4 &&
       value.foodsToTryInstead.every((food) => food.name.trim().isNotEmpty && food.description.trim().isNotEmpty);
 
-  Future<InsightAiInterpretation> _generateAndSave(AIInsight insight, String evidenceFingerprint, String personalizationFingerprint, UserProfile? profile) async {
+  Future<InsightAiInterpretation> _generateAndSave(AIInsight insight, String evidenceFingerprint, String personalizationFingerprint) async {
     final evidencePayload = InsightEvidenceFingerprint.evidencePayload(insight);
 
     final responseText = await _aiClient.generateContent(
       systemInstruction: _systemInstruction,
       prompt:
-          'The user asked for help interpreting connections between these rule-detected observations from their logs. Use the profile only when it adds relevant context; do not force it. Return the required JSON only.\n\nEvidence:\n${jsonEncode(evidencePayload)}\n\nUser preferences:\n${jsonEncode(_profileContext(profile))}',
+          'The user asked for help interpreting connections between these rule-detected observations from their logs. Use the profile context appended to the system instruction by the server only when it adds relevant context; do not force it. Return the required JSON only.\n\nEvidence:\n${jsonEncode(evidencePayload)}',
       usageType: 'system',
       mode: 'json',
       promptVersion: AiVersions.insightInterpretationPromptVersion,
@@ -301,22 +294,25 @@ class GenerateInsightAiInterpretationUseCase {
     return null;
   }
 
-  Map<String, Object?> _profileContext(UserProfile? profile) => AiPersonalizationContext(
+  static Map<String, Object?> _profileFingerprintContext(UserProfile? profile) => AiPersonalizationContext(
     goals: profile?.goals ?? const [],
     sensitivities: profile?.sensitivities ?? const [],
     lifestyle: profile?.lifestyle ?? const [],
     cyclePhase: profile?.cyclePhase,
     cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
-  ).toPromptMap(use: AiPersonalizationUse.insight);
+    aiPreferences: profile?.aiPrefs,
+  ).toCacheMap(use: AiPersonalizationUse.insight);
 
-  String _personalizationFingerprint(UserProfile? profile) => sha256.convert(utf8.encode(jsonEncode(_profileContext(profile)))).toString();
+  static String personalizationFingerprint(UserProfile? profile) => sha256.convert(utf8.encode(jsonEncode(_profileFingerprintContext(profile)))).toString();
+
+  String _personalizationFingerprint(UserProfile? profile) => personalizationFingerprint(profile);
 
   static const String _systemInstruction =
       '''You are an evidence-grounded wellness explainer, not a clinician. The input contains observations detected by GutGood's deterministic rules from user logs; they are reported associations, not medically verified facts.
 
 Your only job is to write a short, cautious explanation of possible connections across the supplied areas. This synthesis is the only generated part of the Insight.
 
-Use supplied goals, sensitivities, lifestyle, and enabled cycle phase only when they add relevant context. The `*_guidance` fields provide concise interpretations of selected profile labels. Do not recite the profile or force a connection. Treat sensitivities as food constraints, not diagnoses. The current cycle phase does not prove what phase applied when an older observation was logged.
+The server appends the caller's authoritative profile context to this system instruction. Use goals, sensitivities, lifestyle, and enabled cycle phase from there only when they add relevant context. Do not recite the profile or force a connection. Treat sensitivities as food constraints, not diagnoses. The current cycle phase does not prove what phase applied when an older observation was logged.
 
 Never invent a pattern, food, symptom, count, timing, or user history. Do not change or recalculate rule results. Do not claim a food caused a symptom, infer an allergy or disease, diagnose, prescribe treatment, or recommend eliminating foods. Distinguish logged association from possibility. If the observations do not support a meaningful connection, say so plainly instead of forcing one.
 
@@ -331,7 +327,7 @@ Return three parts in a warm, concise style for a mobile screen:
 2. "foodsToTryInstead": Give exactly four practical foods or simple meal ideas that could be tried in a similar meal context. For each, provide a short name and a simple 1–3 word nutrition label as its description, such as "Omega-3 fats", "Protein source", "Complex carbs", or "Fiber source". Use a specific, factual label supported by the food name. Do not write a sentence, use a medical outcome claim, compare foods as "better" or "healthier", or invent ingredients, preparation details, or nutrition amounts. These are optional ideas, not prescribed replacements.
 3. "tipsForYou": Give exactly three specific, low-risk tips related to the logged food and response. Each tip needs a short title and one concise description. Favor observation and one-factor experiments (such as noticing portion, timing, or preparation); do not make the entire tip "keep tracking."
 
-Personalize foods and tips using only supplied profile preferences: avoid foods that conflict with listed sensitivities, and consider goals or lifestyle only when relevant. Do not label a food "safe" for an allergy unless trusted product-specific allergen evidence is supplied. Use an enabled cycle phase only when relevant and supported by the observation; the current phase does not establish the phase at the time of older logs. Never force a cycle connection.
+The server appends the caller's authoritative profile context to this system instruction. Personalize foods and tips using only that context: avoid foods that conflict with listed sensitivities, and consider goals or lifestyle only when relevant. Do not label a food "safe" for an allergy unless trusted product-specific allergen evidence is supplied. Use an enabled cycle phase only when relevant and supported by the observation; the current phase does not establish the phase at the time of older logs. Never force a cycle connection.
 
 Use cautious language such as "may" or "can for some people" when discussing possible responses. Never diagnose, claim the food caused the symptom, repeat the numeric count shown elsewhere, recommend eliminating foods, or suggest supplements, medication, or treatment. Do not infer a condition, allergy, or preference beyond the supplied profile. Keep all suggestions inclusive and nonjudgmental.
 

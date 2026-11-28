@@ -50,23 +50,14 @@ void main() {
         rawData: {
           'meal': {
             'items': [
-              {
-                'name': 'Sushi roll',
-                'confidence': 0.8,
-                'observation': 'About six visible pieces',
-              },
+              {'name': 'Sushi roll', 'confidence': 0.8, 'observation': 'About six visible pieces'},
             ],
             'summary': 'A sushi roll platter.',
           },
         },
       );
 
-      final meal = persister.mealFromScan(
-        scan,
-        chatMessageId: 'scan-message',
-        source: 'food',
-        scanId: 'scan-id',
-      );
+      final meal = persister.mealFromScan(scan, chatMessageId: 'scan-message', source: 'food', scanId: 'scan-id');
       final savedAnalysis = jsonDecode(meal.analysisResult!) as Map<String, dynamic>;
       final savedItems = (savedAnalysis['items'] as List).cast<Map<String, dynamic>>();
 
@@ -155,22 +146,14 @@ void main() {
 
     test('a low-confidence scan does not suppress an AI-confirmed user symptom', () async {
       final outcome = await persister.persist(
-        AiAnalysisResult(
-          text: 'I hear you.',
-          scan: _scan(),
-          confidence: 0.2,
-          metadata: const {'requiresPersistence': true},
-          symptoms: [_symptom()],
-        ),
+        AiAnalysisResult(text: 'I hear you.', scan: _scan(), confidence: 0.2, metadata: const {'requiresPersistence': true}, symptoms: [_symptom()]),
         chatMessageId: 'low-scan-confidence',
         persistedTagBlocks: <String>{},
       );
 
       expect(outcome.persistedScan, isTrue);
       expect(outcome.persistedSymptoms, isTrue);
-      verify(
-        () => history.logSymptom(any(), docId: 'low-scan-confidence_symptom_0'),
-      ).called(1);
+      verify(() => history.logSymptom(any(), docId: 'low-scan-confidence_symptom_0')).called(1);
     });
 
     test('low-confidence scan still creates a scan-history record only', () async {
@@ -182,13 +165,15 @@ void main() {
       expect(outcome.persistedScan, isTrue);
       expect(outcome.persistedMeal, isFalse);
       expect(outcome.validationReasons.join(' '), contains('confidence'));
-      final persistedScan = verify(
-        () => history.trySaveToScanHistory(
-          captureAny(),
-          userImageUrl: any(named: 'userImageUrl'),
-          scanId: 'msg1_scan',
-        ),
-      ).captured.single as ScanResult;
+      final persistedScan =
+          verify(
+                () => history.trySaveToScanHistory(
+                  captureAny(),
+                  userImageUrl: any(named: 'userImageUrl'),
+                  scanId: 'msg1_scan',
+                ),
+              ).captured.single
+              as ScanResult;
       expect(persistedScan.scanConfidence, 0.2);
       verifyNever(() => history.logMeal(any(), docId: any(named: 'docId')));
     });
@@ -202,13 +187,15 @@ void main() {
       expect(outcome.persistedScan, isTrue);
       expect(outcome.persistedMeal, isFalse);
       expect(outcome.validationReasons.join(' '), contains('non_food'));
-      final persistedScan = verify(
-        () => history.trySaveToScanHistory(
-          captureAny(),
-          userImageUrl: any(named: 'userImageUrl'),
-          scanId: 'msg1_scan',
-        ),
-      ).captured.single as ScanResult;
+      final persistedScan =
+          verify(
+                () => history.trySaveToScanHistory(
+                  captureAny(),
+                  userImageUrl: any(named: 'userImageUrl'),
+                  scanId: 'msg1_scan',
+                ),
+              ).captured.single
+              as ScanResult;
       expect(persistedScan.scanVerdict, Verdict.nonFood);
       verifyNever(() => history.logMeal(any(), docId: any(named: 'docId')));
     });
@@ -233,13 +220,15 @@ void main() {
       expect(outcome.persistedScan, isTrue);
       expect(outcome.persistedMeal, isFalse);
       expect(outcome.result.meal, isNull);
-      final persistedScan = verify(
-        () => history.trySaveToScanHistory(
-          captureAny(),
-          userImageUrl: any(named: 'userImageUrl'),
-          scanId: 'msg1_scan',
-        ),
-      ).captured.single as ScanResult;
+      final persistedScan =
+          verify(
+                () => history.trySaveToScanHistory(
+                  captureAny(),
+                  userImageUrl: any(named: 'userImageUrl'),
+                  scanId: 'msg1_scan',
+                ),
+              ).captured.single
+              as ScanResult;
       expect(persistedScan.scanConfidence, 0.88);
       expect(persistedScan.scanVerdict, Verdict.food);
       verifyNever(() => history.logMeal(any(), docId: any(named: 'docId')));
@@ -247,7 +236,12 @@ void main() {
 
     test('confirmed scan creates one meal projection', () async {
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'x', scan: _scan().copyWith(consumed: true, foodTags: const ['dairy']), confidence: 0.88, verdict: Verdict.food),
+        AiAnalysisResult(
+          text: 'x',
+          scan: _scan().copyWith(consumed: true, foodTags: const ['dairy']),
+          confidence: 0.88,
+          verdict: Verdict.food,
+        ),
         chatMessageId: 'confirmed-msg',
         persistedTagBlocks: <String>{},
       );
@@ -279,7 +273,13 @@ void main() {
       expect(outcome.persistedScan, isFalse);
       expect(outcome.persistedMeal, isFalse);
       expect(outcome.persistenceFailures, ['scan']);
-      verify(() => history.trySaveToScanHistory(any(), userImageUrl: any(named: 'userImageUrl'), scanId: 'failed-scan_scan')).called(1);
+      verify(
+        () => history.trySaveToScanHistory(
+          any(),
+          userImageUrl: any(named: 'userImageUrl'),
+          scanId: 'failed-scan_scan',
+        ),
+      ).called(2);
     });
 
     test('failed meal writes are not reported as persisted and remain retryable', () async {
@@ -338,7 +338,15 @@ void main() {
     });
 
     test('consumption intent persists meal + symptoms with stable IDs and hydration', () async {
-      final result = AiAnalysisResult(text: 'x', intent: UserIntent.completeAnalysis, meal: _meal(), symptoms: [_symptom(), _symptom().copyWith(symptom: 'Gas')]);
+      final result = AiAnalysisResult(
+        text: 'x',
+        intent: UserIntent.completeAnalysis,
+        meal: _meal(),
+        symptoms: [
+          _symptom(),
+          _symptom().copyWith(symptom: 'Gas'),
+        ],
+      );
 
       final outcome = await persister.persist(result, chatMessageId: 'msg1', persistedTagBlocks: <String>{});
 
@@ -364,10 +372,17 @@ void main() {
           since: any(named: 'since'),
           before: any(named: 'before'),
         ),
-      ).thenAnswer((_) async => [MealLog(firestoreId: 'nearest-meal', items: const ['Oats'], createdAt: mealTime)]);
+      ).thenAnswer(
+        (_) async => [
+          MealLog(firestoreId: 'nearest-meal', items: const ['Oats'], createdAt: mealTime),
+        ],
+      );
 
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)]),
+        AiAnalysisResult(
+          text: 'x',
+          symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)],
+        ),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
       );
@@ -376,7 +391,13 @@ void main() {
       final symptom = verify(() => history.logSymptom(captureAny(), docId: 'msg1_symptom_0')).captured.single as SymptomLog;
       expect(symptom.journalEntryId, isNull);
       expect(symptom.lastMealFirestoreId, isNull);
-      verifyNever(() => history.getRecentMealLogs(limit: any(named: 'limit'), since: any(named: 'since'), before: any(named: 'before')));
+      verifyNever(
+        () => history.getRecentMealLogs(
+          limit: any(named: 'limit'),
+          since: any(named: 'since'),
+          before: any(named: 'before'),
+        ),
+      );
     });
 
     test('user-confirmed timestamps can link to the nearest earlier meal', () async {
@@ -388,7 +409,11 @@ void main() {
           since: any(named: 'since'),
           before: any(named: 'before'),
         ),
-      ).thenAnswer((_) async => [MealLog(firestoreId: 'nearest-meal', items: const ['Oats'], createdAt: mealTime, occurredAt: mealTime, occurredAtProvenance: OccurrenceProvenance.user)]);
+      ).thenAnswer(
+        (_) async => [
+          MealLog(firestoreId: 'nearest-meal', items: const ['Oats'], createdAt: mealTime, occurredAt: mealTime, occurredAtProvenance: OccurrenceProvenance.user),
+        ],
+      );
 
       final outcome = await persister.persist(
         AiAnalysisResult(
@@ -412,7 +437,10 @@ void main() {
       ).thenAnswer((_) async => const []);
 
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'x', symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)]),
+        AiAnalysisResult(
+          text: 'x',
+          symptoms: [SymptomLog(symptom: 'Bloating', createdAt: DateTime.now(), provenance: RecordProvenance.aiExtracted)],
+        ),
         chatMessageId: 'msg1',
         persistedTagBlocks: <String>{},
       );
@@ -457,20 +485,14 @@ void main() {
       await persister.persist(
         AiAnalysisResult(
           text: 'x',
-          symptoms: [
-            _symptom().copyWith(
-              createdAt: firstSymptom.createdAt.add(const Duration(seconds: 1)),
-            ),
-          ],
+          symptoms: [_symptom().copyWith(createdAt: firstSymptom.createdAt.add(const Duration(seconds: 1)))],
         ),
         chatMessageId: messageId,
         persistedTagBlocks: tags,
       );
 
       expect(tags, contains('SYMPTOM_${messageId}_symptom_0'));
-      verify(
-        () => history.logSymptom(any(), docId: '${messageId}_symptom_0'),
-      ).called(1);
+      verify(() => history.logSymptom(any(), docId: '${messageId}_symptom_0')).called(1);
     });
 
     test('isLabelOrMenuTurn unifies source, category, and intent signals', () {

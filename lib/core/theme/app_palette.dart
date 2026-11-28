@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Centralized color palette for the GutGood app.
 /// This class contains atomic hex values and base semantic colors.

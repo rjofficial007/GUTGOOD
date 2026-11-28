@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
@@ -6,6 +5,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/extensions.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SwapCard extends StatelessWidget {
   const SwapCard({
@@ -42,7 +42,20 @@ class SwapCard extends StatelessWidget {
     final hasDisplayableBadge = badgeText?.isNotEmpty == true && badgeText!.toLowerCase() != 'string';
     final tagText = tag.trim();
     final hasDisplayableTag = tagText.isNotEmpty && tagText.toLowerCase() != 'string';
-    final visibleBenefitTags = benefitTags.map((benefit) => benefit.trim()).where((benefit) => benefit.isNotEmpty && benefit.toLowerCase() != 'string').toSet().take(3).toList();
+
+    final badgeKey = hasDisplayableBadge ? badgeText.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '') : '';
+    final seenKeys = <String>{if (badgeKey.isNotEmpty) badgeKey};
+
+    final visibleBenefitTags = <String>[];
+    for (final benefit in benefitTags) {
+      final clean = benefit.trim();
+      if (clean.isEmpty || clean.toLowerCase() == 'string') continue;
+      final key = clean.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+      if (seenKeys.add(key)) {
+        visibleBenefitTags.add(clean);
+      }
+      if (visibleBenefitTags.length >= 3) break;
+    }
 
     return Container(
       width: cardWidth,

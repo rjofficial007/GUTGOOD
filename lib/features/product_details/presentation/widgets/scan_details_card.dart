@@ -9,40 +9,30 @@ class ScanDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.bentoTheme;
-    final neutralSurface = Color.alphaBlend(t.border.withValues(alpha: 0.35), t.cardBackground);
-    final neutralIcon = t.textTertiary;
     final date = DateFormat('MMM d • h:mm a').format(scanData.createdAt);
     final scanSource = (scanData.source ?? '').toLowerCase();
     final scanCategory = (scanData.category ?? '').toLowerCase();
-    final isBarcodeScanRecord =
-        scanData.isBarcodeScan &&
-        !scanSource.contains('label') &&
-        !scanCategory.contains('label') &&
-        !scanSource.contains('menu') &&
-        !scanCategory.contains('menu');
+    final isBarcodeScanRecord = scanData.isBarcodeScan && !scanSource.contains('label') && !scanCategory.contains('label') && !scanSource.contains('menu') && !scanCategory.contains('menu');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: neutralSurface, shape: BoxShape.circle),
-              child: Icon(AppIcons.fileText, size: 22.sp, color: neutralIcon),
-            ),
-            Gap.w12,
+            Icon(AppIcons.fileText, color: t.textSecondary, size: 20.sp),
+            Gap.w10,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Scan details',
-                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: t.textPrimary, fontSize: 17.sp),
                   ),
+                  Gap.h2,
                   Text(
-                    'Details about this scan.',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.regular).copyWith(color: t.textSecondary),
+                    'Details about this scan',
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary, fontSize: 13.sp),
                   ),
                 ],
               ),
@@ -52,8 +42,7 @@ class ScanDetailsCard extends StatelessWidget {
         Gap.h16,
         _detailRow(context, AppStrings.analyzedOn, date, AppIcons.calendar),
         if (!_isEstimatedTypicalServing(scanData.servingSize)) _detailRow(context, AppStrings.servingSizeRow, scanData.servingSize ?? AppStrings.standardServing, AppIcons.utensils),
-        if (ScannerFeatureFlags.barcodeScanningEnabled || !isBarcodeScanRecord)
-          _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
+        if (ScannerFeatureFlags.barcodeScanningEnabled || !isBarcodeScanRecord) _detailRow(context, AppStrings.sourceRow, scanSourceLabel(scanData), AppIcons.database),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/menu_scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
+import 'package:gutgood/core/models/scans/structured_insight.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
 /// Represents the unified structured output from an AI analysis turn.
@@ -17,6 +18,7 @@ class AiAnalysisResult extends Equatable {
     this.symptoms = const [],
     this.swaps = const [],
     this.menu,
+    this.structuredInsight,
     this.metadata = const {},
     this.confidence,
     this.schemaVersion,
@@ -34,6 +36,7 @@ class AiAnalysisResult extends Equatable {
     }
 
     final metadata = ModelUtils.parseMap(map['metadata']);
+    final insightObj = ModelUtils.parseNestedModel<StructuredInsight>(map['insight'] ?? map['structuredInsight'], StructuredInsight.fromMap);
 
     return AiAnalysisResult(
       text: map['text'] as String? ?? '',
@@ -44,6 +47,7 @@ class AiAnalysisResult extends Equatable {
       symptoms: ModelUtils.parseModelList<SymptomLog>(map['symptoms'], SymptomLog.fromMap),
       swaps: swapsList,
       menu: ModelUtils.parseMap(map['menu']),
+      structuredInsight: insightObj,
       metadata: metadata,
       confidence: (metadata['confidence'] as num?)?.toDouble(),
       schemaVersion: (map['v'] as num?)?.toInt(),
@@ -59,6 +63,7 @@ class AiAnalysisResult extends Equatable {
   final List<SymptomLog> symptoms;
   final List<ProductSwap> swaps;
   final Map<String, dynamic>? menu;
+  final StructuredInsight? structuredInsight;
   final Map<String, dynamic> metadata;
 
   /// Strongly-typed model getter for menu scan results.
@@ -88,6 +93,7 @@ class AiAnalysisResult extends Equatable {
     'symptoms': symptoms.map((e) => e.toMap()).toList(),
     'swaps': swaps.map((e) => e.toMap()).toList(),
     'menu': menu,
+    if (structuredInsight != null) 'insight': structuredInsight!.toMap(),
     'metadata': metadata,
     if (schemaVersion != null) 'v': schemaVersion,
     if (verdict != null) 'verdict': verdict,
@@ -104,6 +110,7 @@ class AiAnalysisResult extends Equatable {
     List<SymptomLog>? symptoms,
     List<ProductSwap>? swaps,
     Map<String, dynamic>? menu,
+    StructuredInsight? structuredInsight,
     Map<String, dynamic>? metadata,
     double? confidence,
     int? schemaVersion,
@@ -117,6 +124,7 @@ class AiAnalysisResult extends Equatable {
     symptoms: symptoms ?? this.symptoms,
     swaps: swaps ?? this.swaps,
     menu: menu ?? this.menu,
+    structuredInsight: structuredInsight ?? this.structuredInsight,
     metadata: metadata ?? this.metadata,
     confidence: confidence ?? this.confidence,
     schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -124,5 +132,5 @@ class AiAnalysisResult extends Equatable {
   );
 
   @override
-  List<Object?> get props => [text, intent, imageMode, scan, meal, symptoms, swaps, menu, metadata, confidence, schemaVersion, verdict];
+  List<Object?> get props => [text, intent, imageMode, scan, meal, symptoms, swaps, menu, structuredInsight, metadata, confidence, schemaVersion, verdict];
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -6,6 +5,7 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OnboardingHeader extends StatelessWidget {
   const OnboardingHeader({super.key, required this.currentStep, required this.totalSteps, required this.onBack, this.onSkip, this.showSkip = true, this.showBack = true});
@@ -30,10 +30,7 @@ class OnboardingHeader extends StatelessWidget {
               onPressed: onBack,
               tooltip: AppStrings.back,
               icon: const Icon(AppIcons.arrowLeft),
-              style: IconButton.styleFrom(
-                backgroundColor: AppPalette.transparent,
-                foregroundColor: context.appColorScheme.textPrimary,
-              ),
+              style: IconButton.styleFrom(backgroundColor: AppPalette.transparent, foregroundColor: context.appColorScheme.textPrimary),
             )
           else
             const SizedBox(width: 48),
@@ -47,11 +44,7 @@ class OnboardingHeader extends StatelessWidget {
                 width: isActive ? 24.0.w : 6.0.w,
                 height: 6.0.h,
                 decoration: BoxDecoration(
-                  color: isActive
-                      ? context.appColorScheme.textPrimary
-                      : (isCompleted
-                            ? context.appColorScheme.textSecondary
-                            : context.appColorScheme.border),
+                  color: isActive ? context.appColorScheme.textPrimary : (isCompleted ? context.appColorScheme.textSecondary : context.appColorScheme.border),
                   borderRadius: BorderRadius.circular(3.0.r),
                 ),
               );
@@ -60,12 +53,7 @@ class OnboardingHeader extends StatelessWidget {
           if (showSkip && onSkip != null)
             TextButton(
               onPressed: onSkip,
-              child: Text(
-                AppStrings.skip,
-                style: AppTextStyles.label.copyWith(
-                  color: context.appColorScheme.textMuted,
-                ),
-              ),
+              child: Text(AppStrings.skip, style: AppTextStyles.label.copyWith(color: context.appColorScheme.textMuted)),
             )
           else
             const SizedBox(width: 48),

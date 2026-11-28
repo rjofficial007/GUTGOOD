@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/features/chat/presentation/widgets/chat_components.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget chat({
   required ScrollController controller,
@@ -23,7 +23,10 @@ Widget chat({
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 sliver: SliverMainAxisGroup(
                   slivers: [
-                    SliverList.builder(itemCount: historyCount, itemBuilder: (_, i) => SizedBox(height: 80 + (i % 3) * 24)),
+                    SliverList.builder(
+                      itemCount: historyCount,
+                      itemBuilder: (_, i) => SizedBox(height: 80 + (i % 3) * 24),
+                    ),
                     SliverToBoxAdapter(child: SizedBox(height: priorTurnHeight)),
                     const SliverToBoxAdapter(child: SizedBox(height: 32, child: Text('Today'))),
                     ChatTurnSliver(

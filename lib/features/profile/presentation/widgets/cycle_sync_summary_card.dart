@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/profile/presentation/data/cycle_sync_data.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact, phase-aware Cycle Sync card shared by Insights and Chat.
 class CycleSyncSummaryCard extends StatelessWidget {
@@ -51,7 +51,7 @@ class CycleSyncSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Cycle Sync', style: AppTextStyles.genzSubheading.copyWith(color: colors.textPrimary, fontSize: 15)),
+                    Text(AppStrings.cycleSyncTitle, style: AppTextStyles.genzSubheading.copyWith(color: colors.textPrimary, fontSize: 15)),
                     Text(
                       hasPhase ? guidance.phase : 'Choose your cycle phase',
                       style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: isDark ? pinkAccent : const Color(0xFFB13D68)),
@@ -66,7 +66,7 @@ class CycleSyncSummaryCard extends StatelessWidget {
                 ),
               ),
               Gap.w8,
-              Icon(LucideIcons.chevronRight, size: 19.w, color: colors.textPrimary),
+              Icon(AppIcons.chevronRight, size: 19.w, color: colors.textPrimary),
             ],
           ),
         ),

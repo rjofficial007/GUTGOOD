@@ -1,10 +1,10 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/presentation/widgets/score_data_resolver.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared GutGood score card shell used on Insights and Score Breakdown.
 class GenzGutScoreCard extends StatelessWidget {
@@ -102,7 +102,11 @@ class GenzScoreCardSticker extends StatelessWidget {
       angle: angle,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 6.w),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11.w), boxShadow: [BoxShadow(color: shadow, offset: Offset(0, 3.w))]),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(11.w),
+          boxShadow: [BoxShadow(color: shadow, offset: Offset(0, 3.w))],
+        ),
         child: Text(text, style: AppTextStyles.genzSticker.copyWith(color: fg)),
       ),
     );
@@ -136,7 +140,9 @@ class GenzScoreCardArt extends StatelessWidget {
           ),
         ),
         for (final offset in const [Offset(2, 0), Offset(-2, 0), Offset(0, 2), Offset(0, -2)])
-          Positioned.fill(child: Transform.translate(offset: offset, child: _tinted(Colors.white))),
+          Positioned.fill(
+            child: Transform.translate(offset: offset, child: _tinted(Colors.white)),
+          ),
         Positioned.fill(child: Image.asset(asset, fit: BoxFit.contain)),
       ],
     ),

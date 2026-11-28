@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -6,20 +5,14 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   const AppTheme._();
 
-  static final PageTransitionsTheme _pageTransitionsTheme =
-      PageTransitionsTheme(
-        builders: {
-          for (final platform in TargetPlatform.values)
-            platform: _AccessibilityPageTransitionsBuilder(
-              const PageTransitionsTheme().builders[platform] ??
-                  const ZoomPageTransitionsBuilder(),
-            ),
-        },
-      );
+  static final PageTransitionsTheme _pageTransitionsTheme = PageTransitionsTheme(
+    builders: {for (final platform in TargetPlatform.values) platform: _AccessibilityPageTransitionsBuilder(const PageTransitionsTheme().builders[platform] ?? const ZoomPageTransitionsBuilder())},
+  );
 
   static ThemeData get lightTheme => ThemeData(
     pageTransitionsTheme: _pageTransitionsTheme,
@@ -41,15 +34,8 @@ class AppTheme {
       onError: AppPalette.white,
       outline: AppPalette.gray200,
     ),
-    textTheme: AppTextStyles.materialTextTheme(
-      primary: AppPalette.black,
-      secondary: AppPalette.gray600,
-      tertiary: AppPalette.gray500,
-    ),
-    dividerTheme: const DividerThemeData(
-      color: AppPalette.gray100,
-      thickness: 1,
-    ),
+    textTheme: AppTextStyles.materialTextTheme(primary: AppPalette.black, secondary: AppPalette.gray600, tertiary: AppPalette.gray500),
+    dividerTheme: const DividerThemeData(color: AppPalette.gray100, thickness: 1),
     appBarTheme: AppBarTheme(
       backgroundColor: AppPalette.white,
       surfaceTintColor: AppPalette.white,
@@ -57,12 +43,8 @@ class AppTheme {
       scrolledUnderElevation: 0,
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.appBarTitle.copyWith(
-        color: AppPalette.black,
-      ),
-      toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
-        color: AppPalette.black,
-      ),
+      titleTextStyle: AppTextStyles.appBarTitle.copyWith(color: AppPalette.black),
+      toolbarTextStyle: AppTextStyles.bodyLg.copyWith(color: AppPalette.black),
       iconTheme: const IconThemeData(color: AppPalette.black),
       systemOverlayStyle: SystemUiOverlayStyle.dark,
     ),
@@ -70,13 +52,8 @@ class AppTheme {
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       backgroundColor: AppPalette.gray800,
-      contentTextStyle: AppTextStyles.footnote.copyWith(
-        color: AppPalette.white,
-        fontWeight: AppTextWeight.semibold.fontWeight,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      contentTextStyle: AppTextStyles.footnote.copyWith(color: AppPalette.white, fontWeight: AppTextWeight.semibold.fontWeight),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -89,11 +66,7 @@ class AppTheme {
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: AppPalette.black,
-        minimumSize: const Size(48, 44),
-        textStyle: AppTextStyles.buttonSmall,
-      ),
+      style: TextButton.styleFrom(foregroundColor: AppPalette.black, minimumSize: const Size(48, 44), textStyle: AppTextStyles.buttonSmall),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(minimumSize: const Size(48, 48), tapTargetSize: MaterialTapTargetSize.padded),
@@ -120,11 +93,7 @@ class AppTheme {
       ),
       hintStyle: AppTextStyles.bodyText.copyWith(color: AppPalette.gray400),
     ),
-    extensions: const [
-      AppColorScheme.light,
-      InsightBentoTheme.light,
-      InsightTheme.light,
-    ],
+    extensions: const [AppColorScheme.light, InsightBentoTheme.light, InsightTheme.light],
   );
 
   static ThemeData get darkTheme => ThemeData(
@@ -145,15 +114,8 @@ class AppTheme {
       onError: AppPalette.white,
       outline: AppPalette.darkBorder,
     ),
-    textTheme: AppTextStyles.materialTextTheme(
-      primary: AppPalette.darkTextPrimary,
-      secondary: AppPalette.darkTextSecondary,
-      tertiary: AppPalette.darkTextMuted,
-    ),
-    dividerTheme: const DividerThemeData(
-      color: AppPalette.darkBorder,
-      thickness: 1,
-    ),
+    textTheme: AppTextStyles.materialTextTheme(primary: AppPalette.darkTextPrimary, secondary: AppPalette.darkTextSecondary, tertiary: AppPalette.darkTextMuted),
+    dividerTheme: const DividerThemeData(color: AppPalette.darkBorder, thickness: 1),
     appBarTheme: AppBarTheme(
       backgroundColor: AppPalette.darkPrimary,
       surfaceTintColor: AppPalette.darkPrimary,
@@ -161,12 +123,8 @@ class AppTheme {
       scrolledUnderElevation: 0,
       shape: const RoundedRectangleBorder(side: BorderSide.none),
       centerTitle: false,
-      titleTextStyle: AppTextStyles.appBarTitle.copyWith(
-        color: AppPalette.darkTextPrimary,
-      ),
-      toolbarTextStyle: AppTextStyles.bodyLg.copyWith(
-        color: AppPalette.darkTextPrimary,
-      ),
+      titleTextStyle: AppTextStyles.appBarTitle.copyWith(color: AppPalette.darkTextPrimary),
+      toolbarTextStyle: AppTextStyles.bodyLg.copyWith(color: AppPalette.darkTextPrimary),
       iconTheme: const IconThemeData(color: AppPalette.darkTextPrimary),
       systemOverlayStyle: SystemUiOverlayStyle.light,
     ),
@@ -174,13 +132,8 @@ class AppTheme {
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       backgroundColor: AppPalette.darkElevated,
-      contentTextStyle: AppTextStyles.footnote.copyWith(
-        color: AppPalette.darkTextPrimary,
-        fontWeight: AppTextWeight.semibold.fontWeight,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      contentTextStyle: AppTextStyles.footnote.copyWith(color: AppPalette.darkTextPrimary, fontWeight: AppTextWeight.semibold.fontWeight),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -193,11 +146,7 @@ class AppTheme {
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: AppPalette.darkTextPrimary,
-        minimumSize: const Size(48, 44),
-        textStyle: AppTextStyles.buttonSmall,
-      ),
+      style: TextButton.styleFrom(foregroundColor: AppPalette.darkTextPrimary, minimumSize: const Size(48, 44), textStyle: AppTextStyles.buttonSmall),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(minimumSize: const Size(48, 48), tapTargetSize: MaterialTapTargetSize.padded),
@@ -222,15 +171,9 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppPalette.red),
       ),
-      hintStyle: AppTextStyles.bodyText.copyWith(
-        color: AppPalette.darkTextSecondary,
-      ),
+      hintStyle: AppTextStyles.bodyText.copyWith(color: AppPalette.darkTextSecondary),
     ),
-    extensions: const [
-      AppColorScheme.dark,
-      InsightBentoTheme.dark,
-      InsightTheme.dark,
-    ],
+    extensions: const [AppColorScheme.dark, InsightBentoTheme.dark, InsightTheme.dark],
   );
 }
 
@@ -241,20 +184,8 @@ class _AccessibilityPageTransitionsBuilder extends PageTransitionsBuilder {
   final PageTransitionsBuilder _delegate;
 
   @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
     if (AccessibilityMotion.shouldReduceMotion(context)) return child;
-    return _delegate.buildTransitions<T>(
-      route,
-      context,
-      animation,
-      secondaryAnimation,
-      child,
-    );
+    return _delegate.buildTransitions<T>(route, context, animation, secondaryAnimation, child);
   }
 }
