@@ -6,6 +6,7 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/restaurant_menu_prompt.dart
 import 'package:gutgood/core/ai/prompts/mode_prompts/vision_safety_prompt.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 
+export 'package:gutgood/core/ai/prompts/mode_prompts/image_question_prompt.dart';
 export 'package:gutgood/core/ai/prompts/mode_prompts/personalization_rules_prompt.dart';
 
 class ModePrompts {

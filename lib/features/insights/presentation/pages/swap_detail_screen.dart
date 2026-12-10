@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
@@ -10,6 +11,7 @@ import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_swap_detail_usecase.dart';
@@ -285,7 +287,7 @@ class _SwapHeroHeader extends StatelessWidget {
                 colors: const [Colors.white, Colors.white, Colors.transparent],
               ).createShader(bounds),
               child: InsightUiKit.foodImage(
-                alternative.imageKeyword?.trim().isNotEmpty == true ? alternative.imageKeyword!.trim() : alternative.name,
+                resolveFoodImageKeyword(name: alternative.name, imageKeyword: alternative.imageKeyword),
                 // Resolve a high-resolution source and crop it into a wide,
                 // full-width hero banner.
                 imageUrl: null,
@@ -564,11 +566,40 @@ class _SwapIngredientsSection extends StatelessWidget {
                             child: SizedBox(
                               width: 60.w,
                               height: 58.h,
-                              child: InsightUiKit.foodImage(
-                                ingredients[index].imageKeyword?.trim().isNotEmpty == true ? ingredients[index].imageKeyword!.trim() : ingredients[index].name,
-                                fit: BoxFit.cover,
-                                placeholder: ColoredBox(color: theme.cardSubtle),
-                                errorWidget: ColoredBox(color: theme.cardSubtle),
+                              child: Builder(
+                                builder: (context) {
+                                  final name = ingredients[index].name;
+                                  final mealDbUrl = getTheMealDbIngredientImageUrl(name, isSmall: true);
+                                  final fallbackKeyword = ingredients[index].imageKeyword?.trim().isNotEmpty == true ? ingredients[index].imageKeyword!.trim() : ingredients[index].name;
+
+                                  if (mealDbUrl != null) {
+                                    return Container(
+                                      color: theme.cardSubtle,
+                                      child: CachedNetworkImage(
+                                        imageUrl: mealDbUrl,
+                                        width: 60.w,
+                                        height: 58.h,
+                                        fit: BoxFit.cover,
+                                        placeholder: (_, _) => ColoredBox(color: theme.cardSubtle),
+                                        errorWidget: (_, _, _) => InsightUiKit.foodImage(
+                                          fallbackKeyword,
+                                          isIngredient: true,
+                                          fit: BoxFit.cover,
+                                          placeholder: ColoredBox(color: theme.cardSubtle),
+                                          errorWidget: ColoredBox(color: theme.cardSubtle),
+                                        ),
+                                      ),
+                                    );
+                                  }
+
+                                  return InsightUiKit.foodImage(
+                                    fallbackKeyword,
+                                    isIngredient: true,
+                                    fit: BoxFit.cover,
+                                    placeholder: ColoredBox(color: theme.cardSubtle),
+                                    errorWidget: ColoredBox(color: theme.cardSubtle),
+                                  );
+                                },
                               ),
                             ),
                           ),

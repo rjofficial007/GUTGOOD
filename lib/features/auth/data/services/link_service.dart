@@ -5,6 +5,7 @@ import 'package:app_links/app_links.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gutgood/core/constants/storage_keys.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
@@ -17,15 +18,11 @@ abstract class LinkService {
 }
 
 class LinkServiceImpl implements LinkService {
-  LinkServiceImpl({
-    required AuthRepository authRepository,
-    required SharedPreferences prefs,
-    required FirebaseAuth firebaseAuth,
-    required AppStateService appStateService,
-  }) : _authRepository = authRepository,
-       _prefs = prefs,
-       _firebaseAuth = firebaseAuth,
-       _appStateService = appStateService;
+  LinkServiceImpl({required AuthRepository authRepository, required SharedPreferences prefs, required FirebaseAuth firebaseAuth, required AppStateService appStateService})
+    : _authRepository = authRepository,
+      _prefs = prefs,
+      _firebaseAuth = firebaseAuth,
+      _appStateService = appStateService;
   final AuthRepository _authRepository;
   final SharedPreferences _prefs;
   final FirebaseAuth _firebaseAuth;
@@ -41,20 +38,14 @@ class LinkServiceImpl implements LinkService {
     try {
       final initialUri = await _appLinks.getInitialLink();
       if (initialUri != null) {
-        AppLogger.info(
-          'LinkService: Found initial link on launch: $initialUri',
-        );
+        AppLogger.info('LinkService: Found initial link on launch: $initialUri');
         await _handleLink(initialUri);
       }
     } catch (e) {
       AppLogger.error('LinkService: Error getting initial link', error: e);
     }
 
-    _linkSubscription = _appLinks.uriLinkStream.listen(
-      _handleLink,
-      onError: (err) =>
-          AppLogger.error('LinkService: Stream error', error: err),
-    );
+    _linkSubscription = _appLinks.uriLinkStream.listen(_handleLink, onError: (err) => AppLogger.error('LinkService: Stream error', error: err));
 
     await _checkAppleCredentialState();
     await _checkPendingMerge();
@@ -66,24 +57,17 @@ class LinkServiceImpl implements LinkService {
     final currentUser = _firebaseAuth.currentUser;
 
     if (anonUid != null && currentUser != null && !currentUser.isAnonymous) {
-      AppLogger.info(
-        'LinkService: Found pending merge conflict for $anonUid. Re-surfacing prompt.',
+      AppLogger.info('LinkService: Found pending merge conflict for $anonUid. Re-surfacing prompt.');
+      _appStateService.setPendingMergeConflict(
+        AuthMergeConflictData(anonymousUid: anonUid, permanentUid: currentUser.uid, email: currentUser.email ?? 'Unknown', attemptedProvider: provider ?? 'Unknown'),
       );
-      _appStateService.setPendingMergeConflict({
-        'anonymousUid': anonUid,
-        'permanentUid': currentUser.uid,
-        'email': currentUser.email ?? 'Unknown',
-        'attemptedProvider': provider ?? 'Unknown',
-      });
     }
   }
 
   Future<void> _handleLink(Uri uri) async {
     final link = uri.toString();
     AppLogger.deepLink('Incoming link received: $link');
-    AppLogger.debug(
-      'LinkService: URI Details - Host: ${uri.host}, Path: ${uri.path}, Query: ${uri.queryParameters}',
-    );
+    AppLogger.debug('LinkService: URI Details - Host: ${uri.host}, Path: ${uri.path}, Query: ${uri.queryParameters}');
 
     var effectiveLink = link;
     var effectiveUri = uri;
@@ -109,50 +93,35 @@ class LinkServiceImpl implements LinkService {
     } else if (effectiveUri.queryParameters.containsKey('oobCode')) {
       await _handleActionCodeLink(effectiveUri);
     } else {
-      AppLogger.info(
-        'LinkService: Link is not a recognized Firebase Auth link.',
-      );
+      AppLogger.info('LinkService: Link is not a recognized Firebase Auth link.');
     }
   }
 
   Future<void> _handleSignInLink(String link) async {
-    AppLogger.info(
-      'LinkService: Valid Email Sign-in Link detected. Proceeding with verification.',
-    );
+    AppLogger.info('LinkService: Valid Email Sign-in Link detected. Proceeding with verification.');
     _appStateService.setVerifyingAuth(true);
     final email = _prefs.getString(StorageKeys.loginEmail);
 
     if (email != null) {
       AppLogger.deepLink('Attempting sign-in for email: $email');
       try {
-        final user = await _authRepository.signInWithEmailLink(
-          email,
-          link,
-        );
+        final user = await _authRepository.signInWithEmailLink(email, link);
         if (user != null) {
           AppLogger.deepLink('Sign-in successful for ${user.email}');
           await _prefs.remove(StorageKeys.loginEmail);
         } else {
-          AppLogger.warning(
-            'LinkService: signInWithEmailLink returned null user.',
-          );
-          _appStateService.setEmailLinkError(
-            'Failed to complete sign-in. Link may be invalid or expired.',
-          );
+          AppLogger.warning('LinkService: signInWithEmailLink returned null user.');
+          _appStateService.setEmailLinkError('Failed to complete sign-in. Link may be invalid or expired.');
         }
       } catch (e) {
         AppLogger.error('LinkService: Sign-in process failed', error: e);
-        _appStateService.setEmailLinkError(
-          'An error occurred during sign-in. Please try again.',
-        );
+        _appStateService.setEmailLinkError('An error occurred during sign-in. Please try again.');
       } finally {
         await Future.delayed(const Duration(milliseconds: 1500));
         _appStateService.setVerifyingAuth(false);
       }
     } else {
-      AppLogger.warning(
-        'LinkService: No cached login_email found. Saving link for later.',
-      );
+      AppLogger.warning('LinkService: No cached login_email found. Saving link for later.');
       await Future.delayed(const Duration(milliseconds: 1000));
       _appStateService
         ..setVerifyingAuth(false)
@@ -190,30 +159,22 @@ class LinkServiceImpl implements LinkService {
 
     final user = _firebaseAuth.currentUser;
     if (user == null) return;
-    final appleProviderData = user.providerData.where(
-      (p) => p.providerId == 'apple.com',
-    );
+    final appleProviderData = user.providerData.where((p) => p.providerId == 'apple.com');
     if (appleProviderData.isEmpty) return;
 
     final appleUid = appleProviderData.first.uid;
     if (appleUid == null) return;
 
     try {
-      final credentialState = await SignInWithApple.getCredentialState(
-        appleUid,
-      );
+      final credentialState = await SignInWithApple.getCredentialState(appleUid);
       if (credentialState == CredentialState.revoked) {
         AppLogger.warning('LinkService: Apple credential revoked externally.');
         await _authRepository.signOut();
       }
     } catch (e) {
-      AppLogger.error(
-        'LinkService: Apple credential check failed (Expected in some dev environments)',
-        error: e,
-      );
+      AppLogger.error('LinkService: Apple credential check failed (Expected in some dev environments)', error: e);
     }
   }
-
 
   @override
   void dispose() {

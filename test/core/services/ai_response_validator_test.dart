@@ -11,7 +11,7 @@ AiAnalysisResult _result({
   ScanResult? scan,
   MealLog? meal,
   List<SymptomLog> symptoms = const [],
-  Map<String, dynamic> metadata = const {},
+  AiAnalysisMetadata metadata = const AiAnalysisMetadata(),
 }) => AiAnalysisResult(text: 'hi', confidence: confidence, schemaVersion: schemaVersion, verdict: verdict, intent: intent, scan: scan, meal: meal, symptoms: symptoms, metadata: metadata);
 
 ScanResult _scan({String? userImageUrl}) =>
@@ -87,7 +87,7 @@ void main() {
     });
 
     test('model declining persistence blocks records', () {
-      final out = AiResponseValidator.validate(_result(metadata: const {'requiresPersistence': false}));
+      final out = AiResponseValidator.validate(_result(metadata: const AiAnalysisMetadata(requiresPersistence: false)));
 
       expect(out.persistRecords, isFalse);
     });

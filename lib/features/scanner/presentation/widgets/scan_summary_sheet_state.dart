@@ -24,9 +24,9 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     final band = breakdown.scoreAvailable ? GutScoreBand.fromScore(score) : null;
     final impactType = band == null
         ? ImpactType.neutral
-        : (band == GutScoreBand.excellent || band == GutScoreBand.great)
+        : (band == GutScoreBand.excellent || band == GutScoreBand.good)
         ? ImpactType.positive
-        : (band == GutScoreBand.good || band == GutScoreBand.fair ? ImpactType.neutral : ImpactType.negative);
+        : (band == GutScoreBand.moderate ? ImpactType.neutral : ImpactType.negative);
 
     return ScanResult(
       productName: p.productName,
@@ -693,14 +693,7 @@ class _ScanSummarySheetState extends State<ScanSummarySheet> {
     final nova = widget.product.novaGroup;
     if (nova != null && nova <= 2) {
       items.add(
-        _HealthFactor(
-          label: 'Processing',
-          value: 'NOVA $nova',
-          description: nova == 1 ? 'Minimally processed' : 'Culinary ingredient',
-          color: scheme.success,
-          icon: AppIcons.utensils,
-          isPositive: true,
-        ),
+        _HealthFactor(label: 'Processing', value: 'NOVA $nova', description: nova == 1 ? 'Minimally processed' : 'Lightly processed', color: scheme.success, icon: AppIcons.utensils, isPositive: true),
       );
     }
 

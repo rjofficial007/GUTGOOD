@@ -325,15 +325,14 @@ class ChatBubble extends StatelessWidget {
                                 Gap.h16,
                                 SwapItContainer(swaps: swapData!, isEmbedded: true, onSeeMore: onSeeMoreSwaps, isLoading: isLoadingSwaps),
                               ],
-                              if (scanData != null) ...[
+                              if (scanData != null && ScanResultInlineCard.shouldShowTile(scanData!)) ...[
                                 Gap.h12,
                                 Divider(color: colorScheme.borderSubtle, height: 1),
                                 Gap.h16,
                                 ScanResultInlineCard(scanData: scanData!, isEmbedded: true, onViewFullReport: onViewFullReport),
                                 if (scanData!.needsConsumptionConfirmation && scanData!.consumed == null) ...[Gap.h10, _buildConsumptionQuestion(context)],
                               ],
-                              for (final symptom in symptomTimePrompts)
-                                if (symptom.firestoreId != null) ...[Gap.h12, _buildSymptomTimePrompt(context, symptom)],
+                              for (final symptom in symptomTimePrompts) ...[Gap.h12, _buildSymptomTimePrompt(context, symptom)],
 
                               if (wasTruncated) ...[Gap.h12, _buildTrimmedRow(context)],
                               Gap.h12,
@@ -847,7 +846,7 @@ class _SymptomTimePromptButtonState extends State<_SymptomTimePromptButton> {
                     child: Icon(AppIcons.clock, size: 14, color: colors.textPrimary),
                   ),
                   Gap.w12,
-                  Text(widget.wasConfirmedByUser ? 'Edit time' : 'Add time', style: AppTextStyles.buttonSmall),
+                  Text(widget.wasConfirmedByUser ? 'Edit time' : 'When did you feel this?', style: AppTextStyles.buttonSmall),
                 ],
               ),
       ),

@@ -81,26 +81,33 @@ class StorageServiceImpl implements AdaptiveAiImageStorageService, PreparedAiIma
       final originalSize = bytes.lengthInBytes / 1024;
       AppLogger.info('StorageService: Original food image size: ${originalSize.toStringAsFixed(2)}KB');
 
-      const maxBytes = 20 * 1024; // 20KB max
-      var quality = 60;
+      // Fast single-pass compression at 320px @ 65% quality
       var compressedBytes = await FlutterImageCompress.compressWithList(
         bytes,
         minHeight: 320,
         minWidth: 320,
-        quality: quality,
+        quality: 65,
         format: CompressFormat.jpeg,
         autoCorrectionAngle: true,
         keepExif: false,
       );
 
-      // Walk quality down until size <= 20KB or quality reaches minimum
-      while (compressedBytes.lengthInBytes > maxBytes && quality > 15) {
-        quality -= 10;
-        compressedBytes = await FlutterImageCompress.compressWithList(bytes, minHeight: 320, minWidth: 320, quality: quality, format: CompressFormat.jpeg, autoCorrectionAngle: true, keepExif: false);
+      // Single fallback pass if thumbnail exceeds 50KB limit
+      const maxBytes = 50 * 1024;
+      if (compressedBytes.lengthInBytes > maxBytes) {
+        compressedBytes = await FlutterImageCompress.compressWithList(
+          bytes,
+          minHeight: 320,
+          minWidth: 320,
+          quality: 45,
+          format: CompressFormat.jpeg,
+          autoCorrectionAngle: true,
+          keepExif: false,
+        );
       }
 
       final finalSize = compressedBytes.lengthInBytes / 1024;
-      AppLogger.info('StorageService: Compressed food image size (target max 20KB): ${finalSize.toStringAsFixed(2)}KB');
+      AppLogger.info('StorageService: Compressed food thumbnail size: ${finalSize.toStringAsFixed(2)}KB');
 
       return compressedBytes;
     } catch (e, st) {
@@ -114,13 +121,10 @@ class StorageServiceImpl implements AdaptiveAiImageStorageService, PreparedAiIma
   // ---------------------------------------------------------------------------
 
   /// Short-edge target for images sent to the vision model.
-  ///
-  /// The compact Storage image profile is too small for the two features
-  /// that depend on OCR-like reading — ingredient labels and restaurant menus.
   static const int _aiMinEdge = 1280;
 
-  /// Quality ladder walked until the result fits [_aiTargetBytes].
-  static const List<int> _aiQualityLadder = [78, 70, 60, 50];
+  /// Optimized single-pass quality ladder (70% quality yields <200KB on pass 1).
+  static const List<int> _aiQualityLadder = [70, 55, 40];
 
   /// Comfortably under the proxy's MAX_IMAGE_BASE64_CHARS (1.6M chars ≈ 1.2 MB
   /// decoded). Images above that cap are rejected by the proxy.

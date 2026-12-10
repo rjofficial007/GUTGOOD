@@ -21,11 +21,15 @@ class ScanResultInlineCard extends StatelessWidget {
   final VoidCallback? onViewFullReport;
   final bool isEmbedded;
 
-  bool get _isLabelScan => (scanData.category?.toLowerCase().contains('label') ?? false) || (scanData.source?.toLowerCase().contains('label') ?? false);
+  bool get _isLabelScan => scanData.isLabelScan;
 
-  bool get _isMenuScan => (scanData.category?.toLowerCase().contains('menu') ?? false) || (scanData.source?.toLowerCase().contains('menu') ?? false);
+  bool get _isMenuScan => scanData.isMenuScan;
 
   bool get _showsGutScore => (scanData.scoreAvailable || scanData.score > 0) && !_isLabelScan && !_isMenuScan;
+
+  bool get isTileVisible => scanData.shouldShowChatTile;
+
+  static bool shouldShowTile(ScanResult scanData) => scanData.shouldShowChatTile;
 
   String get _displayTitle {
     final name = scanData.productName.trim();
@@ -43,6 +47,7 @@ class ScanResultInlineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!isTileVisible) return const SizedBox.shrink();
     final colorScheme = context.appColorScheme;
 
     if (isEmbedded) return _buildCompactChatCard(context);

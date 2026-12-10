@@ -7,6 +7,7 @@ export 'package:gutgood/core/utils/insight_pattern_visuals.dart';
 /// Returns null for non-pattern or unsupported categories.
 String? insightPatternCategoryTitle(String type) {
   final normalized = type.trim().toLowerCase().replaceAll(RegExp('[_-]+'), ' ').replaceAll(RegExp(r'\s+'), ' ');
+  if (normalized.isEmpty) return null;
   return switch (normalized) {
     'bloating' || 'bloat' => 'Bloating',
     'energy' || 'energetic' => 'Energy',
@@ -14,7 +15,17 @@ String? insightPatternCategoryTitle(String type) {
     'digestion' || 'digestive' => 'Digestion',
     'fullness' || 'satiety' => 'Fullness',
     'sleep' => 'Sleep',
-    _ => null,
+    'acne' || 'breakout' || 'skin' => 'Acne',
+    'cramps' || 'cramp' || 'period cramps' => 'Period Cramps',
+    'pms' || 'premenstrual' => 'PMS',
+    'constipation' => 'Constipation',
+    'nausea' || 'vomiting' => 'Nausea',
+    'gas' || 'flatulence' => 'Gas',
+    'diarrhea' || 'diarrhoea' => 'Diarrhea',
+    'acid reflux' || 'reflux' || 'heartburn' => 'Acid Reflux',
+    'brain fog' || 'foggy' => 'Brain Fog',
+    'food cravings' || 'cravings' || 'craving' => 'Food Cravings',
+    _ => normalized.split(' ').map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}').join(' '),
   };
 }
 

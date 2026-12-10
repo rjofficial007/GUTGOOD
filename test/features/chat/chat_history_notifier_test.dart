@@ -89,6 +89,7 @@ void main() {
     when(() => prefs.setStringList(any(), any())).thenAnswer((_) async => true);
     when(() => prefs.setString(any(), any())).thenAnswer((_) async => true);
     when(() => prefs.setBool(any(), any())).thenAnswer((_) async => true);
+    when(() => chatFirestoreService.saveMessage(any())).thenAnswer((_) async => 'msg_id');
     when(() => chatFirestoreService.getMessagesStream(limit: any(named: 'limit'))).thenAnswer((_) => controller.stream);
     when(() => usageService.canSummarize()).thenAnswer((_) async => true);
 
@@ -316,5 +317,41 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(notifier.messages.single.scanData?.consumed, isTrue);
     verify(() => domainEventPersister.persistConfirmedScanMeal(resolvedScan, chatMessageId: 'turn')).called(1);
+  });
+
+  test('profile readiness stream fallback subscribes to chat stream on timeout', () async {
+    final pendingProfileStream = StreamController<UserProfile?>.broadcast();
+    when(() => authFirestoreService.getUserMetadataStream(requireServerAcknowledgement: true)).thenAnswer((_) => pendingProfileStream.stream);
+
+    final timeoutNotifier = ChatHistoryNotifier(
+      repository: repository,
+      chatFirestoreService: chatFirestoreService,
+      authFirestoreService: authFirestoreService,
+      historyFirestoreService: historyFirestoreService,
+      domainEventPersister: domainEventPersister,
+      aiService: aiService,
+      appStateService: appStateService,
+      prefs: prefs,
+      auth: auth,
+      usageService: usageService,
+    );
+
+    expect(timeoutNotifier.historyLoading, isTrue);
+
+    // Trigger null snapshot which previously caused infinite loading
+    pendingProfileStream.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(timeoutNotifier.historyLoading, isTrue);
+
+    // Fast-forward past the 4-second timeout
+    await Future<void>.delayed(const Duration(seconds: 5));
+    // Chat stream is now subscribed via fallback; emit messages stream snapshot
+    controller.add([]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(timeoutNotifier.historyLoading, isFalse);
+
+    await pendingProfileStream.close();
+    timeoutNotifier.dispose();
   });
 }

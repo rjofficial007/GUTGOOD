@@ -56,7 +56,7 @@ class GenerateInsightUseCase {
 
   static const _patternGenerationReportPrefix = 'last_pattern_generation_debug_';
 
-  Future<void> savePatternGenerationDebugReport({String? uid, required Map<String, dynamic> report}) async {
+  Future<void> savePatternGenerationDebugReport({String? uid, required PatternDiagnosticsReport report}) async {
     final key = '$_patternGenerationReportPrefix${uid?.trim().isNotEmpty == true ? uid!.trim() : 'guest'}';
     try {
       Map<String, dynamic>? previous;
@@ -84,7 +84,7 @@ class GenerateInsightUseCase {
             },
         };
       }
-      final payload = <String, dynamic>{'recordedAt': DateTime.now().toIso8601String(), ...report, if (previousDetectorRun is Map<String, dynamic>) 'previousDetectorRun': previousDetectorRun};
+      final payload = <String, dynamic>{...report.toMap(), if (previousDetectorRun is Map<String, dynamic>) 'previousDetectorRun': previousDetectorRun};
       await _prefs.setString(key, jsonEncode(payload));
     } catch (error) {
       AppLogger.warning('Could not save the local pattern generation report: $error');
@@ -100,7 +100,12 @@ class GenerateInsightUseCase {
       AppLogger.insights('Rule-based insight refresh skipped: Insights are disabled.');
       await savePatternGenerationDebugReport(
         uid: uid,
-        report: {'status': 'skipped', 'stage': 'profile_check', 'reason': 'Insights are disabled for this profile, so pattern generation did not run.', 'attemptedAt': nowLocal.toIso8601String()},
+        report: PatternDiagnosticsReport.fromMap({
+          'status': 'skipped',
+          'stage': 'profile_check',
+          'reason': 'Insights are disabled for this profile, so pattern generation did not run.',
+          'recordedAt': nowLocal.toIso8601String(),
+        }),
       );
       return;
     }
@@ -157,15 +162,16 @@ class GenerateInsightUseCase {
     final patterns = personalizedReady ? await _patternEngineService.runAnalysis(mealData: meals, symptomData: symptoms, scanData: scans, persistResults: false) : <BodyPattern>[];
 
     final engineDiagnostics = _patternEngineService is PatternGenerationDiagnosticsSource ? (_patternEngineService as PatternGenerationDiagnosticsSource).lastPatternGenerationDiagnostics : null;
+    final engineDiagMap = engineDiagnostics?.toMap();
     await savePatternGenerationDebugReport(
       uid: uid,
-      report: {
+      report: PatternDiagnosticsReport.fromMap({
         'status': personalizedReady ? (patterns.isEmpty ? 'completed_no_patterns' : 'completed_with_patterns') : 'skipped_readiness',
         'stage': personalizedReady ? 'pattern_detector' : 'readiness_gate',
         'reason': personalizedReady
-            ? (engineDiagnostics?['reason'] as String?) ?? (patterns.isEmpty ? 'The detector returned no patterns.' : 'The detector returned patterns.')
+            ? (engineDiagMap?['reason'] as String?) ?? (patterns.isEmpty ? 'The detector returned no patterns.' : 'The detector returned patterns.')
             : 'No confirmed meal has been logged yet; food pattern detection will start with the first meal.',
-        'attemptedAt': nowLocal.toIso8601String(),
+        'recordedAt': nowLocal.toIso8601String(),
         'analysisWindowDays': 30,
         'readiness': {
           'mealCount': readinessMealCount,
@@ -181,8 +187,8 @@ class GenerateInsightUseCase {
           'scansInAnalysisWindow': scans.length,
           'allSymptomsInAnalysisWindow': allSymptoms.length,
         },
-        'detector': engineDiagnostics ?? {'status': personalizedReady ? 'completed' : 'not_run', 'qualifiedPatternCount': patterns.length},
-      },
+        'detector': engineDiagMap ?? {'status': personalizedReady ? 'completed' : 'not_run', 'qualifiedPatternCount': patterns.length},
+      }),
     );
 
     final isSaturday = nowLocal.weekday == DateTime.saturday;
@@ -315,14 +321,14 @@ class GenerateInsightUseCase {
     final summariesEnabled = (profile == null ? true : preferences.insightSummaries) && (_prefs.getBool('notif_insight_summaries') ?? _prefs.getBool('notif_insight_updates') ?? true);
 
     final deliveredFingerprints = _readStringSet(deliveredKey);
-    final pending = <Map<String, dynamic>>[];
+    final pending = <PatternAlertCandidate>[];
     if (!patternAlertsEnabled) {
       await _prefs.remove(pendingKey);
     } else {
       final pendingFingerprints = <String>{};
       for (final alert in _readPendingAlerts(pendingKey)) {
-        final fingerprint = alert['fingerprint']?.toString();
-        if (fingerprint == null || deliveredFingerprints.contains(fingerprint) || !pendingFingerprints.add(fingerprint)) continue;
+        final fingerprint = alert.fingerprint;
+        if (fingerprint.isEmpty || deliveredFingerprints.contains(fingerprint) || !pendingFingerprints.add(fingerprint)) continue;
         pending.add(alert);
       }
       final previousKeys = previousPatterns.map(_patternKey).toSet();
@@ -332,30 +338,33 @@ class GenerateInsightUseCase {
       ];
 
       for (final candidate in candidates) {
-        final fingerprint = candidate['fingerprint']?.toString();
-        if (fingerprint == null || deliveredFingerprints.contains(fingerprint) || !pendingFingerprints.add(fingerprint)) continue;
+        final fingerprint = candidate.fingerprint;
+        if (fingerprint.isEmpty || deliveredFingerprints.contains(fingerprint) || !pendingFingerprints.add(fingerprint)) continue;
         pending.add(candidate);
       }
       if (pending.isNotEmpty) {
-        await _prefs.setString(pendingKey, jsonEncode(pending));
+        await _prefs.setString(pendingKey, jsonEncode(pending.map((e) => e.toJson()).toList()));
       }
     }
 
     var patternNotificationSent = false;
-    final failedCandidates = <Map<String, dynamic>>[];
+    final failedCandidates = <PatternAlertCandidate>[];
     for (final candidate in pending.toList()) {
-      final fingerprint = candidate['fingerprint']?.toString();
-      if (fingerprint == null) continue;
+      final fingerprint = candidate.fingerprint;
+      if (fingerprint.isEmpty) continue;
       try {
-        final details = NoticingDetailArgs.fromMap(Map<String, dynamic>.from(candidate['details'] as Map));
-        await _notificationService.showPatternAlert(body: candidate['body']?.toString() ?? AppStrings.notifPatternAlertBody, details: details, notificationKey: '$uid:$fingerprint');
+        await _notificationService.showPatternAlert(
+          body: candidate.body.isNotEmpty ? candidate.body : AppStrings.notifPatternAlertBody,
+          details: candidate.details,
+          notificationKey: '$uid:$fingerprint',
+        );
         deliveredFingerprints.add(fingerprint);
         await _prefs.setString(deliveredKey, jsonEncode(deliveredFingerprints.toList()));
         pending.remove(candidate);
         if (pending.isEmpty) {
           await _prefs.remove(pendingKey);
         } else {
-          await _prefs.setString(pendingKey, jsonEncode(pending));
+          await _prefs.setString(pendingKey, jsonEncode(pending.map((e) => e.toJson()).toList()));
         }
         patternNotificationSent = true;
       } catch (error) {
@@ -364,7 +373,7 @@ class GenerateInsightUseCase {
       }
     }
     if (patternAlertsEnabled && failedCandidates.isNotEmpty) {
-      await _prefs.setString(pendingKey, jsonEncode(failedCandidates));
+      await _prefs.setString(pendingKey, jsonEncode(failedCandidates.map((e) => e.toJson()).toList()));
     } else {
       await _prefs.remove(pendingKey);
     }
@@ -394,16 +403,16 @@ class GenerateInsightUseCase {
     'status': insight.status,
     'topInsight': [insight.topInsight?.title, insight.topInsight?.type, insight.topInsight?.involvedFoods],
     'patterns': patterns.map(_patternKey).toList()..sort(),
-    'foodPatterns': _foodPatternCandidates(foodPatterns).map((candidate) => candidate['fingerprint']?.toString() ?? '').toList()..sort(),
+    'foodPatterns': _foodPatternCandidates(foodPatterns).map((candidate) => candidate.fingerprint).toList()..sort(),
   });
 
-  List<Map<String, dynamic>> _readPendingAlerts(String key) {
+  List<PatternAlertCandidate> _readPendingAlerts(String key) {
     final raw = _prefs.getString(key);
     if (raw == null) return [];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return [];
-      return decoded.whereType<Map>().map(Map<String, dynamic>.from).toList();
+      return decoded.whereType<Map>().map((m) => PatternAlertCandidate.fromMap(Map<String, dynamic>.from(m))).where((candidate) => candidate.isValid).toList();
     } catch (_) {
       return [];
     }
@@ -420,7 +429,7 @@ class GenerateInsightUseCase {
     }
   }
 
-  Map<String, dynamic> _candidateForBodyPattern(BodyPattern pattern) {
+  PatternAlertCandidate _candidateForBodyPattern(BodyPattern pattern) {
     final summary = InsightSummary(
       id: pattern.id,
       title: pattern.trigger.isNotEmpty ? pattern.trigger : pattern.type,
@@ -437,14 +446,14 @@ class GenerateInsightUseCase {
     );
     final details = NoticingDetailArgs(summary: summary, pattern: pattern);
     final observation = pattern.description.trim().isNotEmpty ? pattern.description.trim() : 'Your logs show a repeated ${pattern.reaction.toLowerCase()} pattern around ${pattern.trigger}.';
-    return {'fingerprint': 'body:${_patternKey(pattern)}', 'body': 'We noticed something. $observation', 'details': details.toMap()};
+    return PatternAlertCandidate(fingerprint: 'body:${_patternKey(pattern)}', body: 'We noticed something. $observation', details: details);
   }
 
-  List<Map<String, dynamic>> _foodPatternCandidates(FoodPatternSummary foodPatterns) {
+  List<PatternAlertCandidate> _foodPatternCandidates(FoodPatternSummary foodPatterns) {
     if (!foodPatterns.isReady) return [];
     final recentMeals = foodPatterns.meals.take(3).toList(growable: false);
     if (recentMeals.length < 3) return [];
-    final candidates = <Map<String, dynamic>>[];
+    final candidates = <PatternAlertCandidate>[];
 
     void addFoodObservation({required String label, required int count, required String kind}) {
       if (count > 1) return;
@@ -457,7 +466,13 @@ class GenerateInsightUseCase {
         domain: FoodPatternSummary.domain,
         frequency: count,
       );
-      candidates.add({'fingerprint': 'food:$kind:$count/3', 'body': 'We noticed something. $observation', 'details': NoticingDetailArgs(summary: summary).toMap()});
+      candidates.add(
+        PatternAlertCandidate(
+          fingerprint: 'food:$kind:$count/3',
+          body: 'We noticed something. $observation',
+          details: NoticingDetailArgs(summary: summary),
+        ),
+      );
     }
 
     addFoodObservation(label: 'Fiber', count: recentMeals.where((meal) => meal.includesFiber).length, kind: 'fiber');
@@ -476,7 +491,13 @@ class GenerateInsightUseCase {
           domain: FoodPatternSummary.domain,
           frequency: addedSugarMeals,
         );
-        candidates.add({'fingerprint': 'food:added_sugar:$addedSugarMeals/3', 'body': 'We noticed something. $observation', 'details': NoticingDetailArgs(summary: summary).toMap()});
+        candidates.add(
+          PatternAlertCandidate(
+            fingerprint: 'food:added_sugar:$addedSugarMeals/3',
+            body: 'We noticed something. $observation',
+            details: NoticingDetailArgs(summary: summary),
+          ),
+        );
       }
     }
 
@@ -498,7 +519,13 @@ class GenerateInsightUseCase {
           domain: FoodPatternSummary.domain,
           frequency: highSaltScans,
         );
-        candidates.add({'fingerprint': 'food:salt_high:$highSaltScans/3', 'body': 'We noticed something. $observation', 'details': NoticingDetailArgs(summary: summary).toMap()});
+        candidates.add(
+          PatternAlertCandidate(
+            fingerprint: 'food:salt_high:$highSaltScans/3',
+            body: 'We noticed something. $observation',
+            details: NoticingDetailArgs(summary: summary),
+          ),
+        );
       }
     }
 
@@ -515,7 +542,13 @@ class GenerateInsightUseCase {
           domain: FoodPatternSummary.domain,
           frequency: scansWithAdditives,
         );
-        candidates.add({'fingerprint': 'food:additives:$scansWithAdditives/3', 'body': 'We noticed something. $observation', 'details': NoticingDetailArgs(summary: summary).toMap()});
+        candidates.add(
+          PatternAlertCandidate(
+            fingerprint: 'food:additives:$scansWithAdditives/3',
+            body: 'We noticed something. $observation',
+            details: NoticingDetailArgs(summary: summary),
+          ),
+        );
       }
     }
 
@@ -538,7 +571,13 @@ class GenerateInsightUseCase {
         involvedFoods: processedFoodNames,
         frequency: count,
       );
-      candidates.add({'fingerprint': 'food:processed_scans:$count', 'body': 'We noticed something. $observation', 'details': NoticingDetailArgs(summary: summary).toMap()});
+      candidates.add(
+        PatternAlertCandidate(
+          fingerprint: 'food:processed_scans:$count',
+          body: 'We noticed something. $observation',
+          details: NoticingDetailArgs(summary: summary),
+        ),
+      );
     }
 
     return candidates;

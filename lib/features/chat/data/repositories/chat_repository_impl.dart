@@ -30,11 +30,11 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<List<ChatMessage>> getOlderMessages({
-    required int limit,
-    required DateTime before,
-    required String beforeId,
-  }) => _firestoreService.getOlderMessages(limit: limit, before: before, beforeId: beforeId);
+  Future<List<ChatMessage>> getRecentMessages({int? limit, DateTime? since}) => _firestoreService.getMessages(limit: limit, since: since);
+
+  @override
+  Future<List<ChatMessage>> getOlderMessages({required int limit, required DateTime before, required String beforeId}) =>
+      _firestoreService.getOlderMessages(limit: limit, before: before, beforeId: beforeId);
 
   @override
   Future<void> deleteMessage(ChatMessage message) async {
@@ -64,8 +64,15 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> patchMessageImageHashes({required String localId, required List<String> imageHashes}) => _firestoreService.patchMessageImageHashes(localId: localId, imageHashes: imageHashes);
 
   @override
-  Stream<String> sendMessageStream({required String systemInstruction, required List<ChatMessage> history, required String userText, List<Uint8List>? images, String? intent, String? usageType, int? promptVersion}) =>
-      _aiService.sendMessageStream(systemInstruction: systemInstruction, history: history, userText: userText, images: images, intent: intent, usageType: usageType, promptVersion: promptVersion);
+  Stream<String> sendMessageStream({
+    required String systemInstruction,
+    required List<ChatMessage> history,
+    required String userText,
+    List<Uint8List>? images,
+    String? intent,
+    String? usageType,
+    int? promptVersion,
+  }) => _aiService.sendMessageStream(systemInstruction: systemInstruction, history: history, userText: userText, images: images, intent: intent, usageType: usageType, promptVersion: promptVersion);
 
   @override
   bool get lastResponseTruncated => _aiService.lastResponseTruncated;

@@ -10,14 +10,7 @@ enum AiPersonalizationUse { general, foodAnalysis, productAnalysis, menuAnalysis
 /// class only shapes client cache fingerprints so cached results still vary
 /// when the profile changes.
 class AiPersonalizationContext {
-  const AiPersonalizationContext({
-    this.goals = const [],
-    this.sensitivities = const [],
-    this.lifestyle = const [],
-    this.cyclePhase,
-    this.cycleSyncEnabled = false,
-    this.aiPreferences,
-  });
+  const AiPersonalizationContext({this.goals = const [], this.sensitivities = const [], this.lifestyle = const [], this.cyclePhase, this.cycleSyncEnabled = false, this.aiPreferences});
 
   final List<String> goals;
   final List<String> sensitivities;
@@ -107,15 +100,13 @@ class AiPersonalizationContext {
           'Cycle Sync is enabled for ${values['cycle_phase']}. For structured food or product analysis, always include cycleInsight with this exact phase and a food-grounded, practical note; do not claim unsupported phase-specific effects. Do not infer symptoms, cravings, hormone effects, medical needs, or phase-specific nutrient requirements.';
     }
     if (values.containsKey('detail_level')) {
-      values['detail_guidance'] =
-          _detailGuidance[values['detail_level'] as String] ?? 'Detail level: Standard. Balance clarity with useful depth.';
+      values['detail_guidance'] = _detailGuidance[values['detail_level'] as String] ?? 'Detail level: Standard. Balance clarity with useful depth.';
     }
     if (values.containsKey('tone')) {
       values['tone_guidance'] = _toneGuidance[values['tone'] as String] ?? 'Tone: ${values['tone']}.';
     }
     if (values.containsKey('standing_notes')) {
-      values['standing_notes_guidance'] =
-          'These are the user\'s standing preferences for how you respond. Honor them wherever they apply, without overriding safety rules or inventing facts.';
+      values['standing_notes_guidance'] = 'These are the user\'s standing preferences for how you respond. Honor them wherever they apply, without overriding safety rules or inventing facts.';
     }
 
     return values;

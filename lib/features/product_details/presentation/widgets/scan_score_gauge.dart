@@ -38,24 +38,14 @@ class ScoreGauge extends StatelessWidget {
                     Text(
                       '${value.round()}',
                       style: AppTextStyles.fromSize(
-                            fontSize ?? (size * 0.28).clamp(AppTextRole.metricSmall.fontSize, AppTextRole.displayLarge.fontSize).readableSp,
-                            weight: AppTextWeight.semibold,
-                            height: 1.1,
-                            tabularFigures: true,
-                          )
-                          .copyWith(
-                            color: textColor,
-                          ),
+                        fontSize ?? (size * 0.28).clamp(AppTextRole.metricSmall.fontSize, AppTextRole.displayLarge.fontSize).readableSp,
+                        weight: AppTextWeight.semibold,
+                        height: 1.1,
+                      ).copyWith(color: textColor),
                     ),
                     Text(
                       label,
-                      style: AppTextStyles.resolve(
-                            AppTextRole.caption,
-                            weight: AppTextWeight.semibold,
-                          )
-                          .copyWith(
-                            color: textColor.withAlpha(127),
-                          ),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.semibold).copyWith(color: textColor.withAlpha(127)),
                     ),
                   ],
                 ),

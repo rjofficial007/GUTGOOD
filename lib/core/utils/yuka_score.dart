@@ -377,9 +377,7 @@ class YukaScore {
     bool areAdditivesUnreliable = false,
   }) {
     if (areAdditivesUnreliable) {
-      AppLogger.warning(
-        'Ingredient/additive data is incomplete; applying a neutral additive baseline.',
-      );
+      AppLogger.warning('Ingredient/additive data is incomplete; applying a neutral additive baseline.');
     }
 
     final concerns = additiveConcerns ?? const <AdditiveConcern>[];
@@ -426,45 +424,25 @@ class YukaScore {
 
     final hasNutrition = grade != null && points != null;
     if (!hasNutrition && concerns.isEmpty && novaGroup == null && !organic) {
-      return const YukaScoreBreakdown(
-        hasData: false,
-        scoreAvailable: false,
-        score: 0,
-        nutritionSubscore: 0,
-        additiveSubscore: 0,
-        processingSubscore: 0,
-        factors: [],
-        explanation: '',
-      );
+      return const YukaScoreBreakdown(hasData: false, scoreAvailable: false, score: 0, nutritionSubscore: 0, additiveSubscore: 0, processingSubscore: 0, factors: [], explanation: '');
     }
 
     final additiveEvidenceScore = additiveSubscore(concerns);
     // Missing ingredient data must not earn the full no-additives score.
     // Start from neutral, then still subtract penalties for additives that
     // were positively identified in the partial data.
-    final additive = areAdditivesUnreliable
-        ? (additiveEvidenceScore - 50).clamp(0, 50).toInt()
-        : additiveEvidenceScore;
+    final additive = areAdditivesUnreliable ? (additiveEvidenceScore - 50).clamp(0, 50).toInt() : additiveEvidenceScore;
     final processing = processingSubscore(novaGroup, organic);
 
     if (!hasNutrition) {
-      final hasAdditiveEvidence =
-          !areAdditivesUnreliable || concerns.isNotEmpty;
+      final hasAdditiveEvidence = !areAdditivesUnreliable || concerns.isNotEmpty;
       if (hasAdditiveEvidence && hasProcessingEvidence) {
         const availableWeight = additiveWeight + processingWeight;
-        const estimatedAdditiveWeight =
-            additiveWeight * 100 ~/ availableWeight;
-        const estimatedProcessingWeight =
-            processingWeight * 100 ~/ availableWeight;
-        final estimatedAdditivePoints =
-            (additive * estimatedAdditiveWeight / 100).round();
-        final estimatedProcessingPoints =
-            (processing * estimatedProcessingWeight / 100).round();
-        final estimatedScore =
-            (estimatedAdditivePoints + estimatedProcessingPoints).clamp(
-              0,
-              100,
-            ).toInt();
+        const estimatedAdditiveWeight = additiveWeight * 100 ~/ availableWeight;
+        const estimatedProcessingWeight = processingWeight * 100 ~/ availableWeight;
+        final estimatedAdditivePoints = (additive * estimatedAdditiveWeight / 100).round();
+        final estimatedProcessingPoints = (processing * estimatedProcessingWeight / 100).round();
+        final estimatedScore = (estimatedAdditivePoints + estimatedProcessingPoints).clamp(0, 100).toInt();
         final estimatedFactors = <ScoreFactor>[
           ScoreFactor(
             label:
@@ -572,7 +550,7 @@ class YukaScore {
     if (novaGroup != null) {
       parts.add(switch (novaGroup) {
         1 => 'Unprocessed',
-        2 => 'Culinary',
+        2 => 'Lightly processed',
         3 => 'Processed',
         4 => 'Ultra-processed',
         _ => 'NOVA $novaGroup',

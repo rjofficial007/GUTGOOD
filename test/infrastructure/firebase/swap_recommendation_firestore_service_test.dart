@@ -4,7 +4,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gutgood/core/models/insights/food_swap.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/swap_recommendation_firestore_service.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -35,10 +35,7 @@ void main() {
   Map<String, dynamic>? savedData;
   String? savedDocumentId;
 
-  const context = <String, Object?>{
-    'goals': ['fiber'],
-    'pattern': {'reaction': 'Bloating', 'observations': 3},
-  };
+  const context = SwapRequestContext(sourceFood: 'Steel Cut Oats');
   const alternative = SwapAlternative(
     foodId: 'quinoa',
     name: 'Quinoa',
@@ -110,10 +107,7 @@ void main() {
     expect(savedData?['alternatives'], hasLength(1));
     final sameContext = await service.getCachedSwaps(
       sourceFoodName: 'steel   cut oats',
-      requestContext: const {
-        'pattern': {'observations': 3, 'reaction': 'Bloating'},
-        'goals': ['fiber'],
-      },
+      requestContext: const SwapRequestContext(sourceFood: 'Steel Cut Oats'),
       promptVersion: 1,
     );
     expect(sameContext, [alternative]);
@@ -121,9 +115,7 @@ void main() {
 
     final changedContext = await service.getCachedSwaps(
       sourceFoodName: 'Steel Cut Oats',
-      requestContext: const {
-        'goals': ['low sugar'],
-      },
+      requestContext: const SwapRequestContext(sourceFood: 'Different Food'),
       promptVersion: 1,
     );
     expect(changedContext, isNull);

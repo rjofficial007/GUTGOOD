@@ -22,7 +22,9 @@ This documentation describes the current GutGood product and implementation. The
 | [AI Data Persistence](AI_DATA_PERSISTENCE.md) | Current per-feature Firestore save, cache, reuse, and regeneration behavior for AI results. |
 | [AI Personalization Flow](AI_PERSONALIZATION_FLOW.md) | How profile context enters AI prompts, which flows use it, how outputs are handled, and where results are cached. |
 | [Subscription Flow](SUBSCRIPTION_FLOW.md) | RevenueCat purchase and restore flow, Premium status synchronization, expiry behavior, and free AI quotas. |
+| [AI Coding Workflow](AI_AGENT_WORKFLOW.md) | Standard AI coding guidelines, testing instructions, local emulator usage, and optional MCPs. |
 | [App Data Specification](APP_DATA_SPECIFICATION.md) | Persisted data models, structured AI envelopes, and screen data requirements. |
+| [App Taxonomy and Reference Data](APP_TAXONOMY_AND_REFERENCE_DATA.md) | Complete catalog of goals, sensitivities, lifestyle options, cataloged symptoms, and cycle phases. |
 | [Models and UI Mapping](MODELS_AND_UI_MAPPING.md) | Domain model, mock data, and presentation mapping. |
 | [Firebase Setup Guide](FIREBASE_SETUP_GUIDE.md) | Firebase project, rules, secrets, Functions, and emulator setup. |
 | [Server-Side Files Map](SERVER_SIDE_FILES_MAP.md) | Catalog and architecture map of all Cloud Functions, Firestore rules, and backend server-side files. |

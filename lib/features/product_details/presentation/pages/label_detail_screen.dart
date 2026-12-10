@@ -231,7 +231,7 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
                     icon: AppIcons.gauge,
                     children: [
                       if (scanData.nutriscore != null) _DetailRow(icon: AppIcons.circleCheck, label: 'Nutri-Score', value: scanData.nutriscore!),
-                      if (scanData.novaGroup != null) _DetailRow(icon: AppIcons.circleCheck, label: 'NOVA group', value: scanData.novaGroup!),
+                      _DetailRow(icon: AppIcons.circleCheck, label: 'NOVA group', value: 'NOVA ${scanData.effectiveNovaGroup.group} (${scanData.effectiveNovaGroup.label})'),
                     ],
                   ),
                 ],

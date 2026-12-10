@@ -81,7 +81,7 @@ class ScanScoreHeader extends StatelessWidget {
                 children: [
                   if (isFoodScan && !hasServingSize) ProductDetailHeaderTag(label: AppStrings.foodScan, color: t.textSecondary, icon: AppIcons.scan),
                   if (scanData.nutriscore != null) ProductDetailHeaderTag(label: _nutriLabel(scanData.nutriscore!), color: _nutriColor(scanData.nutriscore!)),
-                  if (scanData.novaGroup != null) ProductDetailHeaderTag(label: _novaLabel(scanData.novaGroup!), color: _novaColor(context, scanData.novaGroup!)),
+                  ProductDetailHeaderTag(label: _novaLabel(scanData.effectiveNovaGroup.group.toString()), color: _novaColor(context, scanData.effectiveNovaGroup.group.toString())),
                   if (scanData.isOrganic == true) ProductDetailHeaderTag(label: 'Organic', color: t.positive, icon: AppIcons.leaf),
                   if (hasServingSize) ProductDetailHeaderTag(label: _formatServingSize(scanData.servingSize!), color: t.textSecondary),
                   if (scanData.category != null && scanData.category!.isNotEmpty && scanData.category != 'food' && scanData.category != 'meal')

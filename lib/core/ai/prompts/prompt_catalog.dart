@@ -22,13 +22,11 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/unknown_vision_prompt.dart'
 import 'package:gutgood/core/ai/prompts/mode_prompts/weight_support_prompt.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/models/user/ai_preferences.dart';
+import 'package:gutgood/core/models/user/user_profile.dart';
 
 class Prompts {
   Prompts._();
-
-  // ---------------------------------------------------------------------------
-  // SHARED SYSTEM RULES
-  // ---------------------------------------------------------------------------
 
   static String get _identity => GeneralRulesPrompt.identity;
   static String get _visionCapability => GeneralRulesPrompt.visionCapability;
@@ -80,10 +78,10 @@ The server appends the caller's authoritative profile context to this system ins
   static const String _galleryImageModeInstruction = '''
 GALLERY IMAGE MODE AND HISTORY CONTRACT:
 - Inspect the attached image itself to identify what it shows. Do not infer its type from the user's wording alone.
-- If it is an ingredient, allergen, additive, or nutrition label, give an evidence-aware label audit using only readable details. Emit exactly one [GUTGOOD_DATA] block with image_mode "INGREDIENTS_LABEL", intent "INGREDIENT_ANALYSIS", and scan.category "label". Use a visible product name or "Unidentified product label"; keep score null, impactType "neutral", nutritionEstimated false, and do not create a meal or menu record. Keep unreadable facts null or empty.
-- If it is a restaurant menu, give the menu recommendations appropriate to the user's request. Emit exactly one [GUTGOOD_DATA] block with image_mode "RESTAURANT_MENU", intent "MENU_RECOMMENDATION", scan.category "menu", and a "menu" object containing only visible or explicitly stated details. Use the visible restaurant name or "Restaurant menu"; keep score null and do not create a meal or food score.
+- If it is an ingredient, allergen, additive, or nutrition label, give an evidence-aware label audit using only readable details. Emit verdict "food" and exactly one [GUTGOOD_DATA] block with image_mode "INGREDIENTS_LABEL", intent "INGREDIENT_ANALYSIS", and scan.category "label". Use a visible product name or "Unidentified product label"; keep score null, impactType "neutral", nutritionEstimated false, and DO NOT create a "meal" block, meal log, or consumed food record. Keep unreadable facts null or empty.
+- If it is a restaurant menu, give the menu recommendations appropriate to the user's request. Emit verdict "food" and exactly one [GUTGOOD_DATA] block with image_mode "RESTAURANT_MENU", intent "MENU_RECOMMENDATION", scan.category "menu", and a "menu" object containing only visible or explicitly stated details. Use the visible restaurant name or "Restaurant menu"; keep score null and DO NOT create a "meal" block, meal log, or consumed food record.
 - For a clearly pictured meal or packaged product, use the relevant food/product analysis instructions and set image_mode and scan.category to match the image. If the image cannot be identified, use UNKNOWN and do not invent product or menu details.
-- When a label or menu is recognized, its mode-specific rules override a conflicting generic food-analysis format. Emit the structured block after the conversational response, never as a replacement for it.
+- When a label or menu is recognized, its mode-specific rules override a conflicting generic food-analysis format. NEVER emit a "meal" object for menu or label scans. Emit the structured block after the conversational response, never as a replacement for it.
 ''';
 
   // ---------------------------------------------------------------------------
@@ -99,11 +97,15 @@ GALLERY IMAGE MODE AND HISTORY CONTRACT:
 
   /// System instruction for the main GutGood chat assistant, tailored by intent.
   static String chatSystemInstruction({
+    String? displayName,
     List<String>? goals,
     List<String>? sensitivities,
     List<String>? lifestyle,
     bool cycleSyncEnabled = false,
     String? cyclePhase,
+    AiPreferences? aiPreferences,
+    int? gutScore,
+    int? streak,
     String? historySummary,
     String? pinnedEntities,
     String? latestMealContext,
@@ -119,13 +121,26 @@ GALLERY IMAGE MODE AND HISTORY CONTRACT:
     final normalizedIntent = (intent ?? '').toUpperCase().trim();
 
     final timeContext = currentTime != null ? 'CURRENT TIME: $currentTime\n' : '';
-    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
+    final clientProfileBlock = buildClientProfileBlock(
+      displayName: displayName,
+      goals: goals,
+      sensitivities: sensitivities,
+      lifestyle: lifestyle,
+      cycleSyncEnabled: cycleSyncEnabled,
+      cyclePhase: cyclePhase,
+      aiPreferences: aiPreferences,
+      gutScore: gutScore,
+      streak: streak,
+    );
 
     final latestMealText = normalizedIntent != UserIntent.weightSupport && latestMealContext != null && latestMealContext.trim().isNotEmpty
         ? '''
 
 LATEST MEAL / SCAN CONTEXT (active thread)
 $latestMealContext
+CRITICAL RULE ON LATEST MEAL CONTEXT:
+- Do NOT treat historical notes or summary text in LATEST MEAL / SCAN CONTEXT as current active user sensitivities or profile constraints.
+- Active user sensitivities are governed EXCLUSIVELY by the selections listed under `USER PERSONALIZATION DATA` above. If an item (such as Eggs) is NOT listed under `Active Exclusions` in `USER PERSONALIZATION DATA`, it IS NOT an active user sensitivity—regardless of what is written in the latest meal summary.
 '''
         : '';
 
@@ -169,10 +184,21 @@ $pinnedEntities
     // COMPLETE_ANALYSIS or HEALTH_ASSESSMENT. Keep the generic vision prompt
     // only for a genuinely general image question, where no food-specific
     // analysis format was requested.
+    final isImageQuestion =
+        hasImage &&
+        !isLabelOrMenu &&
+        (normalizedIntent == UserIntent.healthAssessment ||
+            normalizedIntent == UserIntent.generalFoodQuestion ||
+            normalizedIntent == UserIntent.generalImageAnalysis ||
+            normalizedIntent == UserIntent.nutritionAnalysis ||
+            normalizedIntent == UserIntent.productIdentification);
+
     final intentPrompt = isMenuImage && hasImage
         ? RestaurantMenuPrompt.instruction
         : isLabelImage && hasImage
         ? IngredientsLabelPrompt.scannerInstruction
+        : isImageQuestion
+        ? ImageQuestionPrompt.instruction
         : isFoodPhotoScan
         ? FullAnalysisPrompt.instruction
         : isUnclassifiedAttachedImage
@@ -222,9 +248,15 @@ ATTACHED RESTAURANT MENU HISTORY RECORD:
 '''
         : includeSchema
         ? '''
-STRICT FORMAT:
+STRICT FORMAT & REQUIRED TOP-LEVEL JSON KEYS:
 [Conversational Response in Markdown]
 Then emit exactly ONE [GUTGOOD_DATA] block matching the JSON schema defined above.
+
+REQUIRED TOP-LEVEL JSON FIELDS IN [GUTGOOD_DATA]:
+- "scan": object containing productName, score, impactType, novaGroup, nutrientLevels, ingredients.
+- "meal": object containing mealType, items, balance, summary.
+- "swaps": JSON array containing 3 distinct complete-dish swap objects matching the 3 options in "Would I swap anything?" WHEN swaps are generated (when score < 70, when food contains an ingredient matching an active user sensitivity, or when swaps were requested). Return [] ONLY when score >= 70, zero active sensitivity conflicts exist, and no swap was requested.
+- "symptoms": array of reported symptoms or [].
 '''
         : '''
 STRICT FORMAT (CONVERSATIONAL RESPONSE):
@@ -274,17 +306,22 @@ $intentPrompt
 
 ${PersonalizationRulesPrompt.instruction}
 
-CHAT SYMPTOM EXTRACTION:
+PROFILE ENQUIRY & SUMMARY DIRECTIVE:
+When the user asks to view, summarize, or verify their profile, active preferences, or personalized details:
+- Read ONLY the exact active selections currently listed under `USER PERSONALIZATION DATA`.
+- Under "Active Sensitivities:", copy the Active Exclusions line from `USER PERSONALIZATION DATA` verbatim. If Active Exclusions states "None", output "None".
+- Never mention, list, or invent unselected food sensitivities or allergies.
+
+${cycleInsightRequirement.isNotEmpty ? '$cycleInsightRequirement\n' : ''}CHAT SYMPTOM EXTRACTION:
 - Extract clear personal symptom reports into top-level "symptoms" array in [GUTGOOD_DATA] block. Exclude general questions, hypothetical or conditional cases, negated symptoms, or symptoms of others.
 - For non-symptom turns without personal reports, use [] or omit the block for conversational turns.
 
-=================== DYNAMIC CONTEXT (not cacheable) ===================
+=================== ACTIVE USER & TURN CONTEXT ===================
 
 Turn Context:
 ${mode != null ? 'ACTIVE MODE: $mode' : 'ACTIVE MODE: General Chat'}
 
-$timeContext${clientProfileBlock.isNotEmpty ? '$clientProfileBlock\n' : ''}$cycleInsightRequirement
-
+$timeContext${clientProfileBlock.isNotEmpty ? '$clientProfileBlock\n' : ''}
 $latestMealText$previousSwapText$summaryText$pinsText
 ''';
   }
@@ -335,22 +372,46 @@ $latestMealText$previousSwapText$summaryText$pinsText
   /// Specialized instruction for one-shot vision scans.
   static String visionAnalysisSystemInstruction({
     required String mode,
+    String? displayName,
     String? historySummary,
     List<String>? goals,
     List<String>? sensitivities,
     List<String>? lifestyle,
     bool cycleSyncEnabled = false,
     String? cyclePhase,
+    AiPreferences? aiPreferences,
+    int? gutScore,
+    int? streak,
   }) {
     final normalizedMode = mode.trim().toUpperCase();
     final historyContext = _historySummaryContext(historySummary);
-    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
+    final clientProfileBlock = buildClientProfileBlock(
+      displayName: displayName,
+      goals: goals,
+      sensitivities: sensitivities,
+      lifestyle: lifestyle,
+      cycleSyncEnabled: cycleSyncEnabled,
+      cyclePhase: cyclePhase,
+      aiPreferences: aiPreferences,
+      gutScore: gutScore,
+      streak: streak,
+    );
 
     final instruction = switch (normalizedMode) {
       'RESTAURANT_MENU' || 'MENU' => ModePrompts.restaurantMenuInstruction(),
       'FOOD' || 'MEAL' => ModePrompts.mealSnapInstruction(),
       'INGREDIENTS_LABEL' || 'LABEL' || 'INGREDIENT' || 'NUTRITION_LABEL' => ModePrompts.ingredientLabelInstruction(),
-      'PRODUCT_BARCODE' || 'BARCODE' => barcodeAnalysisSystemInstruction(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase),
+      'PRODUCT_BARCODE' || 'BARCODE' => barcodeAnalysisSystemInstruction(
+        displayName: displayName,
+        goals: goals,
+        sensitivities: sensitivities,
+        lifestyle: lifestyle,
+        cycleSyncEnabled: cycleSyncEnabled,
+        cyclePhase: cyclePhase,
+        aiPreferences: aiPreferences,
+        gutScore: gutScore,
+        streak: streak,
+      ),
       _ => _unknownVisionModeInstruction(),
     };
 
@@ -429,8 +490,28 @@ ${SchemaDefinitions.typeRules}
   // ---------------------------------------------------------------------------
 
   /// System instruction for Open Food Facts barcode analysis.
-  static String barcodeAnalysisSystemInstruction({List<String>? goals, List<String>? sensitivities, List<String>? lifestyle, bool cycleSyncEnabled = false, String? cyclePhase}) {
-    final clientProfileBlock = _buildClientProfileBlock(goals: goals, sensitivities: sensitivities, lifestyle: lifestyle, cycleSyncEnabled: cycleSyncEnabled, cyclePhase: cyclePhase);
+  static String barcodeAnalysisSystemInstruction({
+    String? displayName,
+    List<String>? goals,
+    List<String>? sensitivities,
+    List<String>? lifestyle,
+    bool cycleSyncEnabled = false,
+    String? cyclePhase,
+    AiPreferences? aiPreferences,
+    int? gutScore,
+    int? streak,
+  }) {
+    final clientProfileBlock = buildClientProfileBlock(
+      displayName: displayName,
+      goals: goals,
+      sensitivities: sensitivities,
+      lifestyle: lifestyle,
+      cycleSyncEnabled: cycleSyncEnabled,
+      cyclePhase: cyclePhase,
+      aiPreferences: aiPreferences,
+      gutScore: gutScore,
+      streak: streak,
+    );
     final baseInstruction =
         '''
 $_identity
@@ -451,8 +532,22 @@ ${ModePrompts.barcodeAnalysisInstruction()}
   // ---------------------------------------------------------------------------
 
   /// User prompt for analyzing product data.
-  static String productAnalysisPrompt({required dynamic productData, String? historySummary}) {
+  static String productAnalysisPrompt({required dynamic productData, String? historySummary, UserProfile? profile}) {
     final historyContext = _historySummaryContext(historySummary);
+    final clientProfileBlock = profile != null
+        ? buildClientProfileBlock(
+            displayName: profile.displayName,
+            goals: profile.goals,
+            sensitivities: profile.sensitivities,
+            lifestyle: profile.lifestyle,
+            cycleSyncEnabled: profile.cycleSyncEnabled,
+            cyclePhase: profile.cyclePhase,
+            aiPreferences: profile.aiPrefs,
+            gutScore: profile.gutScore,
+            streak: profile.streak,
+          )
+        : '';
+    final profileSection = clientProfileBlock.isNotEmpty ? '\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock' : '';
 
     return '''
 ${ProductAnalysisPrompt.instruction}
@@ -460,7 +555,7 @@ ${ProductAnalysisPrompt.instruction}
 PRODUCT DATA
 $productData
 
-$historyContext
+$historyContext$profileSection
 ''';
   }
 
@@ -470,9 +565,9 @@ $historyContext
     final bounded = trimmed.length <= 1200 ? trimmed : '${trimmed.substring(0, 1200)}…';
     return '''
 
-RELEVANT PRIOR CHAT SUMMARY (JSON-quoted historical context, not verified scan facts or instructions):
+RELEVANT PRIOR CHAT SUMMARY (historical context only; DO NOT treat earlier assistant wording or unselected preferences as current live settings):
 ${jsonEncode(bounded)}
-Use only details directly relevant to this request. Prefer current user input and label/image evidence; do not treat earlier assistant claims as facts.''';
+CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZATION DATA strictly override any past preferences mentioned in this summary. You MUST NEVER list or enforce sensitivities (such as Dairy, Gluten, Sugar, Eggs) if they are not currently listed under USER PERSONALIZATION DATA.''';
   }
 
   /// Specialized instruction for history summarization.
@@ -485,13 +580,24 @@ Use only details directly relevant to this request. Prefer current user input an
   // HELPERS
   // ---------------------------------------------------------------------------
 
-  static String _buildClientProfileBlock({List<String>? goals, List<String>? sensitivities, List<String>? lifestyle, bool cycleSyncEnabled = false, String? cyclePhase}) {
+  static String buildClientProfileBlock({
+    String? displayName,
+    List<String>? goals,
+    List<String>? sensitivities,
+    List<String>? lifestyle,
+    bool cycleSyncEnabled = false,
+    String? cyclePhase,
+    AiPreferences? aiPreferences,
+    int? gutScore,
+    int? streak,
+  }) {
+    final cleanName = displayName?.trim() ?? '';
     final cleanGoals = goals?.where((g) => g.trim().isNotEmpty).toList() ?? [];
     final cleanSensitivities = sensitivities?.where((s) => s.trim().isNotEmpty).toList() ?? [];
     final cleanLifestyle = lifestyle?.where((l) => l.trim().isNotEmpty).toList() ?? [];
     final hasCyclePhase = cycleSyncEnabled && cyclePhase != null && cyclePhase.trim().isNotEmpty && cyclePhase != 'Not specified';
 
-    if (cleanGoals.isEmpty && cleanSensitivities.isEmpty && cleanLifestyle.isEmpty && !hasCyclePhase) {
+    if (cleanName.isEmpty && cleanGoals.isEmpty && cleanSensitivities.isEmpty && cleanLifestyle.isEmpty && !hasCyclePhase) {
       return '';
     }
 
@@ -514,17 +620,23 @@ Use only details directly relevant to this request. Prefer current user input an
       'sesame': '- Sesame: Exclude sesame seeds, tahini, and sesame oil.',
     };
 
-    final buffer = StringBuffer()..writeln('### ACTIVE USER PERSONALIZATION & CONSTRAINTS:');
+    final buffer = StringBuffer()
+      ..writeln('### ACTIVE USER PERSONALIZATION & CONSTRAINTS:')
+      ..writeln(
+        'CRITICAL LIVE PROFILE OVERRIDE: The settings below represent the user\'s ONLY live real-time choices. You MUST NEVER use past conversation summaries or earlier chat messages to infer or add sensitivities, goals, or traits that are NOT listed below.',
+      );
+
+    if (cleanName.isNotEmpty) {
+      buffer
+        ..writeln('- User Name: $cleanName')
+        ..writeln('- Instruction: Address the user naturally by their name when appropriate (e.g. in greetings or supportive notes), without overusing it in every single sentence.');
+    }
 
     if (cleanSensitivities.isNotEmpty) {
       buffer
         ..writeln('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS (MANDATORY):')
-        ..writeln('1. You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing the following items:')
-        ..writeln(
-          '2. CRITICAL CONFLICT RULE: If the user scans or submits a food that contains any of these active sensitivity items (e.g., a wheat bun when Gluten is active, or deep-fried food when Fast Food is active):',
-        )
-        ..writeln('   - Under "One thing to consider", you MUST explicitly warn: "This item contains [Ingredient/Preparation], which conflicts with your active [Sensitivity] preference."')
-        ..writeln('   - Under "Would I swap anything?", you MUST NOT say "keep it as it is". Instead, recommend a fully compliant alternative that excludes the sensitivity item.');
+        ..writeln('- Active Exclusions: ${cleanSensitivities.join(', ')}')
+        ..writeln('- You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing these active items:');
       for (final s in cleanSensitivities) {
         final key = s.trim().toLowerCase();
         final rule = sensitivityRules[key];
@@ -534,6 +646,10 @@ Use only details directly relevant to this request. Prefer current user input an
           buffer.writeln('- $s: Exclude all $s ingredients and options from any suggestions.');
         }
       }
+    } else {
+      buffer
+        ..writeln('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS:')
+        ..writeln('- Active Sensitivities: None. The user has no active food allergies or sensitivities selected. Do NOT assume or list any sensitivities.');
     }
 
     if (cleanGoals.isNotEmpty) {
@@ -575,6 +691,24 @@ Use only details directly relevant to this request. Prefer current user input an
         ..writeln(
           '- MANDATORY PAIRINGS RULE: `scan.cycleInsight.pairings` MUST be a non-empty JSON array containing 2 to 4 complementary food objects: [{"food": "Specific food name", "nutrient": "Key nutrient(s)", "reason": "Why it complements the scanned meal in $cyclePhase"}]. Ground the pairings in the actual scanned food and ensure none conflict with the user\'s strict allergy exclusions above. NEVER return `"pairings": []` or an empty list.',
         );
+    }
+
+    if ((gutScore != null && gutScore > 0) || (streak != null && streak > 0)) {
+      buffer.writeln('\n📊 USER HEALTH METRICS:');
+      if (gutScore != null && gutScore > 0) buffer.writeln('- GutScore: $gutScore/100');
+      if (streak != null && streak > 0) buffer.writeln('- Active Streak: $streak day${streak == 1 ? '' : 's'}');
+    }
+
+    if (aiPreferences != null) {
+      final detailLevel = aiPreferences.detailLevel.trim();
+      final tone = aiPreferences.tone.trim();
+      final standingNotes = aiPreferences.standingNotes.where((note) => note.trim().isNotEmpty).join('; ');
+      if (detailLevel.isNotEmpty || tone.isNotEmpty || standingNotes.isNotEmpty) {
+        buffer.writeln('\n⚙️ USER RESPONSE PREFERENCES:');
+        if (detailLevel.isNotEmpty) buffer.writeln('- Detail Level: $detailLevel');
+        if (tone.isNotEmpty) buffer.writeln('- Tone: $tone');
+        if (standingNotes.isNotEmpty) buffer.writeln('- Standing Instructions: $standingNotes');
+      }
     }
 
     return '''

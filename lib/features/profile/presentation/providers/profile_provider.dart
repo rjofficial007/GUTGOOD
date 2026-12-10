@@ -488,14 +488,19 @@ class ProfileNotifier with ChangeNotifier {
 
     final profile = _profile!;
     final updatedProfile = profile.copyWith(onboarded: true, updatedAt: DateTime.now());
-    await _firestoreService.updateProfileFields(uid: currentUser.uid, data: {'onboarded': true});
-    if (_auth.currentUser?.uid != currentUser.uid) return;
-    _profile = updatedProfile; // 🟢 Optimistic update
 
+    // 🟢 Optimistically update in-memory state and local disk storage immediately.
+    _profile = updatedProfile;
     await _saveOnboardingState(currentUser.uid, true);
     unawaited(_savePersonalizationCache(updatedProfile));
-
     notifyListeners();
+
+    // Persist to Firestore in background
+    try {
+      await _firestoreService.updateProfileFields(uid: currentUser.uid, data: {'onboarded': true});
+    } catch (e) {
+      AppLogger.error('ProfileNotifier: Error persisting markOnboardingComplete to Firestore: $e');
+    }
   }
 
   Future<void> updateUserProfile(UserProfile profile) async {

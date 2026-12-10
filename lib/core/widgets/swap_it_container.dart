@@ -37,11 +37,6 @@ class _SwapItContainerState extends State<SwapItContainer> {
     }
   }
 
-  void _handleShowMore() {
-    if (widget.isLoading) return;
-    widget.onSeeMore?.call();
-  }
-
   @override
   void dispose() {
     _swapsScroll.dispose();
@@ -122,15 +117,15 @@ class _SwapItContainerState extends State<SwapItContainer> {
                           onTap: () => context.push(AppRoutes.swapDetail, extra: swap),
                           child: SwapCard(
                             title: swap.title,
-                            subtitle: swap.whyBetterOption,
+                            subtitle: swap.subtitle.trim().isNotEmpty ? swap.subtitle : swap.whyBetterOption,
                             imageKeyword: swap.imageKeyword,
                             imageUrl: swap.imageUrl,
                             tag: swap.tag,
                             benefitTags: benefitTags,
                             badge: swap.badge,
-                            width: isOnlyEmbeddedSwap ? constraints.maxWidth : (isEmbedded ? 200 : 140),
+                            width: isOnlyEmbeddedSwap ? constraints.maxWidth : (isEmbedded ? 180 : 140),
                             imageHeight: isOnlyEmbeddedSwap ? 148 : (isEmbedded ? 120 : null),
-                            cardHeight: isOnlyEmbeddedSwap ? 250 : 230,
+                            cardHeight: isOnlyEmbeddedSwap ? 255 : 240,
                           ),
                         ),
                       );
@@ -140,8 +135,6 @@ class _SwapItContainerState extends State<SwapItContainer> {
               },
             ),
           ),
-
-          FooterActionButton(label: AppStrings.seeMoreSwaps, onTap: widget.onSeeMore == null ? null : _handleShowMore, isEmbedded: isEmbedded, icon: AppIcons.refreshCcw, isLoading: widget.isLoading),
         ],
       ),
     );

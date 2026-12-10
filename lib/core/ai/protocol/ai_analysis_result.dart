@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:gutgood/core/models/ai/ai_analysis_metadata.dart';
 import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/menu_scan_result.dart';
@@ -19,7 +20,7 @@ class AiAnalysisResult extends Equatable {
     this.swaps = const [],
     this.menu,
     this.structuredInsight,
-    this.metadata = const {},
+    this.metadata = const AiAnalysisMetadata(),
     this.confidence,
     this.schemaVersion,
     this.verdict,
@@ -35,7 +36,8 @@ class AiAnalysisResult extends Equatable {
       scanData = scanData.copyWith(swaps: swapsList);
     }
 
-    final metadata = ModelUtils.parseMap(map['metadata']);
+    final rawMetadata = ModelUtils.parseMap(map['metadata']);
+    final metadataObj = AiAnalysisMetadata.fromMap(rawMetadata);
     final insightObj = ModelUtils.parseNestedModel<StructuredInsight>(map['insight'] ?? map['structuredInsight'], StructuredInsight.fromMap);
 
     return AiAnalysisResult(
@@ -48,8 +50,8 @@ class AiAnalysisResult extends Equatable {
       swaps: swapsList,
       menu: ModelUtils.parseMap(map['menu']),
       structuredInsight: insightObj,
-      metadata: metadata,
-      confidence: (metadata['confidence'] as num?)?.toDouble(),
+      metadata: metadataObj,
+      confidence: metadataObj.confidence ?? (rawMetadata['confidence'] as num?)?.toDouble(),
       schemaVersion: (map['v'] as num?)?.toInt(),
       verdict: map['verdict'] as String?,
     );
@@ -64,7 +66,7 @@ class AiAnalysisResult extends Equatable {
   final List<ProductSwap> swaps;
   final Map<String, dynamic>? menu;
   final StructuredInsight? structuredInsight;
-  final Map<String, dynamic> metadata;
+  final AiAnalysisMetadata metadata;
 
   /// Strongly-typed model getter for menu scan results.
   MenuScanResult? get menuResult => menu != null ? MenuScanResult.fromMap(menu!) : null;
@@ -94,7 +96,7 @@ class AiAnalysisResult extends Equatable {
     'swaps': swaps.map((e) => e.toMap()).toList(),
     'menu': menu,
     if (structuredInsight != null) 'insight': structuredInsight!.toMap(),
-    'metadata': metadata,
+    'metadata': metadata.toMap(),
     if (schemaVersion != null) 'v': schemaVersion,
     if (verdict != null) 'verdict': verdict,
   };
@@ -111,7 +113,7 @@ class AiAnalysisResult extends Equatable {
     List<ProductSwap>? swaps,
     Map<String, dynamic>? menu,
     StructuredInsight? structuredInsight,
-    Map<String, dynamic>? metadata,
+    AiAnalysisMetadata? metadata,
     double? confidence,
     int? schemaVersion,
     String? verdict,

@@ -5,11 +5,13 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:gutgood/core/ai/client/ai_client.dart';
 import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
+import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/insight_evidence_fingerprint.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/pattern_detail_evidence.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/services/rule_based_insight_builder.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
@@ -67,7 +69,7 @@ class GenerateInsightAiInterpretationUseCase {
     final inFlight = _inFlight[cacheKey];
     if (inFlight != null) return inFlight;
 
-    final request = _generateAndSave(insight, evidenceFingerprint, personalizationFingerprint);
+    final request = _generateAndSave(insight, evidenceFingerprint, personalizationFingerprint, profile);
     _inFlight[cacheKey] = request;
     try {
       final interpretation = await request;
@@ -109,7 +111,7 @@ class GenerateInsightAiInterpretationUseCase {
       throw StateError('Refresh Insights before generating this explanation.');
     }
 
-    final cacheKey = '$insight.uid:$fingerprint:$personalizationFingerprint';
+    final cacheKey = '${insight.uid}:$fingerprint:$personalizationFingerprint';
     final cached = _patternMemoryCache.remove(cacheKey);
     if (cached != null &&
         cached.patternKey == patternKey &&
@@ -123,7 +125,7 @@ class GenerateInsightAiInterpretationUseCase {
     final inFlight = _patternInFlight[cacheKey];
     if (inFlight != null) return inFlight;
 
-    final request = _generateAndSavePatternExplanation(insight, pattern, patternKey, fingerprint, personalizationFingerprint);
+    final request = _generateAndSavePatternExplanation(insight, pattern, patternKey, fingerprint, personalizationFingerprint, profile);
     _patternInFlight[cacheKey] = request;
     try {
       final explanation = await request;
@@ -139,11 +141,158 @@ class GenerateInsightAiInterpretationUseCase {
     }
   }
 
-  Future<PatternDetailExplanation> _generateAndSavePatternExplanation(AIInsight insight, BodyPattern pattern, String patternKey, String fingerprint, String personalizationFingerprint) async {
+  Future<PatternDetailExplanation> executeForFoodPattern(AIInsight insight, FoodPatternSummary foodPattern) async {
+    final profile = await _loadProfileForInsight(insight);
+    final personalizationFingerprint = _personalizationFingerprint(profile);
+    const patternKey = 'food_patterns';
+    final summaryFingerprint = sha256
+        .convert(
+          utf8.encode(
+            jsonEncode({'mealCount': foodPattern.mealCount, 'protein': foodPattern.mealsWithProtein, 'fiber': foodPattern.mealsWithFiber, 'sugar': foodPattern.mealsWithAddedSugarIngredients}),
+          ),
+        )
+        .toString();
+
+    final stored = insight.patternDetailExplanations[patternKey];
+    if (stored != null &&
+        stored.patternKey == patternKey &&
+        stored.evidenceFingerprint == summaryFingerprint &&
+        stored.personalizationFingerprint == personalizationFingerprint &&
+        stored.whyItMatters.trim().isNotEmpty) {
+      return stored;
+    }
+
+    final cacheKey = '${insight.uid}:$patternKey:$summaryFingerprint:$personalizationFingerprint';
+    final cached = _patternMemoryCache.remove(cacheKey);
+    if (cached != null && cached.patternKey == patternKey && cached.evidenceFingerprint == summaryFingerprint && cached.personalizationFingerprint == personalizationFingerprint) {
+      _patternMemoryCache[cacheKey] = cached;
+      return cached;
+    }
+
+    final inFlight = _patternInFlight[cacheKey];
+    if (inFlight != null) return inFlight;
+
+    final request = _generateAndSaveFoodPatternExplanation(insight, foodPattern, patternKey, summaryFingerprint, personalizationFingerprint, profile);
+    _patternInFlight[cacheKey] = request;
+    try {
+      final explanation = await request;
+      _patternMemoryCache[cacheKey] = explanation;
+      while (_patternMemoryCache.length > _maxMemoryEntries) {
+        _patternMemoryCache.remove(_patternMemoryCache.keys.first);
+      }
+      return explanation;
+    } finally {
+      if (identical(_patternInFlight[cacheKey], request)) {
+        unawaited(_patternInFlight.remove(cacheKey));
+      }
+    }
+  }
+
+  Future<PatternDetailExplanation> _generateAndSaveFoodPatternExplanation(
+    AIInsight insight,
+    FoodPatternSummary foodPattern,
+    String patternKey,
+    String summaryFingerprint,
+    String personalizationFingerprint,
+    UserProfile? profile,
+  ) async {
+    final clientProfileBlock = Prompts.buildClientProfileBlock(
+      displayName: null, // Omit user name for pattern summary
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: profile?.cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+    );
+    final systemInstruction = clientProfileBlock.isNotEmpty
+        ? '$_foodPatternSystemInstruction\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock'
+        : _foodPatternSystemInstruction;
+
+    final payload = <String, dynamic>{
+      'total_meals_logged': foodPattern.mealCount,
+      'meals_including_protein': foodPattern.mealsWithProtein,
+      'meals_including_fiber': foodPattern.mealsWithFiber,
+      if (foodPattern.mealsWithIngredientData > 0) 'meals_with_added_sugar_ingredients': foodPattern.mealsWithAddedSugarIngredients,
+    };
+
+    final userPrompt = 'Write the whyItMatters field for this food pattern summary and user profile context. Return JSON only.\n\nCounts:\n${jsonEncode(payload)}';
+    AppLogger.ai('FOOD_PATTERN_SYSTEM_INSTRUCTION:\n$systemInstruction\n\nFOOD_PATTERN_USER_PROMPT:\n$userPrompt');
+
     final responseText = await _aiClient.generateContent(
-      systemInstruction: _patternDetailSystemInstruction,
-      prompt:
-          'Write the requested fields using only this rule-detected observation and relevant profile context appended to the system instruction by the server. Return valid JSON only.\n\nObservation:\n${jsonEncode(PatternDetailEvidence.payloadFor(pattern))}',
+      systemInstruction: systemInstruction,
+      prompt: userPrompt,
+      usageType: 'system',
+      mode: 'json',
+      promptVersion: AiVersions.patternDetailExplanationPromptVersion,
+      maxTokens: 120,
+    );
+
+    if (_aiClient.lastResponseTruncated) {
+      throw const FormatException('The food pattern explanation was incomplete.');
+    }
+
+    final decoded = jsonDecode(responseText);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('The food pattern explanation was not valid JSON.');
+    }
+
+    final whyItMatters = _requiredCopy(decoded['whyItMatters'], 'whyItMatters', maxLength: 300);
+
+    final explanation = PatternDetailExplanation(
+      patternKey: patternKey,
+      evidenceFingerprint: summaryFingerprint,
+      whyItMatters: whyItMatters,
+      tipsForYou: const [],
+      foodsToTryInstead: const [],
+      generatedAt: DateTime.now().toUtc(),
+      promptVersion: AiVersions.patternDetailExplanationPromptVersion,
+      model: _aiClient.lastServedModel,
+      personalizationFingerprint: personalizationFingerprint,
+    );
+
+    unawaited(
+      _persistPatternDetailExplanation(
+        insight,
+        const BodyPattern(type: 'food_patterns', trigger: 'food_patterns', reaction: 'summary', frequency: 1, confidence: 'High', description: 'Food pattern summary', updatedAt: ''),
+        explanation,
+      ),
+    );
+    return explanation;
+  }
+
+  Future<PatternDetailExplanation> _generateAndSavePatternExplanation(
+    AIInsight insight,
+    BodyPattern pattern,
+    String patternKey,
+    String fingerprint,
+    String personalizationFingerprint,
+    UserProfile? profile,
+  ) async {
+    final clientProfileBlock = Prompts.buildClientProfileBlock(
+      displayName: profile?.displayName,
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: profile?.cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+    );
+    final systemInstruction = clientProfileBlock.isNotEmpty
+        ? '$_patternDetailSystemInstruction\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock'
+        : _patternDetailSystemInstruction;
+
+    final userPrompt =
+        'Write the requested fields using only this rule-detected observation and relevant profile context appended to the system instruction by the server. Return valid JSON only.\n\nObservation:\n${jsonEncode(PatternDetailEvidence.payloadFor(pattern))}';
+    AppLogger.ai('PATTERN_DETAIL_SYSTEM_INSTRUCTION:\n$systemInstruction\n\nPATTERN_DETAIL_USER_PROMPT:\n$userPrompt');
+
+    final responseText = await _aiClient.generateContent(
+      systemInstruction: systemInstruction,
+      prompt: userPrompt,
       usageType: 'system',
       mode: 'json',
       promptVersion: AiVersions.patternDetailExplanationPromptVersion,
@@ -240,11 +389,24 @@ class GenerateInsightAiInterpretationUseCase {
       value.foodsToTryInstead.length == 4 &&
       value.foodsToTryInstead.every((food) => food.name.trim().isNotEmpty && food.description.trim().isNotEmpty);
 
-  Future<InsightAiInterpretation> _generateAndSave(AIInsight insight, String evidenceFingerprint, String personalizationFingerprint) async {
+  Future<InsightAiInterpretation> _generateAndSave(AIInsight insight, String evidenceFingerprint, String personalizationFingerprint, UserProfile? profile) async {
     final evidencePayload = InsightEvidenceFingerprint.evidencePayload(insight);
 
+    final clientProfileBlock = Prompts.buildClientProfileBlock(
+      displayName: profile?.displayName,
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: profile?.cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+    );
+    final systemInstruction = clientProfileBlock.isNotEmpty ? '$_systemInstruction\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock' : _systemInstruction;
+
     final responseText = await _aiClient.generateContent(
-      systemInstruction: _systemInstruction,
+      systemInstruction: systemInstruction,
       prompt:
           'The user asked for help interpreting connections between these rule-detected observations from their logs. Use the profile context appended to the system instruction by the server only when it adds relevant context; do not force it. Return the required JSON only.\n\nEvidence:\n${jsonEncode(evidencePayload)}',
       usageType: 'system',
@@ -323,7 +485,7 @@ Return valid JSON only with exactly this string field:
       '''You write evidence-grounded wellness education for a food and symptom tracking app. The supplied observation was detected by deterministic rules from a user's logs. It is an association, not proof that a food caused a symptom.
 
 Return three parts in a warm, concise style for a mobile screen:
-1. "whyItMatters": Explain one relevant, well-established general nutrition characteristic of the named food when confident (such as fiber, protein, or fat). Clearly distinguish general context from the user's logged association. If no reliable food-specific context fits, explain why observing the response over time can be useful.
+1. "whyItMatters": Explain the relevant nutrition characteristics of the named trigger foods (such as refined sugar, saturated fat, or fiber) in relation to the reported response. When multiple trigger foods are listed, explain how these foods collectively contribute to the response in 1-2 concise, clear sentences (under 60 words).
 2. "foodsToTryInstead": Give exactly four practical foods or simple meal ideas that could be tried in a similar meal context. For each, provide a short name and a simple 1–3 word nutrition label as its description, such as "Omega-3 fats", "Protein source", "Complex carbs", or "Fiber source". Use a specific, factual label supported by the food name. Do not write a sentence, use a medical outcome claim, compare foods as "better" or "healthier", or invent ingredients, preparation details, or nutrition amounts. These are optional ideas, not prescribed replacements.
 3. "tipsForYou": Give exactly three specific, low-risk tips related to the logged food and response. Each tip needs a short title and one concise description. Favor observation and one-factor experiments (such as noticing portion, timing, or preparation); do not make the entire tip "keep tracking."
 
@@ -333,4 +495,19 @@ Use cautious language such as "may" or "can for some people" when discussing pos
 
 Return valid JSON only with exactly this shape:
 {"whyItMatters":"One or two short sentences, under 60 words.","foodsToTryInstead":[{"name":"Food or meal idea, usually 1 to 3 words","description":"Nutrition label, 1 to 3 words, no sentence."},{"name":"Food or meal idea, usually 1 to 3 words","description":"Nutrition label, 1 to 3 words, no sentence."},{"name":"Food or meal idea, usually 1 to 3 words","description":"Nutrition label, 1 to 3 words, no sentence."},{"name":"Food or meal idea, usually 1 to 3 words","description":"Nutrition label, 1 to 3 words, no sentence."}],"tipsForYou":[{"title":"Short tip title","description":"One practical sentence, under 24 words."},{"title":"Short tip title","description":"One practical sentence, under 24 words."},{"title":"Short tip title","description":"One practical sentence, under 24 words."}]}''';
+
+  static const String _foodPatternSystemInstruction = '''You write evidence-grounded, personalized food pattern insights for a gut health app.
+Write a concise, empowering 1-2 sentence pattern summary (under 32 words) based STRICTLY on the supplied meal counts:
+
+RULES:
+- Ground your observation strictly in the provided counts payload (total_meals_logged, meals_including_protein, meals_including_fiber, meals_with_added_sugar_ingredients).
+- NEVER claim added sugar is low or controlled if meals_with_added_sugar_ingredients > 0.
+- NEVER claim a strong protein or fiber foundation exists if those counts are 0.
+- Focus on practical, actionable balance (e.g., adding fiber, incorporating protein, or pairing whole foods to support gut health).
+- Naturally connect the benefit to 1 active goal/lifestyle (e.g., gut health, energy) and active cycle phase (if active).
+- DO NOT include any numbers, percentages, greetings, or the user's name.
+- Strictly avoid recommending or praising foods matching active allergy/sensitivity exclusions.
+
+Return valid JSON with exactly this key:
+{"whyItMatters":"1-2 sentence personalized pattern insight"}''';
 }

@@ -171,11 +171,15 @@ extension ChatComposerStream on ChatComposerNotifier {
     final previouslyShownSwaps = !statelessScan && _activeTurnIsSwapRequest ? ChatPromptContext.swapsShownForLatestMeal(promptContextMessages) : const <ProductSwap>[];
     final repeatPreviouslyShownSwaps = ChatPromptContext.explicitlyRequestsSwapRepeat(userText);
     final systemInstruction = Prompts.chatSystemInstruction(
+      displayName: _historyNotifier.displayName,
       goals: _historyNotifier.userGoals,
       sensitivities: _historyNotifier.userSensitivities,
       lifestyle: _historyNotifier.userLifestyle,
       cycleSyncEnabled: _historyNotifier.cycleSyncEnabled,
       cyclePhase: _historyNotifier.cyclePhase,
+      aiPreferences: _historyNotifier.aiPreferences,
+      gutScore: _historyNotifier.gutScore,
+      streak: _historyNotifier.streak,
       historySummary: _historyNotifier.cachedSummary,
       pinnedEntities: statelessScan ? null : _pinnedEntities(),
       latestMealContext: statelessScan ? null : ChatPromptContext.buildLatestMealContext(promptContextMessages),

@@ -55,8 +55,16 @@ ScannerRepositoryImpl buildRepository({required MockAiService ai, required MockA
       eventPersister: DomainEventPersister(historyFirestoreService: MockHistoryFirestoreService()),
     );
 
-ScanResult bareScan({int score = 50}) =>
-    ScanResult(productName: 'Grilled chicken salad', brand: '', score: score, impactType: ImpactType.neutral, impact: 'A balanced plate', createdAt: DateTime(2026, 1, 1));
+ScanResult bareScan({int score = 50, bool scoreAvailable = true, String? source}) => ScanResult(
+  productName: 'Grilled chicken salad',
+  brand: '',
+  score: score,
+  scoreAvailable: scoreAvailable,
+  impactType: ImpactType.neutral,
+  impact: 'A balanced plate',
+  source: source,
+  createdAt: DateTime(2026, 1, 1),
+);
 
 void main() {
   late MockAiService mockAiService;
@@ -112,12 +120,17 @@ void main() {
           any(),
           userText: any(named: 'userText'),
           source: any(named: 'source'),
+          cyclePhase: any(named: 'cyclePhase'),
+          userSensitivities: any(named: 'userSensitivities'),
           promptVersion: any(named: 'promptVersion'),
           servedModel: any(named: 'servedModel'),
         ),
       ).thenAnswer((invocation) {
         final text = invocation.positionalArguments.first as String;
         final src = invocation.namedArguments[#source] as String?;
+        if (text == 'analysis text') {
+          return AiAnalysisResult(text: 'analysis text', scan: modelScan);
+        }
         return ProcessChatTagUseCase()(text, source: src);
       });
 
@@ -154,6 +167,9 @@ void main() {
           'scan': {
             'productName': 'Meatball Rice Bowl',
             'score': 85,
+            'impactType': 'positive',
+            'novaGroup': '1',
+            'foodType': 'Grain bowl',
             'nutritionBasis': 'pictured_portion',
             'confidenceByField': {'identification': 0.9, 'components': 0.8, 'portion': 0.7, 'nutrition': 0.6},
             'ingredients': [
@@ -190,11 +206,15 @@ void main() {
         ),
       ).thenAnswer((_) async => const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 1));
       var calls = 0;
-      String response(int? score) =>
-          '[GUTGOOD_DATA]${jsonEncode({
-            'image_mode': 'FOOD',
-            'scan': {'productName': 'Chicken and rice bowl', 'category': 'meal', 'score': ?score},
-          })}[/GUTGOOD_DATA]';
+      String response(int? score) => score == null
+          ? '[GUTGOOD_DATA]${jsonEncode({
+              'image_mode': 'FOOD',
+              'scan': {'productName': 'Chicken and rice bowl', 'category': 'meal'},
+            })}[/GUTGOOD_DATA]'
+          : '[GUTGOOD_DATA]${jsonEncode({
+              'image_mode': 'FOOD',
+              'scan': {'productName': 'Chicken and rice bowl', 'category': 'meal', 'score': score, 'scoreAvailable': true, 'impactType': 'positive', 'novaGroup': '1', 'foodType': 'Grain bowl'},
+            })}[/GUTGOOD_DATA]';
       when(
         () => mockAiService.generateContent(
           prompt: any(named: 'prompt'),
@@ -248,7 +268,7 @@ void main() {
       final parsed = ProcessChatTagUseCase()(
         '[GUTGOOD_DATA]${jsonEncode({
           'image_mode': 'FOOD',
-          'scan': {'productName': 'Unclear plate', 'category': 'meal', 'score': 0, 'impact': 'Analysis'},
+          'scan': {'productName': 'Unclear plate', 'score': 0, 'scoreAvailable': false, 'impact': 'Analysis'},
         })}[/GUTGOOD_DATA]',
         source: 'FOOD',
       );
@@ -263,7 +283,7 @@ void main() {
       final parsed = ProcessChatTagUseCase()(
         '[GUTGOOD_DATA]${jsonEncode({
           'image_mode': 'FOOD',
-          'scan': {'productName': 'Lentil bowl', 'category': 'meal'},
+          'scan': {'productName': 'Lentil bowl', 'category': 'meal', 'scoreAvailable': false, 'impactType': 'positive'},
           'meal': {
             'balance': {'protein': 'good', 'fiber': 'high'},
           },
@@ -273,7 +293,7 @@ void main() {
       final scored = const ScannerScoreService().applyEngineScore(parsed.scan!);
 
       expect(scored.scoreAvailable, isTrue);
-      expect(scored.score, 75);
+      expect(scored.score, 85);
       expect(scored.impact, contains('available processing, balance, and nutrient signals'));
     });
   });
@@ -295,10 +315,12 @@ void main() {
       when(
         () => mockTagUseCase(
           any(),
-          userText: any(named: 'userText'),
           source: any(named: 'source'),
+          cyclePhase: any(named: 'cyclePhase'),
+          userSensitivities: any(named: 'userSensitivities'),
           promptVersion: any(named: 'promptVersion'),
           servedModel: any(named: 'servedModel'),
+          fallbackSwaps: any(named: 'fallbackSwaps'),
         ),
       ).thenAnswer((invocation) {
         final text = invocation.positionalArguments.first as String;
@@ -316,7 +338,7 @@ void main() {
     test('Open Food Facts ground truth drives the score, not the model', () async {
       final scan = await runBarcode(
         product: const OffProduct(productName: 'Sugary cereal', nutriscore: 'e', novaGroup: 4),
-        modelScan: bareScan(score: 95),
+        modelScan: bareScan(score: 95, source: 'barcode'),
       );
 
       expect(scan!.score, lessThan(50), reason: 'Nutri-Score E / NOVA 4 must pull the score down regardless of what the model claimed.');
@@ -325,7 +347,7 @@ void main() {
     test('an OFF product with no scoring facts keeps the valid model estimate', () async {
       final scan = await runBarcode(
         product: const OffProduct(productName: 'Unknown item'),
-        modelScan: bareScan(score: 88),
+        modelScan: bareScan(score: 88, source: 'barcode'),
       );
 
       expect(scan!.score, 88, reason: 'No engine inputs means there is no basis for replacing a valid model estimate with a neutral placeholder.');

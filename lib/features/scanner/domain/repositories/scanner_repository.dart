@@ -16,14 +16,35 @@ abstract class ScannerRepository {
   /// OFF or AI request. The scan still waits for an explicit eaten confirmation
   /// before a meal projection is created. Returns null on miss/staleness/error:
   /// callers fall through to the full pipeline. Never throws.
-  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities, String? requestId});
+  Future<ScanResult?> getCachedBarcodeScan({
+    required String barcode,
+    required List<String> sensitivities,
+    String? requestId,
+    DateTime? profileUpdatedAt,
+  });
+
+  /// Returns the stored analysis for [photoHash] when a fresh-enough entry exists.
+  Future<ScanResult?> getCachedImageScan({
+    required String photoHash,
+    required List<String> sensitivities,
+    String? requestId,
+    DateTime? profileUpdatedAt,
+  });
   Future<bool> savePersonalizedInsightRequest(ChatMessage message);
-  Future<AiAnalysisResult> analyzeProductWithAi({required OffProduct product, required List<String> sensitivities, required String cyclePhase, String? historySummary, List<OffProduct>? alternatives});
+  Future<AiAnalysisResult> analyzeProductWithAi({
+    required OffProduct product,
+    required List<String> sensitivities,
+    required String cyclePhase,
+    UserProfile? profile,
+    String? historySummary,
+    List<OffProduct>? alternatives,
+  });
   Future<AiAnalysisResult> analyzeImageWithAi({
     required Uint8List imageBytes,
     required String mode,
     required List<String> sensitivities,
     required String cyclePhase,
+    UserProfile? profile,
     String? historySummary,
     String? userText,
   });

@@ -10,11 +10,11 @@ Fold new chat history into the existing previous summary. Do not discard importa
 
 CONSTRAINTS:
 - Keep the summary to 2-3 concise sentences total.
-- Focus on:
+- DO NOT list static user sensitivities, allergies, or profile preferences (such as avoiding dairy, gluten, seed oils, etc.) in this summary. Profile preferences change over time in settings and are supplied separately.
+- Focus strictly on:
   1. Primary foods discussed or logged.
   2. Specific symptoms mentioned and their context.
-  3. Changes in health goals or lifestyle factors.
-  4. Any significant advice or "swaps" the user has adopted.
+  3. Any significant advice or "swaps" the user has adopted.
 - Use objective, neutral language.
 - Do not include conversational filler or greetings.
 

@@ -1,26 +1,75 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Single source of truth for GutGood score band classifications.
-/// Score bands: ≥90 Excellent · ≥70 Great · ≥50 Good · ≥30 Fair · below 30 Trigger
+/// Recommended GutGood scoring scale:
+/// • 80–100: Excellent (High nutritional quality)
+/// • 60–79:  Good (Provides meaningful nutritional benefits)
+/// • 50–59:  Moderate (Mixed nutritional quality)
+/// • 25–49:  Limited (Less nutritious, occasional choices)
+/// • 0–24:   Very limited (Minimal nutritional value)
 enum GutScoreBand {
-  excellent(minScore: 90, label: 'Excellent', color: Color(0xFF10B981)),
-  great(minScore: 70, label: 'Great', color: Color(0xFF34D399)),
-  good(minScore: 50, label: 'Good', color: Color(0xFFFBBF24)),
-  fair(minScore: 30, label: 'Fair', color: Color(0xFFFB923C)),
-  bad(minScore: 0, label: 'Bad', color: Color(0xFFF87171));
+  excellent(
+    minScore: 80,
+    maxScore: 100,
+    label: 'Excellent',
+    description: 'High nutritional quality',
+    color: Color(0xFF10B981),
+  ),
+  good(
+    minScore: 60,
+    maxScore: 79,
+    label: 'Good',
+    description: 'Provides meaningful nutritional benefits',
+    color: Color(0xFF84CC16),
+  ),
+  moderate(
+    minScore: 50,
+    maxScore: 59,
+    label: 'Moderate',
+    description: 'Mixed nutritional quality',
+    color: Color(0xFFEAB308),
+  ),
+  limited(
+    minScore: 25,
+    maxScore: 49,
+    label: 'Limited',
+    description: 'Less nutritious, occasional choices',
+    color: Color(0xFFF97316),
+  ),
+  veryLimited(
+    minScore: 0,
+    maxScore: 24,
+    label: 'Very limited',
+    description: 'Minimal nutritional value',
+    color: Color(0xFFEF4444),
+  );
 
-  const GutScoreBand({required this.minScore, required this.label, required this.color});
+  const GutScoreBand({
+    required this.minScore,
+    required this.maxScore,
+    required this.label,
+    required this.description,
+    required this.color,
+  });
 
   final int minScore;
+  final int maxScore;
   final String label;
+  final String description;
   final Color color;
 
+  // Backward compatibility aliases for legacy callers
+  static const GutScoreBand great = good;
+  static const GutScoreBand fair = limited;
+  static const GutScoreBand bad = veryLimited;
+
   static GutScoreBand fromScore(int score) {
-    if (score >= 90) return GutScoreBand.excellent;
-    if (score >= 70) return GutScoreBand.great;
-    if (score >= 50) return GutScoreBand.good;
-    if (score >= 30) return GutScoreBand.fair;
-    return GutScoreBand.bad;
+    final clamped = score.clamp(0, 100);
+    if (clamped >= 80) return GutScoreBand.excellent;
+    if (clamped >= 60) return GutScoreBand.good;
+    if (clamped >= 50) return GutScoreBand.moderate;
+    if (clamped >= 25) return GutScoreBand.limited;
+    return GutScoreBand.veryLimited;
   }
 }
 
@@ -30,12 +79,14 @@ class GutScoreUtils {
 
   static String getStatus(int score) => GutScoreBand.fromScore(score).label;
 
+  static String getDescription(int score) => GutScoreBand.fromScore(score).description;
+
   static Color getScoreColor(int score) => GutScoreBand.fromScore(score).color;
 
   static String getStatusColor(int score) {
     final band = GutScoreBand.fromScore(score);
-    if (band == GutScoreBand.excellent || band == GutScoreBand.great) return 'green';
-    if (band == GutScoreBand.good || band == GutScoreBand.fair) return 'orange';
+    if (band == GutScoreBand.excellent || band == GutScoreBand.good) return 'green';
+    if (band == GutScoreBand.moderate || band == GutScoreBand.limited) return 'orange';
     return 'red';
   }
 }

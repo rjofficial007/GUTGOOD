@@ -102,14 +102,7 @@ void main() {
     test('does not correlate records whose event times are outside the 30-day window', () async {
       final now = DateTime.now();
       final oldEventTime = now.subtract(const Duration(days: 31));
-      final oldMeal = MealLog(
-        firestoreId: 'old-meal',
-        journalEntryId: 'old-meal',
-        items: const ['Oats'],
-        createdAt: now,
-        occurredAt: oldEventTime,
-        occurredAtProvenance: OccurrenceProvenance.user,
-      );
+      final oldMeal = MealLog(firestoreId: 'old-meal', journalEntryId: 'old-meal', items: const ['Oats'], createdAt: now, occurredAt: oldEventTime, occurredAtProvenance: OccurrenceProvenance.user);
       final oldSymptom = SymptomLog(
         firestoreId: 'old-symptom',
         journalEntryId: 'old-meal',
@@ -144,16 +137,7 @@ void main() {
           createdAt: at,
         );
         meals.add(burger);
-        symptoms.add(
-          SymptomLog(
-            firestoreId: 'bloat-$day',
-            journalEntryId: burgerId,
-            lastMealFirestoreId: burgerId,
-            symptom: 'bloated',
-            severity: 2,
-            createdAt: at.add(const Duration(seconds: 29)),
-          ),
-        );
+        symptoms.add(SymptomLog(firestoreId: 'bloat-$day', journalEntryId: burgerId, lastMealFirestoreId: burgerId, symptom: 'bloated', severity: 2, createdAt: at.add(const Duration(seconds: 29))));
         if (day.isEven) {
           final pancakeId = 'pancake-$day';
           meals.add(
@@ -163,9 +147,7 @@ void main() {
               createdAt: at.subtract(const Duration(minutes: 2)),
             ),
           );
-          symptoms.add(
-            SymptomLog(firestoreId: 'energy-$day', lastMealFirestoreId: pancakeId, symptom: 'energetic', createdAt: at.subtract(const Duration(minutes: 1))),
-          );
+          symptoms.add(SymptomLog(firestoreId: 'energy-$day', lastMealFirestoreId: pancakeId, symptom: 'energetic', createdAt: at.subtract(const Duration(minutes: 1))));
         }
       }
       final patterns = await runWith(meals: meals, symptoms: symptoms);
@@ -189,18 +171,25 @@ void main() {
 
     test('user-provided occurrence times preserve actual symptom delay', () async {
       final now = DateTime.now();
-      final meals = List.generate(3, (i) => MealLog(
-        items: const ['Oats'],
-        createdAt: now.subtract(Duration(days: i + 1)),
-        occurredAt: now.subtract(Duration(days: i + 1, hours: 3)),
-        occurredAtProvenance: OccurrenceProvenance.user,
-      ));
-      final symptoms = meals.map((m) => SymptomLog(
-        symptom: 'bloated',
-        createdAt: m.createdAt.add(const Duration(seconds: 30)),
-        occurredAt: m.occurredAt!.add(const Duration(hours: 2)),
-        occurredAtProvenance: OccurrenceProvenance.user,
-      )).toList();
+      final meals = List.generate(
+        3,
+        (i) => MealLog(
+          items: const ['Oats'],
+          createdAt: now.subtract(Duration(days: i + 1)),
+          occurredAt: now.subtract(Duration(days: i + 1, hours: 3)),
+          occurredAtProvenance: OccurrenceProvenance.user,
+        ),
+      );
+      final symptoms = meals
+          .map(
+            (m) => SymptomLog(
+              symptom: 'bloated',
+              createdAt: m.createdAt.add(const Duration(seconds: 30)),
+              occurredAt: m.occurredAt!.add(const Duration(hours: 2)),
+              occurredAtProvenance: OccurrenceProvenance.user,
+            ),
+          )
+          .toList();
       final patterns = await runWith(meals: meals, symptoms: symptoms);
       expect(patterns.single.occurrences.first.timeAfterMinutes, 120);
       expect(patterns.single.occurrences.first.timeAfter, 'About 2 hours later');
@@ -217,7 +206,12 @@ void main() {
       final now = DateTime.now();
       final meals = List.generate(2, (i) {
         final id = 'pancakes-$i';
-        return MealLog(firestoreId: id, journalEntryId: id, items: const ['Pancakes with Blueberries'], createdAt: now.subtract(Duration(days: i + 1)));
+        return MealLog(
+          firestoreId: id,
+          journalEntryId: id,
+          items: const ['Pancakes with Blueberries'],
+          createdAt: now.subtract(Duration(days: i + 1)),
+        );
       });
       final symptoms = meals.map((meal) {
         final id = meal.journalEntryId!;
@@ -243,7 +237,13 @@ void main() {
 
     test('unconfirmed timestamps do not create timing correlations', () async {
       final now = DateTime.now();
-      final meals = List.generate(3, (i) => MealLog(items: const ['Oats'], createdAt: now.subtract(Duration(days: i + 1))));
+      final meals = List.generate(
+        3,
+        (i) => MealLog(
+          items: const ['Oats'],
+          createdAt: now.subtract(Duration(days: i + 1)),
+        ),
+      );
       final symptoms = meals.map((meal) => SymptomLog(symptom: 'Bloating', createdAt: meal.createdAt.add(const Duration(hours: 1)))).toList();
 
       expect(await runWith(meals: meals, symptoms: symptoms), isEmpty);
@@ -294,13 +294,33 @@ void main() {
         final at = now.subtract(Duration(days: i % 25, minutes: i));
         final id = 'filler-$i';
         meals.add(MealLog(firestoreId: id, journalEntryId: id, items: ['Filler $i'], createdAt: at, occurredAt: at, occurredAtProvenance: OccurrenceProvenance.user));
-        symptoms.add(SymptomLog(firestoreId: 'symptom-$i', journalEntryId: id, lastMealFirestoreId: id, symptom: 'Bloating', createdAt: at.add(const Duration(hours: 1)), occurredAt: at.add(const Duration(hours: 1)), occurredAtProvenance: OccurrenceProvenance.user));
+        symptoms.add(
+          SymptomLog(
+            firestoreId: 'symptom-$i',
+            journalEntryId: id,
+            lastMealFirestoreId: id,
+            symptom: 'Bloating',
+            createdAt: at.add(const Duration(hours: 1)),
+            occurredAt: at.add(const Duration(hours: 1)),
+            occurredAtProvenance: OccurrenceProvenance.user,
+          ),
+        );
       }
       for (var i = 0; i < 2; i++) {
         final at = now.subtract(Duration(days: i + 1));
         final id = 'oats-$i';
         meals.add(MealLog(firestoreId: id, journalEntryId: id, items: const ['Oats'], createdAt: at, occurredAt: at, occurredAtProvenance: OccurrenceProvenance.user));
-        symptoms.add(SymptomLog(firestoreId: 'oats-symptom-$i', journalEntryId: id, lastMealFirestoreId: id, symptom: 'Bloating', createdAt: at.add(const Duration(hours: 1)), occurredAt: at.add(const Duration(hours: 1)), occurredAtProvenance: OccurrenceProvenance.user));
+        symptoms.add(
+          SymptomLog(
+            firestoreId: 'oats-symptom-$i',
+            journalEntryId: id,
+            lastMealFirestoreId: id,
+            symptom: 'Bloating',
+            createdAt: at.add(const Duration(hours: 1)),
+            occurredAt: at.add(const Duration(hours: 1)),
+            occurredAtProvenance: OccurrenceProvenance.user,
+          ),
+        );
       }
 
       final patterns = await runWith(meals: meals, symptoms: symptoms);
@@ -538,8 +558,16 @@ void main() {
       );
       final meals = scans
           .map(
-            (scan) =>
-                MealLog(firestoreId: '${scan.scanId}_meal', journalEntryId: '${scan.scanId}_meal', scanId: scan.scanId, consumptionConfirmed: true, items: const ['Scan Oats'], createdAt: scan.createdAt, occurredAt: scan.createdAt, occurredAtProvenance: OccurrenceProvenance.user),
+            (scan) => MealLog(
+              firestoreId: '${scan.scanId}_meal',
+              journalEntryId: '${scan.scanId}_meal',
+              scanId: scan.scanId,
+              consumptionConfirmed: true,
+              items: const ['Scan Oats'],
+              createdAt: scan.createdAt,
+              occurredAt: scan.createdAt,
+              occurredAtProvenance: OccurrenceProvenance.user,
+            ),
           )
           .toList();
       final symptoms = meals.map((meal) => _symptom('Bloating', meal.createdAt.add(const Duration(hours: 2)))).toList();
@@ -549,11 +577,10 @@ void main() {
       expect(patterns, hasLength(1));
       expect(patterns.first.frequency, 3);
       expect(patterns.first.totalSimilarMeals, 3);
-      expect(patterns.first.occurrences.map((occurrence) => occurrence.imageUrl), unorderedEquals([
-        'https://uploads.example.test/oats-0.jpg',
-        'https://uploads.example.test/oats-1.jpg',
-        'https://uploads.example.test/oats-2.jpg',
-      ]));
+      expect(
+        patterns.first.occurrences.map((occurrence) => occurrence.imageUrl),
+        unorderedEquals(['https://uploads.example.test/oats-0.jpg', 'https://uploads.example.test/oats-1.jpg', 'https://uploads.example.test/oats-2.jpg']),
+      );
     });
 
     test('patterns sort repeated observations by frequency without a High confidence tier', () async {

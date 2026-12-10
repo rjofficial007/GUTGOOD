@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
+import 'package:flutter_localizations/flutter_localizations.dart' as flutter_loc;
 import 'package:gutgood/app/router/app_router.dart';
 import 'package:gutgood/app/theme/app_theme.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
@@ -25,7 +26,7 @@ import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The application composition root.
@@ -113,7 +114,16 @@ class _GutGoodShellState extends State<_GutGoodShell> with WidgetsBindingObserve
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeNotifier.themeMode,
-      localizationsDelegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate, cupertino.DefaultCupertinoLocalizations.delegate],
+      localizationsDelegates: const [
+        // ignore: deprecated_member_use
+        flutter_loc.GlobalMaterialLocalizations.delegate,
+        // ignore: deprecated_member_use
+        flutter_loc.GlobalCupertinoLocalizations.delegate,
+        flutter_loc.GlobalWidgetsLocalizations.delegate,
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+        cupertino.DefaultCupertinoLocalizations.delegate,
+      ],
       supportedLocales: const [Locale('en', 'US'), Locale('en')],
       builder: (context, child) {
         Responsive.init(context);

@@ -15,6 +15,7 @@ import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dar
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/utils/insight_eligibility.dart';
 import 'package:gutgood/features/insights/domain/utils/negative_food_evidence.dart';
+import 'package:gutgood/features/insights/presentation/widgets/insights_pattern_style.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:rxdart/rxdart.dart';
@@ -94,11 +95,11 @@ class InsightsNotifier with ChangeNotifier {
 
   Future<void> _savePatternGenerationSkip(String stage, String reason) => _generateInsightUseCase.savePatternGenerationDebugReport(
     uid: _activeUid,
-    report: {
+    report: PatternDiagnosticsReport.fromMap({
       'status': 'skipped',
       'stage': stage,
       'reason': reason,
-      'attemptedAt': DateTime.now().toIso8601String(),
+      'recordedAt': DateTime.now().toIso8601String(),
       'readiness': {
         'mealCount': _recentMeals,
         'mealTarget': GenerateInsightUseCase.minimumMealsForInitialInsight,
@@ -107,7 +108,7 @@ class InsightsNotifier with ChangeNotifier {
         'windowDays': GenerateInsightUseCase.initialInsightWindowDays,
         'personalizedReady': isSufficient,
       },
-    },
+    }),
   );
 
   String? _loadError;
@@ -166,8 +167,7 @@ class InsightsNotifier with ChangeNotifier {
             final oldSwapKey = _betterFoodSwapsKey(oldInsight, patterns: _prioritizePatterns(_state.patterns));
             final newInsight = newState.latestInsight;
             final newSwapKey = _betterFoodSwapsKey(newInsight, patterns: _prioritizePatterns(newState.patterns));
-            final hasNewJournalCounts =
-                _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms);
+            final hasNewJournalCounts = _hasSeenDashboardState && (newState.totalMeals != _state.totalMeals || newState.totalSymptoms != _state.totalSymptoms);
             _state = newState;
             if (oldSwapKey != newSwapKey) {
               _betterFoodSwapsRequestKey = null;
@@ -241,6 +241,17 @@ class InsightsNotifier with ChangeNotifier {
     } catch (error) {
       if (error is AiQuotaExceededException) rethrow;
       AppLogger.insights('Could not prepare the AI pattern explanation; the saved observation remains available.');
+      return null;
+    }
+  }
+
+  Future<PatternDetailExplanation?> generateFoodPatternExplanation(AIInsight insight, FoodPatternSummary foodPattern) async {
+    try {
+      if (_activeUid != null && insight.uid != _activeUid) return null;
+      return await _generateInsightAiInterpretationUseCase.executeForFoodPattern(insight, foodPattern);
+    } catch (error) {
+      if (error is AiQuotaExceededException) rethrow;
+      AppLogger.insights('Could not prepare the AI food pattern explanation.');
       return null;
     }
   }
@@ -341,24 +352,120 @@ class InsightsNotifier with ChangeNotifier {
   List<BodyPattern> get prioritizedPatterns => _prioritizePatterns(_state.patterns);
 
   List<BodyPattern> _prioritizePatterns(Iterable<BodyPattern> patterns) {
-    final seenKeys = <String>{};
-    final uniquePatterns = <BodyPattern>[];
+    final categoryMap = <String, List<BodyPattern>>{};
 
-    final sorted = [...patterns]
-      ..sort((a, b) {
+    for (final p in patterns) {
+      final categoryKey = p.type.trim().toLowerCase();
+      categoryMap.putIfAbsent(categoryKey, () => []).add(p);
+    }
+
+    final consolidated = <BodyPattern>[];
+
+    for (final entry in categoryMap.entries) {
+      final categoryPatterns = entry.value;
+      if (categoryPatterns.isEmpty) continue;
+
+      if (categoryPatterns.length == 1) {
+        consolidated.add(categoryPatterns.first);
+        continue;
+      }
+
+      categoryPatterns.sort((a, b) {
+        final aTrigger = a.trigger.trim();
+        final bTrigger = b.trigger.trim();
+        final aHigh = _isHighImpactTrigger(aTrigger);
+        final bHigh = _isHighImpactTrigger(bTrigger);
+        if (aHigh != bHigh) return aHigh ? -1 : 1;
         if (a.frequency != b.frequency) return b.frequency.compareTo(a.frequency);
         return b.updatedAt.compareTo(a.updatedAt);
       });
 
-    for (final p in sorted) {
-      final key = '${p.type}_${p.trigger.toLowerCase().trim()}';
-      if (seenKeys.add(key)) {
-        uniquePatterns.add(p);
+      final primary = categoryPatterns.first;
+      final totalFreq = categoryPatterns.fold<int>(0, (sum, p) => sum + p.frequency);
+
+      final foodBreakdowns = categoryPatterns
+          .where((p) => p.trigger.trim().isNotEmpty && p.frequency > 0)
+          .map((p) => '${p.trigger.trim()} (${p.frequency} ${p.frequency == 1 ? 'log' : 'logs'})')
+          .take(2)
+          .toList();
+
+      final categoryName = insightPatternCategoryTitle(primary.type) ?? primary.reaction;
+      final desc = foodBreakdowns.isNotEmpty ? '$categoryName observed after ${foodBreakdowns.join(' and ')}.' : primary.description;
+
+      final allFoods = <String>{};
+      for (final p in categoryPatterns) {
+        for (final food in p.involvedFoods) {
+          final f = food.trim();
+          if (f.isNotEmpty && !f.contains('+') && !f.contains(',')) allFoods.add(f);
+        }
+        final t = p.trigger.trim();
+        if (t.isNotEmpty && !t.contains('+') && !t.contains(',')) allFoods.add(t);
       }
+
+      final sortedFoods = _prioritizeTriggers(allFoods);
+      final mergedOccurrences = categoryPatterns.expand((p) => p.occurrences).toList()..sort((a, b) => b.date.compareTo(a.date));
+
+      consolidated.add(
+        BodyPattern(
+          id: primary.id,
+          type: primary.type,
+          trigger: sortedFoods.firstOrNull ?? primary.trigger,
+          reaction: primary.reaction,
+          frequency: totalFreq,
+          confidence: primary.confidence,
+          confidenceScore: primary.confidenceScore,
+          description: desc,
+          involvedFoods: sortedFoods,
+          relatedFoodIds: primary.relatedFoodIds,
+          recommendation: primary.recommendation,
+          updatedAt: primary.updatedAt,
+          occurrences: mergedOccurrences,
+          commonFactors: primary.commonFactors,
+          totalSimilarMeals: primary.totalSimilarMeals,
+          timeframeDays: primary.timeframeDays,
+          typicalTiming: primary.typicalTiming,
+          typicalDelay: primary.typicalDelay,
+          impactDirection: primary.impactDirection,
+          impactLevel: primary.impactLevel,
+          evidenceRatio: primary.evidenceRatio,
+          positiveCount: primary.positiveCount,
+          negativeCount: primary.negativeCount,
+        ),
+      );
     }
 
-    return uniquePatterns.take(5).toList();
+    consolidated.sort((a, b) => b.frequency.compareTo(a.frequency));
+    return consolidated;
   }
+
+  static bool _isHighImpactTrigger(String food) {
+    final l = food.toLowerCase();
+    return l.contains('fries') ||
+        l.contains('shake') ||
+        l.contains('churros') ||
+        l.contains('pizza') ||
+        l.contains('soda') ||
+        l.contains('donut') ||
+        l.contains('espresso') ||
+        l.contains('wine') ||
+        l.contains('chocolate') ||
+        l.contains('sugar') ||
+        l.contains('spicy') ||
+        l.contains('tacos') ||
+        l.contains('pasta') ||
+        l.contains('fried') ||
+        l.contains('burger') ||
+        l.contains('bread') ||
+        l.contains('toast');
+  }
+
+  static List<String> _prioritizeTriggers(Iterable<String> foods) =>
+      foods.where((f) => f.trim().isNotEmpty && !f.contains('+') && !f.contains(',')).map((f) => f.trim()).toSet().toList()..sort((a, b) {
+        final aImpact = _isHighImpactTrigger(a) ? 0 : 1;
+        final bImpact = _isHighImpactTrigger(b) ? 0 : 1;
+        if (aImpact != bImpact) return aImpact.compareTo(bImpact);
+        return a.compareTo(b);
+      });
 
   List<HealthAlert> get healthAlerts => _state.alerts;
 
@@ -487,11 +594,11 @@ class InsightsNotifier with ChangeNotifier {
       if (requestEpoch == _sessionEpoch) _generationError = 'Could not refresh insights';
       await _generateInsightUseCase.savePatternGenerationDebugReport(
         uid: activeUid,
-        report: {
+        report: PatternDiagnosticsReport.fromMap({
           'status': 'failed',
           'stage': 'generation_error',
           'reason': 'Pattern generation or Insight refresh stopped with an error: $e',
-          'attemptedAt': DateTime.now().toIso8601String(),
+          'recordedAt': DateTime.now().toIso8601String(),
           'readiness': {
             'mealCount': _recentMeals,
             'mealTarget': GenerateInsightUseCase.minimumMealsForInitialInsight,
@@ -500,7 +607,7 @@ class InsightsNotifier with ChangeNotifier {
             'windowDays': GenerateInsightUseCase.initialInsightWindowDays,
             'personalizedReady': isSufficient,
           },
-        },
+        }),
       );
       // Background-only generation: the UI keeps showing the cached
       // dashboard. Classify so offline failures read as offline in logs.

@@ -4,18 +4,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:gutgood/core/models/insights/food_swap.dart';
+import 'package:gutgood/core/models/insights/swap_request_context.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 
 abstract class SwapRecommendationFirestoreService {
   Future<List<SwapAlternative>?> getCachedSwaps({
     required String sourceFoodName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
   });
 
   Future<void> saveSwaps({
     required String sourceFoodName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
     required List<SwapAlternative> alternatives,
   });
@@ -23,14 +24,14 @@ abstract class SwapRecommendationFirestoreService {
   Future<SwapDetailEnrichment?> getCachedSwapDetails({
     required String sourceFoodName,
     required String alternativeName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
   });
 
   Future<bool> saveSwapDetails({
     required String sourceFoodName,
     required String alternativeName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
     required SwapDetailEnrichment details,
   });
@@ -65,11 +66,11 @@ class SwapRecommendationFirestoreServiceImpl
       .toString()
       .substring(0, 32);
 
-  String _contextHash(Map<String, Object?> requestContext, int promptVersion) =>
+  String _contextHash(SwapRequestContext requestContext, int promptVersion) =>
       sha256
           .convert(
             utf8.encode(
-              '$promptVersion|${jsonEncode(_canonicalize(requestContext))}',
+              '$promptVersion|${jsonEncode(_canonicalize(requestContext.toMap()))}',
             ),
           )
           .toString();
@@ -77,7 +78,7 @@ class SwapRecommendationFirestoreServiceImpl
   String _detailKey(
     String sourceFoodName,
     String alternativeName,
-    Map<String, Object?> requestContext,
+    SwapRequestContext requestContext,
     int promptVersion,
   ) {
     final contextHash = _contextHash(requestContext, promptVersion);
@@ -89,8 +90,6 @@ class SwapRecommendationFirestoreServiceImpl
         )
         .toString()
         .substring(0, 32);
-    // Use a safe nested-map key for this alternative's detail entry on the
-    // source-food swap document.
     return 'detail_$hash';
   }
 
@@ -127,7 +126,7 @@ class SwapRecommendationFirestoreServiceImpl
   Future<SwapDetailEnrichment?> getCachedSwapDetails({
     required String sourceFoodName,
     required String alternativeName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
   }) async {
     final collection = _collection;
@@ -172,7 +171,7 @@ class SwapRecommendationFirestoreServiceImpl
   Future<bool> saveSwapDetails({
     required String sourceFoodName,
     required String alternativeName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
     required SwapDetailEnrichment details,
   }) async {
@@ -241,7 +240,7 @@ class SwapRecommendationFirestoreServiceImpl
   @override
   Future<List<SwapAlternative>?> getCachedSwaps({
     required String sourceFoodName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
   }) async {
     final source = _normalize(sourceFoodName);
@@ -293,7 +292,7 @@ class SwapRecommendationFirestoreServiceImpl
   @override
   Future<void> saveSwaps({
     required String sourceFoodName,
-    required Map<String, Object?> requestContext,
+    required SwapRequestContext requestContext,
     required int promptVersion,
     required List<SwapAlternative> alternatives,
   }) async {
@@ -335,7 +334,6 @@ class SwapRecommendationFirestoreServiceImpl
         );
       }
     } catch (error) {
-      // Recommendations stay usable if this optional cache write fails.
       AppLogger.firestore(
         'Swap recommendation cache write failed',
         error: error,

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/config_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/platform/app_version_service.dart';
@@ -101,10 +102,13 @@ class AppServiceImpl implements AppService {
       if (response.statusCode == 200) {
         final data = response.data;
 
-        if (data is Map<String, dynamic> && data['status'] == 'success') {
-          _countryCode = (data['countryCode'] as String?)?.toUpperCase() ?? 'US';
-          AppLogger.network('Country code: $_countryCode');
-          return;
+        if (data is Map<String, dynamic>) {
+          final geo = IpGeoResponse.fromMap(data);
+          if (geo.isSuccess) {
+            _countryCode = geo.countryCode;
+            AppLogger.network('Country code: $_countryCode');
+            return;
+          }
         }
 
         AppLogger.network('Invalid geo lookup response: $data');

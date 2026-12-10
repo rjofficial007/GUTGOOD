@@ -7,11 +7,14 @@ import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
+import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/providers/saved_foods_provider.dart';
+import 'package:gutgood/features/logs/data/services/domain_event_persister.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_view.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
+import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +71,36 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     sl<AppStateService>().notifyProfileUpdated();
   }
 
+  Future<bool> _resolveConsumption(bool consumed, DateTime? occurredAt) async {
+    try {
+      final scanId = _currentData.scanId ?? 'scan_${_currentData.createdAt.millisecondsSinceEpoch}';
+      final scan = _currentData.copyWith(scanId: scanId, consumed: consumed);
+
+      final historyFirestoreService = sl<HistoryFirestoreService>();
+      final domainEventPersister = sl<DomainEventPersister>();
+
+      if (consumed) {
+        await domainEventPersister.persistConfirmedScanMeal(scan, chatMessageId: _currentData.chatMessageId ?? scanId, occurredAt: occurredAt);
+      }
+
+      await historyFirestoreService.trySaveToScanHistory(scan, userImageUrl: _currentData.userImageUrl, scanId: scanId);
+
+      if (mounted) {
+        try {
+          unawaited(context.read<HistoryNotifier>().refreshScans());
+          unawaited(context.read<HistoryNotifier>().refreshMeals());
+        } catch (_) {}
+        setState(() {
+          _currentData = scan;
+        });
+      }
+      return true;
+    } catch (e) {
+      AppLogger.error('ScanResultScreen: Failed to resolve consumption', error: e);
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.appColorScheme;
@@ -102,7 +135,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 ],
               ),
               SliverToBoxAdapter(
-                child: ScanResultView(scanData: _currentData, cycleSyncEnabled: cycleSyncEnabled, isLoading: _isHydratingDetails),
+                child: ScanResultView(scanData: _currentData, cycleSyncEnabled: cycleSyncEnabled, isLoading: _isHydratingDetails, onConsumptionResolved: _resolveConsumption),
               ),
             ],
           ),

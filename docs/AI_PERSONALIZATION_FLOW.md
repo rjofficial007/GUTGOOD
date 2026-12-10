@@ -127,9 +127,13 @@ that connection.
 
 Chat-generated swap cards use the main chat prompt and its profile context.
 The independent “See more swaps” flow constructs its own JSON request with the
-profile and the source meal. Insight-screen swaps use up to 30 days of meal and
-scan history, matching logged concerns where available, plus the current
-profile. The source meal being logged is not itself evidence that it is harmful.
+profile and the source meal. Insight-screen swaps use up to 30 days of meal,
+scan, and chat history. When `GetBetterFoodSwapsUseCase.reuseChatSwaps` is `true`,
+the use case queries recent chat messages via `_chatRepository.getRecentMessages` and
+converts existing `ProductSwap`s from Chat and Scans directly into `FoodSwap`s without
+making duplicate AI requests. If no matching chat/scan swaps exist or if `reuseChatSwaps`
+is `false`, it generates new swaps using the AI stream with the current profile context.
+The source meal being logged is not itself evidence that it is harmful.
 
 Swap detail data is generated on demand when the user opens a detail screen.
 The screen passes the current profile to `GenerateSwapDetailUseCase`. The AI

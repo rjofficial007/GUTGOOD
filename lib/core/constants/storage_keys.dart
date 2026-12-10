@@ -24,12 +24,14 @@ class StorageKeys {
   static const String streakLastActiveDate = 'streak_last_active_date';
   static const String themeMode = 'theme_mode';
 
+  static const String profileDisplayNamePrefix = 'profile_display_name_';
   static const String profileGoalsPrefix = 'profile_goals_';
   static const String profileSensitivitiesPrefix = 'profile_sensitivities_';
   static const String profileLifestylePrefix = 'profile_lifestyle_';
   static const String profileCycleSyncPrefix = 'profile_cycle_sync_';
   static const String profileCyclePhasePrefix = 'profile_cycle_phase_';
 
+  static String profileDisplayName(String uid) => '$profileDisplayNamePrefix$uid';
   static String profileGoals(String uid) => '$profileGoalsPrefix$uid';
   static String profileSensitivities(String uid) => '$profileSensitivitiesPrefix$uid';
   static String profileLifestyle(String uid) => '$profileLifestylePrefix$uid';

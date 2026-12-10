@@ -467,9 +467,9 @@ New Chat history writes are intentionally slim: `ChatMessage.toMap()` does not s
     },
     "usageQuotas": {
       "dailyScansUsed": 2,
-      "dailyScansLimit": 5,
+      "dailyScansLimit": 3,
       "dailyChatsUsed": 4,
-      "dailyChatsLimit": 10,
+      "dailyChatsLimit": 5,
       "isUnlimited": true
     }
   }

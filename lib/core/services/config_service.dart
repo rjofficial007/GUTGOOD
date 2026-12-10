@@ -14,6 +14,7 @@ abstract class ConfigService {
 class ConfigServiceImpl implements ConfigService {
   @override
   String get appName => 'GutGood';
+  // TODO(release): Update these URLs and email on production release.
   @override
   String get aboutUsUrl => 'https://macymind.com';
   @override

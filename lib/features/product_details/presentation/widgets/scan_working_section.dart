@@ -7,8 +7,8 @@ class ScanWorkingSection extends StatelessWidget {
   final ScanResult scanData;
 
   static bool hasData(ScanResult scanData) {
-    final positives = ModelUtils.parseMap(scanData.rawData?['insight'])['positives'];
-    if (positives is List && positives.whereType<Map>().any((item) => item['title']?.toString().trim().isNotEmpty == true)) return true;
+    final insight = scanData.structuredInsight;
+    if (insight != null && insight.positives.any((p) => p.title.trim().isNotEmpty)) return true;
     if (scanData.isOrganic == true) return true;
     final n = scanData.nutrients;
     if (n != null) {
@@ -37,12 +37,12 @@ class ScanWorkingSection extends StatelessWidget {
       if (addedTitles.add(item.title.toLowerCase())) positiveItems.add(item);
     }
 
-    final positives = ModelUtils.parseMap(scanData.rawData?['insight'])['positives'];
-    if (positives is List) {
-      for (final item in positives.whereType<Map>()) {
-        final title = item['title']?.toString().trim() ?? '';
+    final insight = scanData.structuredInsight;
+    if (insight != null) {
+      for (final item in insight.positives) {
+        final title = item.title.trim();
         if (title.isEmpty) continue;
-        addPositive(_ScanFactor(icon: AppIcons.leaf, iconColor: t.positive, title: title, subtitle: item['detail']?.toString() ?? ''));
+        addPositive(_ScanFactor(icon: AppIcons.leaf, iconColor: t.positive, title: title, subtitle: item.detail));
       }
     }
 

@@ -48,4 +48,14 @@ class AppConfigData {
   ];
 
   static const List<String> cyclePhases = [AppStrings.phaseMenstrual, AppStrings.phaseFollicular, AppStrings.phaseOvulatory, AppStrings.phaseLuteal];
+
+  /// Whether active user profile sensitivity conflicts apply a numerical
+  /// penalty to the GutGood Score (0–100).
+  ///
+  /// - `true` (default): Food scores drop (e.g. 45/100 for Sardines with Fish sensitivity)
+  ///   and display a Sensitivity Conflict penalty factor in "Why this score".
+  /// - `false`: Food scores remain pure intrinsic nutritional/processing quality
+  ///   (e.g. 80/100 for Sardines), while sensitivity conflicts are highlighted in
+  ///   prose, warning cards, and recommended swaps without deducting score points.
+  static bool penalizeScoreForSensitivities = false;
 }

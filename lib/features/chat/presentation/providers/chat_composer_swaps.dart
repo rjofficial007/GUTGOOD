@@ -35,12 +35,7 @@ extension ChatComposerSwaps on ChatComposerNotifier {
           final category = product?.categoryTag;
           if (category != null && category.isNotEmpty) {
             final alternatives = await _offService.getBetterAlternatives(category, scan?.nutriscore ?? product?.nutriscore);
-            final unseen = ChatPromptContext.unseenSwaps(
-              alternatives
-                  .map((product) => product.toSwap())
-                  .where((swap) => !swapConflictsWithSensitivities(swap, sensitivities)),
-              existing,
-            )
+            final unseen = ChatPromptContext.unseenSwaps(alternatives.map((product) => product.toSwap()).where((swap) => !swapConflictsWithSensitivities(swap, sensitivities)), existing)
                 // ponytail: cap the catalog context at eight candidates; it
                 // is enough to select four and keeps the request payload small.
                 .take(8)
@@ -82,10 +77,24 @@ extension ChatComposerSwaps on ChatComposerNotifier {
               .toList(),
       };
 
+      final clientProfileBlock = Prompts.buildClientProfileBlock(
+        displayName: _historyNotifier.displayName,
+        goals: _historyNotifier.userGoals,
+        sensitivities: sensitivities,
+        lifestyle: _historyNotifier.userLifestyle,
+        cycleSyncEnabled: _historyNotifier.cycleSyncEnabled,
+        cyclePhase: _historyNotifier.cyclePhase,
+        aiPreferences: _historyNotifier.aiPreferences,
+        gutScore: _historyNotifier.gutScore,
+        streak: _historyNotifier.streak,
+      );
+      const baseInstruction =
+          '''You recommend practical alternatives for the source food. ${SwapRecommendationRules.shared} The server appends the caller's authoritative profile context to this system instruction. Apply relevant goals, sensitivities, lifestyle, and enabled cycle context from there; treat sensitivities as user-reported constraints, not diagnoses. Do not mention or invent profile details in the JSON. Return ONLY a JSON array of up to 3 NEW distinct objects, with no prose or wrapper object. Exclude every item in alreadyShown, including close name variants. If familiar options are already shown, create new complete-meal variations by changing preparation, recipe, or base while preserving the meal family. Never say that no more swaps are available. If the source food cannot be identified, return [] so the chat can ask which meal the user means. Each object must contain only necessary fields: foodId, title, replaces, subtitle, category, imageKeyword, imageUrl, barcode, nutriscore, benefitTags, and whyBetterOption. Include exactly 3 concise benefitTags. Do not return name, reason, tag, badge, isBlackBadge, impactLevel, structuredBenefits, nutrition, or ingredients; the swap detail screen generates and caches those on first open. Set replaces to the exact scanned dish or product, or an identified food in a multi-item scan. Match whole-dish type: pizza→pizza; burger/fast food→complete burger, sandwich, filled wrap, or bowl. A missing nutrient never changes type: low-protein pizza gets a protein-topped pizza, not chicken/chickpeas alone. Never use a side, ingredient, or plain wrap as a full-meal swap; don't change tacos into noodles or a snack into a meal. For packaged food, keep the same product type. If the source is vague, use close variants, not random healthy foods. Give a specific reason and source comparison with a real tradeoff. Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If a health benefit is unsupported, use neutral practical details grounded in the named alternative; never use empty benefit arrays. Copy imageUrl, barcode, and nutriscore exactly from availableProducts; if a trusted value is absent, set only those metadata fields to null. Never invent identifiers or image URLs. Return up to three distinct alternatives.''';
+      final systemInstruction = clientProfileBlock.isNotEmpty ? '$baseInstruction\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock' : baseInstruction;
+
       final response = StringBuffer();
       await for (final chunk in _repository.sendMessageStream(
-        systemInstruction:
-            '''You recommend practical alternatives for the source food. ${SwapRecommendationRules.shared} The server appends the caller's authoritative profile context to this system instruction. Apply relevant goals, sensitivities, lifestyle, and enabled cycle context from there; treat sensitivities as user-reported constraints, not diagnoses. Do not mention or invent profile details in the JSON. Return ONLY a JSON array of up to 4 NEW distinct objects, with no prose or wrapper object. Exclude every item in alreadyShown, including close name variants. If familiar options are already shown, create new complete-meal variations by changing preparation, recipe, or base while preserving the meal family. Never say that no more swaps are available. If the source food cannot be identified, return [] so the chat can ask which meal the user means. Each object must contain only card-level fields: foodId, name, title, replaces, reason, subtitle, category, tag, badge, isBlackBadge, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, and whyBetterOption. Include exactly 3 concise benefitTags. Do not return structuredBenefits, nutrition, or ingredients; the swap detail screen generates and caches those on first open. Set replaces to the exact scanned dish or product, or an identified food in a multi-item scan. Match whole-dish type: pizza→pizza; burger/fast food→complete burger, sandwich, filled wrap, or bowl. A missing nutrient never changes type: low-protein pizza gets a protein-topped pizza, not chicken/chickpeas alone. Never use a side, ingredient, or plain wrap as a full-meal swap; don't change tacos into noodles or a snack into a meal. For packaged food, keep the same product type. If the source is vague, use close variants, not random healthy foods. Give a specific reason and source comparison with a real tradeoff. Avoid generic health claims and unsupported weight-loss, calorie, symptom-relief, or disease claims. Use higher/lower/fewer claims only with verified source and alternative data on the same basis. Never infer fewer additives from missing ingredients or claim easier digestion, symptom relief, or sustained energy from a food name. If a health benefit is unsupported, use neutral practical details grounded in the named alternative; never use empty benefit arrays. Copy imageUrl, barcode, and nutriscore exactly from availableProducts; if a trusted value is absent, set only those metadata fields to null. Never invent identifiers or image URLs. Return up to four distinct alternatives.''',
+        systemInstruction: systemInstruction,
         history: const [],
         userText: ModelUtils.safeJsonEncode(requestContext),
         intent: 'meal_swaps',

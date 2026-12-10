@@ -43,8 +43,8 @@ GutGood implements a multi-tiered identity architecture using Firebase Authentic
 
 | Role | Access Level | AI Quota / Capabilities | Data Retention |
 |---|---|---|---|
-| **Guest User** *(Anonymous UID)* | Basic App Features | • 5 Scans / Day<br>• 10 AI Chat Messages / Day<br>• Basic Gut Score | 14-Day Cloud TTL (automatically purged if idle via cron) |
-| **Free Registered User** *(Authenticated)* | Standard Features | • 5 Scans / Day<br>• 10 AI Chat Messages / Day<br>• Basic Insights & History | Permanent Cross-Device Cloud Storage |
+| **Guest User** *(Anonymous UID)* | Basic App Features | • 2 Scans Total<br>• 2 AI Chat Messages Total<br>• Basic Gut Score | 14-Day Cloud TTL (automatically purged if idle via cron) |
+| **Free Registered User** *(Authenticated)* | Standard Features | • 3 Scans / Day<br>• 5 AI Chat Messages / Day<br>• Basic Insights & History | Permanent Cross-Device Cloud Storage |
 | **GutGood+ Premium User** *(RevenueCat Entitled)* | Full Unlimited Access | • **Unlimited** Scans & Vision Analysis<br>• **Unlimited** AI Chat Companion<br>• Deep Bento Insights, Cycle Sync, Menu Survival Mode | Permanent Cloud Storage + Priority Processing |
 | **Firebase Admin / System** | Server-Level Admin | • Executes Cloud Triggers, Usage Sweeps, and Maintenance | Full Backend Database Operations |
 

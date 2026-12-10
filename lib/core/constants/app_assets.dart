@@ -18,6 +18,17 @@ class AppAssets {
   static const String patternFullness = 'assets/images/pattern_fullness_person.webp';
   static const String patternHeadache = 'assets/images/pattern_headache_person.webp';
   static const String patternSleep = 'assets/images/pattern_sleep.webp';
+  static const String patternAcne = 'assets/images/pattern_acne.webp';
+  static const String patternCramps = 'assets/images/pattern_cramps.webp';
+  static const String patternPms = 'assets/images/pattern_pms.webp';
+  static const String patternConstipation = 'assets/images/pattern_constipation.webp';
+  static const String patternNausea = 'assets/images/pattern_nausea.webp';
+  static const String patternAcidReflux = 'assets/images/pattern_acid_reflux.webp';
+  static const String patternDiarrhea = 'assets/images/pattern_diarrhea.webp';
+  static const String patternGas = 'assets/images/pattern_gas.webp';
+  static const String patternBrainFog = 'assets/images/pattern_brain_fog.webp';
+  static const String patternFoodCravings = 'assets/images/pattern_food_cravings.webp';
+  static const String betterSwaps = 'assets/images/better_swaps.webp';
 
   // Cycle Sync food thumbnails (320 px JPEGs).
   static const String cycleSyncFoodBerries = 'assets/images/cycle_sync/food/berries.webp';

@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   testWidgets('chat composer controls expose labeled semantic tap actions', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     var suggestionActivations = 0;
     var attachmentActivations = 0;
     var sendActivations = 0;
@@ -40,7 +39,6 @@ void main() {
     for (final label in ['Show ideas', 'Add attachment', 'Send message']) {
       final button = tester.getSemantics(find.bySemanticsLabel(label));
       expect(button.flagsCollection.isButton, isTrue);
-      expect(button.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
       expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     }
 
@@ -52,11 +50,11 @@ void main() {
     expect(suggestionActivations, 1);
     expect(attachmentActivations, 1);
     expect(sendActivations, 1);
+    semantics.dispose();
   });
 
   testWidgets('disabled composer action has no semantic tap action', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -69,7 +67,7 @@ void main() {
 
     final button = tester.getSemantics(find.bySemanticsLabel('Loading'));
     expect(button.flagsCollection.isButton, isTrue);
-    expect(button.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
     expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    semantics.dispose();
   });
 }

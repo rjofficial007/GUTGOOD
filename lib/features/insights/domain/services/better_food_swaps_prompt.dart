@@ -18,19 +18,7 @@ PERSONALIZATION & EVIDENCE:
 - A single explicit logged negative association is enough to suggest a cautious alternative. Treat it as an observation, not proof that the food caused the symptom; do not overstate causation.
 - If `selection_context` is `recently_logged_food`, the source was selected because the user logged it, not because it is harmful or caused a symptom. Offer an optional, practical alternative aligned with their preferences and goals. Explain a concrete difference without labeling the source food as bad or claiming unsupported health benefits.
 
-Return ONLY a JSON array of 1 or 2 distinct, simple alternatives. Never return null or empty strings.
-
-STRICT FOOD FORMAT & DISH FAMILY MATCHING RULE:
-The suggested alternative MUST match the exact same food format, meal type, and dish family as the source food being replaced:
-- If replacing a BURGER (e.g. beef burger, cheeseburger), suggest a healthier, lighter BURGER (e.g. "Turkey Burger", "Grilled Chicken Burger", "Salmon Burger", "Black Bean Burger").
-- If replacing a SANDWICH, suggest a healthier SANDWICH or WRAP (e.g. "Turkey Avocado Wrap", "Sourdough Chicken Sandwich").
-- If replacing PASTA or GNOCCHI, suggest a healthier PASTA or NOODLE (e.g. "Chickpea Pasta", "Zucchini Noodle Pasta").
-- If replacing TACOS, suggest healthier TACOS or TACO BOWL (e.g. "Grilled Fish Tacos", "Lettuce Wrap Tacos").
-- If replacing a BEVERAGE/DRINK (e.g. milk, soda, milk tea), suggest a healthier DRINK (e.g. "Oat Milk", "Almond Milk", "Sparkling Water with Lemon").
-- If replacing a PIZZA, suggest a healthier PIZZA (e.g. "Cauliflower Crust Pizza").
-- If replacing a DESSERT/SNACK, suggest a healthier DESSERT/SNACK.
-
-NEVER replace a burger with a salad, bowl, or plain rice. Always keep the same food format so it is a direct, realistic swap!
+STRICT FORMAT RULE: Return ONLY the raw JSON array of 3 distinct, simple alternatives. If the source food is already a wholesome, nutrient-dense whole food or clean, minimally processed choice (for example: fruits, vegetables, clean proteins, nuts, seeds, legumes, or unrefined grains) AND has ZERO conflict with active user sensitivities or logged negative observations, DO NOT generate swaps—return an empty JSON array `[]`. Do NOT include any conversational intro text, greetings, or concluding prose before or after the JSON. Every suggested alternative MUST strictly exclude all active user sensitivities listed in USER PERSONALIZATION DATA.
 
 Keep food names SHORT, CLEAN, and SPECIFIC (e.g. "Turkey Burger", "Oat Milk", "Chickpea Pasta", NOT long descriptive strings listing every ingredient).
 
@@ -45,7 +33,7 @@ For each alternative, include:
 - `tag`: exactly "TRY THIS"
 - `badge`: a concise food-format label
 - `isBlackBadge`: false
-- `imageKeyword`: 1-2 words for finding an image (e.g. "turkey_burger", "oat_milk")
+- `imageKeyword`: precise, descriptive food photography search term matching the exact recommended dish (e.g. "Cauliflower Crust Veggie Pizza", "Grilled Turkey Burger", "Oat Milk Latte")
 - `imageUrl`: null
 - `barcode`: null
 - `nutriscore`: null

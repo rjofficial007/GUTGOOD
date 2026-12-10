@@ -12,7 +12,6 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   testWidgets('iOS serving options expose 44pt targets and semantics', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -48,5 +47,7 @@ void main() {
     final servingSemantics = tester.getSemantics(find.bySemanticsLabel('Per serving (30 g)'));
     expect(servingSemantics.flagsCollection.isButton, isTrue);
     expect(servingSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    semantics.dispose();
   });
 }

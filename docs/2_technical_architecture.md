@@ -221,7 +221,7 @@ Meals and symptoms are typed documents in this same collection. Chat symptom ext
 
 #### Subcollection: `user_profiles/{uid}/swap_recommendations/{sourceHash}`
 
-The current document stores up to four alternative cards for a normalized source-food key, along with a `contextHash`, `promptVersion`, and `updatedAt`. Optional full swap-detail payloads are stored on the same document in a bounded `detailEnrichments` map; they are keyed by source food, alternative, request context, and prompt version. Detail entries contain the validated detail fields and cache metadata. The request profile itself is not stored in this document. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for cache misses, retries, and failure behavior.
+The current document stores up to four alternative cards for a normalized source-food key, along with a `contextHash`, `promptVersion`, and `updatedAt`. On the Insights tab, `GetBetterFoodSwapsUseCase` checks recent `ChatMessage.swapData`, `ChatMessage.scanData.swaps`, and `ScanResult.swaps` via `ChatRepository.getRecentMessages` to directly convert existing chat/scan `ProductSwap`s before attempting live AI generation (controlled by `GetBetterFoodSwapsUseCase.reuseChatSwaps`). Optional full swap-detail payloads are stored on the same document in a bounded `detailEnrichments` map; they are keyed by source food, alternative, request context, and prompt version. Detail entries contain the validated detail fields and cache metadata. The request profile itself is not stored in this document. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for cache misses, retries, and failure behavior.
 
 #### Insight AI copy fields
 
@@ -299,8 +299,8 @@ Prompt construction is centralized under `lib/core/ai/prompts/`, structured resu
 | `ai_proxy_url` | `https://[region]-[project].cloudfunctions.net/aiProxy` | HTTPS endpoint for AI Proxy |
 | `is_force_update` | `false` | Forces app update prompt via Upgrader |
 | `min_required_version` | `1.0.0` | Minimum supported app build version |
-| `daily_free_scan_limit` | `5` | Maximum daily scans for free users |
-| `daily_free_chat_limit` | `10` | Maximum daily chat messages for free users |
+| `daily_free_scan_limit` | `3` | Maximum daily scans for free registered users |
+| `daily_free_chat_limit` | `5` | Maximum daily chat messages for free registered users |
 
 ### Firebase Secret Manager Keys (Cloud Functions Only)
 * `OPENAI_API_KEY`: Strictly isolated on backend serverless environment; never shipped to client devices.

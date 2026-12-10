@@ -132,7 +132,7 @@ void main() {
       final outcome = await persister.persist(
         AiAnalysisResult(
           text: 'I hear you.',
-          metadata: const {'confidence': 0.95, 'requiresPersistence': true},
+          metadata: const AiAnalysisMetadata(confidence: 0.95, requiresPersistence: true),
           symptoms: [_symptom().copyWith(provenance: RecordProvenance.user)],
         ),
         chatMessageId: 'local-symptom',
@@ -146,7 +146,7 @@ void main() {
 
     test('a low-confidence scan does not suppress an AI-confirmed user symptom', () async {
       final outcome = await persister.persist(
-        AiAnalysisResult(text: 'I hear you.', scan: _scan(), confidence: 0.2, metadata: const {'requiresPersistence': true}, symptoms: [_symptom()]),
+        AiAnalysisResult(text: 'I hear you.', scan: _scan(), confidence: 0.2, metadata: const AiAnalysisMetadata(requiresPersistence: true), symptoms: [_symptom()]),
         chatMessageId: 'low-scan-confidence',
         persistedTagBlocks: <String>{},
       );

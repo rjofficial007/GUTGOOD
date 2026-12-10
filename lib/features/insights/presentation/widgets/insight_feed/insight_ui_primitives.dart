@@ -9,6 +9,7 @@ part of 'insight_ui_kit.dart';
 abstract final class InsightUiKit {
   static Widget foodImage(
     String name, {
+    bool isIngredient = false,
     String? userImageUrl,
     String? imageUrl,
     double? width,
@@ -23,6 +24,7 @@ abstract final class InsightUiKit {
     Widget? errorWidget,
   }) => DynamicFoodImage(
     keyword: name,
+    isIngredient: isIngredient,
     imageUrl: userImageUrl?.trim().isNotEmpty == true ? userImageUrl : imageUrl,
     width: width,
     height: height,

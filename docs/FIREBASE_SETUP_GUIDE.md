@@ -341,8 +341,8 @@ Go to **Build > Remote Config** and add these parameters:
 | `ai_proxy_url` | String | `https://[region]-[project].cloudfunctions.net/aiProxy` | Endpoint URL for the AI proxy |
 | `is_force_update` | Boolean | `false` | Mandates app upgrade dialog |
 | `min_required_version` | String | `1.0.0` | Minimum supported app build version |
-| `daily_free_scan_limit` | Number | `5` | Free user daily scan quota |
-| `daily_free_chat_limit` | Number | `10` | Free user daily AI chat quota |
+| `daily_free_scan_limit` | Number | `3` | Free user daily scan quota |
+| `daily_free_chat_limit` | Number | `5` | Free user daily AI chat quota |
 
 ### B. Firebase Secret Manager (Cloud Functions)
 

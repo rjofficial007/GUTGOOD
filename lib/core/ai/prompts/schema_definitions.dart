@@ -54,7 +54,7 @@ The previous response omitted one or more values required by the scan result. Re
     "productName": "string|null",
     "brand": "string|null",
     "category": "food|meal|menu|label|packaging|non-food",
-    "foodType": "Grain bowl",
+    "foodType": "concise food class (e.g. Pizza, Salad)",
     "foodTags": [],
     "servingSize": "string|null",
     "badge": "string|null",
@@ -62,7 +62,7 @@ The previous response omitted one or more values required by the scan result. Re
     "time": "ALWAYS ISO 8601 format string",
     "impactType": "positive|neutral|negative",
     "nutriscore": null,
-    "novaGroup": 2,
+    "novaGroup": null,
     "isOrganic": null,
     "nutritionEstimated": true,
     "nutrientLevels": {
@@ -81,7 +81,6 @@ The previous response omitted one or more values required by the scan result. Re
       "proteins": null,
       "salt": null
     },
-    "servingSize": "string|null",
     "servingsPerPack": "number|null",
     "portionEaten": "string|null",
     "allergens": "Common major allergens as string (e.g. Dairy, Wheat/Gluten, Eggs, Nuts) or null",
@@ -101,7 +100,7 @@ The previous response omitted one or more values required by the scan result. Re
       "phase": "exact phase string from server profile",
       "statusBadge": "Supportive food choice|Good foundation for your meal|Helpful hydration boost|Easy to balance",
       "headline": "one short encouraging sentence naming the food and its phase relevance",
-      "description": "2-3 sentences: actual nutrients present, why the most relevant matter, any meaningful gaps",
+      "description": "1-2 sentences: actual nutrients present and why they fit this phase",
       "pairings": [
         {
           "food": "Food name",
@@ -155,22 +154,13 @@ The previous response omitted one or more values required by the scan result. Re
   "swaps": [
     {
       "foodId": "string",
-      "name": "string",
       "title": "Specific descriptive food dish title (e.g. 'Fresh Kiwi Fruit Salad', 'Turkey Breast Sandwich')",
-      "reason": "string",
-      "subtitle": "string",
-      "tag": "TRY THIS",
-      "badge": "string",
-      "imageKeyword": "Explicit food photography search term (e.g. 'Red Apple Fruit', 'Subway Sandwich', 'Salmon Sushi Roll', 'Cooked Turkey Breast'). MUST NOT be a bare single-word tech/brand/animal term like 'Apple', 'Kiwi', 'Target', 'Subway', or 'Turkey' without food context",
-      "imageUrl": null,
-      "barcode": null,
-      "nutriscore": null,
-      "isBlackBadge": false,
+      "subtitle": "Short 1-sentence card description",
+      "whyBetterOption": "Short source-vs-swap comparison",
       "replaces": "exact source food or dish",
-      "impactLevel": "low|moderate|high|unknown",
       "category": "string",
-      "benefitTags": ["Benefit 1", "Benefit 2", "Benefit 3"],
-      "whyBetterOption": "short comparison with the source food"
+      "imageKeyword": "Explicit food photography search term (e.g. 'Red Apple Fruit', 'Subway Sandwich', 'Salmon Sushi Roll', 'Cooked Turkey Breast')",
+      "benefitTags": ["Benefit 1", "Benefit 2", "Benefit 3"]
     }
   ],
   "insight": {
@@ -209,13 +199,13 @@ SCHEMA RULES:
 - foodType: concise dish/food class (e.g., "Grain bowl", "Pizza").
 - productName, swap title & imageKeyword: MUST ALWAYS use explicit, unambiguous food names (e.g., "Red Apple Fruit", "Fresh Kiwi Fruit", "Subway Sandwich"). NEVER output bare single-word brand, animal, or tech names like "Apple", "Kiwi", "Turkey", "Subway", or "Target" without food context.
 - score: integer 0-100 or null. Never use 0 as a missing-value/default marker. Use the same GutGood criteria across camera, gallery, and chat images; mark score null only when missing evidence.
-- novaGroup: integer 1-4 or null.
+- novaGroup: integer 1-4 or null. MUST BE EVALUATED SOLELY ON PHYSICAL FOOD PROCESSING LEVEL (1 = Unprocessed/Whole, 2 = Culinary, 3 = Processed, 4 = Ultra-Processed). NEVER set novaGroup to 4 ("Ultra-Processed") merely because a food matches an active user sensitivity or allergy (e.g. Sardines, Salmon, Cheese, Eggs, or Milk are NOVA 1-3 and MUST ALWAYS remain NOVA 1, 2, or 3 even when Fish, Shellfish, Eggs, or Dairy sensitivities are active).
 - impactType: "positive", "neutral", or "negative".
 - scan.nutrientLevels: STRICTLY MANDATORY AND REQUIRED. MUST NOT BE OMITTED, left null, or unknown for identifiable foods/meals. Populate sugars, salt, fat, and saturated-fat with best-fit ratings ("high", "moderate", or "low") based on typical single-serving preparation (for example, for Desserts/Sweets: sugars "high", fat "high", saturated-fat "high", salt "low"; for Pizza: sugars "low", fat "moderate", saturated-fat "high", salt "high"; for Corn/Tacos: sugars "low", salt "moderate", fat "moderate", saturated-fat "low").
 - scan.ingredients: DO NOT use dish titles (like "Chocolate Cake", "Lemon Tart", "Dessert Platter") as ingredient names. Break down every composite food into its underlying core ingredients. For example: for Chocolate Cake return ["Cocoa / Chocolate", "Wheat Flour", "Sugar", "Butter", "Eggs"]; for Lemon Tart return ["Lemon Curd", "Pastry Crust", "Sugar", "Butter"]; for Coffee return ["Coffee Beans"].
 - scan.allergens: For identifiable foods/meals, list common major potential food allergens corresponding to visible ingredients as a string (for example, "Dairy" for ice cream/cheese/cream, "Wheat/Gluten" for bread/crust/pastry, "Eggs", "Nuts", "Soy"). Use null ONLY when no major allergen applies or food cannot be identified; do not claim exact allergens or additives without visible label evidence.
 - time: ALWAYS ISO 8601 format string.
 - symptoms: top-level array of reported symptom objects or [].
-- swaps: up to 4 distinct complete-meal alternatives or omit.
+- swaps: JSON array containing 3 distinct complete-meal alternatives WHEN swaps are generated, or [] when no swaps are needed.
 ''';
 }

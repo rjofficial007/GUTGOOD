@@ -1,4 +1,4 @@
-import 'package:gutgood/core/models/insights/ai_insight.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract class AppStateService {
@@ -9,7 +9,7 @@ abstract class AppStateService {
   ValueNotifier<AIInsight?> get insightsData;
   ValueNotifier<String?> get emailLinkError;
   ValueNotifier<String?> get pendingEmailLink;
-  ValueNotifier<Map<String, String>?> get pendingMergeConflict;
+  ValueNotifier<AuthMergeConflictData?> get pendingMergeConflict;
   ValueNotifier<bool> get isMigrating;
   ValueNotifier<bool> get isVerifyingAuth;
   ValueNotifier<bool> get isLoggingOut;
@@ -22,7 +22,7 @@ abstract class AppStateService {
   void setInsightsData(AIInsight? data);
   void setEmailLinkError(String? error);
   void setPendingEmailLink(String? link);
-  void setPendingMergeConflict(Map<String, String>? conflict);
+  void setPendingMergeConflict(AuthMergeConflictData? conflict);
   void setMigrating(bool value);
   void setVerifyingAuth(bool value);
   void setLoggingOut(bool value);
@@ -52,7 +52,7 @@ class AppStateServiceImpl implements AppStateService {
   @override
   final ValueNotifier<String?> pendingEmailLink = ValueNotifier(null);
   @override
-  final ValueNotifier<Map<String, String>?> pendingMergeConflict = ValueNotifier(null);
+  final ValueNotifier<AuthMergeConflictData?> pendingMergeConflict = ValueNotifier(null);
   @override
   final ValueNotifier<bool> isMigrating = ValueNotifier(false);
   @override
@@ -75,7 +75,7 @@ class AppStateServiceImpl implements AppStateService {
   @override
   void setPendingEmailLink(String? link) => pendingEmailLink.value = link;
   @override
-  void setPendingMergeConflict(Map<String, String>? conflict) => pendingMergeConflict.value = conflict;
+  void setPendingMergeConflict(AuthMergeConflictData? conflict) => pendingMergeConflict.value = conflict;
   @override
   void setMigrating(bool value) => isMigrating.value = value;
   @override

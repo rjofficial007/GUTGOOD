@@ -174,6 +174,7 @@ final mockPattern = BodyPattern(
 
 ### `FoodSwap`, `SwapAlternative`, `SwapBenefit`, `SwapNutrition` (`food_swap.dart`)
 - **Purpose**: Recommends gut-friendly food alternatives for trigger foods, complete with benefit highlights, category tags, and nutrition facts (Calories, Protein, Fat, Fiber).
+- **Interoperability**: `ProductSwap` (used in Chat and Scans) converts directly into `SwapAlternative` via `productSwap.toAlternative()`. On the Insights tab, `GetBetterFoodSwapsUseCase` reuses Chat/Scan `ProductSwap`s directly when `GetBetterFoodSwapsUseCase.reuseChatSwaps` is `true`.
 - **UI Display**: 
   - `BetterSwapsScreen`: 2x2 grid of alternative swap cards with images, benefit pills, category filter pills, and `+ Try This Swap` buttons.
   - `SwapDetailScreen`: Detailed view with hero image, 3 feature highlight pills, nutrition breakdown, and `Log This Meal` action button.

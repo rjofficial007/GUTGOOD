@@ -11,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   testWidgets('iOS journal filters have 44pt targets and explicit semantics', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     final previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -53,6 +52,8 @@ void main() {
     expect(filterSemantics.flagsCollection.isButton, isTrue);
     expect(filterSemantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(filterSemantics.flagsCollection.isSelected.toBoolOrNull(), isTrue);
+
+    semantics.dispose();
   });
 
   testWidgets('Android journal filters use the shared 44pt visual target', (tester) async {

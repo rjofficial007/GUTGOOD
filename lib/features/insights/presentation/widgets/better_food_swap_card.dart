@@ -24,7 +24,7 @@ class BetterFoodSwapCard extends StatelessWidget {
 
     final sourceName = _cleanFoodName(swap.source.name);
     final targetName = _cleanFoodName(alternative.name);
-    final targetKeyword = alternative.imageKeyword?.trim().isNotEmpty == true ? alternative.imageKeyword!.trim() : targetName;
+    final targetKeyword = resolveFoodImageKeyword(name: targetName, imageKeyword: alternative.imageKeyword);
     final reason = alternative.reason?.trim().isNotEmpty == true
         ? alternative.reason!.trim()
         : alternative.whyBetterOption?.trim().isNotEmpty == true

@@ -35,7 +35,14 @@ void main() {
     await pumpSymptom(tester, SymptomLog(symptom: 'Bloating', severity: 5, createdAt: DateTime(2026, 10, 7)));
 
     expect(find.textContaining('5/10'), findsWidgets);
-    expect(find.text('Severity Level'), findsOneWidget);
+    expect(find.text('Reported intensity'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders "When did you feel this?" button in log details card', (tester) async {
+    await pumpSymptom(tester, SymptomLog(symptom: 'Acne breakouts', createdAt: DateTime(2026, 10, 7)));
+
+    expect(find.text('When did you feel this?'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

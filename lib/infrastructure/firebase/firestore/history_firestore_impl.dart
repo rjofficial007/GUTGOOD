@@ -245,6 +245,24 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
   }
 
   @override
+  Future<ScanResult?> getLatestScanByImageHash(String imageHash) async {
+    final hash = imageHash.trim();
+    if (hash.isEmpty) return null;
+    try {
+      final doc = _userDoc;
+      if (doc == null) return null;
+
+      final snap = await doc.collection('scan_history').where('imageHash', isEqualTo: hash).get();
+      if (snap.docs.isEmpty) return null;
+      final docs = snap.docs.map((d) => ScanResult.fromMap({...d.data(), 'id': d.id})).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return docs.first;
+    } catch (e) {
+      AppLogger.firestore('Error getting latest scan for image hash', error: e);
+      return null;
+    }
+  }
+
+  @override
   Future<List<ScanResult>> getScansByProductNames(List<String> productNames, {int limit = 100}) async {
     final names = productNames.map((name) => name.trim()).where((name) => name.isNotEmpty).toSet().take(30).toList();
     if (names.isEmpty || limit <= 0) return const [];

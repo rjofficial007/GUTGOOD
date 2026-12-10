@@ -4,7 +4,6 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
-import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_ids.dart';
@@ -34,24 +33,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _loadPrefs() async {
     final cloudProfile = await sl<AuthFirestoreService>().getUserMetadata();
-    final cloudPrefs = cloudProfile?.notificationPreferences ?? const <String, dynamic>{};
+    final cloudNotif = cloudProfile?.notifPrefs ?? const NotificationPreferences();
     final local = await SharedPreferences.getInstance();
 
     if (!mounted) return;
     setState(() {
-      _enableAll = ModelUtils.parseBool(cloudPrefs['enableAll'], defaultValue: local.getBool('notif_enable_all') ?? true);
-      _patternAlerts = ModelUtils.parseBool(
-        cloudPrefs['patternAlerts'],
-        defaultValue: ModelUtils.parseBool(cloudPrefs['insightUpdates'], defaultValue: local.getBool('notif_pattern_alerts') ?? local.getBool('notif_insight_updates') ?? true),
-      );
-      _postMealCheckIns = ModelUtils.parseBool(
-        cloudPrefs['postMealCheckIns'],
-        defaultValue: ModelUtils.parseBool(cloudPrefs['mealReminders'], defaultValue: local.getBool('notif_post_meal_check_ins') ?? local.getBool('notif_meal_reminders') ?? true),
-      );
-      _insightSummaries = ModelUtils.parseBool(
-        cloudPrefs['insightSummaries'],
-        defaultValue: ModelUtils.parseBool(cloudPrefs['insightUpdates'], defaultValue: local.getBool('notif_insight_summaries') ?? local.getBool('notif_insight_updates') ?? true),
-      );
+      _enableAll = cloudProfile != null ? cloudNotif.enableAll : (local.getBool('notif_enable_all') ?? true);
+      _patternAlerts = cloudProfile != null ? cloudNotif.patternAlerts : (local.getBool('notif_pattern_alerts') ?? local.getBool('notif_insight_updates') ?? true);
+      _postMealCheckIns = cloudProfile != null ? cloudNotif.postMealCheckIns : (local.getBool('notif_post_meal_check_ins') ?? local.getBool('notif_meal_reminders') ?? true);
+      _insightSummaries = cloudProfile != null ? cloudNotif.insightSummaries : (local.getBool('notif_insight_summaries') ?? local.getBool('notif_insight_updates') ?? true);
       _loading = false;
     });
   }
@@ -64,12 +54,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _syncToFirestore() async {
     await sl<AuthFirestoreService>().saveNotificationPreferences(
-      NotificationPreferences(
-        enableAll: _enableAll,
-        patternAlerts: _patternAlerts,
-        postMealCheckIns: _postMealCheckIns,
-        insightSummaries: _insightSummaries,
-      ),
+      NotificationPreferences(enableAll: _enableAll, patternAlerts: _patternAlerts, postMealCheckIns: _postMealCheckIns, insightSummaries: _insightSummaries),
     );
   }
 
@@ -117,13 +102,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               topPadding: 0,
               children: [
                 _SettingCard(
-                  child: AppSwitchTile(
-                    title: AppStrings.enableNotifications,
-                    desc: AppStrings.receiveUpdates,
-                    value: _enableAll,
-                    onChanged: _toggleEnableAll,
-                    showBottomBorder: false,
-                  ),
+                  child: AppSwitchTile(title: AppStrings.enableNotifications, desc: AppStrings.receiveUpdates, value: _enableAll, onChanged: _toggleEnableAll, showBottomBorder: false),
                 ),
               ],
             ),

@@ -77,13 +77,13 @@ class ScannerRepositoryImpl implements ScannerRepository {
   ScanResult _applyCanonicalBarcodeScore(ScanResult scan, OffProduct product) {
     final breakdown = product.yukaBreakdown;
     final trustedAdditives = product.additives ?? const <String>[];
-    final scoreAvailable = breakdown.scoreAvailable;
-    final score = scoreAvailable ? breakdown.score : 0;
+    final scoreAvailable = breakdown.scoreAvailable || scan.scoreAvailable;
+    final score = breakdown.scoreAvailable ? breakdown.score : scan.score;
 
     return scan.copyWith(
       score: score,
       scoreAvailable: scoreAvailable,
-      scoreEstimated: scoreAvailable && breakdown.scoreEstimated,
+      scoreEstimated: breakdown.scoreAvailable ? breakdown.scoreEstimated : scan.scoreEstimated,
       impactType: !scoreAvailable
           ? ImpactType.neutral
           : score >= 70
@@ -155,7 +155,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }
 
   @override
-  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities, String? requestId}) async {
+  Future<ScanResult?> getCachedBarcodeScan({required String barcode, required List<String> sensitivities, String? requestId, DateTime? profileUpdatedAt}) async {
     if (barcode.isEmpty) return null;
     ScanResult? cached;
     try {
@@ -168,6 +168,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
     if (cached.promptVersion != AiVersions.barcodePromptVersion) return null;
     if (DateTime.now().difference(cached.createdAt) > ScannerRepository.barcodeCacheMaxAge) {
       AppLogger.ai('ScannerRepository: barcode cache stale for $barcode — running full analysis');
+      return null;
+    }
+    if (profileUpdatedAt != null && profileUpdatedAt.isAfter(cached.createdAt)) {
+      AppLogger.ai('ScannerRepository: barcode cache invalidated because profile was updated at $profileUpdatedAt (cached: ${cached.createdAt})');
       return null;
     }
 
@@ -183,8 +187,9 @@ class ScannerRepositoryImpl implements ScannerRepository {
       // A cache hit is a new scan, but it must be confirmed before it counts
       // as a consumed meal. Keep IDs stable across retries from this sheet.
       stableScanId = '${turnId}_scan';
-      view = cachedScan.copyWith(
-        flaggedIngredients: _scoreService.reflagWithSensitivities(cachedScan, sensitivities),
+      final scoredScan = _scoreService.applyEngineScore(cachedScan, refreshExplanation: true);
+      view = scoredScan.copyWith(
+        flaggedIngredients: _scoreService.reflagWithSensitivities(scoredScan, sensitivities),
         scanId: stableScanId,
         chatMessageId: turnId,
         source: cachedScan.source ?? 'barcode_cache',
@@ -231,10 +236,87 @@ class ScannerRepositoryImpl implements ScannerRepository {
   }
 
   @override
+  Future<ScanResult?> getCachedImageScan({required String photoHash, required List<String> sensitivities, String? requestId, DateTime? profileUpdatedAt}) async {
+    if (photoHash.isEmpty) return null;
+    ScanResult? cached;
+    try {
+      cached = await _historyFirestoreService.getLatestScanByImageHash(photoHash);
+    } catch (e) {
+      AppLogger.error('ScannerRepository: image cache lookup failed', error: e);
+      return null;
+    }
+    if (cached == null) return null;
+    if (cached.promptVersion != AiVersions.visionPromptVersion) return null;
+    if (DateTime.now().difference(cached.createdAt) > ScannerRepository.barcodeCacheMaxAge) {
+      AppLogger.ai('ScannerRepository: image cache stale for $photoHash — running full analysis');
+      return null;
+    }
+    if (profileUpdatedAt != null && profileUpdatedAt.isAfter(cached.createdAt)) {
+      AppLogger.ai('ScannerRepository: image cache invalidated because profile was updated at $profileUpdatedAt (cached: ${cached.createdAt})');
+      return null;
+    }
+
+    late final String turnId;
+    late final String stableScanId;
+    late final ScanResult view;
+    try {
+      final cachedScan = cached;
+      turnId = requestId?.trim().isNotEmpty == true ? requestId!.trim() : const Uuid().v4();
+      stableScanId = '${turnId}_scan';
+      final scoredScan = _scoreService.applyEngineScore(cachedScan, deferToModelWhenNoData: true, refreshExplanation: true);
+      view = scoredScan.copyWith(
+        flaggedIngredients: _scoreService.reflagWithSensitivities(scoredScan, sensitivities),
+        scanId: stableScanId,
+        chatMessageId: turnId,
+        source: cachedScan.source ?? 'vision_cache',
+        createdAt: DateTime.now(),
+        clearConsumed: true,
+      );
+    } catch (e) {
+      AppLogger.error('ScannerRepository: cached image analysis could not be prepared; running full analysis', error: e);
+      return null;
+    }
+
+    try {
+      final didPersistScan = await _historyFirestoreService.trySaveToScanHistory(view, userImageUrl: view.userImageUrl, scanId: stableScanId);
+      if (!didPersistScan) {
+        AppLogger.warning('ScannerRepository: cached image scan history write failed; continuing with chat response');
+      }
+    } catch (e) {
+      AppLogger.warning('ScannerRepository: cached image scan history write failed; continuing with chat response', error: e);
+    }
+
+    try {
+      await _chatFirestoreService.saveMessage(
+        ChatMessage(
+          localId: turnId,
+          role: 'ai',
+          text: 'Welcome back — **${view.productName}**, from your scan history with a fresh analysis ✨${view.scoreAvailable ? '\n\n${NarrativeText.ratingLine(view.score)}' : ''}',
+          scanData: view,
+          imageUrl: view.displayImageUrl,
+          source: view.source,
+          createdAt: DateTime.now(),
+        ),
+      );
+      _appStateService.notifyChatUpdated();
+    } catch (e) {
+      AppLogger.warning('ScannerRepository: cached image scan chat write failed', error: e);
+    }
+    try {
+      await _analyticsService.logEvent(name: 'scan_performed', parameters: {'source': 'vision_cache', 'product_name': view.productName, if (view.scoreAvailable) 'score': view.score});
+    } catch (e) {
+      AppLogger.warning('ScannerRepository: cached image scan analytics write failed', error: e);
+    }
+    AppLogger.ai('ScannerRepository: image cache HIT for $photoHash (${view.productName})');
+    return view;
+  }
+
+  @override
   Future<AiAnalysisResult> analyzeProductWithAi({
     required OffProduct product,
     required List<String> sensitivities,
     required String cyclePhase,
+    UserProfile? profile,
     String? historySummary,
     List<OffProduct>? alternatives,
   }) async {
@@ -252,9 +334,19 @@ class ScannerRepositoryImpl implements ScannerRepository {
     // other fields that add tokens without improving the personalized insight.
     final productMap = _productFactsForAi(product);
 
-    final prompt = '${Prompts.productAnalysisPrompt(productData: productMap, historySummary: historySummary)}$alternativesText';
+    final prompt = '${Prompts.productAnalysisPrompt(productData: productMap, historySummary: historySummary, profile: profile)}$alternativesText';
 
-    final systemInstruction = Prompts.barcodeAnalysisSystemInstruction(sensitivities: sensitivities, cyclePhase: cyclePhase);
+    final systemInstruction = Prompts.barcodeAnalysisSystemInstruction(
+      displayName: profile?.displayName,
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities ?? sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+    );
     final aiResultStr = await _aiService.generateContent(prompt: prompt, systemInstruction: systemInstruction, usageType: 'scan', mode: 'plain', promptVersion: AiVersions.barcodePromptVersion);
 
     // Catalog facts enrich selected recommendations without filling a quota.
@@ -468,6 +560,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
     required String mode,
     required List<String> sensitivities,
     required String cyclePhase,
+    UserProfile? profile,
     String? historySummary,
     String? userText,
   }) async {
@@ -481,7 +574,19 @@ class ScannerRepositoryImpl implements ScannerRepository {
         ? 'Analyze this image and user message: "$userText". Provide your full analysis followed by the [GUTGOOD_DATA] block. Intent: ${classification.intent}'
         : 'Analyze this image and provide your full analysis followed by the [GUTGOOD_DATA] block. Intent: ${classification.intent}';
 
-    final systemInstruction = Prompts.visionAnalysisSystemInstruction(mode: classification.imageMode, historySummary: historySummary, sensitivities: sensitivities, cyclePhase: cyclePhase);
+    final systemInstruction = Prompts.visionAnalysisSystemInstruction(
+      mode: classification.imageMode,
+      displayName: profile?.displayName,
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities ?? sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+      historySummary: historySummary,
+    );
     final aiResultStr = await _aiService.generateContent(
       imageBytes: imageBytes,
       systemInstruction: systemInstruction,
@@ -500,6 +605,43 @@ class ScannerRepositoryImpl implements ScannerRepository {
       promptVersion: _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
       servedModel: _aiService.lastServedModel,
     );
+
+    final detectedMode = (result.imageMode ?? result.scan?.category ?? '').toUpperCase();
+    final isLabelOrMenuResult = detectedMode.contains('LABEL') || detectedMode.contains('MENU') || detectedMode.contains('INGREDIENT');
+    if (isLabelOrMenuResult && (classification.imageMode == ImageMode.food || classification.imageMode == ImageMode.unknown)) {
+      final actualMode = (detectedMode.contains('MENU') || result.scan?.category == 'menu') ? ImageMode.restaurantMenu : ImageMode.ingredientsLabel;
+      AppLogger.ai('ScannerRepository: image mode mismatch (hinted: ${classification.imageMode}, detected: $actualMode) — regenerating analysis with $actualMode prompt');
+      final correctSystemInstruction = Prompts.visionAnalysisSystemInstruction(
+        mode: actualMode,
+        displayName: profile?.displayName,
+        goals: profile?.goals,
+        sensitivities: profile?.sensitivities ?? sensitivities,
+        lifestyle: profile?.lifestyle,
+        cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+        cyclePhase: cyclePhase,
+        aiPreferences: profile?.aiPrefs,
+        gutScore: profile?.gutScore,
+        streak: profile?.streak,
+        historySummary: historySummary,
+      );
+      final correctedText = await _aiService.generateContent(
+        imageBytes: imageBytes,
+        systemInstruction: correctSystemInstruction,
+        prompt: userPrompt,
+        usageType: 'scan',
+        mode: 'plain',
+        promptVersion: AiVersions.visionPromptVersion,
+      );
+      result = _processChatTagUseCase(
+        correctedText,
+        userText: userText,
+        source: actualMode,
+        cyclePhase: cyclePhase,
+        userSensitivities: sensitivities,
+        promptVersion: _aiService.lastPromptVersion ?? AiVersions.visionPromptVersion,
+        servedModel: _aiService.lastServedModel,
+      );
+    }
 
     // The dedicated label scanner must leave a history record even when the
     // model follows the conversational label contract and omits its scan
@@ -592,6 +734,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
       );
     }
 
+    if (result.scan != null && (result.scan!.isLabelScan || result.scan!.isMenuScan)) {
+      result = result.copyWith(clearMeal: true, scan: result.scan!.copyWith(clearConsumed: true, score: null, scoreAvailable: false));
+    }
+
     // Keep the AI's food-photo score consistent with the score shown in chat.
     // Product/barcode scans continue to use the deterministic engine.
     final requiresGutGoodScore = classification.imageMode == ImageMode.food && UserIntent.requiresGutGoodScore(classification.intent);
@@ -641,6 +787,10 @@ class ScannerRepositoryImpl implements ScannerRepository {
       }
     }
     if (scoredVisionScan != null) {
+      final sensitivities = profile?.sensitivities ?? const <String>[];
+      if (sensitivities.isNotEmpty) {
+        scoredVisionScan = scoredVisionScan.copyWith(flaggedIngredients: _scoreService.reflagWithSensitivities(scoredVisionScan, sensitivities));
+      }
       result = result.copyWith(scan: scoredVisionScan);
     }
 

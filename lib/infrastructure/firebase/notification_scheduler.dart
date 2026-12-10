@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
@@ -116,7 +117,7 @@ class NotificationScheduler {
     }
   }
 
-  Future<void> showPatternAlert({required String body, required Map<String, dynamic> details, required String notificationKey}) async {
+  Future<void> showPatternAlert({required String body, required NoticingDetailArgs details, required String notificationKey}) async {
     if (!_preferenceEnabled('notif_enable_all') || !_preferenceEnabled('notif_pattern_alerts', legacyKey: 'notif_insight_updates')) return;
 
     final notificationDate = DateTime.now();
@@ -126,7 +127,7 @@ class NotificationScheduler {
     }
 
     try {
-      final compactDetails = Map<String, dynamic>.from(details);
+      final compactDetails = details.toMap();
       final pattern = compactDetails['pattern'];
       if (pattern is Map) {
         final compactPattern = Map<String, dynamic>.from(pattern)
@@ -340,12 +341,10 @@ class NotificationScheduler {
     }
   }
 
-  Map<String, dynamic> _localDayState(Map<String, dynamic> budget, String day) {
+  DayNotificationState _localDayState(Map<String, dynamic> budget, String day) {
     final raw = budget[day];
-    if (raw is! Map) return {'count': 0, 'events': <String>{}};
-    final events = raw['events'] is List ? (raw['events'] as List).map((event) => event.toString()).toSet() : <String>{};
-    final count = raw['count'] is num ? (raw['count'] as num).toInt() : events.length;
-    return {'count': count > events.length ? count : events.length, 'events': events};
+    if (raw is! Map) return const DayNotificationState(count: 0, events: {});
+    return DayNotificationState.fromMap(Map<String, dynamic>.from(raw));
   }
 
   Future<void> _saveLocalNotificationBudget(Map<String, dynamic> budget) async {
@@ -360,13 +359,13 @@ class NotificationScheduler {
     final day = _notificationDayKey(date);
     final budget = _readLocalNotificationBudget();
     final state = _localDayState(budget, day);
-    final events = state['events'] as Set<String>;
-    final count = state['count'] as int;
+    final events = Set<String>.from(state.events);
+    final count = state.count;
     final patternAlreadyNotified = events.any((event) => event.startsWith('pattern:') || event.startsWith('processed_food:'));
     if (eventKey == 'insight_summary' && (patternAlreadyNotified || _hasPendingLocalPostMealCheckIn(day))) return false;
     if (events.contains(eventKey) || count >= _dailyNotificationLimit) return false;
     events.add(eventKey);
-    budget[day] = {'count': count + 1, 'events': events.toList()};
+    budget[day] = DayNotificationState(count: count + 1, events: events).toMap();
     await _saveLocalNotificationBudget(budget);
     return true;
   }
@@ -375,12 +374,12 @@ class NotificationScheduler {
     final day = _notificationDayKey(date);
     final budget = _readLocalNotificationBudget();
     final state = _localDayState(budget, day);
-    final events = state['events'] as Set<String>;
+    final events = Set<String>.from(state.events);
     if (!events.remove(eventKey)) return;
     if (events.isEmpty) {
       budget.remove(day);
     } else {
-      budget[day] = {'count': events.length, 'events': events.toList()};
+      budget[day] = DayNotificationState(count: events.length, events: events).toMap();
     }
     await _saveLocalNotificationBudget(budget);
   }
@@ -389,49 +388,53 @@ class NotificationScheduler {
     final now = DateTime.now();
     final targetDay = _notificationDayKey(scheduledAt);
     final rawReservation = _prefs.getString(_localPostMealReservationKey);
-    Map<String, dynamic>? reservation;
+    PostMealCheckInReservation? reservation;
     if (rawReservation != null) {
       try {
         final decoded = jsonDecode(rawReservation);
-        if (decoded is Map) reservation = Map<String, dynamic>.from(decoded);
+        if (decoded is Map) {
+          reservation = PostMealCheckInReservation.fromMap(Map<String, dynamic>.from(decoded));
+        }
       } catch (_) {
         reservation = null;
       }
     }
 
-    final oldDay = reservation?['day']?.toString();
-    final oldTime = reservation?['scheduledAtMillis'] is num ? DateTime.fromMillisecondsSinceEpoch((reservation!['scheduledAtMillis'] as num).toInt()) : null;
+    final oldDay = reservation?.day;
+    final oldTime = reservation?.scheduledAt;
     final budget = _readLocalNotificationBudget();
 
+    final newReservation = PostMealCheckInReservation(day: targetDay, scheduledAtMillis: scheduledAt.millisecondsSinceEpoch);
+
     if (oldDay == targetDay && oldTime?.isAfter(now) == true) {
-      await _prefs.setString(_localPostMealReservationKey, jsonEncode({'day': targetDay, 'scheduledAtMillis': scheduledAt.millisecondsSinceEpoch}));
+      await _prefs.setString(_localPostMealReservationKey, jsonEncode(newReservation.toJson()));
       return true;
     }
 
     if (oldDay != null && oldTime?.isAfter(now) == true) {
       final oldState = _localDayState(budget, oldDay);
-      final oldEvents = oldState['events'] as Set<String>;
+      final oldEvents = Set<String>.from(oldState.events);
       if (oldEvents.remove(_postMealEventKey)) {
         if (oldEvents.isEmpty) {
           budget.remove(oldDay);
         } else {
-          budget[oldDay] = {'count': oldEvents.length, 'events': oldEvents.toList()};
+          budget[oldDay] = DayNotificationState(count: oldEvents.length, events: oldEvents).toMap();
         }
       }
     }
 
     final targetState = _localDayState(budget, targetDay);
-    final targetEvents = targetState['events'] as Set<String>;
-    if (targetEvents.contains(_postMealEventKey) || (targetState['count'] as int) >= 1) {
+    final targetEvents = Set<String>.from(targetState.events);
+    if (targetEvents.contains(_postMealEventKey) || targetState.count >= 1) {
       await _saveLocalNotificationBudget(budget);
       await _prefs.remove(_localPostMealReservationKey);
       return false;
     }
 
     targetEvents.add(_postMealEventKey);
-    budget[targetDay] = {'count': (targetState['count'] as int) + 1, 'events': targetEvents.toList()};
+    budget[targetDay] = DayNotificationState(count: targetState.count + 1, events: targetEvents).toMap();
     await _saveLocalNotificationBudget(budget);
-    await _prefs.setString(_localPostMealReservationKey, jsonEncode({'day': targetDay, 'scheduledAtMillis': scheduledAt.millisecondsSinceEpoch}));
+    await _prefs.setString(_localPostMealReservationKey, jsonEncode(newReservation.toJson()));
     return true;
   }
 
@@ -440,9 +443,9 @@ class NotificationScheduler {
     if (rawReservation == null) return false;
     try {
       final decoded = jsonDecode(rawReservation);
-      if (decoded is! Map || decoded['day']?.toString() != day || decoded['scheduledAtMillis'] is! num) return false;
-      final scheduledAt = DateTime.fromMillisecondsSinceEpoch((decoded['scheduledAtMillis'] as num).toInt());
-      return scheduledAt.isAfter(DateTime.now());
+      if (decoded is! Map) return false;
+      final reservation = PostMealCheckInReservation.fromMap(Map<String, dynamic>.from(decoded));
+      return reservation.isValid && reservation.day == day && reservation.scheduledAt.isAfter(DateTime.now());
     } catch (_) {
       return false;
     }
@@ -454,12 +457,9 @@ class NotificationScheduler {
     try {
       final decoded = jsonDecode(rawReservation);
       if (decoded is Map) {
-        final reservation = Map<String, dynamic>.from(decoded);
-        final day = reservation['day']?.toString();
-        final scheduledAtMillis = reservation['scheduledAtMillis'];
-        final scheduledAt = scheduledAtMillis is num ? DateTime.fromMillisecondsSinceEpoch(scheduledAtMillis.toInt()) : null;
-        if (day != null && scheduledAt?.isAfter(DateTime.now()) == true) {
-          await _releaseLocalNotificationSlot(DateTime.parse('${day}T00:00:00'), _postMealEventKey);
+        final reservation = PostMealCheckInReservation.fromMap(Map<String, dynamic>.from(decoded));
+        if (reservation.isValid && reservation.scheduledAt.isAfter(DateTime.now())) {
+          await _releaseLocalNotificationSlot(DateTime.parse('${reservation.day}T00:00:00'), _postMealEventKey);
         }
       }
     } catch (_) {

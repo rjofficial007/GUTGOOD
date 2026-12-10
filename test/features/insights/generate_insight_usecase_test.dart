@@ -250,7 +250,7 @@ void main() {
       MealLog(items: const ['Oats'], createdAt: now.subtract(const Duration(days: 1))),
     ];
     scans = const [];
-    final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now, notificationPreferences: const {'patternAlerts': 0, 'insightSummaries': 1});
+    final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now, notificationPreferences: const NotificationPreferences(patternAlerts: false, insightSummaries: true));
     when(() => auth.getUserMetadata()).thenAnswer((_) async => profile);
     final useCase = await createUseCase();
 
@@ -300,7 +300,7 @@ void main() {
   });
 
   test('does not send insight notifications when the user disabled them', () async {
-    final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now, notificationPreferences: const {'enableAll': 0, 'insightUpdates': 1});
+    final profile = UserProfile(uid: 'user', createdAt: now, updatedAt: now, notificationPreferences: const NotificationPreferences(enableAll: false, patternAlerts: true));
     when(() => auth.getUserMetadata()).thenAnswer((_) async => profile);
     when(
       () => patternEngine.runAnalysis(

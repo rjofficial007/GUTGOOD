@@ -1,5 +1,6 @@
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/extensions.dart';
@@ -40,8 +41,8 @@ class SwapCard extends StatelessWidget {
     final cardWidth = width ?? 160.0.w;
     final badgeText = badge?.trim();
     final hasDisplayableBadge = badgeText?.isNotEmpty == true && badgeText!.toLowerCase() != 'string';
-    final tagText = tag.trim();
-    final hasDisplayableTag = tagText.isNotEmpty && tagText.toLowerCase() != 'string';
+    const tagText = AppStrings.viewDetails;
+    const hasDisplayableTag = true;
 
     final badgeKey = hasDisplayableBadge ? badgeText.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '') : '';
     final seenKeys = <String>{if (badgeKey.isNotEmpty) badgeKey};
@@ -157,24 +158,25 @@ class SwapCard extends StatelessWidget {
                   if (hasDisplayableTag)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                       decoration: BoxDecoration(
+                        color: colorScheme.cardBackground,
                         borderRadius: BorderRadius.circular(50),
-                        border: Border.all(color: colorScheme.border, width: 1),
+                        border: Border.all(color: colorScheme.border, width: 1.2),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(AppIcons.checkCircle, size: 10, color: colorScheme.textPrimary),
-                          Gap.w8,
                           Flexible(
                             child: Text(
-                              tagText.capitalizeFirst(),
+                              tagText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: context.captionBold.copyWith(color: colorScheme.textPrimary, height: 1.25),
                             ),
                           ),
+                          Gap.w6,
+                          Icon(AppIcons.arrowRight, size: 12.w, color: colorScheme.textPrimary),
                         ],
                       ),
                     ),

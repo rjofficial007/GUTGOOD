@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_ids.dart';
 import 'package:gutgood/infrastructure/firebase/notification_scheduler.dart';
@@ -141,8 +142,11 @@ void main() {
         ),
       ).thenAnswer((_) async {});
 
-      await scheduler.showPatternAlert(body: 'First pattern', details: const {}, notificationKey: 'pattern-1');
-      await scheduler.showPatternAlert(body: 'Second pattern', details: const {}, notificationKey: 'pattern-2');
+      const testArgs = NoticingDetailArgs(
+        summary: InsightSummary(id: 'test', title: 'Test', description: 'Test', type: 'pattern'),
+      );
+      await scheduler.showPatternAlert(body: 'First pattern', details: testArgs, notificationKey: 'pattern-1');
+      await scheduler.showPatternAlert(body: 'Second pattern', details: testArgs, notificationKey: 'pattern-2');
 
       await expectLater(scheduler.showInsightSummaryNotification(), throwsA(isA<StateError>()));
 

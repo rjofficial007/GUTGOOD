@@ -221,7 +221,7 @@ void main() {
       final result = await notifier.handleSeeMoreSwaps(originalMessage);
 
       expect(result, isNull);
-      expect(messages.single.swapData, hasLength(4));
+      expect(messages.single.swapData, hasLength(kSwapCardCount));
       final pear = messages.single.swapData!.first.alternative!;
       expect(pear.whyBetterOption, contains('whole pear'));
       expect(pear.benefits.single.title, 'Fiber');
@@ -238,8 +238,8 @@ void main() {
           promptVersion: any(named: 'promptVersion'),
         ),
       ).captured;
-      expect(request[0], contains('up to 4 NEW distinct objects'));
-      expect(request[0], contains('Return up to four distinct alternatives'));
+      expect(request[0], contains('up to 3 NEW distinct objects'));
+      expect(request[0], contains('Return up to three distinct alternatives'));
       expect(request[0], contains('Match whole-dish type: pizza→pizza'));
       expect(request[0], contains('Set replaces to the exact scanned dish or product'));
       expect(request[0], contains('A missing nutrient never changes type'));

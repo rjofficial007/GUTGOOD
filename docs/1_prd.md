@@ -59,7 +59,7 @@ Key user pain points:
 * **Hormonal Phase Adaptation:** Adjusts gut recommendations and symptom sensitivity expectations according to the user's menstrual phase.
 
 ### 3.6 RevenueCat Premium Subscriptions (GutGood+)
-* **Freemium Tier:** Free daily quotas for scans (5/day) and AI chat messages (10/day).
+* **Freemium Tier:** Free daily quotas for registered users (3 scans/day, 5 AI chat messages/day); guest users receive 2 lifetime free scans and 2 free chats.
 * **GutGood+ Premium:** Unlimited AI scanning, vision analysis, deep bento insights, and menu analysis.
 
 ---

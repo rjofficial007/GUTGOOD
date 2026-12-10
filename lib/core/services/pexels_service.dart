@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
+import 'package:gutgood/core/models/media/pexels_photo.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 
@@ -58,8 +59,8 @@ abstract final class PexelsService {
   }
 
   /// Returns the first matching Pexels image URL, or null if unavailable.
-  static Future<String?> getDynamicImageUrl(String? keyword, {bool preferHighResolution = false}) {
-    final query = formatFoodSearchQuery(keyword);
+  static Future<String?> getDynamicImageUrl(String? keyword, {bool isIngredient = false, bool preferHighResolution = false}) {
+    final query = formatFoodSearchQuery(keyword, isIngredient: isIngredient);
     final activeKey = apiKey;
     if (activeKey.isEmpty) return Future.value(null);
     final resolution = preferHighResolution ? 'high' : 'standard';
@@ -80,11 +81,17 @@ abstract final class PexelsService {
     });
   }
 
+  static final _peopleKeywords = RegExp(
+    r'\b(person|people|man|men|woman|women|girl|boy|guy|model|face|portrait|smile|smiling|holding|hand|hands|feet|selfie|chef|waiter|crowd|sitting|eating)\b',
+    caseSensitive: false,
+  );
+
   static Future<String?> _fetchImage(String query, String activeKey, {required bool preferHighResolution}) async {
     try {
+      final searchQuery = query;
       final response = await _dio.get<Object?>(
         'https://api.pexels.com/v1/search',
-        queryParameters: {'query': query, 'per_page': 1},
+        queryParameters: {'query': searchQuery, 'per_page': 5},
         options: Options(headers: {'Authorization': activeKey}),
       );
       final body = response.data;
@@ -92,21 +99,29 @@ abstract final class PexelsService {
 
       final Object? photosValue = body['photos'];
       if (photosValue is! List || photosValue.isEmpty) return null;
-      final Object? firstPhoto = photosValue.first;
-      if (firstPhoto is! Map<String, dynamic>) return null;
 
-      final Object? sourcesValue = firstPhoto['src'];
-      if (sourcesValue is! Map<String, dynamic>) return null;
+      final photos = photosValue.whereType<Map>().map((m) => PexelsPhoto.fromMap(Map<String, dynamic>.from(m))).toList();
+      if (photos.isEmpty) return null;
 
-      // Hero images need enough pixels for a full-width, edge-to-edge display.
-      // Other food images continue to prefer smaller, faster variants.
+      PexelsPhoto? selectedPhoto;
+      for (final photo in photos) {
+        final alt = photo.alt.toLowerCase();
+        if (alt.isNotEmpty && _peopleKeywords.hasMatch(alt)) {
+          continue; // Filter out lifestyle photos containing people or portraits
+        }
+        selectedPhoto = photo;
+        break;
+      }
+
+      // Fallback to first photo if all 5 had alt keywords
+      selectedPhoto ??= photos.first;
+
       final sizes = preferHighResolution ? ['large2x', 'large', 'medium', 'small', 'tiny'] : ['medium', 'small', 'tiny', 'large', 'large2x'];
-      for (final size in sizes) {
-        final Object? value = sourcesValue[size];
-        if (value is! String) continue;
-        final uri = Uri.tryParse(value);
+      final candidateUrl = selectedPhoto.src.urlForSizes(sizes);
+      if (candidateUrl != null) {
+        final uri = Uri.tryParse(candidateUrl);
         if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
-          return uri.toString();
+          return candidateUrl;
         }
       }
     } on DioException {

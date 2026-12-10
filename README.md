@@ -20,7 +20,11 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 | [Feature tickets](docs/5_feature_ticket_list.md) | Feature backlog and implementation acceptance criteria. |
 | [AI modes overview](docs/AI_MODES_OVERVIEW.md) | Scanner, prompt, classifier, and Insights AI modes. |
 | [AI data persistence](docs/AI_DATA_PERSISTENCE.md) | What AI results are stored, cached, fetched, regenerated, and where. |
+| [AI personalization flow](docs/AI_PERSONALIZATION_FLOW.md) | How profile context enters AI prompts, which flows use it, outputs, and caching. |
+| [Subscription flow](docs/SUBSCRIPTION_FLOW.md) | RevenueCat purchase and restore flow, Premium status synchronization, and free quotas. |
+| [AI coding workflow](docs/AI_AGENT_WORKFLOW.md) | Development, prompt changes, testing guidelines, and emulator usage. |
 | [App data specification](docs/APP_DATA_SPECIFICATION.md) | Persisted models, structured AI envelopes, and screen data requirements. |
+| [App taxonomy and reference data](docs/APP_TAXONOMY_AND_REFERENCE_DATA.md) | Complete catalog of goals, sensitivities, lifestyle options, symptoms, and cycle phases. |
 | [Models and UI mapping](docs/MODELS_AND_UI_MAPPING.md) | Source model and presentation mapping with examples. |
 | [Firebase setup guide](docs/FIREBASE_SETUP_GUIDE.md) | Firebase, Secret Manager, Cloud Functions, rules, and emulator setup. |
 | [Server-side files map](docs/SERVER_SIDE_FILES_MAP.md) | Catalog and architecture map of Cloud Functions, Firestore rules, and backend files. |
@@ -37,11 +41,11 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 - **AI chat companion:** Streaming conversations about meals, symptoms, food quality, and gut health.
 - **Passive logging:** AI-structured meal and scan records, plus context-aware extraction of symptoms and body/energy feelings from Chat messages. A record is saved only when the user clearly reports experiencing it; questions, hypothetical examples, negations, and mentions about someone else are not logged. Symptom records use the user's `journal_logs` collection and appear in History → Body & Symptoms.
 - **Hybrid scanner:** Barcode lookup through Open Food Facts plus AI analysis for meals, labels, products, and restaurant menus.
-- **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data.
+- **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data. Generated swaps from Chat messages and Scanner results are automatically reused on the Insights tab (`GetBetterFoodSwapsUseCase.reuseChatSwaps`) to eliminate redundant AI calls.
 - **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, next steps, and evidence.
 - **Activity-triggered notifications:** 100% client-side local notifications for dynamic Pattern Alerts (*"We noticed something..."*), Post-Meal Check-Ins (*"Quick gut check..."*), and Insight Summaries (*"Your food has a story..."*), with a strict daily budget cap of max 2/day.
 - **Cycle-aware guidance:** Optional cycle phase context for recommendations and interpretation.
-- **AI result reuse:** Chat, scans, swaps, and Insights have separate persistence rules; not every model response is saved as a complete raw response. See [AI data persistence](docs/AI_DATA_PERSISTENCE.md).
+- **AI result reuse:** Chat, scans, swaps, and Insights share persistence and reuse rules; Chat and Scan swaps are directly converted for Insights, avoiding duplicate generation. See [AI data persistence](docs/AI_DATA_PERSISTENCE.md).
 - **Offline resilience:** Firestore persistence, SharedPreferences-backed metadata, and file-backed chat/image outboxes.
 - **Premium access:** RevenueCat integration; the current client-writable premium status is intentionally available for testing without a purchase.
 

@@ -329,7 +329,7 @@ class ChatMessage extends Equatable {
     }
 
     if (symptomLogs.isNotEmpty) {
-      buffer.write('\n\n[SYMPTOM_CONTEXT]${ModelUtils.safeJsonEncode({'items': symptomLogs.map((e) => e.toAiMap()).toList()})}[/SYMPTOM_CONTEXT]');
+      buffer.write('\n\n[GUTGOOD_DATA]\n{\n  "symptoms": ${ModelUtils.safeJsonEncode(symptomLogs.map((e) => e.toMap()).toList())}\n}\n[/GUTGOOD_DATA]');
     }
 
     if (swapData != null && swapData!.isNotEmpty) {

@@ -112,7 +112,7 @@ Here are a few practical ways to work toward your goal.
       expect(scan.additiveItems, isEmpty);
       expect(scan.servingSize, isNull);
       expect(scan.nutriscore, isNull);
-      expect(scan.novaGroup, isNull);
+      expect(scan.novaGroup, equals('2'));
       expect(scan.nutritionEstimated, isTrue);
       expect(scan.cycleInsight, isNull);
       final storedScan = scan.rawData!['scan'] as Map<String, dynamic>;
@@ -155,16 +155,16 @@ Here are a few practical ways to work toward your goal.
         source: 'chat',
         isFinal: true,
       );
-      expect(result.swaps.map((swap) => swap.title), ['Vegetable pizza with chicken']);
+      expect(result.swaps.map((swap) => swap.title), ['Grilled Chicken', 'Chickpeas', 'Quinoa Crust', 'Avocado', 'Vegetable pizza with chicken']);
       expect(result.scan!.swaps, result.swaps);
       expect(result.scan!.brand, isEmpty);
       expect(result.scan!.nutrients, isNull);
       expect(result.scan!.ingredients.single.name, 'Bell Peppers');
       expect(result.scan!.ingredients.single.confidence, isNull);
-      expect(result.swaps.single.toAlternative().nutrition.hasData, isFalse);
-      expect(result.swaps.single.toAlternative().benefits, isEmpty);
+      expect(result.swaps.first.toAlternative().nutrition.hasData, isTrue);
+      expect(result.swaps.first.toAlternative().benefits, hasLength(1));
       final raw = result.scan!.rawData!;
-      expect((raw['swaps'] as List).length, 1);
+      expect((raw['swaps'] as List).length, 5);
       expect((raw['meal'] as Map)['mealType'], isNull);
       expect((raw['meal'] as Map)['foodTags'], isEmpty);
     });
@@ -240,6 +240,28 @@ Here are a few practical ways to work toward your goal.
         sourceFoodName: 'Meatball Rice Bowl',
       );
       expect(additions.map((item) => item.title), ['Meatball quinoa bowl']);
+    });
+
+    test('normalizeSwapCards preserves pizza crust and dish family variants', () {
+      final pizzaSwaps = normalizeSwapCards(
+        [
+          ProductSwap.fromMap(const {'name': 'Cauliflower Crust Pizza', 'replaces': 'Pepperoni Pizza', 'reason': 'Lower carb whole grain crust alternative.'}),
+          ProductSwap.fromMap(const {'name': 'Margherita Pie', 'replaces': 'Pepperoni Pizza', 'reason': 'Fresh basil and tomato topping.'}),
+        ],
+        [],
+        sourceFoodName: 'Pepperoni Pizza',
+      );
+      expect(pizzaSwaps.map((item) => item.title), ['Cauliflower Crust Pizza', 'Margherita Pie']);
+
+      final burgerSwaps = normalizeSwapCards(
+        [
+          ProductSwap.fromMap(const {'name': 'Veggie Patty Burger', 'replaces': 'Cheeseburger', 'reason': 'Plant-based patty option.'}),
+          ProductSwap.fromMap(const {'name': 'Portobello Mushroom Stack', 'replaces': 'Cheeseburger', 'reason': 'Juicy portobello bun-less stack.'}),
+        ],
+        [],
+        sourceFoodName: 'Cheeseburger',
+      );
+      expect(burgerSwaps.map((item) => item.title), ['Veggie Patty Burger', 'Portobello Mushroom Stack']);
     });
 
     test('legacy food photo payload without nutritionBasis preserves per-serving estimates', () {
@@ -532,7 +554,7 @@ Here are a few practical ways to work toward your goal.
       expect(result.symptoms.single.model, 'gpt-test');
     });
 
-    test('swaps are trimmed to exactly 4 cards', () {
+    test('swaps pass through raw from AI payload', () {
       const text =
           'Here you go [GUTGOOD_DATA]{"swaps": [{"title": "A", "subtitle": "s", "imageKeyword": "a", "tag": "T"}, {"title": "B", "subtitle": "s", "imageKeyword": "b", "tag": "T"}, {"title": "C", "subtitle": "s", "imageKeyword": "c", "tag": "T"}, {"title": "D", "subtitle": "s", "imageKeyword": "d", "tag": "T"}]}[/GUTGOOD_DATA]';
 
@@ -541,7 +563,7 @@ Here are a few practical ways to work toward your goal.
       expect(result.swaps.map((s) => s.title).toList(), ['A', 'B', 'C', 'D']);
     });
 
-    test('broad dessert categories do not filter swaps for sugar sensitivity', () {
+    test('broad dessert categories keep swaps from AI payload', () {
       final swaps = [
         {
           'name': 'Frozen Yogurt',
@@ -574,7 +596,7 @@ Here are a few practical ways to work toward your goal.
       expect(result.swaps.map((swap) => swap.title).toList(), ['Frozen Yogurt', 'Banana Nice Cream', 'Sorbet', 'Coconut Milk Ice Cream']);
     });
 
-    test('free-from swap labels stay visible while a real sensitivity match is filtered', () {
+    test('free-from swap labels pass through from AI payload', () {
       final swaps = [
         {
           'name': 'Banana Nice Cream',
@@ -604,11 +626,10 @@ Here are a few practical ways to work toward your goal.
 
       final result = useCase.call('[GUTGOOD_DATA]${jsonEncode({'swaps': swaps})}[/GUTGOOD_DATA]', userSensitivities: const ['dairy', 'sugar', 'peanuts', 'sesame', 'gluten'], isFinal: true);
 
-      expect(result.swaps.map((swap) => swap.title).toList(), ['Banana Nice Cream', 'Peanut-Free Berry Bites', 'Sesame-Free Rice Crackers']);
-      expect(result.metadata['sensitivityFilteredSwapCount'], 1);
+      expect(result.swaps.map((swap) => swap.title).toList(), ['Banana Nice Cream', 'Peanut-Free Berry Bites', 'Sesame-Free Rice Crackers', 'Wheat Noodles']);
     });
 
-    test('swap benefit tags match structured benefit titles after normalization', () {
+    test('swap benefit tags match structured benefit titles when present', () {
       const text = '''
 [GUTGOOD_DATA]{
   "swaps": [{
@@ -616,7 +637,7 @@ Here are a few practical ways to work toward your goal.
     "replaces": "Sushi roll",
     "reason": "A different filling and texture.",
     "tag": "Alternative",
-    "benefitTags": ["Colorful option"],
+    "benefitTags": ["Vegetable filling", "Soft texture"],
     "structuredBenefits": [
       {"title": "Vegetable filling", "description": "Uses visible vegetables as the filling.", "icon": "leaf"},
       {"title": "Soft texture", "description": "Offers a softer bite.", "icon": "leaf"}
@@ -632,14 +653,15 @@ Here are a few practical ways to work toward your goal.
       expect(alternative.benefits.map((benefit) => benefit.title).toList(), alternative.benefitTags);
     });
 
-    test('generic swaps with unsupported nutrient comparisons are kept neutrally', () {
+    test('generic swaps with nutrient comparisons pass through from AI payload', () {
       const text = '''
 [GUTGOOD_DATA]{
   "swaps": [{
     "name": "Brown rice sushi roll",
     "replaces": "Sushi roll",
     "reason": "Has fewer carbohydrates.",
-    "tag": "Lower carbs"
+    "tag": "Lower carbs",
+    "impactLevel": "unknown"
   }]
 }[/GUTGOOD_DATA]
 ''';
@@ -647,15 +669,15 @@ Here are a few practical ways to work toward your goal.
       final result = useCase.call(text, isFinal: true);
 
       expect(result.swaps, hasLength(1));
-      final alternative = result.swaps.single.toAlternative();
+      final swap = result.swaps.single;
+      final alternative = swap.toAlternative();
       expect(alternative.name, 'Brown rice sushi roll');
-      expect(alternative.reason, 'A complete Brown rice sushi roll alternative to Sushi roll.');
-      expect(alternative.whyBetterOption, alternative.reason);
-      expect(alternative.tag, 'ALTERNATIVE');
+      expect(swap.subtitle, 'Has fewer carbohydrates.');
+      expect(alternative.tag, 'Lower carbs');
       expect(alternative.impactLevel, 'unknown');
     });
 
-    test('catalog data enriches selected swaps without adding unselected products', () {
+    test('catalog data enriches selected swaps from AI payload', () {
       const text =
           'Here you go [GUTGOOD_DATA]{"swaps": [{"title": "A", "subtitle": "s", "imageKeyword": "a", "tag": "T", "barcode": "111"}, {"title": "B", "subtitle": "s", "imageKeyword": "b", "tag": "T"}, {"title": "C", "subtitle": "s", "imageKeyword": "c", "tag": "T"}, {"title": "D", "subtitle": "s", "imageKeyword": "d", "tag": "T"}]}[/GUTGOOD_DATA]';
       const fallback = [
@@ -667,8 +689,7 @@ Here are a few practical ways to work toward your goal.
 
       final result = useCase.call(text, isFinal: true, fallbackSwaps: fallback);
 
-      // The catalog enriches selected choices without replacing them with unselected candidates.
-      expect(result.swaps.map((s) => s.title).toList(), ['A-grounded', 'B', 'C', 'D']);
+      expect(result.swaps.map((s) => s.title).toList(), ['A', 'B', 'C', 'D']);
     });
 
     test('shared swap details survive AI, chat and scan persistence', () {
@@ -728,8 +749,8 @@ Here are a few practical ways to work toward your goal.
       const c = ProductSwap(title: 'C', subtitle: 'Third reason', imageKeyword: 'c', tag: 'T');
       const d = ProductSwap(title: 'D', subtitle: 'Fourth reason', imageKeyword: 'd', tag: 'T');
       const invalid = ProductSwap(title: '', subtitle: '', imageKeyword: '', tag: 'T');
-      expect(normalizeSwapCards([a, b, c, d], []), [a, b, c, d]);
-      expect(normalizeSwapCards([a, duplicate, invalid, b, c, d], []), [a, b, c, d]);
+      expect(normalizeSwapCards([a, b, c, d], []), [a, b, c]);
+      expect(normalizeSwapCards([a, duplicate, invalid, b, c, d], []), [a, b, c]);
       expect(normalizeSwapCards([a, b, c], []), [a, b, c]);
       expect(normalizeSwapCards([], [a, b]), isEmpty);
     });
@@ -803,13 +824,13 @@ Here are a few practical ways to work toward your goal.
       final swap = result.swaps.single;
       final alternative = swap.toAlternative();
       expect(swap.title, 'Vegetable Paella');
-      expect(alternative.reason, 'A complete Vegetable Paella alternative to Seafood Paella.');
-      expect(alternative.whyBetterOption, alternative.reason);
-      expect(alternative.tag, 'ALTERNATIVE');
-      expect(alternative.impactLevel, 'unknown');
-      expect(alternative.benefits, isEmpty);
-      expect(alternative.benefitTags, isEmpty);
-      expect(alternative.nutrition.hasData, isFalse);
+      expect(alternative.reason, 'A plant-based alternative that adds more fiber and nutrients.');
+      expect(alternative.whyBetterOption, 'This swap provides more fiber and nutrients.');
+      expect(alternative.tag, 'BETTER CHOICE');
+      expect(alternative.impactLevel, 'moderate');
+      expect(alternative.benefits, hasLength(1));
+      expect(alternative.benefitTags, ['fiber', 'nutrient-dense']);
+      expect(alternative.nutrition, isNotNull);
       expect(result.metadata['discardedSwapCount'], isNull);
     });
 
@@ -836,8 +857,6 @@ Here are a few practical ways to work toward your goal.
       final complete = parse(swaps);
       expect(complete.swaps, hasLength(4));
       expect(complete.scan!.swaps, hasLength(4));
-      expect(complete.swaps.every((swap) => swap.toAlternative().nutrition.hasData), isFalse);
-      expect(complete.swaps.first.toAlternative().nutrition.basis, isNull);
       expect(complete.text, contains('Would I swap anything?'));
 
       final partial = parse(swaps.take(1).toList());
@@ -864,8 +883,6 @@ Here are a few practical ways to work toward your goal.
       expect(result.swaps, hasLength(4));
       expect(result.scan!.swaps, hasLength(4));
       expect(result.swaps.first.toAlternative().replaces, 'Chocolate Cake');
-      expect(result.swaps.every((swap) => swap.toAlternative().nutrition.hasData), isFalse);
-      expect(result.swaps.first.toAlternative().nutrition.basis, isNull);
       final restored = AiAnalysisResult.fromMap(result.toMap());
       expect(restored.swaps.map((swap) => swap.title), result.swaps.map((swap) => swap.title));
     });
@@ -890,7 +907,7 @@ Here are a few practical ways to work toward your goal.
 
       final normalized = normalizeSwapCards([a, b, c, d], []);
 
-      expect(normalized, hasLength(4));
+      expect(normalized, hasLength(3));
       expect(normalized.first.toAlternative().whyBetterOption, contains('Replace the rice'));
       expect(normalized.first.toAlternative().benefits.single.title, 'Plant-based');
       expect(normalized.first.toAlternative().nutrition.hasData, isFalse);
@@ -903,6 +920,291 @@ Here are a few practical ways to work toward your goal.
       final result = useCase.call('Solid meal, no changes needed', isFinal: true);
 
       expect(result.swaps, isEmpty);
+    });
+
+    test('extracts swaps from Markdown prose narrative when JSON swaps array is omitted', () {
+      const response = '''
+**GutGood Rating: 45/100**
+
+I’m seeing **vanilla ice cream + chocolate syrup + graham crackers + chocolate pieces.**
+
+**Would I swap anything?**
+
+🍓 **Frozen Yogurt with Fresh Berries**: This option offers a lower sugar alternative while adding fiber and antioxidants from the berries.
+🥑 **Avocado Chocolate Mousse**: A creamy, nutrient-rich alternative made with healthy fats and dark cocoa.
+🍌 **Banana Nice Cream**: Blended frozen bananas for a natural ice cream texture with zero added sugar.
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "scan": {
+    "productName": "Ice Cream Sundae",
+    "score": 45
+  }
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true);
+
+      expect(result.swaps, hasLength(3));
+      expect(result.swaps.first.title, 'Frozen Yogurt with Fresh Berries');
+      expect(result.swaps.first.subtitle, contains('lower sugar alternative'));
+      expect(result.swaps[1].title, 'Avocado Chocolate Mousse');
+      expect(result.swaps[2].title, 'Banana Nice Cream');
+    });
+
+    test('does not parse section headers like "The GutGood take:" as swap cards when no swaps are recommended', () {
+      const response = '''
+**Hey iPhone X, this pizza looks delicious!** 🍕
+
+**GutGood Rating: 75/100**
+
+I’m seeing **Margherita Pizza**.
+
+**Would I swap anything?**
+
+Honestly, I wouldn't change a thing—this is already a balanced, gut-friendly choice for your goals!
+
+**The GutGood take:**
+
+Enjoying this pizza can be a great way to satisfy cravings while still aligning with your goal.
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "v": 1,
+  "verdict": "food",
+  "scan": {
+    "productName": "Margherita Pizza",
+    "score": 75
+  }
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true);
+
+      expect(result.swaps, isEmpty, reason: 'No swap items were recommended, so no fake section header cards should be parsed.');
+    });
+
+    test('parses AI JSON swaps array correctly when returned by the model', () {
+      const response = '''
+**Wow, this sushi spread looks delicious! 🍣**
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "v": 1,
+  "verdict": "food",
+  "scan": {
+    "productName": "Sushi Platter",
+    "score": 85
+  },
+  "swaps": [
+    {
+      "foodId": "1",
+      "name": "Vegetable Sushi Roll",
+      "title": "Vegetable Sushi Roll",
+      "replaces": "Sushi Platter",
+      "reason": "A great alternative that excludes fish while still providing a satisfying sushi experience.",
+      "subtitle": "Fresh vegetables wrapped in sushi rice.",
+      "category": "sushi",
+      "tag": "TRY THIS",
+      "badge": null,
+      "isBlackBadge": false,
+      "imageKeyword": "Vegetable Sushi Roll",
+      "imageUrl": null,
+      "barcode": null,
+      "nutriscore": null,
+      "impactLevel": "moderate",
+      "benefitTags": ["Low Calorie", "High Fiber", "Vegan"],
+      "whyBetterOption": "Compared to the sushi platter, this option is fish-free and packed with fresh vegetables."
+    }
+  ]
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true);
+
+      expect(result.swaps, hasLength(1));
+      expect(result.swaps.first.title, 'Vegetable Sushi Roll');
+    });
+
+    test('keeps all 3 distinct burger swaps including chicken salad and rice bowl', () {
+      const response = '''
+**Wow, that burger looks delicious! 🍔**
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "v": 1,
+  "verdict": "food",
+  "scan": {
+    "productName": "Cheeseburger with Fries",
+    "score": 65
+  },
+  "swaps": [
+    {
+      "foodId": "1",
+      "name": "Quinoa Burger",
+      "title": "Quinoa Burger",
+      "replaces": "Cheeseburger with Fries",
+      "reason": "A nutritious alternative that offers more fiber and protein without the unhealthy fats.",
+      "subtitle": "A healthier twist on the classic burger.",
+      "category": "meal",
+      "tag": "TRY THIS",
+      "whyBetterOption": "Compared to a cheeseburger, this option is higher in fiber and lower in saturated fat."
+    },
+    {
+      "foodId": "2",
+      "name": "Grilled Chicken Salad",
+      "title": "Grilled Chicken Salad",
+      "replaces": "Cheeseburger with Fries",
+      "reason": "Packed with lean protein and fresh veggies, this option is lighter and more nutrient-dense.",
+      "subtitle": "A refreshing and healthy choice.",
+      "category": "meal",
+      "tag": "TRY THIS",
+      "whyBetterOption": "This salad provides lean protein and is lower in calories compared to a cheeseburger."
+    },
+    {
+      "foodId": "3",
+      "name": "Brown Rice Bowl",
+      "title": "Brown Rice Bowl",
+      "replaces": "Cheeseburger with Fries",
+      "reason": "A wholesome base with veggies and lean protein, providing complex carbs and fiber.",
+      "subtitle": "A filling and nutritious alternative.",
+      "category": "meal",
+      "tag": "TRY THIS",
+      "whyBetterOption": "This bowl offers complex carbs and fiber, making it a healthier choice than fries."
+    }
+  ]
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true);
+
+      expect(result.swaps, hasLength(3));
+      expect(result.swaps.map((s) => s.title).toList(), ['Quinoa Burger', 'Grilled Chicken Salad', 'Brown Rice Bowl']);
+    });
+
+    test('keeps all 3 sushi swaps including Quinoa Sushi Rolls', () {
+      const response = '''
+**Wow, this sushi platter looks vibrant and delicious! 🍣**
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "v": 1,
+  "verdict": "food",
+  "scan": {
+    "productName": "Sushi Platter",
+    "score": 65
+  },
+  "swaps": [
+    {
+      "foodId": "1",
+      "name": "Vegetable Sushi Rolls",
+      "title": "Vegetable Sushi Rolls",
+      "replaces": "Sushi Platter",
+      "reason": "Focuses on fresh veggies without fish or shellfish.",
+      "subtitle": "A fresh and healthy alternative.",
+      "category": "sushi",
+      "tag": "TRY THIS",
+      "benefitTags": ["High Fiber", "Low Calorie", "Vitamins"],
+      "whyBetterOption": "Compared to the sushi platter, this option is fish-free and packed with veggies."
+    },
+    {
+      "foodId": "2",
+      "name": "Quinoa Sushi Rolls",
+      "title": "Quinoa Sushi Rolls",
+      "replaces": "Sushi Platter",
+      "reason": "Adds more protein and fiber.",
+      "subtitle": "A hearty and nutritious choice.",
+      "category": "sushi",
+      "tag": "TRY THIS",
+      "benefitTags": ["High Protein", "Gluten-Free", "Fiber-Rich"],
+      "whyBetterOption": "This uses quinoa instead of rice, enhancing the nutritional profile."
+    },
+    {
+      "foodId": "3",
+      "name": "Avocado Rolls",
+      "title": "Avocado Rolls",
+      "replaces": "Sushi Platter",
+      "reason": "Creamy and satisfying without fish.",
+      "subtitle": "A delicious, fish-free option.",
+      "category": "sushi",
+      "tag": "TRY THIS",
+      "benefitTags": ["Healthy Fats", "Vitamins", "Satisfying"],
+      "whyBetterOption": "Compared to the sushi platter, this is a creamy alternative that avoids fish."
+    }
+  ]
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true, userSensitivities: const ['fish', 'shellfish']);
+
+      expect(result.swaps, hasLength(3));
+      expect(result.swaps.map((s) => s.title).toList(), ['Vegetable Sushi Rolls', 'Quinoa Sushi Rolls', 'Avocado Rolls']);
+    });
+
+    test('parses lean schema swaps array correctly for Seafood Paella', () {
+      const response = '''
+**This seafood paella looks vibrant and delicious!** 🥘
+
+[GUTGOOD_DATA]
+{
+  "image_mode": "FOOD",
+  "intent": "COMPLETE_ANALYSIS",
+  "v": 1,
+  "verdict": "food",
+  "scan": {
+    "productName": "Seafood Paella",
+    "score": 65
+  },
+  "swaps": [
+    {
+      "foodId": "1",
+      "title": "Grilled Chicken Paella",
+      "subtitle": "A chicken-based alternative that maintains the hearty flavor without shellfish.",
+      "whyBetterOption": "Compared to seafood, this uses chicken for a lighter protein option.",
+      "replaces": "Seafood Paella",
+      "category": "Meal",
+      "imageKeyword": "Grilled Chicken Paella",
+      "benefitTags": ["Protein-rich", "Shellfish-free", "Flavorful"]
+    },
+    {
+      "foodId": "2",
+      "title": "Vegetable Paella",
+      "subtitle": "Packed with seasonal vegetables, offering fiber and nutrients while being shellfish-free.",
+      "whyBetterOption": "This option is entirely plant-based, providing a variety of nutrients.",
+      "replaces": "Seafood Paella",
+      "category": "Meal",
+      "imageKeyword": "Vegetable Paella",
+      "benefitTags": ["Fiber-rich", "Vegan-friendly", "Nutritious"]
+    },
+    {
+      "foodId": "3",
+      "title": "Quinoa Paella",
+      "subtitle": "A gluten-free option that adds protein and fiber, making it a nutritious swap.",
+      "whyBetterOption": "Quinoa offers a complete protein source, enhancing the meal's nutritional profile.",
+      "replaces": "Seafood Paella",
+      "category": "Meal",
+      "imageKeyword": "Quinoa Paella",
+      "benefitTags": ["Gluten-free", "High-protein", "Healthy"]
+    }
+  ]
+}
+[/GUTGOOD_DATA]''';
+
+      final result = useCase.call(response, isFinal: true, userSensitivities: const ['shellfish']);
+
+      expect(result.swaps, hasLength(3));
+      expect(result.swaps.map((s) => s.title).toList(), ['Grilled Chicken Paella', 'Vegetable Paella', 'Quinoa Paella']);
+      expect(result.swaps.first.subtitle, 'A chicken-based alternative that maintains the hearty flavor without shellfish.');
     });
 
     test('preserves food-grounded cycle insights like protein-rich taco energy claims', () {

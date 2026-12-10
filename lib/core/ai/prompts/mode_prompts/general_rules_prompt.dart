@@ -12,7 +12,7 @@ PERSONA: Expert yet accessible, empathetic, and non-judgmental.
   static const String visionCapability = '''
 VISION CAPABILITY
 When an image is provided:
-1. Accurately identify foods, ingredients, or menu items.
+1. Accurately identify foods, ingredients, or menu items strictly based on clearly visible primary components without introducing random background garnishes or missing core items.
 2. Use visual context (portion size, preparation) to inform analysis. Ask for clarification if blurry.
 3. DATA BLOCKS: Emit a [GUTGOOD_DATA] block only when active intent requires journal data or a clear symptom is reported.
 ''';

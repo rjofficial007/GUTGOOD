@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
+import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -38,6 +39,10 @@ class GetBetterFoodSwapsUseCase {
   final ChatRepository _chatRepository;
   final AuthFirestoreService _authFirestoreService;
   final SwapRecommendationFirestoreService _swapCache;
+
+  /// Toggle to control whether swaps generated in the chat screen and scan results
+  /// are reused directly in the insights screen instead of generating new ones via AI.
+  static bool reuseChatSwaps = true;
 
   static const Duration _memoryCacheTtl = Duration(minutes: 5);
   static const int _memoryCacheMaxEntries = 24;
@@ -73,27 +78,38 @@ class GetBetterFoodSwapsUseCase {
         return <ScanResult>[];
       }),
       if (profileLoaded) Future<UserProfile?>.value(profile) else _loadProfile(),
+      if (reuseChatSwaps)
+        _chatRepository.getRecentMessages(since: recentStart, limit: 50).catchError((error) {
+          AppLogger.firestore('Could not load recent chat messages for food swaps', error: error);
+          return <ChatMessage>[];
+        })
+      else
+        Future<List<ChatMessage>>.value(const []),
     ]);
     final meals = recentData[0] as List<MealLog>;
     final scans = recentData[1] as List<ScanResult>;
     profile = recentData[2] as UserProfile?;
+    final chatMessages = recentData[3] as List<ChatMessage>;
+
+    final chatSwapsMap = reuseChatSwaps ? _extractSwapsFromChatAndScans(chatMessages, scans) : const <String, List<SwapAlternative>>{};
 
     final allLogged = _loggedFoods(meals, scans, now);
-    final evidenceMatchedFoods = allLogged
-        .where((food) => negativeSignals.containsKey(NegativeFoodEvidence.normalize(food.name)))
-        .map((food) => food.withNegativeSignal(negativeSignals[NegativeFoodEvidence.normalize(food.name)]!))
-        .toList();
-    // Prefer foods linked to a logged concern. When there is no Insight,
-    // pattern, or matching concern, recent consumed foods are still valid
-    // swap sources; do not invent an issue or imply the food caused one.
-    final candidates = evidenceMatchedFoods.isNotEmpty ? evidenceMatchedFoods : allLogged
-      ..sort((a, b) {
-        final recencyOrder = b.lastLoggedAt.compareTo(a.lastLoggedAt);
-        if (recencyOrder != 0) return recencyOrder;
-        final evidenceOrder = b.negativeImpactCount.compareTo(a.negativeImpactCount);
-        if (evidenceOrder != 0) return evidenceOrder;
-        return b.count.compareTo(a.count);
-      });
+    final candidates =
+        allLogged
+            .where((food) {
+              final key = _foodKey(_cleanFoodName(food.name));
+              final hasExistingSwaps = (reuseChatSwaps && (chatSwapsMap.containsKey(key) || chatSwapsMap.containsKey(_foodKey(food.name)))) || food.savedAlternatives.isNotEmpty;
+              return hasExistingSwaps || negativeSignals.containsKey(NegativeFoodEvidence.normalize(food.name)) || _needsSwapRecommendation(food, profile, scans);
+            })
+            .map((food) => negativeSignals.containsKey(NegativeFoodEvidence.normalize(food.name)) ? food.withNegativeSignal(negativeSignals[NegativeFoodEvidence.normalize(food.name)]!) : food)
+            .toList()
+          ..sort((a, b) {
+            final recencyOrder = b.lastLoggedAt.compareTo(a.lastLoggedAt);
+            if (recencyOrder != 0) return recencyOrder;
+            final evidenceOrder = b.negativeImpactCount.compareTo(a.negativeImpactCount);
+            if (evidenceOrder != 0) return evidenceOrder;
+            return b.count.compareTo(a.count);
+          });
 
     // Filter candidates so each scanned food item represents 1 distinct meal swap
     final prioritizedCandidates = <_LoggedFood>[];
@@ -105,7 +121,6 @@ class GetBetterFoodSwapsUseCase {
       if (seenBaseKeys.add(baseKey)) {
         prioritizedCandidates.add(candidate);
       }
-      if (prioritizedCandidates.length >= 6) break;
     }
 
     if (prioritizedCandidates.isEmpty) {
@@ -120,7 +135,7 @@ class GetBetterFoodSwapsUseCase {
         // ChatRepository exposes truncation through mutable last-response
         // state. Keep model streams serial so each result is checked against
         // its own completion metadata.
-        final alternatives = await _getAlternatives(candidate, profile);
+        final alternatives = await _getAlternatives(candidate, profile, chatSwapsMap: chatSwapsMap);
         final filteredAlts = alternatives.where((alt) {
           final targetKey = _foodKey(alt.name.split(',').first.split(' with ').first);
           return targetKey.isNotEmpty && !usedTargetNames.contains(targetKey);
@@ -151,18 +166,67 @@ class GetBetterFoodSwapsUseCase {
     return swaps;
   }
 
-  Future<List<SwapAlternative>> _getAlternatives(_LoggedFood candidate, UserProfile? profile) async {
-    final sourceName = _cleanFoodName(candidate.name);
-    final savedAlternatives = _usableAlternatives(candidate.savedAlternatives, sourceName);
-    if (!_hasActivePersonalization(profile) && savedAlternatives.isNotEmpty) {
-      return savedAlternatives;
+  Map<String, List<SwapAlternative>> _extractSwapsFromChatAndScans(List<ChatMessage> messages, List<ScanResult> scans) {
+    final map = <String, List<SwapAlternative>>{};
+
+    void addSwapsForFood(String foodName, Iterable<ProductSwap> swaps) {
+      final cleanName = _cleanFoodName(foodName);
+      final key = _foodKey(cleanName);
+      if (key.isEmpty) return;
+
+      final alternatives = swaps.map((swap) => swap.toAlternative()).toList();
+      if (alternatives.isNotEmpty) {
+        map[key] = [...?map[key], ...alternatives];
+      }
     }
 
-    final requestContext = <String, Object?>{
-      'food': sourceName,
-      'source_name_parts': _sourceFoodItems(sourceName),
-      'selection_context': candidate.negativeImpactCount > 0 ? 'logged_negative_observation' : 'recently_logged_food',
-      'personalization': AiPersonalizationContext(
+    for (final scan in scans) {
+      if (scan.swaps.isNotEmpty) {
+        addSwapsForFood(scan.productName, scan.swaps);
+      }
+    }
+
+    for (final message in messages) {
+      final swaps = message.swapData ?? message.scanData?.swaps ?? message.analysisResult?.swaps;
+      if (swaps != null && swaps.isNotEmpty) {
+        final sourceFoodName =
+            message.scanData?.productName ??
+            message.analysisResult?.scan?.productName ??
+            (message.mealLogs.isNotEmpty ? message.mealLogs.first.items.firstOrNull : null) ??
+            message.foodMentions.firstOrNull ??
+            message.text;
+
+        if (sourceFoodName.trim().isNotEmpty) {
+          addSwapsForFood(sourceFoodName, swaps);
+        }
+      }
+    }
+
+    return map;
+  }
+
+  Future<List<SwapAlternative>> _getAlternatives(_LoggedFood candidate, UserProfile? profile, {Map<String, List<SwapAlternative>> chatSwapsMap = const {}}) async {
+    final sourceName = _cleanFoodName(candidate.name);
+    final sourceKey = _foodKey(sourceName);
+    final savedAlternatives = _usableAlternatives(candidate.savedAlternatives, sourceName);
+
+    if (reuseChatSwaps) {
+      if (savedAlternatives.isNotEmpty) return savedAlternatives;
+
+      final chatAlts = chatSwapsMap[sourceKey] ?? chatSwapsMap[_foodKey(candidate.name)];
+      if (chatAlts != null && chatAlts.isNotEmpty) {
+        final usableChatAlts = _usableAlternatives(chatAlts, sourceName);
+        if (usableChatAlts.isNotEmpty) return usableChatAlts;
+      }
+    } else {
+      if (!_hasActivePersonalization(profile) && savedAlternatives.isNotEmpty) {
+        return savedAlternatives;
+      }
+    }
+
+    final requestContext = SwapRequestContext(
+      sourceFood: sourceName,
+      personalization: AiPersonalizationContext(
         goals: profile?.goals ?? const [],
         sensitivities: profile?.sensitivities ?? const [],
         lifestyle: profile?.lifestyle ?? const [],
@@ -170,13 +234,11 @@ class GetBetterFoodSwapsUseCase {
         cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
         aiPreferences: profile?.aiPrefs,
       ).toCacheMap(use: AiPersonalizationUse.recommendation),
-      if (candidate.negativeImpactContext.isNotEmpty) 'logged_negative_association': candidate.negativeImpactContext,
-      if (candidate.negativeImpactCount > 0) 'matching_observations': candidate.negativeImpactCount,
-    };
+    );
     final uid = profile?.uid.trim();
     final memoryKey = uid == null || uid.isEmpty
         ? null
-        : sha256.convert(utf8.encode(jsonEncode({'uid': uid, 'source': sourceName, 'context': requestContext, 'promptVersion': AiVersions.swapPromptVersion}))).toString();
+        : sha256.convert(utf8.encode(jsonEncode({'uid': uid, 'source': sourceName, 'context': requestContext.toMap(), 'promptVersion': AiVersions.swapPromptVersion}))).toString();
 
     if (memoryKey != null) {
       _pruneMemoryCache(DateTime.now());
@@ -194,10 +256,25 @@ class GetBetterFoodSwapsUseCase {
       final cachedAlternatives = _usableAlternatives(cached ?? const [], sourceName);
       if (cachedAlternatives.isNotEmpty) return cachedAlternatives;
 
+      final clientProfileBlock = Prompts.buildClientProfileBlock(
+        displayName: profile?.displayName,
+        goals: profile?.goals,
+        sensitivities: profile?.sensitivities,
+        lifestyle: profile?.lifestyle,
+        cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+        cyclePhase: profile?.cyclePhase,
+        aiPreferences: profile?.aiPrefs,
+        gutScore: profile?.gutScore,
+        streak: profile?.streak,
+      );
+      final systemInstruction = clientProfileBlock.isNotEmpty
+          ? '${BetterFoodSwapsPrompt.instruction}\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock'
+          : BetterFoodSwapsPrompt.instruction;
+
       final response = StringBuffer();
-      final promptContext = Map<String, Object?>.from(requestContext)..remove('personalization');
+      final promptContext = requestContext.toPromptMap();
       await for (final chunk in _chatRepository.sendMessageStream(
-        systemInstruction: BetterFoodSwapsPrompt.instruction,
+        systemInstruction: systemInstruction,
         history: const [],
         userText: ModelUtils.safeJsonEncode(promptContext),
         intent: 'meal_swaps',
@@ -222,9 +299,6 @@ class GetBetterFoodSwapsUseCase {
         decoded.whereType<Map>().map(Map<String, dynamic>.from).map(_normalizeAlternativePayload).where(_hasCompletePayload).map(SwapAlternative.fromMap),
         sourceName,
       );
-      if (alternatives.isEmpty) {
-        throw const FormatException('No complete food alternatives were returned.');
-      }
 
       await _swapCache.saveSwaps(sourceFoodName: sourceName, requestContext: requestContext, promptVersion: AiVersions.swapPromptVersion, alternatives: alternatives);
       return alternatives;
@@ -263,6 +337,70 @@ class GetBetterFoodSwapsUseCase {
           profile.sensitivities.any((value) => value.trim().isNotEmpty) ||
           profile.lifestyle.any((value) => value.trim().isNotEmpty) ||
           _activeCyclePhase(profile) != null);
+
+  static final _sensitivityFoodMatchers = <String, RegExp>{
+    'dairy': RegExp(
+      r'\b(?<!dairy-)(?<!non-)(?<!dairy-free\s)(?<!coconut\s)(?<!almond\s)(?<!oat\s)(?<!soy\s)(?<!cashew\s)(?<!rice\s)(?<!hemp\s)(?<!nice\s)(?<!vegan\s)(?<!plant-based\s)(?:dairy|milk|cheese|yogurt|yoghurt|butter|cream|whey|casein|ghee|custard)\b',
+      caseSensitive: false,
+    ),
+    'eggs': RegExp(r'\b(?<!egg-)(?<!no-)(?<!vegan\s)(?<!eggless\s)(?:eggs?|egg\s+yolks?|egg\s+whites?|mayonnaise|mayo|meringue)\b', caseSensitive: false),
+    'gluten': RegExp(
+      r'\b(?<!gluten-)(?<!wheat-)(?<!grain-)(?:wheat(?:\s+flour)?|barley|rye|seitan|semolina|spelt|farro|bulgur|couscous|malted?\s+barley|malt\s+extract|contains?\s+gluten|gluten[- ]containing|pizza|crust|bread|pasta)\b',
+      caseSensitive: false,
+    ),
+    'peanuts': RegExp(r'\b(?<!peanut-)(?<!no-)(?:peanuts?|groundnuts?|peanut\s+butter|peanut\s+oil)\b', caseSensitive: false),
+    'tree nuts': RegExp(r'\b(?<!nut-)(?<!tree-nut-)(?<!no-)(?:tree\s+nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?|pecans?|macadamias?|pine\s+nuts?)\b', caseSensitive: false),
+    'seed oils': RegExp(r'\b(?<!seed-oil-)(?<!no-)(?:seed\s+oils?|canola\s+oil|sunflower\s+oil|sesame\s+oil|soybean\s+oil|vegetable\s+oil|corn\s+oil|cottonseed\s+oil)\b', caseSensitive: false),
+    'sesame': RegExp(r'\b(?<!sesame-)(?<!no-)(?:sesame(?:\s+seeds?)?|tahini|sesame\s+oil)\b', caseSensitive: false),
+    'shellfish': RegExp(r'\b(?<!shellfish-)(?<!no-)(?:shellfish|shrimps?|prawns?|crabs?|lobsters?|mussels?|oysters?|scallops?)\b', caseSensitive: false),
+    'fish': RegExp(r'\b(?<!fish-)(?<!no-)(?:fish|salmons?|tunas?|cods?|anchovies|sardines?|trouts?|mackerels?)\b', caseSensitive: false),
+    'soy': RegExp(r'\b(?<!soy-)(?<!soya-)(?<!no-)(?:soy|soya|tofu|edamame|tempeh|soy\s+sauce|soy\s+lecithin)\b', caseSensitive: false),
+    'spicy foods': RegExp(r'\b(?<!chili-)(?<!mild-)(?<!non-spicy\s)(?:chili|chilli|chile|hot\s+sauce|cayenne|jalapeño|jalapeno|habanero|sriracha)\b', caseSensitive: false),
+    'sugar': RegExp(r'\b(?<!sugar-)(?<!zero-)(?<!no-added-)(?<!low-)(?:added\s+sugar|sugary|sweetened|syrup|corn\s+syrup|candy|sugared)\b', caseSensitive: false),
+    'artificial dyes': RegExp(r'\b(?<!dye-)(?<!no-)(?:artificial\s+dyes?|food\s+dyes?|artificial\s+colou?rs?|artificial\s+colors?)\b', caseSensitive: false),
+    'fast food': RegExp(r'\b(?<!fast-food-)(?:fast\s+food|drive[- ]through|deep[- ]fried)\b', caseSensitive: false),
+  };
+
+  bool _needsSwapRecommendation(_LoggedFood candidate, UserProfile? profile, List<ScanResult> recentScans) {
+    // 1. Always include foods linked to a logged negative symptom/impact
+    if (candidate.negativeImpactCount > 0) return true;
+
+    final userSensitivities = profile?.sensitivities ?? const [];
+    final cleanName = candidate.name.toLowerCase();
+
+    // 2. Check user sensitivity match against candidate food name
+    for (final sensitivity in userSensitivities) {
+      final s = sensitivity.trim().toLowerCase();
+      if (s.isEmpty) continue;
+      final matcher = _sensitivityFoodMatchers[s];
+      if (matcher != null && matcher.hasMatch(cleanName)) return true;
+    }
+
+    // 3. Check matching scan for allergens, NOVA classification, or sensitivities
+    final candidateKey = _foodKey(_cleanFoodName(candidate.name));
+    final matchingScan = recentScans.where((scan) {
+      final nameKey = _foodKey(_cleanFoodName(scan.productName));
+      return nameKey.isNotEmpty && (nameKey == candidateKey || candidateKey.contains(nameKey) || nameKey.contains(candidateKey));
+    }).firstOrNull;
+
+    if (matchingScan != null) {
+      // Check scan allergens field
+      final scanAllergens = matchingScan.allergens?.trim().toLowerCase() ?? '';
+      if (scanAllergens.isNotEmpty) {
+        if (userSensitivities.isEmpty) return true;
+        for (final sensitivity in userSensitivities) {
+          final s = sensitivity.trim().toLowerCase();
+          if (s.isNotEmpty && scanAllergens.contains(s)) return true;
+        }
+      }
+
+      // Check ultra-processed foods
+      if (matchingScan.effectiveNovaGroup == NovaGroup.ultraProcessed || matchingScan.novaGroup == '4') return true;
+    }
+
+    // 4. Default: Wholesome meals without sensitivity/allergen conflict or symptoms do not need swaps
+    return false;
+  }
 
   static void _pruneMemoryCache(DateTime now) {
     _memoryCache.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
@@ -334,8 +472,8 @@ class GetBetterFoodSwapsUseCase {
     }
     final result = byName.values.toList()
       ..sort((a, b) {
-        final byCount = b.count.compareTo(a.count);
-        return byCount != 0 ? byCount : b.lastLoggedAt.compareTo(a.lastLoggedAt);
+        final byRecency = b.lastLoggedAt.compareTo(a.lastLoggedAt);
+        return byRecency != 0 ? byRecency : b.count.compareTo(a.count);
       });
     return result;
   }

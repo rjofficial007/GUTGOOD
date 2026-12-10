@@ -4,16 +4,18 @@ import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/features/product_details/presentation/utils/scan_result_utils.dart';
+import 'package:gutgood/features/product_details/presentation/widgets/scan_consumption_card.dart';
 import 'package:gutgood/features/product_details/presentation/widgets/scan_result_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ScanResultView extends StatelessWidget {
-  const ScanResultView({super.key, required this.scanData, required this.cycleSyncEnabled, this.isLoading = false});
+  const ScanResultView({super.key, required this.scanData, required this.cycleSyncEnabled, this.isLoading = false, this.onConsumptionResolved});
 
   final ScanResult scanData;
   final bool cycleSyncEnabled;
   final bool isLoading;
+  final Future<bool> Function(bool consumed, DateTime? occurredAt)? onConsumptionResolved;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +31,8 @@ class ScanResultView extends StatelessWidget {
     final hasIngredients = scanData.ingredients.isNotEmpty;
     final hasAllergens = scanData.allergens != null && parseAllergenItems(scanData.allergens).isNotEmpty;
 
+    final needsConsumption = onConsumptionResolved != null && scanData.needsConsumptionConfirmation && scanData.consumed == null;
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: AppSizes.p16, vertical: AppSizes.p16),
       child: Column(
@@ -37,15 +41,23 @@ class ScanResultView extends StatelessWidget {
           DashboardEntrance(delay: 50, child: ScanScoreHeader(scanData: scanData)),
           Gap.h20,
 
-          // 2. Score gauge + band + "here's why" + expandable breakdown
+          // 2. Score gauge + band + "Why this score" expandable breakdown
           if (scanData.scoreAvailable) ...[DashboardEntrance(delay: 100, child: ScanScoreSection(scanData: scanData)), Gap.h20],
 
           // 3. Quick-signal metric cards (Gut Impact, NOVA, Gut Barrier, Processing)
           DashboardEntrance(delay: 150, child: ScanMetricsRow(scanData: scanData)),
           Gap.h20,
 
-          // 4. Personalized cycle context belongs near the core scan assessment,
-          // before the supporting detail sections below.
+          // 4. "Did you eat this?" prompt card (below metrics row, above detailed insights; hides once answered)
+          if (needsConsumption) ...[
+            DashboardEntrance(
+              delay: 170,
+              child: ScanConsumptionCard(scanData: scanData, onConsumptionResolved: onConsumptionResolved!),
+            ),
+            Gap.h20,
+          ],
+
+          // 5. Personalized cycle context belongs near the core scan assessment
           if (hasCycle) ...[DashboardEntrance(delay: 190, child: CycleInsightSection(insight: cycleInsight!)), Gap.h20],
 
           // 5. What works for you (Positives)

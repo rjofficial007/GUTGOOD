@@ -8,11 +8,15 @@ class LocalIntentClassifier {
   LocalIntentClassifier._();
 
   static const _knownMessageIntents = <String, String>{
-    'rate my meal': UserIntent.mealRating,
-    'show me a swap': UserIntent.swapRequest,
+    'why am i bloated': UserIntent.symptomAnalysis,
     'why am i bloating': UserIntent.symptomAnalysis,
+    'is this good for my gut': UserIntent.healthAssessment,
     'is this healthy': UserIntent.healthAssessment,
     'what should i eat next': UserIntent.mealPlanning,
+    'is this good for my skin': UserIntent.healthAssessment,
+    'what can i eat on my period': UserIntent.mealPlanning,
+    'rate my meal': UserIntent.mealRating,
+    'show me a swap': UserIntent.swapRequest,
     'explain these ingredients': UserIntent.ingredientAnalysis,
     'what should i order here': UserIntent.menuRecommendation,
     // Auto-filled prompts for gallery uploads and SuperScanner modes.
@@ -22,11 +26,7 @@ class LocalIntentClassifier {
   };
 
   static String? classify(String userText, {bool allowWeightGoal = true}) {
-    final message = userText
-        .toLowerCase()
-        .replaceAll(RegExp('[’`´]'), "'")
-        .replaceAll(RegExp('[^a-z0-9]+'), ' ')
-        .trim();
+    final message = userText.toLowerCase().replaceAll(RegExp('[’`´]'), "'").replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
     if (message.isEmpty) return null;
 
     // These are fixed in-app chips or auto-filled attachment prompts, so their
@@ -43,25 +43,19 @@ class LocalIntentClassifier {
       return UserIntent.completeAnalysis;
     }
 
-    if (matches(r'\b(?:rate|score) (?:my|this|the) (?:meal|food|lunch|dinner|breakfast)\b') ||
-        matches(r'\bhow did i do\b') ||
-        matches(r'\bgive (?:this|it) a score\b')) {
+    if (matches(r'\b(?:rate|score) (?:my|this|the) (?:meal|food|lunch|dinner|breakfast)\b') || matches(r'\bhow did i do\b') || matches(r'\bgive (?:this|it) a score\b')) {
       return UserIntent.mealRating;
     }
 
-    if (matches(r'\b(?:swap|alternative|replacement|substitute)\b') ||
-        matches(r'\bwhat can i replace\b') ||
-        matches(r'\bshow me a swap\b')) {
+    if (matches(r'\b(?:swap|alternative|replacement|substitute)\b') || matches(r'\bwhat can i replace\b') || matches(r'\bshow me a swap\b')) {
       return UserIntent.swapRequest;
     }
 
-    if (matches(r'\b(?:is|does) this (?:healthy|balanced|good for me|okay for me|ok for me)\b') ||
-        matches(r'\bis this good for my gut\b')) {
+    if (matches(r'\b(?:is|does) this (?:healthy|balanced|good for me|okay for me|ok for me)\b') || matches(r'\bis this good for my (?:gut|skin)\b')) {
       return UserIntent.healthAssessment;
     }
 
-    if (matches(r'\b(?:ingredients?|additives?|allergens?)\b') ||
-        matches(r'\bwhat is in this\b')) {
+    if (matches(r'\b(?:ingredients?|additives?|allergens?)\b') || matches(r'\bwhat is in this\b')) {
       return UserIntent.ingredientAnalysis;
     }
 
@@ -69,17 +63,15 @@ class LocalIntentClassifier {
       return UserIntent.nutritionAnalysis;
     }
 
-    if (matches(r'\b(?:compare|compared with|versus|vs)\b') ||
-        matches(r'\bwhich (?:one|option|meal|food) is better\b')) {
+    if (matches(r'\b(?:compare|compared with|versus|vs)\b') || matches(r'\bwhich (?:one|option|meal|food) is better\b')) {
       return UserIntent.nutritionComparison;
     }
 
-    if (matches(r'\bwhat should i order\b') ||
-        matches(r'\brecommend (?:something|a meal|a dish) from (?:this|the) menu\b')) {
+    if (matches(r'\bwhat should i order\b') || matches(r'\brecommend (?:something|a meal|a dish) from (?:this|the) menu\b')) {
       return UserIntent.menuRecommendation;
     }
 
-    if (matches(r'\b(?:meal plan|plan my meals|plan meals for)\b')) {
+    if (matches(r'\b(?:meal plan|plan my meals|plan meals for)\b') || matches(r'\bwhat (?:can|should) i eat (?:on|during|for) my period\b')) {
       return UserIntent.mealPlanning;
     }
 
@@ -111,8 +103,7 @@ class LocalIntentClassifier {
       return UserIntent.weightSupport;
     }
 
-    if (matches(r'^(?:hi|hello|hey)(?: there)?$') ||
-        matches(r'^good (?:morning|afternoon|evening)$')) {
+    if (matches(r'^(?:hi|hello|hey)(?: there)?$') || matches(r'^good (?:morning|afternoon|evening)$')) {
       return UserIntent.generalChat;
     }
 
@@ -120,9 +111,7 @@ class LocalIntentClassifier {
   }
 
   static bool _isWeightGoalMessage(String normalizedMessage) {
-    if (RegExp(
-      r'\b(?:weight loss|weight management|weight goal|target weight|goal weight|lose weight|losing weight|gain weight|weight gain)\b',
-    ).hasMatch(normalizedMessage)) {
+    if (RegExp(r'\b(?:weight loss|weight management|weight goal|target weight|goal weight|lose weight|losing weight|gain weight|weight gain)\b').hasMatch(normalizedMessage)) {
       return true;
     }
 

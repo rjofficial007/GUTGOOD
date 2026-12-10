@@ -24,20 +24,12 @@ class NarrativeText {
   /// Matches whitespace + one or more emoji-ish codepoints (pictographs,
   /// ZWJ chains, variation selectors, skin tones) inside square brackets,
   /// e.g. `[🫐]`, `[🧇‍🥞]`.
-  static final RegExp _emojiBrackets = RegExp(
-    r'\[(?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F3FB}-\u{1F3FF}\u{200D}\u{FE0F}\s]+)\]\s*',
-    unicode: true,
-  );
+  static final RegExp _emojiBrackets = RegExp(r'\[(?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F3FB}-\u{1F3FF}\u{200D}\u{FE0F}\s]+)\]\s*', unicode: true);
 
   /// Removes bracket-wrapped emoji decorations and tidies the whitespace
   /// they leave behind. Standalone emoji (e.g. a greeting's 🥞) are kept —
   /// only the bracket form was flagged as noise.
-  static String sanitize(String text) => text
-      .replaceAll('[?]', '')
-      .replaceAll(_emojiBrackets, '')
-      .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
+  static String sanitize(String text) => text.replaceAll('[?]', '').replaceAll(_emojiBrackets, '').replaceAll(RegExp(r'[ \t]{2,}'), ' ').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 
   /// Removes any model-authored rating line when this response does not have
   /// a supported score or the active intent is score-free.

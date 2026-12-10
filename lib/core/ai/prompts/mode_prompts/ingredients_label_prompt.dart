@@ -87,7 +87,7 @@ ATTACHED LABEL IMAGE OUTPUT (MANDATORY):
       }
     }
   }
-- Set scan.nutritionEstimated to false because any populated nutrition values must be transcribed from the label, not estimated. Set metadata.requiresPersistence to true and metadata.confidence to reflect the legibility of the extracted product details.
+- Set scan.nutritionEstimated to false because any populated nutrition values must be transcribed from the label, not estimated. DO NOT emit a "meal" block or consumed food log. Set metadata.confidence to reflect the legibility of the extracted product details.
 - Keep image_mode as "INGREDIENTS_LABEL", intent as "INGREDIENT_ANALYSIS", and v as 1. Use verdict "food" for a readable food product label; use "uncertain" when the image cannot be identified as a food label.
 - The app records the actual scan timestamp. Do not invent a capture time.
 ''';

@@ -53,6 +53,8 @@ class SwapNutrition extends Equatable {
     rawMap: Map<String, dynamic>.unmodifiable(map),
   );
 
+  factory SwapNutrition.fromJson(Map<String, dynamic> json) => SwapNutrition.fromMap(json);
+
   final int? calories;
   final String? protein;
   final String? totalFat;
@@ -63,16 +65,46 @@ class SwapNutrition extends Equatable {
 
   bool get hasData => rawMap.isNotEmpty || [protein, totalFat, carbohydrates, servingSize].any((value) => value?.trim().isNotEmpty == true) || calories != null;
 
-  Map<String, dynamic> toMap() => rawMap.isNotEmpty
-      ? rawMap
-      : {
-          if (calories != null) 'calories': calories,
-          if (protein != null) 'protein': protein,
-          if (totalFat != null) 'totalFat': totalFat,
-          if (carbohydrates != null) 'carbohydrates': carbohydrates,
-          if (servingSize != null) 'servingSize': servingSize,
-          if (basis != null) 'basis': basis,
-        };
+  Map<String, dynamic> toMap() {
+    final map = Map<String, dynamic>.from(rawMap);
+    if (calories != null) map['calories'] = calories;
+    if (protein != null) map['protein'] = protein;
+    if (totalFat != null) map['totalFat'] = totalFat;
+    if (carbohydrates != null) map['carbohydrates'] = carbohydrates;
+    if (servingSize != null) map['servingSize'] = servingSize;
+    if (basis != null) map['basis'] = basis;
+    return map;
+  }
+
+  Map<String, dynamic> toJson() => toMap();
+
+  SwapNutrition copyWith({
+    int? calories,
+    String? protein,
+    String? totalFat,
+    String? carbohydrates,
+    String? servingSize,
+    String? basis,
+    Map<String, dynamic>? rawMap,
+  }) {
+    final updatedRaw = Map<String, dynamic>.from(rawMap ?? this.rawMap);
+    if (calories != null) updatedRaw['calories'] = calories;
+    if (protein != null) updatedRaw['protein'] = protein;
+    if (totalFat != null) updatedRaw['totalFat'] = totalFat;
+    if (carbohydrates != null) updatedRaw['carbohydrates'] = carbohydrates;
+    if (servingSize != null) updatedRaw['servingSize'] = servingSize;
+    if (basis != null) updatedRaw['basis'] = basis;
+
+    return SwapNutrition(
+      calories: calories ?? this.calories,
+      protein: protein ?? this.protein,
+      totalFat: totalFat ?? this.totalFat,
+      carbohydrates: carbohydrates ?? this.carbohydrates,
+      servingSize: servingSize ?? this.servingSize,
+      basis: basis ?? this.basis,
+      rawMap: Map<String, dynamic>.unmodifiable(updatedRaw),
+    );
+  }
 
   @override
   List<Object?> get props => [calories, protein, totalFat, carbohydrates, servingSize, basis, rawMap];

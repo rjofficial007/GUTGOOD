@@ -4,6 +4,7 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/insight_evidence_fingerprint.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_ai_interpretation_usecase.dart';
+import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/auth_firestore_service.dart';
 import 'package:mocktail/mocktail.dart';
@@ -14,7 +15,19 @@ class MockInsightRepository extends Mock implements InsightRepository {}
 
 class MockAuthFirestoreService extends Mock implements AuthFirestoreService {}
 
+class FakeAIInsight extends Fake implements AIInsight {}
+
+class FakeBodyPattern extends Fake implements BodyPattern {}
+
+class FakePatternDetailExplanation extends Fake implements PatternDetailExplanation {}
+
 void main() {
+  setUpAll(() {
+    registerFallbackValue(FakeAIInsight());
+    registerFallbackValue(FakeBodyPattern());
+    registerFallbackValue(FakePatternDetailExplanation());
+  });
+
   test('returns today’s saved summary without making another AI request', () async {
     final baseInsight = _insight(patterns: [_pattern('bloating'), _pattern('sleep')]);
     final auth = MockAuthFirestoreService();
@@ -71,6 +84,43 @@ void main() {
       expect(eligible, hasLength(5));
       expect(eligible.first.frequency, 7);
     });
+  });
+
+  test('executeForFoodPattern generates and caches personalized pattern explanation', () async {
+    final aiClient = MockAiClient();
+    final repo = MockInsightRepository();
+    final auth = MockAuthFirestoreService();
+    when(auth.getUserMetadata).thenAnswer((_) async => null);
+    when(() => repo.savePatternDetailExplanation(any(), any(), any())).thenAnswer((_) async => true);
+    when(() => aiClient.lastResponseTruncated).thenReturn(false);
+    when(() => aiClient.lastServedModel).thenReturn('gemini-1.5-flash');
+    when(
+      () => aiClient.generateContent(
+        systemInstruction: any(named: 'systemInstruction'),
+        prompt: any(named: 'prompt'),
+        usageType: any(named: 'usageType'),
+        mode: any(named: 'mode'),
+        promptVersion: any(named: 'promptVersion'),
+        maxTokens: any(named: 'maxTokens'),
+      ),
+    ).thenAnswer((_) async => '{"whyItMatters": "19 of your 34 meals included protein and 15 included fiber."}');
+
+    final useCase = GenerateInsightAiInterpretationUseCase(aiClient: aiClient, insightRepository: repo, authFirestoreService: auth);
+    final insight = _insight(patterns: [_pattern('bloating')]);
+    final foodPattern = FoodPatternSummary.fromLogs(
+      meals: [
+        MealLog(firestoreId: '1', items: const ['Chicken'], createdAt: DateTime.utc(2026, 1, 1)),
+        MealLog(firestoreId: '2', items: const ['Salad'], createdAt: DateTime.utc(2026, 1, 2)),
+        MealLog(firestoreId: '3', items: const ['Fish'], createdAt: DateTime.utc(2026, 1, 3)),
+      ],
+      scans: const [],
+      now: DateTime.utc(2026, 1, 4),
+    );
+
+    final result = await useCase.executeForFoodPattern(insight, foodPattern);
+
+    expect(result.whyItMatters, '19 of your 34 meals included protein and 15 included fiber.');
+    verify(() => repo.savePatternDetailExplanation(insight, any(), any())).called(1);
   });
 }
 

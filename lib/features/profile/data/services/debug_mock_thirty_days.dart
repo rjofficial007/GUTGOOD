@@ -21,20 +21,24 @@ extension DebugMockThirtyDays on DebugMockDataService {
       // midnight rewrites the same mock records instead of shifting them.
       final dayIndex = DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(2000)).inDays;
       // Patterns spread across 30 days for higher confidence
-      final isPizzaDay = dayIndex % 4 == 0; // Bloating every 4 days
-      final isEnergyDay = dayIndex % 3 == 0; // High Energy every 3 days
-      final isHeadacheDay = dayIndex % 5 == 0; // Headache every 5 days
-      final isDigestionDay = dayIndex % 7 == 0; // Digestion every 7 days
+      final isPizzaDay = dayIndex % 4 == 0; // Bloating & Gas every 4 days
+      final isEnergyDay = dayIndex % 3 == 0; // High Energy & Cravings every 3 days
+      final isHeadacheDay = dayIndex % 5 == 0; // Headache & Brain Fog every 5 days
+      final isDigestionDay = dayIndex % 7 == 0; // Heartburn / Acid Reflux & Diarrhea every 7 days
       final isFullnessDay = dayIndex % 2 == 0; // Fullness every 2 days
-      final isSleepDay = dayIndex % 3 == 0; // Poor sleep linked to late eating
-      final isDairyDay = dayIndex % 6 == 0; // Skin Flare-up linked to Dairy
+      final isSleepDay = dayIndex % 3 == 0; // Restless sleep / difficulty sleeping
+      final isDairyDay = dayIndex % 6 == 0; // Acne / Skin breakouts linked to Dairy
+      final isCrampsDay = dayIndex % 7 == 0; // Period cramps linked to Greasy Fried Food
+      final isPmsDay = dayIndex % 8 == 0; // PMS linked to Luteal/Menstrual Phase
+      final isConstipationDay = dayIndex % 5 == 0; // Constipation linked to Low-fiber White Bread
+      final isNauseaDay = dayIndex % 6 == 0; // Nausea linked to Heavy Greasy Fast Food
 
       // --- LOG MEALS ---
       // Breakfast
       await _logMockMeal(
         MealLog(
-          items: isFullnessDay ? const ['Steel Cut Oats', 'Walnuts', 'Blueberries'] : const ['White Toast', 'Jam'],
-          foodTags: isFullnessDay ? const ['whole_grains', 'high_fiber'] : const ['high_sugar'],
+          items: isFullnessDay ? const ['Steel Cut Oats', 'Walnuts', 'Blueberries'] : const ['White Toast', 'Jam', 'Butter'],
+          foodTags: isFullnessDay ? const ['whole_grains', 'high_fiber'] : const ['high_sugar', 'refined_carbs'],
           mealType: 'breakfast',
           photoUrl: isFullnessDay ? oatsPhoto : null,
           createdAt: DateTime(date.year, date.month, date.day, 8, 0),
@@ -49,20 +53,28 @@ extension DebugMockThirtyDays on DebugMockDataService {
       }
       if (isHeadacheDay) {
         final time = DateTime(date.year, date.month, date.day, 9, 0);
-        await _logMockMeal(MealLog(items: const ['Double Espresso', 'Sugar Packet'], foodTags: const ['caffeine'], mealType: 'snack', photoUrl: espressoPhoto, createdAt: time, source: 'debug'));
+        await _logMockMeal(
+          MealLog(items: const ['Double Espresso', 'Glazed Donut'], foodTags: const ['caffeine', 'high_sugar'], mealType: 'snack', photoUrl: espressoPhoto, createdAt: time, source: 'debug'),
+        );
       }
 
       // Lunch
       await _logMockMeal(
         MealLog(
-          items: isDigestionDay ? const ['Spicy Street Tacos', 'Jalapeños', 'Corn Tortilla'] : const ['Grilled Chicken Salad', 'Vinaigrette', 'Avocado'],
-          foodTags: isDigestionDay ? const ['spicy'] : const ['high_fiber'],
+          items: isDigestionDay || isNauseaDay ? const ['Spicy Street Tacos', 'Jalapeños', 'Deep Fried Churros'] : const ['Grilled Chicken Salad', 'Vinaigrette', 'Avocado'],
+          foodTags: isDigestionDay || isNauseaDay ? const ['spicy', 'fried'] : const ['high_fiber'],
           mealType: 'lunch',
           photoUrl: saladPhoto,
           createdAt: DateTime(date.year, date.month, date.day, 13, 0),
           source: 'debug',
         ),
       );
+
+      // Afternoon Snack
+      if (isCrampsDay || isPmsDay) {
+        final time = DateTime(date.year, date.month, date.day, 16, 0);
+        await _logMockMeal(MealLog(items: const ['French Fries', 'Chocolate Milkshake'], foodTags: const ['fried', 'dairy', 'high_sugar'], mealType: 'snack', createdAt: time, source: 'debug'));
+      }
 
       // Dinner
       if (isPizzaDay) {
@@ -72,8 +84,8 @@ extension DebugMockThirtyDays on DebugMockDataService {
           MealLog(
             scanId: scanId,
             consumptionConfirmed: true,
-            items: const ['Pepperoni Pizza', 'Garlic Bread', 'Soda'],
-            foodTags: const ['dairy', 'processed_meat'],
+            items: const ['Pepperoni Pizza', 'Garlic Bread', 'Diet Soda'],
+            foodTags: const ['dairy', 'processed_meat', 'artificial_sweetener'],
             mealType: 'dinner',
             createdAt: time,
             source: 'debug',
@@ -90,8 +102,6 @@ extension DebugMockThirtyDays on DebugMockDataService {
             impactType: ImpactType.neutral,
             impact: 'Debug uploaded meal photo for Insights image testing.',
             consumed: true,
-            // Keep a grounded mock replacement on the scan so the Insights
-            // swap flow can render deterministically without an AI request.
             swaps: const [
               ProductSwap(
                 title: 'Grilled chicken & grain bowl',
@@ -106,16 +116,33 @@ extension DebugMockThirtyDays on DebugMockDataService {
           scanId: scanId,
         );
       } else if (isDairyDay) {
-        await _logMockMeal(MealLog(items: const ['Creamy Pasta Carbonara', 'Parmesan Cheese'], foodTags: const ['dairy'], mealType: 'dinner', createdAt: DateTime(date.year, date.month, date.day, 19, 30), source: 'debug'));
+        await _logMockMeal(
+          MealLog(
+            items: const ['Creamy Pasta Carbonara', 'Parmesan Cheese'],
+            foodTags: const ['dairy'],
+            mealType: 'dinner',
+            createdAt: DateTime(date.year, date.month, date.day, 19, 30),
+            source: 'debug',
+          ),
+        );
       } else {
         await _logMockMeal(
-          MealLog(items: const ['Steamed Salmon', 'Broccoli', 'Brown Rice'], foodTags: const ['whole_grains'], mealType: 'dinner', photoUrl: salmonPhoto, createdAt: DateTime(date.year, date.month, date.day, 19, 0), source: 'debug'),
+          MealLog(
+            items: const ['Steamed Salmon', 'Broccoli', 'Brown Rice'],
+            foodTags: const ['whole_grains'],
+            mealType: 'dinner',
+            photoUrl: salmonPhoto,
+            createdAt: DateTime(date.year, date.month, date.day, 19, 0),
+            source: 'debug',
+          ),
         );
       }
 
       // Late Night
       if (isSleepDay) {
-        await _logMockMeal(MealLog(items: const ['Red Wine', 'Dark Chocolate'], foodTags: const ['alcohol'], mealType: 'snack', createdAt: DateTime(date.year, date.month, date.day, 22, 0), source: 'debug'));
+        await _logMockMeal(
+          MealLog(items: const ['Red Wine', 'Dark Chocolate'], foodTags: const ['alcohol'], mealType: 'snack', createdAt: DateTime(date.year, date.month, date.day, 22, 0), source: 'debug'),
+        );
       }
 
       // --- LOG SYMPTOMS (REACTIONS) ---
@@ -135,7 +162,7 @@ extension DebugMockThirtyDays on DebugMockDataService {
         );
       }
 
-      // Energy Spike
+      // Energy Spike / Fatigue
       if (isEnergyDay) {
         await _logMockSymptom(
           SymptomLog(
@@ -149,9 +176,12 @@ extension DebugMockThirtyDays on DebugMockDataService {
             source: 'debug',
           ),
         );
+        await _logMockSymptom(
+          SymptomLog(symptom: 'Food Cravings', severity: 5, notes: 'Strong afternoon sugar cravings.', createdAt: DateTime(date.year, date.month, date.day, 16, 30), source: 'debug'),
+        );
       }
 
-      // Headache Check
+      // Headache & Brain Fog Check
       if (isHeadacheDay) {
         await _logMockSymptom(
           SymptomLog(
@@ -165,23 +195,53 @@ extension DebugMockThirtyDays on DebugMockDataService {
             source: 'debug',
           ),
         );
+        await _logMockSymptom(
+          SymptomLog(
+            symptom: 'Brain Fog',
+            severity: 5,
+            foodName: 'Glazed Donut',
+            notes: 'Difficulty concentrating and sluggish feeling.',
+            createdAt: DateTime(date.year, date.month, date.day, 11, 30),
+            source: 'debug',
+          ),
+        );
+        await _logMockSymptom(
+          SymptomLog(symptom: 'Fatigue', severity: 6, notes: 'Low energy crash following morning sugar rush.', createdAt: DateTime(date.year, date.month, date.day, 14, 0), source: 'debug'),
+        );
       }
 
-      // Digestion Check
+      // Digestion & Acid Reflux / Diarrhea Check
       if (isDigestionDay) {
         await _logMockSymptom(
           SymptomLog(
-            symptom: 'Heartburn/Indigestion',
+            symptom: 'Acid Reflux',
             severity: 5,
             foodName: 'Spicy Street Tacos',
-            notes: 'Burning sensation in chest.',
+            notes: 'Burning sensation in chest after spicy lunch.',
             createdAt: DateTime(date.year, date.month, date.day, 15, 0),
+            source: 'debug',
+          ),
+        );
+        await _logMockSymptom(
+          SymptomLog(symptom: 'Diarrhea', severity: 6, notes: 'Loose bowel movement after street food.', createdAt: DateTime(date.year, date.month, date.day, 16, 0), source: 'debug'),
+        );
+      }
+
+      // Nausea Check
+      if (isNauseaDay && !isDigestionDay) {
+        await _logMockSymptom(
+          SymptomLog(
+            symptom: 'Nausea',
+            severity: 5,
+            foodName: 'Deep Fried Churros',
+            notes: 'Queasy stomach after heavy fried lunch.',
+            createdAt: DateTime(date.year, date.month, date.day, 14, 30),
             source: 'debug',
           ),
         );
       }
 
-      // Bloating Check
+      // Bloating & Gas Check
       if (isPizzaDay) {
         await _logMockSymptom(
           SymptomLog(
@@ -195,17 +255,58 @@ extension DebugMockThirtyDays on DebugMockDataService {
             source: 'debug',
           ),
         );
+        await _logMockSymptom(
+          SymptomLog(
+            symptom: 'Gas',
+            severity: 6,
+            foodName: 'Diet Soda',
+            notes: 'Feeling gassy and bloated after carbonated soda.',
+            createdAt: DateTime(date.year, date.month, date.day, 22, 0),
+            source: 'debug',
+          ),
+        );
       }
 
-      // Skin Check
+      // Acne & Skin Breakout Check
       if (isDairyDay && !isPizzaDay) {
         await _logMockSymptom(
           SymptomLog(
-            symptom: 'Skin Flare-up',
-            severity: 4,
+            symptom: 'Acne',
+            severity: 5,
             foodName: 'Creamy Pasta Carbonara',
-            notes: 'Redness on cheeks noted.',
+            notes: 'Facial breakouts and redness noticed on cheeks.',
             createdAt: DateTime(date.year, date.month, date.day, 22, 30),
+            source: 'debug',
+          ),
+        );
+      }
+
+      // Period Cramps & PMS Check
+      if (isCrampsDay || isPmsDay) {
+        await _logMockSymptom(
+          SymptomLog(
+            symptom: 'Period Cramps',
+            severity: 7,
+            mood: 'Crampy',
+            notes: 'Lower abdominal cramps during menstrual cycle.',
+            createdAt: DateTime(date.year, date.month, date.day, 17, 0),
+            source: 'debug',
+          ),
+        );
+        await _logMockSymptom(
+          SymptomLog(symptom: 'PMS', severity: 6, mood: 'Moody', notes: 'Pre-menstrual mood changes and bloating.', createdAt: DateTime(date.year, date.month, date.day, 18, 0), source: 'debug'),
+        );
+      }
+
+      // Constipation Check
+      if (isConstipationDay && !isFullnessDay) {
+        await _logMockSymptom(
+          SymptomLog(
+            symptom: 'Constipation',
+            severity: 6,
+            foodName: 'White Toast',
+            notes: 'Difficulty passing stool following low fiber intake.',
+            createdAt: DateTime(date.year, date.month, date.day, 11, 0),
             source: 'debug',
           ),
         );

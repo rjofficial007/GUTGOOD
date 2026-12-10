@@ -10,12 +10,15 @@ export const PROFILE_BLOCK_END = '[PERSONALIZATION END]';
 
 /** Fields read from the Firestore `user_profiles/{uid}` document. */
 export interface AiProfileFields {
+  displayName?: unknown;
   goals?: unknown;
   sensitivities?: unknown;
   lifestyle?: unknown;
   cycleSyncEnabled?: unknown;
   cyclePhase?: unknown;
   aiPreferences?: unknown;
+  gutScore?: unknown;
+  streak?: unknown;
 }
 
 function cleanList(value: unknown): string[] {
@@ -50,6 +53,7 @@ function hasPhase(phase: unknown): boolean {
  * Builds the canonical personalization block for a user profile in clean Markdown.
  */
 export function buildAiProfileBlock(profile: AiProfileFields | null | undefined): string {
+  const name = typeof profile?.displayName === 'string' ? profile.displayName.trim() : '';
   const goals = cleanList(profile?.goals);
   const sensitivities = cleanList(profile?.sensitivities);
   const lifestyle = cleanList(profile?.lifestyle);
@@ -59,7 +63,7 @@ export function buildAiProfileBlock(profile: AiProfileFields | null | undefined)
   const cyclePhase = profile?.cyclePhase;
   const hasCyclePhase = cycleSyncEnabled && hasPhase(cyclePhase);
 
-  if (goals.length === 0 && sensitivities.length === 0 && lifestyle.length === 0 && !hasCyclePhase) {
+  if (!name && goals.length === 0 && sensitivities.length === 0 && lifestyle.length === 0 && !hasCyclePhase) {
     return '';
   }
 
@@ -82,13 +86,17 @@ export function buildAiProfileBlock(profile: AiProfileFields | null | undefined)
 
   const lines: string[] = [];
   lines.push('### ACTIVE USER PERSONALIZATION & CONSTRAINTS:');
+  lines.push('CRITICAL LIVE PROFILE OVERRIDE: The settings below represent the user\'s ONLY live real-time profile choices. You MUST NEVER use past conversation summaries or earlier chat messages to infer or add sensitivities, goals, or traits that are NOT listed below.');
+
+  if (name) {
+    lines.push(`- User Name: ${name}`);
+    lines.push('- Instruction: Address the user naturally by their name when appropriate (e.g. in greetings or supportive notes), without overusing it in every single sentence.');
+  }
 
   if (sensitivities.length > 0) {
     lines.push('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS (MANDATORY):');
-    lines.push('1. You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing the following items:');
-    lines.push('2. CRITICAL CONFLICT RULE: If the user scans or submits a food containing any of these active sensitivity items (e.g. wheat bun when Gluten is active, or deep-fried food when Fast Food is active):');
-    lines.push('   - Under "One thing to consider", you MUST explicitly warn: "This item contains [Ingredient/Preparation], which conflicts with your active [Sensitivity] preference."');
-    lines.push('   - Under "Would I swap anything?", you MUST NOT say "keep it as it is". Instead, recommend a fully compliant alternative excluding the sensitivity item.');
+    lines.push(`- Active Exclusions: ${sensitivities.join(', ')}`);
+    lines.push('- You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing these active items:');
     for (const s of sensitivities) {
       const key = s.trim().toLowerCase();
       const rule = sensitivityRules[key];
@@ -98,6 +106,9 @@ export function buildAiProfileBlock(profile: AiProfileFields | null | undefined)
         lines.push(`- ${s}: Exclude all ${s} ingredients and options from any suggestions.`);
       }
     }
+  } else {
+    lines.push('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS:');
+    lines.push('- Active Sensitivities: None. The user has no active food allergies or sensitivities selected. Do NOT assume or list any sensitivities.');
   }
 
   if (goals.length > 0) {
@@ -128,6 +139,28 @@ export function buildAiProfileBlock(profile: AiProfileFields | null | undefined)
     lines.push(`- Active Phase: ${cyclePhase}`);
     lines.push(`- Phase Nutritional Focus: ${phaseFocus}`);
     lines.push(`- Instruction: Include 1 concise sentence explicitly mentioning "${cyclePhase}" by name and connecting the food choice to ${phaseFocus} without making false medical or hormonal claims.`);
+  }
+
+  const gutScore = typeof profile?.gutScore === 'number' && profile.gutScore > 0 ? profile.gutScore : null;
+  const streak = typeof profile?.streak === 'number' && profile.streak > 0 ? profile.streak : null;
+  if (gutScore != null || streak != null) {
+    lines.push('\n📊 USER HEALTH METRICS:');
+    if (gutScore != null) lines.push(`- GutScore: ${gutScore}/100`);
+    if (streak != null) lines.push(`- Active Streak: ${streak} day${streak === 1 ? '' : 's'}`);
+  }
+
+  const aiPrefs = profile?.aiPreferences as Record<string, unknown> | undefined;
+  if (aiPrefs && typeof aiPrefs === 'object') {
+    const detailLevel = typeof aiPrefs.detailLevel === 'string' ? aiPrefs.detailLevel.trim() : '';
+    const tone = typeof aiPrefs.tone === 'string' ? aiPrefs.tone.trim() : '';
+    const standingNotes = typeof aiPrefs.standingNotes === 'string' ? aiPrefs.standingNotes.trim() : '';
+
+    if (detailLevel || tone || standingNotes) {
+      lines.push('\n⚙️ USER RESPONSE PREFERENCES:');
+      if (detailLevel) lines.push(`- Detail Level: ${detailLevel}`);
+      if (tone) lines.push(`- Tone: ${tone}`);
+      if (standingNotes) lines.push(`- Standing Instructions: ${standingNotes}`);
+    }
   }
 
   const blockText = lines.join('\n');

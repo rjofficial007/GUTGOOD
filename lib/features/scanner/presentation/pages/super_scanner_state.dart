@@ -32,8 +32,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
   final List<ScannerModeOption> _modes = const [
     ScannerModeOption(mode: ScannerMode.menu, label: AppStrings.restaurantMenuLabel),
-    if (ScannerFeatureFlags.barcodeScanningEnabled)
-      ScannerModeOption(mode: ScannerMode.barcode, label: AppStrings.productBarcodeLabel),
+    if (ScannerFeatureFlags.barcodeScanningEnabled) ScannerModeOption(mode: ScannerMode.barcode, label: AppStrings.productBarcodeLabel),
     ScannerModeOption(mode: ScannerMode.label, label: AppStrings.ingredientsLabel),
     ScannerModeOption(mode: ScannerMode.food, label: AppStrings.mealSnapLabel),
   ];
@@ -45,9 +44,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _currentMode = widget.initialMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled
-        ? ScannerMode.food
-        : widget.initialMode ?? ScannerMode.food;
+    _currentMode = widget.initialMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled ? ScannerMode.food : widget.initialMode ?? ScannerMode.food;
     final defaultIndex = _modes.indexWhere((m) => m.mode == _currentMode);
     _modePageController = PageController(viewportFraction: 0.4, initialPage: defaultIndex != -1 ? defaultIndex : 0);
 
@@ -356,14 +353,16 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
       return;
     }
 
+    final scannerMode = ScannerMode.values.firstWhere((m) => m.name == mode, orElse: () => ScannerMode.food);
+    final captureResult = ScannerCaptureResult(type: scannerMode, bytes: image);
     final requestId = widget.resultRequestId;
     if (requestId != null) {
-      final delivered = ScannerCaptureResultBridge.complete(requestId, {'type': mode, 'bytes': image});
+      final delivered = ScannerCaptureResultBridge.complete(requestId, captureResult);
       AppLogger.scanner('[MealSnapTrace] Delivered captured image to chat request: delivered=$delivered.');
     }
 
     AppLogger.scanner('[MealSnapTrace] Returning scanner image to the opening route.');
-    navigator.pop<Map<String, Object?>>({'type': mode, 'bytes': image});
+    navigator.pop<ScannerCaptureResult>(captureResult);
   }
 
   Future<void> _capturePhoto() async {

@@ -39,7 +39,7 @@ class MockStreakService extends Mock implements StreakService {}
 
 /// A realistic persisted barcode scan: label facts present, model score
 /// deliberately bogus (1) so a pass-through bug can't hide behind it.
-ScanResult _cachedScan({DateTime? createdAt, int? promptVersion = AiVersions.visionPromptVersion}) => ScanResult(
+ScanResult _cachedScan({DateTime? createdAt, int? promptVersion = AiVersions.barcodePromptVersion}) => ScanResult(
   productName: 'Cache Yogurt',
   brand: 'Cache Brand',
   category: 'food',

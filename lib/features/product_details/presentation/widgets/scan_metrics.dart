@@ -8,11 +8,11 @@ class ScanMetricsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nova = NovaGroup.fromGroup(scanData.novaGroup);
+    final nova = scanData.effectiveNovaGroup;
     final isCupertino = AppVisualStyle.useCupertinoLook;
     final metrics = <Widget>[
       _MetricCard(icon: _impactIcon, color: _impactColor(context), value: _impactWord, label: 'Impact'),
-      if (nova != null) _MetricCard(icon: AppIcons.sparkles, color: _novaColor(context, nova), value: _novaWord(nova), label: 'NOVA ${nova.group}'),
+      _MetricCard(icon: AppIcons.sparkles, color: _novaColor(context, nova), value: _novaWord(nova), label: 'NOVA ${nova.group}'),
       if (scanData.scoreAvailable) _MetricCard(icon: AppIcons.shield, color: _barrierColor(context), value: _barrierWord, label: 'Barrier'),
       if (scanData.foodType.trim().isNotEmpty) _MetricCard(icon: AppIcons.utensils, color: context.bentoTheme.textSecondary, value: _singleFoodType(scanData.foodType), label: 'Food Type'),
     ];
@@ -96,20 +96,17 @@ class ScanMetricsRow extends StatelessWidget {
   String get _barrierWord {
     if (!scanData.scoreAvailable) return 'Unavailable';
     final s = scanData.score;
-    if (s >= 70) return 'Gut Support';
-    if (s >= 50) return 'Steady';
-    if (s >= 30) return 'Sensitive';
+    if (s >= 80) return 'Gut Support';
+    if (s >= 60) return 'Steady';
+    if (s >= 50) return 'Moderate';
+    if (s >= 25) return 'Sensitive';
     return 'At risk';
   }
 
   Color _barrierColor(BuildContext context) {
     final t = context.bentoTheme;
     if (!scanData.scoreAvailable) return t.textTertiary;
-    final s = scanData.score;
-    if (s >= 70) return t.positive;
-    if (s >= 50) return const Color(0xFF2563EB);
-    if (s >= 30) return AppPalette.orange;
-    return t.negative;
+    return GutScoreUtils.getScoreColor(scanData.score);
   }
 
   String _singleFoodType(String value) => value.split(RegExp(r'[,;|\n]')).first.trim().capitalizeFirst();

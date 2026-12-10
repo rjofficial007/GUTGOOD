@@ -90,7 +90,7 @@ class ScannerNotifier with ChangeNotifier {
   }
 
   /// Performs AI orchestration and deterministic scoring for a fetched product.
-  Future<ScanResult?> analyzeBarcodeProduct(OffProduct product, {Uint8List? capturedImage, String? requestId}) async {
+  Future<ScanResult?> analyzeBarcodeProduct(OffProduct product, {Uint8List? capturedImage, String? requestId, bool forceRefresh = false}) async {
     if (_isAnalyzing) return null;
     _isAnalyzing = true;
     _lastErrorWasOffline = false;
@@ -99,34 +99,22 @@ class ScannerNotifier with ChangeNotifier {
 
     final scanId = requestId?.trim().isNotEmpty == true ? requestId!.trim() : const Uuid().v4();
     final requestCreatedAt = DateTime.now();
-    final isExplicitInsightRequest = requestId?.trim().isNotEmpty == true;
 
     // Start independent network and image preparation while profile context is
-    // loading. Explicit insight requests bypass cache, so these tasks are not
-    // wasted on a cache hit.
+    // loading.
     final profileFuture = _loadProfileForAnalysis();
-    final earlyAlternativesFuture = isExplicitInsightRequest ? _loadAlternatives(product) : null;
-    final earlyImageUploadFuture = isExplicitInsightRequest ? _uploadCapturedProductImage(capturedImage) : null;
+    final earlyAlternativesFuture = forceRefresh ? _loadAlternatives(product) : null;
+    final earlyImageUploadFuture = forceRefresh ? _uploadCapturedProductImage(capturedImage) : null;
 
     try {
       final profile = await profileFuture;
-      final goals = profile?.goals ?? [];
       final sensitivities = profile?.sensitivities ?? [];
-      final lifestyle = profile?.lifestyle ?? [];
       final cyclePhase = _cyclePhaseFor(profile);
-      final aiPreferences = profile?.aiPrefs;
 
-      final hasPersonalizationContext =
-          goals.isNotEmpty ||
-          sensitivities.isNotEmpty ||
-          lifestyle.isNotEmpty ||
-          cyclePhase != AppStrings.notSpecified ||
-          (aiPreferences != null &&
-              (aiPreferences.detailLevel != AiPreferences.defaultDetailLevel || aiPreferences.tone.trim().toLowerCase() != AiPreferences.defaultTone || aiPreferences.standingNotes.isNotEmpty));
-      final bypassCache = isExplicitInsightRequest || hasPersonalizationContext;
-      final cached = bypassCache ? null : await _repository.getCachedBarcodeScan(barcode: product.barcode ?? '', sensitivities: sensitivities, requestId: scanId);
+      final bypassCache = forceRefresh;
+      final cached = bypassCache ? null : await _repository.getCachedBarcodeScan(barcode: product.barcode ?? '', sensitivities: sensitivities, requestId: scanId, profileUpdatedAt: profile?.updatedAt);
       if (bypassCache) {
-        AppLogger.ai('ScannerNotifier: bypassing barcode cache for a fresh personalized insight');
+        AppLogger.ai('ScannerNotifier: bypassing barcode cache for a fresh forced analysis');
       }
       if (cached != null) {
         await _savePersonalizedInsightRequest(requestId: scanId, product: product, createdAt: requestCreatedAt);
@@ -137,7 +125,14 @@ class ScannerNotifier with ChangeNotifier {
       final userImageUploadFuture = earlyImageUploadFuture ?? _uploadCapturedProductImage(capturedImage);
       final alternatives = await alternativesFuture;
 
-      final result = await _repository.analyzeProductWithAi(product: product, sensitivities: sensitivities, cyclePhase: cyclePhase, historySummary: profile?.chatSummary, alternatives: alternatives);
+      final result = await _repository.analyzeProductWithAi(
+        product: product,
+        sensitivities: sensitivities,
+        cyclePhase: cyclePhase,
+        profile: profile,
+        historySummary: profile?.chatSummary,
+        alternatives: alternatives,
+      );
       final userImageUrl = await userImageUploadFuture;
 
       final scan = result.scan;
@@ -218,7 +213,7 @@ class ScannerNotifier with ChangeNotifier {
     }
   }
 
-  Future<ScanResult?> processImage(Uint8List bytes, {String? mode, String? userText}) async {
+  Future<ScanResult?> processImage(Uint8List bytes, {String? mode, String? userText, bool forceRefresh = false}) async {
     _isProcessing = true;
     _lastErrorWasOffline = false;
     _lastFailure = null;
@@ -241,15 +236,26 @@ class ScannerNotifier with ChangeNotifier {
       final userImageUrlFuture = uploadPreparedAiImage(_storageService, aiBytes);
 
       final profile = await _loadProfileForAnalysis();
+      final sensitivities = profile?.sensitivities ?? [];
       final cyclePhase = _cyclePhaseFor(profile);
 
       final photoHash = imageHash(aiBytes);
+
+      if (!forceRefresh && (userText == null || userText.trim().isEmpty)) {
+        final cached = await _repository.getCachedImageScan(photoHash: photoHash, sensitivities: sensitivities, requestId: scanId, profileUpdatedAt: profile?.updatedAt);
+        if (cached != null) {
+          AppLogger.ai('ScannerNotifier: image cache HIT for photoHash $photoHash (${cached.productName})');
+          _onScanCompleted?.call();
+          return cached;
+        }
+      }
 
       final result = await _repository.analyzeImageWithAi(
         imageBytes: aiBytes,
         mode: mode ?? 'unknown',
         sensitivities: profile?.sensitivities ?? [],
         cyclePhase: cyclePhase,
+        profile: profile,
         historySummary: profile?.chatSummary,
         userText: userText,
       );

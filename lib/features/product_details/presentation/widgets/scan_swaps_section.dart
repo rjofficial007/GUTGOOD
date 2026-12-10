@@ -46,7 +46,7 @@ class ScanSwapsSection extends StatelessWidget {
             child: _ScanSwapRecommendationCard(
               title: alternative.name,
               subtitle: alternative.reason ?? alternative.whyBetterOption ?? '',
-              imageKeyword: alternative.imageKeyword?.trim().isNotEmpty == true ? alternative.imageKeyword!.trim() : alternative.name,
+              imageKeyword: resolveFoodImageKeyword(name: alternative.name, imageKeyword: alternative.imageKeyword),
               imageUrl: swap.imageUrl,
               tag: tag,
               onTap: () => context.push(AppRoutes.swapDetail, extra: swap),

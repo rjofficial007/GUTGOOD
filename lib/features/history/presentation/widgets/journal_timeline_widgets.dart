@@ -90,7 +90,7 @@ class JournalTimelineEntry extends StatelessWidget {
           child: Column(
             children: [
               Text(DateFormatter.formatTime(entry.createdAt), style: context.captionBold.copyWith(color: context.appColorScheme.textSecondary)),
-              Gap.h14,
+              Gap.h5,
               Expanded(
                 child: Stack(
                   alignment: Alignment.topCenter,

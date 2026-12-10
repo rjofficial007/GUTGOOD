@@ -10,10 +10,7 @@ class ModelUtils {
   static String safeJsonEncode(Object? object, {bool indent = false}) {
     try {
       if (indent) {
-        return const JsonEncoder.withIndent(
-          '  ',
-          toSafeEncodable,
-        ).convert(object);
+        return const JsonEncoder.withIndent('  ', toSafeEncodable).convert(object);
       }
       return jsonEncode(object, toEncodable: toSafeEncodable);
     } catch (e) {
@@ -58,10 +55,7 @@ class ModelUtils {
     if (value == null) return null;
     if (value is String) return value;
     if (value is List) {
-      return value
-          .map((e) => e?.toString() ?? '')
-          .where((s) => s.isNotEmpty)
-          .join(', ');
+      return value.map((e) => e?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
     }
     return value.toString();
   }
@@ -113,10 +107,7 @@ class ModelUtils {
   }
 
   /// Safely parses a nested model that could be a JSON string or a Map.
-  static T? parseNestedModel<T>(
-    dynamic value,
-    T Function(Map<String, dynamic>) fromMap,
-  ) {
+  static T? parseNestedModel<T>(dynamic value, T Function(Map<String, dynamic>) fromMap) {
     if (value == null) return null;
     final map = parseMap(value);
     if (map.isEmpty) return null;
@@ -145,12 +136,7 @@ class ModelUtils {
   }
 
   /// Clamps a raw AI-provided numeric score into a safe UI range.
-  static int parseScore(
-    dynamic value, {
-    int fallback = 0,
-    int min = 0,
-    int max = 100,
-  }) {
+  static int parseScore(dynamic value, {int fallback = 0, int min = 0, int max = 100}) {
     final n = (value is num) ? value : num.tryParse(value?.toString() ?? '');
     if (n == null || !n.isFinite) return fallback.clamp(min, max);
     return n.clamp(min, max).toInt();
@@ -162,24 +148,15 @@ class ModelUtils {
   /// out-of-range AI output. Callers can distinguish those cases from a real
   /// score of zero by checking for `null`.
   static int? tryParseScore(dynamic value, {int min = 0, int max = 100}) {
-    final n = value is num
-        ? value
-        : num.tryParse(value?.toString().trim() ?? '');
-    if (n == null ||
-        !n.isFinite ||
-        n < min ||
-        n > max ||
-        n.toDouble() != n.toDouble().roundToDouble()) {
+    final n = value is num ? value : num.tryParse(value?.toString().trim() ?? '');
+    if (n == null || !n.isFinite || n < min || n > max || n.toDouble() != n.toDouble().roundToDouble()) {
       return null;
     }
     return n.toInt();
   }
 
   /// Safely parses a list of nested models.
-  static List<T> parseModelList<T>(
-    dynamic value,
-    T Function(Map<String, dynamic>) fromMap,
-  ) {
+  static List<T> parseModelList<T>(dynamic value, T Function(Map<String, dynamic>) fromMap) {
     if (value == null) return [];
     List list;
     if (value is String) {
@@ -314,10 +291,7 @@ class ModelUtils {
     // 🟢 PRODUCTION SAFETY: Never return raw partial text if it fails decoding.
     // Returning null allows the caller to gracefully ignore the turn.
     try {
-      final fallback = raw
-          .replaceAll('```json', '')
-          .replaceAll('```', '')
-          .trim();
+      final fallback = raw.replaceAll('```json', '').replaceAll('```', '').trim();
       jsonDecode(fallback);
       return fallback;
     } catch (_) {
@@ -327,13 +301,7 @@ class ModelUtils {
 
   // Product scoring lives in `yuka_score.dart` (Yuka-style 60/30/10).
 
-  static int computeMealScore({
-    int? novaGroup,
-    Map<String, dynamic>? balance,
-    Map<String, dynamic>? nutrientLevels,
-    String? impactType,
-    bool? isOrganic,
-  }) {
+  static int computeMealScore({int? novaGroup, Map<String, dynamic>? balance, Map<String, dynamic>? nutrientLevels, String? impactType, bool? isOrganic}) {
     // Base score for a standard meal
     var score = 60;
 
@@ -418,35 +386,20 @@ class ModelUtils {
     final tags = miscTags;
     if (tags == null || tags.isEmpty) return null;
 
-    final relevant = tags
-        .where(
-          (t) => t.startsWith('en:nutriscore') || t.startsWith('en:nutrition'),
-        )
-        .toSet();
+    final relevant = tags.where((t) => t.startsWith('en:nutriscore') || t.startsWith('en:nutrition')).toSet();
     if (relevant.isEmpty) return null;
 
     // Most specific first: a named missing nutrient beats a generic
     // "not computed", which tells the user nothing.
     final missingNutrients = <String>[];
     for (final tag in relevant) {
-      final m = RegExp(
-        r'^en:nutriscore-missing-nutrition-data-(.+)$',
-      ).firstMatch(tag);
+      final m = RegExp(r'^en:nutriscore-missing-nutrition-data-(.+)$').firstMatch(tag);
       if (m != null) missingNutrients.add(m.group(1)!);
     }
 
     if (missingNutrients.isNotEmpty) {
-      final names = missingNutrients
-          .map(
-            (k) =>
-                _nutrientLabels[k] ??
-                k.replaceAll('_', ' ').replaceAll('-', ' '),
-          )
-          .toSet()
-          .toList();
-      final joined = names.length == 1
-          ? names.single
-          : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+      final names = missingNutrients.map((k) => _nutrientLabels[k] ?? k.replaceAll('_', ' ').replaceAll('-', ' ')).toSet().toList();
+      final joined = names.length == 1 ? names.single : '${names.take(names.length - 1).join(', ')} and ${names.last}';
       return "Open Food Facts is missing $joined for this product, so we can't "
           'score it yet. You could add it and help everyone who scans this.';
     }
@@ -456,12 +409,7 @@ class ModelUtils {
           "Nutri-Score can't be worked out yet.";
     }
 
-    if (relevant.any(
-      (t) =>
-          t.contains('not-enough-data') ||
-          t == 'en:nutriscore-not-computed' ||
-          t == 'en:nutriscore-missing-nutrition-data',
-    )) {
+    if (relevant.any((t) => t.contains('not-enough-data') || t == 'en:nutriscore-not-computed' || t == 'en:nutriscore-missing-nutrition-data')) {
       return "Open Food Facts doesn't have enough nutrition data for this "
           'product yet, so there is nothing to score.';
     }
@@ -472,11 +420,7 @@ class ModelUtils {
 
 /// One explainable input to the deterministic gut score.
 class ScoreFactor extends Equatable {
-  const ScoreFactor({
-    required this.label,
-    required this.delta,
-    required this.phrase,
-  });
+  const ScoreFactor({required this.label, required this.delta, required this.phrase});
 
   /// Row display, e.g. 'Fiber 6g / 100g' or 'Higher-concern additives ×2'.
   final String label;

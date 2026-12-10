@@ -42,7 +42,7 @@ class FoodPatternSummary {
   /// Creates optional food ideas from the gaps in the logged meals, then
   /// filters them against the user's saved sensitivities. Goal labels only
   /// affect which gap is addressed first.
-  List<FoodToTryInstead> suggestions({List<String> goals = const [], List<String> sensitivities = const []}) {
+  List<FoodToTryInstead> suggestions({List<String> goals = const [], List<String> sensitivities = const [], bool shuffle = true}) {
     if (!isReady) return const [];
 
     final normalizedGoals = goals.map(_normalize).toSet();
@@ -101,16 +101,57 @@ class FoodPatternSummary {
 
     final loggedFoods = meals.expand((meal) => meal.foods).map(_normalize).where((food) => food.isNotEmpty).toList();
     final seen = <String>{};
-    final results = <FoodToTryInstead>[];
+    final validCandidates = <FoodToTryInstead>[];
+
+    // Primary Pass: Un-logged foods matching categories
     for (final candidate in candidates) {
       final key = _normalize(candidate.name);
       if (seen.contains(key) || loggedFoods.any((food) => food.contains(key))) continue;
       if (_conflicts(candidate.name, normalizedSensitivities)) continue;
       seen.add(key);
-      results.add(candidate);
-      if (results.length == 3) break;
+      validCandidates.add(candidate);
     }
-    return results;
+
+    // Fallback Pass 1: If user has logged most/all primary items, include safe candidate foods even if previously logged
+    if (validCandidates.length < 3) {
+      for (final candidate in candidates) {
+        final key = _normalize(candidate.name);
+        if (seen.contains(key)) continue;
+        if (_conflicts(candidate.name, normalizedSensitivities)) continue;
+        seen.add(key);
+        validCandidates.add(candidate);
+        if (validCandidates.length >= 3) break;
+      }
+    }
+
+    // Fallback Pass 2: Additional safe gut-friendly staples if pool is still under 3
+    if (validCandidates.length < 3) {
+      final fallbackStaples = <FoodToTryInstead>[
+        const FoodToTryInstead(name: 'Avocado', description: 'Fiber + healthy fats'),
+        const FoodToTryInstead(name: 'Chia seeds', description: 'Fiber source'),
+        const FoodToTryInstead(name: 'Lentils', description: 'Protein + fiber'),
+        const FoodToTryInstead(name: 'Quinoa', description: 'Protein + fiber'),
+        const FoodToTryInstead(name: 'Berries', description: 'Fiber source'),
+        const FoodToTryInstead(name: 'Spinach', description: 'Fiber + micronutrients'),
+        const FoodToTryInstead(name: 'Broccoli', description: 'Fiber source'),
+        if (!normalizedSensitivities.contains('gluten')) const FoodToTryInstead(name: 'Oatmeal', description: 'Whole grains'),
+        const FoodToTryInstead(name: 'Sweet potatoes', description: 'Fiber + antioxidants'),
+      ];
+      for (final staple in fallbackStaples) {
+        final key = _normalize(staple.name);
+        if (seen.contains(key)) continue;
+        if (_conflicts(staple.name, normalizedSensitivities)) continue;
+        seen.add(key);
+        validCandidates.add(staple);
+        if (validCandidates.length >= 3) break;
+      }
+    }
+
+    if (shuffle) {
+      validCandidates.shuffle();
+    }
+
+    return validCandidates.take(3).toList();
   }
 
   static bool _conflicts(String food, Set<String> sensitivities) {

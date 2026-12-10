@@ -4,6 +4,7 @@ import 'package:gutgood/core/ai/prompts/mode_prompts/intent_detection_prompt.dar
 import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/prompts/schema_definitions.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
+import 'package:gutgood/core/models/user/user_profile.dart';
 
 void main() {
   group('Prompts.chatSystemInstruction', () {
@@ -99,7 +100,7 @@ void main() {
       final instruction = Prompts.chatSystemInstruction(intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
       expect(instruction, contains('time: ALWAYS ISO 8601 format string'));
-      expect(instruction, contains('The structured `swaps` array may contain up to 4 suitable alternatives'));
+      expect(instruction, contains('"swaps" JSON array'));
       expect(instruction, contains('"meal" object'));
       expect(instruction, contains('exactly ONE [GUTGOOD_DATA] block'));
     });
@@ -108,7 +109,7 @@ void main() {
       final chatInstruction = Prompts.chatSystemInstruction(intent: 'MEAL_SWAPS', mode: 'FOOD');
       final barcodeInstruction = Prompts.barcodeAnalysisSystemInstruction();
 
-      expect(chatInstruction, contains('up to 4 distinct alternatives that have not already been recommended'));
+      expect(chatInstruction, contains('generate up to 4 new alternatives'));
       expect(chatInstruction, contains('Do NOT manufacture a problem'));
       expect(barcodeInstruction, contains('top 10 most relevant ingredients'));
       expect(barcodeInstruction.toLowerCase(), contains('open food facts product data'));
@@ -120,7 +121,7 @@ void main() {
       expect(withPins, contains('PINNED ENTITIES'));
       expect(withPins, contains('foods: Pizza'));
       // After the dynamic-context marker (cacheable prefix untouched).
-      expect(withPins.indexOf('PINNED ENTITIES'), greaterThan(withPins.indexOf('DYNAMIC CONTEXT')));
+      expect(withPins.indexOf('PINNED ENTITIES'), greaterThan(withPins.indexOf('ACTIVE USER & TURN CONTEXT')));
 
       final withoutPins = Prompts.chatSystemInstruction(intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
@@ -132,7 +133,7 @@ void main() {
 
       expect(withMeal, contains('LATEST MEAL / SCAN CONTEXT (active thread)'));
       expect(withMeal, contains('Latest Meal/Scan: Grilled Salmon Salad'));
-      expect(withMeal.indexOf('Latest Meal/Scan: Grilled Salmon Salad'), greaterThan(withMeal.indexOf('DYNAMIC CONTEXT')));
+      expect(withMeal.indexOf('Latest Meal/Scan: Grilled Salmon Salad'), greaterThan(withMeal.indexOf('ACTIVE USER & TURN CONTEXT')));
 
       final withoutMeal = Prompts.chatSystemInstruction(intent: 'MEAL_RATING', mode: 'FOOD');
       expect(withoutMeal, isNot(contains('Latest Meal/Scan: Grilled Salmon Salad')));
@@ -142,7 +143,7 @@ void main() {
   group('Prompts.chatSystemInstruction — cacheability contract', () {
     /// Marker separating the cacheable static block from per-user/per-request
     /// values (see the ORDERING CONTRACT comment in prompts.dart).
-    const dynamicMarker = '=================== DYNAMIC CONTEXT (not cacheable) ===================';
+    const dynamicMarker = '=================== ACTIVE USER & TURN CONTEXT ===================';
 
     test('places a cacheable static block before any per-user or per-request value', () {
       final instruction = Prompts.chatSystemInstruction(mode: 'FOOD', intent: 'COMPLETE_ANALYSIS');
@@ -205,12 +206,21 @@ void main() {
 
     expect(prompt, contains('Prioritize the primary score and key takeaway first'));
     expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
-    expect(prompt, contains('up to 4 distinct complete-dish alternatives'));
-    expect(prompt, contains('If no change is warranted, omit the "swaps" key entirely'));
+    expect(prompt, contains('3 distinct complete-dish alternatives'));
+    expect(prompt, contains('omit "swaps" key entirely'));
     expect(prompt, contains('recognizable dish family'));
     expect(prompt, contains('complete-dish alternatives'));
     expect(prompt, contains('Keep “I’m seeing” unbolded'));
-    expect(prompt, contains('I’m seeing **[Item 1] + [Item 2] + [Item 3].**'));
+    expect(prompt, contains('I’m seeing **Item 1 + Item 2 + Item 3.**'));
+  });
+
+  test('sensitivity conflict rule strictly overrides food score in prompts', () {
+    final fullAnalysis = Prompts.chatSystemInstruction(intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
+
+    expect(fullAnalysis, contains('STEP 1 (MANDATORY INGREDIENT & SENSITIVITY AUDIT - ALWAYS EXECUTE FIRST)'));
+    expect(fullAnalysis, contains('STRICT SENSITIVITY CONFLICT. IT STRICTLY OVERRIDES EVERYTHING, INCLUDING A HIGH GUTGOOD SCORE'));
+    expect(fullAnalysis, contains('YOU MUST NEVER SAY "Honestly, I wouldn\'t change a thing'));
+    expect(fullAnalysis, contains('WHEN swaps are generated'));
   });
 
   test('score-producing prompts separate a real zero from missing or unsupported scores', () {
@@ -260,6 +270,65 @@ void main() {
       const instruction = ImageClassificationPrompt.instruction;
       for (final mode in ImageMode.all) {
         expect(instruction.contains(mode), isTrue, reason: 'ImageMode "$mode" must be a documented category.');
+      }
+    });
+  });
+
+  group('Prompts — User Personalization Coverage across ALL system prompts', () {
+    test('all AI system prompt builders include USER PERSONALIZATION DATA when profile is provided', () {
+      final profile = UserProfile(
+        uid: 'test_user_123',
+        displayName: 'Sarah',
+        goals: const ['Gym Performance'],
+        sensitivities: const ['Dairy', 'Gluten', 'Sugar'],
+        lifestyle: const ['Gym Focused'],
+        cycleSyncEnabled: true,
+        cyclePhase: 'Luteal Phase',
+        createdAt: DateTime(2026, 1, 1),
+        updatedAt: DateTime(2026, 1, 1),
+      );
+
+      final chatPrompt = Prompts.chatSystemInstruction(
+        intent: 'COMPLETE_ANALYSIS',
+        mode: 'FOOD',
+        displayName: profile.displayName,
+        goals: profile.goals,
+        sensitivities: profile.sensitivities,
+        lifestyle: profile.lifestyle,
+        cycleSyncEnabled: profile.cycleSyncEnabled,
+        cyclePhase: profile.cyclePhase,
+      );
+
+      final visionPrompt = Prompts.visionAnalysisSystemInstruction(
+        mode: 'FOOD',
+        displayName: profile.displayName,
+        goals: profile.goals,
+        sensitivities: profile.sensitivities,
+        lifestyle: profile.lifestyle,
+        cycleSyncEnabled: profile.cycleSyncEnabled,
+        cyclePhase: profile.cyclePhase,
+      );
+
+      final barcodePrompt = Prompts.barcodeAnalysisSystemInstruction(
+        displayName: profile.displayName,
+        goals: profile.goals,
+        sensitivities: profile.sensitivities,
+        lifestyle: profile.lifestyle,
+        cycleSyncEnabled: profile.cycleSyncEnabled,
+        cyclePhase: profile.cyclePhase,
+      );
+
+      final productPrompt = Prompts.productAnalysisPrompt(productData: {'productName': 'Granola Bar'}, profile: profile);
+
+      final allPrompts = [chatPrompt, visionPrompt, barcodePrompt, productPrompt];
+
+      for (final prompt in allPrompts) {
+        expect(prompt, contains('USER PERSONALIZATION DATA'));
+        expect(prompt, contains('Sarah'));
+        expect(prompt, contains('Active Exclusions: Dairy, Gluten, Sugar'));
+        expect(prompt, contains('Selected Goals: Gym Performance'));
+        expect(prompt, contains('Selected Traits: Gym Focused'));
+        expect(prompt, contains('Luteal Phase'));
       }
     });
   });

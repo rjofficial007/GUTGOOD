@@ -81,15 +81,21 @@ class DomainEventPersister {
   /// menu analysis (by capture source, AI category, or intent). It applies only
   /// when no scan exists; actual scans are retained as analysis records.
   static bool isLabelOrMenuTurn(AiAnalysisResult result, {String? source}) {
+    if (result.scan != null && (result.scan!.isLabelScan || result.scan!.isMenuScan)) {
+      return true;
+    }
     final resolvedSource = (source ?? result.scan?.source ?? '').toUpperCase();
     final resolvedCategory = (result.scan?.category ?? '').toUpperCase();
+    final imageMode = (result.imageMode ?? '').toUpperCase();
     final intent = (result.intent ?? '').toUpperCase();
     return resolvedSource.contains('LABEL') ||
         resolvedCategory.contains('LABEL') ||
+        imageMode.contains('LABEL') ||
         intent.contains('LABEL') ||
         intent.contains('INGREDIENT') ||
         resolvedSource.contains('MENU') ||
         resolvedCategory.contains('MENU') ||
+        imageMode.contains('MENU') ||
         intent.contains('MENU');
   }
 
@@ -574,7 +580,7 @@ class DomainEventPersister {
       for (var i = 0; i < updated.symptoms.length; i++) {
         var symptom = updated.symptoms[i];
         final stableSymptomId = chatMessageId != null ? '${chatMessageId}_symptom_$i' : null;
-        final key = stableSymptomId != null ? 'SYMPTOM_$stableSymptomId' : 'SYMPTOM_${i}_${symptom.symptom}_${symptom.createdAt.millisecondsSinceEpoch}';
+        final key = stableSymptomId != null ? 'SYMPTOM_$stableSymptomId' : 'SYMPTOM_${i}_${symptom.symptom}_${symptom.eventTime.millisecondsSinceEpoch}';
         if (!tags.contains(key)) {
           AppLogger.ai('DomainEventPersister: saving symptom — ${symptom.symptom}');
           final resolvedFood = symptom.foodName ?? updated.scan?.productName ?? (updated.meal != null && updated.meal!.items.isNotEmpty ? updated.meal!.items.join(', ') : null);

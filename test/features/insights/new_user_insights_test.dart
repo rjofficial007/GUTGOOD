@@ -105,6 +105,9 @@ class FakeInsightsNotifier extends ChangeNotifier implements InsightsNotifier {
   Future<PatternDetailExplanation?> generatePatternDetailExplanation(AIInsight insight, BodyPattern pattern) async => null;
 
   @override
+  Future<PatternDetailExplanation?> generateFoodPatternExplanation(AIInsight insight, FoodPatternSummary foodPattern) async => null;
+
+  @override
   Future<void> markAllAlertsAsRead() async {}
 }
 

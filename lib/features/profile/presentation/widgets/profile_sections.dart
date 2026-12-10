@@ -335,13 +335,28 @@ class DebugToolsSection extends StatelessWidget {
               },
             ),
           ],
+          // TODO(release): Uncomment kDebugMode.
+          // if (kDebugMode)
+          FutureBuilder<void>(
+            future: loadImageSourcePreference(),
+            builder: (context, _) => ValueListenableBuilder<bool>(
+              valueListenable: usePexelsFoodImages,
+              builder: (context, usePexels, _) =>
+                  AppSwitchTile(icon: AppIcons.image, title: AppStrings.pexelsImagesDebug, desc: AppStrings.pexelsImagesDebugDescription, value: usePexels, onChanged: setUsePexelsFoodImages),
+            ),
+          ),
           if (kDebugMode)
             FutureBuilder<void>(
               future: loadImageSourcePreference(),
               builder: (context, _) => ValueListenableBuilder<bool>(
-                valueListenable: usePexelsFoodImages,
-                builder: (context, usePexels, _) =>
-                    AppSwitchTile(icon: AppIcons.image, title: AppStrings.pexelsImagesDebug, desc: AppStrings.pexelsImagesDebugDescription, value: usePexels, onChanged: setUsePexelsFoodImages),
+                valueListenable: useTheMealDbIngredientImages,
+                builder: (context, useMealDb, _) => AppSwitchTile(
+                  icon: AppIcons.leaf,
+                  title: 'TheMealDB Ingredient Images',
+                  desc: 'Load transparent PNG ingredient thumbnails from TheMealDB',
+                  value: useMealDb,
+                  onChanged: setUseTheMealDbIngredientImages,
+                ),
               ),
             ),
           if (kDebugMode)

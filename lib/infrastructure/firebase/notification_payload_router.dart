@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/router/notification_navigation_port.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -19,11 +20,12 @@ class NotificationPayloadRouter {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is Map) {
-        type = decoded['type']?.toString() ?? '';
+        final parsedPayload = NotificationPayload.fromMap(Map<String, dynamic>.from(decoded));
+        type = parsedPayload.type;
         if (type == 'pattern_alert') {
-          final details = decoded['details'];
-          if (details is Map) {
-            final encoded = base64UrlEncode(utf8.encode(jsonEncode(Map<String, dynamic>.from(details)))).replaceAll('=', '');
+          final details = parsedPayload.details;
+          if (details != null && details.isNotEmpty) {
+            final encoded = base64UrlEncode(utf8.encode(jsonEncode(details))).replaceAll('=', '');
             _navigation.push(AppRoutes.insightDetailsFromNotification(encoded));
           } else {
             _navigation.push(AppRoutes.insights);

@@ -129,24 +129,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
       if (mounted) {
         AppLogger.info('OnboardingScreen: Showing paywall...');
-        // 🟢 Show the paywall while STILL on the Onboarding screen context.
-        // This works now because the AppRouter hasn't redirected us to /home/chat yet.
-        await showPaywallScreen(context, onProceedWithLimited: () {});
 
-        AppLogger.info('OnboardingScreen: Marking onboarding as complete...');
-        // 🟢 Finally mark onboarding as officially complete.
-        // This will trigger the ProfileNotifier listener in AppRouter and perform the redirect.
-        await profileNotifier.markOnboardingComplete();
-
-        if (mounted) {
-          AppLogger.info('OnboardingScreen: Navigation fallback triggered.');
-          // Fallback navigation in case listener doesn't fire immediately
-          Future.delayed(const Duration(milliseconds: 100), () {
-            if (mounted && context.mounted) {
-              context.go(AppRoutes.chat);
-            }
-          });
+        var isNavigating = false;
+        Future<void> navigateToHome() async {
+          if (isNavigating) return;
+          isNavigating = true;
+          AppLogger.info('OnboardingScreen: Marking onboarding complete and navigating to home...');
+          await profileNotifier.markOnboardingComplete();
+          if (mounted && context.mounted) {
+            context.go(AppRoutes.chat);
+          }
         }
+
+        await showPaywallScreen(context, onProceedWithLimited: navigateToHome, onClose: navigateToHome, onPurchaseSuccess: navigateToHome);
       }
     } catch (e) {
       AppLogger.error('OnboardingScreen: Critical failure during finish', error: e);

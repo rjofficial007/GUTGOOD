@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
@@ -7,6 +8,7 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/insights/food_swap.dart';
 import 'package:gutgood/core/models/scans/menu_scan_result.dart';
+import 'package:gutgood/core/models/scans/nova_group.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/models/scans/structured_insight.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
@@ -96,36 +98,6 @@ class ScanResult extends Equatable {
     final legacyFoodType = normalizedCategory != null && !routingCategories.contains(normalizedCategory) && !{'unknown', 'null', 'generic'}.contains(normalizedCategory) ? rawCategory : null;
     final foodType = _displayFoodType(map['foodType'] ?? map['categoryTag'] ?? legacyFoodType);
 
-    // 🟢 FIXED: novaGroup is normalized to a plain "1".."4" string
-    String? normalizedNova;
-    final rawNova = map['novaGroup'];
-    final rawNovaText = rawNova?.toString().trim() ?? '';
-    final novaInt = rawNova is num ? rawNova.toInt() : int.tryParse(rawNovaText) ?? int.tryParse(RegExp(r'\b([1-4])\b').firstMatch(rawNovaText)?.group(1) ?? '');
-    if (novaInt != null && novaInt >= 1 && novaInt <= 4) {
-      normalizedNova = novaInt.toString();
-    }
-
-    // A real zero is valid. Missing, malformed, fractional, or out-of-range
-    // values are unavailable and must not be represented as a scored zero.
-    final parsedScore = ModelUtils.tryParseScore(map['score']);
-    final score = parsedScore ?? 0;
-    final scoreAvailable = parsedScore != null && (map.containsKey('scoreAvailable') ? ModelUtils.parseBool(map['scoreAvailable']) : true);
-
-    if (map['impactType'] == null && scoreAvailable) {
-      if (score > 70) {
-        type = ImpactType.positive;
-      } else if (score < 40) {
-        type = ImpactType.negative;
-      }
-    }
-
-    // 🟢 FIXED: nutriscore is normalized to uppercase A-E
-    String? normalizedNutriscore;
-    final rawNutriscore = map['nutriscore']?.toString().trim().toUpperCase();
-    if (rawNutriscore != null && {'A', 'B', 'C', 'D', 'E'}.contains(rawNutriscore)) {
-      normalizedNutriscore = rawNutriscore;
-    }
-
     // 🚀 Robust Data Extraction: Unpack rawData if it was stored as a field in Firestore.
     // This handles both direct AI results and hydrated records from History.
     Map<String, dynamic> resolvedRaw;
@@ -139,6 +111,60 @@ class ScanResult extends Equatable {
           resolvedRaw[key] = value.toDate().toIso8601String();
         }
       });
+    }
+
+    // A real zero is valid. Missing, malformed, fractional, or out-of-range
+    // values are unavailable and must not be represented as a scored zero.
+    final parsedScore = ModelUtils.tryParseScore(map['score']);
+    var score = parsedScore ?? 0;
+    final scoreAvailable = parsedScore != null && (map.containsKey('scoreAvailable') ? ModelUtils.parseBool(map['scoreAvailable']) : true);
+
+    if (map['impactType'] == null && scoreAvailable) {
+      if (score > 70) {
+        type = ImpactType.positive;
+      } else if (score < 40) {
+        type = ImpactType.negative;
+      }
+    }
+
+    // 🟢 FIXED: novaGroup is normalized to a plain "1".."4" string
+    String? normalizedNova;
+    final rawScanMap = resolvedRaw['scan'] is Map ? Map<String, dynamic>.from(resolvedRaw['scan'] as Map) : const <String, dynamic>{};
+    final rawNova =
+        map['novaGroup'] ??
+        map['nova_group'] ??
+        map['nova'] ??
+        rawScanMap['novaGroup'] ??
+        rawScanMap['nova_group'] ??
+        rawScanMap['nova'] ??
+        resolvedRaw['novaGroup'] ??
+        resolvedRaw['nova_group'] ??
+        resolvedRaw['nova'];
+    final rawNovaText = rawNova?.toString().trim() ?? '';
+    final novaInt = rawNova is num
+        ? rawNova.toInt()
+        : int.tryParse(rawNovaText) ?? int.tryParse(RegExp(r'\b([1-4])\b').firstMatch(rawNovaText)?.group(1) ?? '') ?? int.tryParse(RegExp('([1-4])').firstMatch(rawNovaText)?.group(1) ?? '');
+    if (novaInt != null && novaInt >= 1 && novaInt <= 4) {
+      normalizedNova = novaInt.toString();
+    } else if (rawNovaText.isNotEmpty) {
+      final parsed = NovaGroup.fromGroup(rawNovaText);
+      if (parsed != null) {
+        normalizedNova = parsed.group.toString();
+      }
+    }
+
+    if (scoreAvailable) {
+      normalizedNova ??= _inferNovaGroupString(map: map, resolvedRaw: resolvedRaw, score: score, type: type, foodType: foodType);
+      if (normalizedNova == '4' || type == ImpactType.negative) {
+        score = math.min(score, 45);
+      }
+    }
+
+    // 🟢 FIXED: nutriscore is normalized to uppercase A-E
+    String? normalizedNutriscore;
+    final rawNutriscore = map['nutriscore']?.toString().trim().toUpperCase();
+    if (rawNutriscore != null && {'A', 'B', 'C', 'D', 'E'}.contains(rawNutriscore)) {
+      normalizedNutriscore = rawNutriscore;
     }
 
     final rawSwaps = map['swaps'] is List && (map['swaps'] as List).isNotEmpty ? map['swaps'] as List : (resolvedRaw['swaps'] is List ? resolvedRaw['swaps'] as List : null);
@@ -274,6 +300,38 @@ class ScanResult extends Equatable {
   /// NOVA processing group (1-4).
   final String? novaGroup;
 
+  /// Effective NOVA processing group (1-4).
+  /// Always returns a valid [NovaGroup]. If [novaGroup] is null or unparseable,
+  /// infers the classification based on additives, score, impact, organic status, and food type.
+  NovaGroup get effectiveNovaGroup {
+    final parsed = NovaGroup.fromGroup(novaGroup);
+    if (parsed != null) return parsed;
+
+    if (additiveConcerns.any((c) => c.level == AdditiveConcernLevel.higher) || additiveItems.length >= 2) {
+      return NovaGroup.ultraProcessed;
+    }
+    if (additiveConcerns.isNotEmpty) {
+      return NovaGroup.ultraProcessed;
+    }
+    if (scoreAvailable) {
+      if (score < 40 || impactType == ImpactType.negative) {
+        return NovaGroup.ultraProcessed;
+      }
+      if (score >= 75 && (isOrganic == true || ingredients.isEmpty)) {
+        return NovaGroup.unprocessed;
+      }
+      if (score >= 60) {
+        return NovaGroup.processedCulinary;
+      }
+      return NovaGroup.processed;
+    }
+    final lowerType = foodType.toLowerCase();
+    if (RegExp(r'\b(fruit|vegetable|salad|water|egg|raw|fresh|meat|fish|steak|chicken|rice|apple|banana|berry|orange|grain|nut|seed|smoothie)\b').hasMatch(lowerType)) {
+      return NovaGroup.unprocessed;
+    }
+    return impactType == ImpactType.positive ? NovaGroup.unprocessed : NovaGroup.processed;
+  }
+
   /// Original-algorithm Nutri-Score FSA points (OFF `nutriscore_data.score`).
   /// Persisted so barcode-cache hits re-run the engine on identical inputs.
   final int? nutriscoreScore;
@@ -359,6 +417,40 @@ class ScanResult extends Equatable {
 
   /// Barcode scans use the product catalog image when available.
   bool get isBarcodeScan => barcode?.trim().isNotEmpty == true || (source?.toUpperCase().contains('BARCODE') ?? false);
+
+  /// Label scans are generic utility scans of ingredient/nutrition facts labels.
+  bool get isLabelScan {
+    final cat = (category ?? '').toLowerCase();
+    final src = (source ?? '').toLowerCase();
+    final mode = (rawData?['imageMode'] ?? rawData?['image_mode'] ?? '').toString().toLowerCase();
+    return cat.contains('label') || src.contains('label') || mode.contains('label') || cat.contains('ingredient') || mode.contains('ingredient');
+  }
+
+  /// Menu scans are generic utility scans of restaurant menus.
+  bool get isMenuScan {
+    final cat = (category ?? '').toLowerCase();
+    final src = (source ?? '').toLowerCase();
+    final mode = (rawData?['imageMode'] ?? rawData?['image_mode'] ?? '').toString().toLowerCase();
+    return cat.contains('menu') || src.contains('menu') || mode.contains('menu') || menuDetails != null;
+  }
+
+  /// Returns true if this scan tile should be displayed in the chat screen.
+  /// - Title = "Meal Scan": Tile is strictly hidden (not shown at all in the chat screen).
+  /// - Title = Specific Food Name (e.g. "Avocado Toast"): Tile is shown.
+  /// - Title = Label/Menu Scan (e.g. "Oats, Honey", "Menu Scan"): Tile is shown.
+  bool get shouldShowChatTile {
+    if (isLabelScan || isMenuScan) return true;
+    final name = productName.trim();
+    if (name.isNotEmpty && name.toLowerCase() != 'meal scan' && name.toLowerCase() != 'string|null' && name.toLowerCase() != 'string') {
+      return true;
+    }
+    if (foodType.trim().isNotEmpty) return true;
+    if (ingredients.isNotEmpty) {
+      final names = ingredients.map((i) => i.name.trim()).where((n) => n.isNotEmpty).take(3).join(', ');
+      if (names.isNotEmpty) return true;
+    }
+    return false;
+  }
 
   /// Barcode scans prefer the catalog image; photo scans prefer the uploaded
   /// photo. Returns null when neither has a usable URL.
@@ -550,13 +642,10 @@ class ScanResult extends Equatable {
   }
 
   /// Food photos, snacks, candy, and barcode product scans need an explicit eaten/not-eaten
-  /// answer before they can affect personal food insights.
+  /// answer before they can affect personal food insights. Reference scans (menus and labels)
+  /// never require consumption confirmation.
   bool get needsConsumptionConfirmation {
-    final normalizedSource = (source ?? '').toUpperCase();
-    final normalizedCategory = (category ?? '').toUpperCase();
-    if (normalizedSource.contains('LABEL') || normalizedSource.contains('MENU') || normalizedCategory.contains('LABEL') || normalizedCategory.contains('MENU')) {
-      return false;
-    }
+    if (isLabelScan || isMenuScan) return false;
     return true;
   }
 
@@ -631,7 +720,7 @@ class ScanResult extends Equatable {
     foodType: foodType ?? this.foodType,
     imageUrl: imageUrl ?? this.imageUrl,
     score: score != null ? score.clamp(0, 100) : this.score,
-    scoreAvailable: scoreAvailable ?? (score != null ? true : this.scoreAvailable),
+    scoreAvailable: scoreAvailable ?? this.scoreAvailable,
     scoreEstimated: scoreEstimated ?? this.scoreEstimated,
     impactType: impactType ?? this.impactType,
     impact: impact ?? this.impact,
@@ -861,5 +950,41 @@ class ScanResult extends Equatable {
       source: SwapSource(foodId: sourceId, name: sourceName, imageUrl: sourceImageUrl),
       alternatives: swaps.map((swap) => swap.toAlternative()).toList(),
     );
+  }
+
+  static String _inferNovaGroupString({required Map<String, dynamic> map, required Map<String, dynamic> resolvedRaw, required int score, required ImpactType type, required String foodType}) {
+    final additives = _additiveItemsFrom(map);
+    if (additives.isNotEmpty) {
+      final concerns = AdditiveConcernDb.resolveAll(additives);
+      if (concerns.any((c) => c.level == AdditiveConcernLevel.higher) || additives.length >= 2) {
+        return '4';
+      }
+      if (concerns.isNotEmpty) {
+        return '4';
+      }
+    }
+
+    final isOrganic = map['isOrganic'] != null ? ModelUtils.parseBool(map['isOrganic']) : (resolvedRaw['isOrganic'] != null ? ModelUtils.parseBool(resolvedRaw['isOrganic']) : false);
+    final lowerFoodType = foodType.toLowerCase();
+    const unprocessedPattern = r'\b(fruit|vegetable|salad|water|egg|raw|fresh|meat|fish|steak|chicken|rice|apple|banana|berry|orange|grain|nut|seed|smoothie)\b';
+    final isWholeFood = RegExp(unprocessedPattern).hasMatch(lowerFoodType);
+
+    if (isOrganic && additives.isEmpty) {
+      return '1';
+    }
+    if (isWholeFood && additives.isEmpty && type != ImpactType.negative) {
+      return '1';
+    }
+
+    if (score >= 75 && type == ImpactType.positive && additives.isEmpty) {
+      return '1';
+    }
+    if (score >= 60 && type != ImpactType.negative) {
+      return '2';
+    }
+    if (score < 40 || type == ImpactType.negative) {
+      return '4';
+    }
+    return '3';
   }
 }

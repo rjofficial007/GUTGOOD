@@ -9,11 +9,10 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:gutgood/core/constants/api_constants.dart';
 import 'package:gutgood/core/constants/storage_keys.dart';
-import 'package:gutgood/core/models/user/user_profile.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/auth/data/models/auth_user_model.dart';
-import 'package:gutgood/features/auth/domain/entities/auth_user.dart';
 import 'package:gutgood/features/auth/domain/repositories/auth_repository.dart';
 import 'package:gutgood/firebase_options.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
@@ -375,12 +374,14 @@ class AuthRepositoryImpl implements AuthRepository {
 
           if (anonymousUid != null && anonymousUid != permanentUser.uid) {
             final conflict = AuthMergeConflictException(anonymousUid: anonymousUid, permanentUid: permanentUser.uid, email: permanentUser.email ?? 'Unknown', attemptedProvider: credential.providerId);
-            _appStateService.setPendingMergeConflict({
-              'anonymousUid': conflict.anonymousUid,
-              'permanentUid': conflict.permanentUid,
-              'email': conflict.email,
-              'attemptedProvider': conflict.attemptedProvider ?? credential.providerId,
-            });
+            _appStateService.setPendingMergeConflict(
+              AuthMergeConflictData(
+                anonymousUid: conflict.anonymousUid,
+                permanentUid: conflict.permanentUid,
+                email: conflict.email,
+                attemptedProvider: conflict.attemptedProvider ?? credential.providerId,
+              ),
+            );
             throw conflict;
           }
           return permanentUser;
@@ -506,13 +507,7 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
 
-    final authSyncData = <String, dynamic>{
-      'displayName': ?bestName,
-      'email': ?bestEmail,
-      'photoUrl': ?bestPhoto,
-      'authProvider': ?provider,
-      'isAnonymous': user.isAnonymous,
-    };
+    final authSyncData = <String, dynamic>{'displayName': ?bestName, 'email': ?bestEmail, 'photoUrl': ?bestPhoto, 'authProvider': ?provider, 'isAnonymous': user.isAnonymous};
 
     if (_firebaseAuth.currentUser?.uid != user.uid) {
       throw StateError('Firebase Auth changed before auth metadata could be saved.');
@@ -627,10 +622,7 @@ class AuthRepositoryImpl implements AuthRepository {
         await _runLogoutCleanup('purchase-service sign-out', _purchaseService.logout);
       }
 
-      await _runLogoutCleanup(
-        'clear local session data',
-        () => _clearUserSessionData(deleteProfileCacheForUid: deleteGuestAccount ? currentUser.uid : null),
-      );
+      await _runLogoutCleanup('clear local session data', () => _clearUserSessionData(deleteProfileCacheForUid: deleteGuestAccount ? currentUser.uid : null));
     } finally {
       _appStateService.setLoggingOut(false);
     }

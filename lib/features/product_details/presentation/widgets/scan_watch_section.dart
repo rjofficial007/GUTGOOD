@@ -7,8 +7,8 @@ class ScanWatchSection extends StatelessWidget {
   final ScanResult scanData;
 
   static bool hasData(ScanResult scanData) {
-    final concerns = ModelUtils.parseMap(scanData.rawData?['insight'])['concerns'];
-    if (concerns is List && concerns.whereType<Map>().any((item) => item['title']?.toString().trim().isNotEmpty == true)) return true;
+    final insight = scanData.structuredInsight;
+    if (insight != null && insight.concerns.any((c) => c.title.trim().isNotEmpty)) return true;
     final n = scanData.nutrients;
     if (n != null) {
       if ((n.sugars ?? 0) > 10 || (n.salt ?? 0) > 0.5 || (n.saturatedFat ?? 0) > 2 || (n.calories ?? 0) > 250) {
@@ -111,12 +111,12 @@ class ScanWatchSection extends StatelessWidget {
       }
     }
 
-    final concerns = ModelUtils.parseMap(scanData.rawData?['insight'])['concerns'];
-    if (concerns is List) {
-      for (final item in concerns.whereType<Map>()) {
-        final title = item['title']?.toString().trim() ?? '';
+    final insight = scanData.structuredInsight;
+    if (insight != null) {
+      for (final item in insight.concerns) {
+        final title = item.title.trim();
         if (title.isEmpty || negativeItems.any((existing) => existing.title.toLowerCase() == title.toLowerCase())) continue;
-        negativeItems.add(_ScanFactor(icon: AppIcons.alertCircle, iconColor: t.orange, title: title, subtitle: item['detail']?.toString() ?? ''));
+        negativeItems.add(_ScanFactor(icon: AppIcons.alertCircle, iconColor: t.orange, title: title, subtitle: item.detail));
       }
     }
 
@@ -135,18 +135,12 @@ class ScanWatchSection extends StatelessWidget {
                 children: [
                   Text(
                     'What to Watch',
-                    style: AppTextStyles.resolve(
-                      AppTextRole.bodySmall,
-                      weight: AppTextWeight.bold,
-                    ).copyWith(color: t.textPrimary, fontSize: 17.sp),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: t.textPrimary, fontSize: 17.sp),
                   ),
                   Gap.h2,
                   Text(
                     scanData.nutritionBasisLabel.capitalizeFirst(),
-                    style: AppTextStyles.resolve(
-                      AppTextRole.caption,
-                      weight: AppTextWeight.medium,
-                    ).copyWith(color: t.textSecondary, fontSize: 13.sp),
+                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary, fontSize: 13.sp),
                   ),
                 ],
               ),

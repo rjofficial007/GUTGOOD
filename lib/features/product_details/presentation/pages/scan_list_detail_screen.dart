@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
@@ -7,6 +8,7 @@ import 'package:gutgood/core/router/app_routes.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/theme/insight_bento_theme.dart';
+import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/dashboard_widgets.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
@@ -115,6 +117,7 @@ class _IngredientRow extends StatelessWidget {
     final signalColor = ingredientImpactColor(context, impact);
     final cardShade = signalColor.withValues(alpha: isDark ? 0.16 : 0.08);
     final iconBgColor = signalColor.withValues(alpha: isDark ? 0.28 : 0.16);
+    final ingredientImageUrl = getTheMealDbIngredientImageUrl(name, isSmall: true);
 
     return Container(
       margin: EdgeInsets.only(bottom: 8.h),
@@ -123,9 +126,17 @@ class _IngredientRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            padding: EdgeInsets.all(7.w),
+            padding: EdgeInsets.all(6.w),
             decoration: BoxDecoration(color: iconBgColor, shape: BoxShape.circle),
-            child: Icon(AppIcons.leaf, size: 15.sp, color: signalColor),
+            child: ingredientImageUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: ingredientImageUrl,
+                    width: 16.sp,
+                    height: 16.sp,
+                    fit: BoxFit.contain,
+                    errorWidget: (_, _, _) => Icon(AppIcons.leaf, size: 15.sp, color: signalColor),
+                  )
+                : Icon(AppIcons.leaf, size: 15.sp, color: signalColor),
           ),
           Gap.w12,
           Expanded(

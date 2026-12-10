@@ -20,12 +20,20 @@ import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 /// Entry point to display the premium paywall screen from anywhere.
-Future<void> showPaywallScreen(BuildContext context, {required VoidCallback onProceedWithLimited}) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => GutPaywallScreen(onProceedWithLimited: onProceedWithLimited)));
+Future<void> showPaywallScreen(BuildContext context, {required VoidCallback onProceedWithLimited, VoidCallback? onClose, VoidCallback? onPurchaseSuccess}) =>
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => GutPaywallScreen(onProceedWithLimited: onProceedWithLimited, onClose: onClose, onPurchaseSuccess: onPurchaseSuccess),
+      ),
+    );
 
 class GutPaywallScreen extends StatefulWidget {
-  const GutPaywallScreen({super.key, required this.onProceedWithLimited});
+  const GutPaywallScreen({super.key, required this.onProceedWithLimited, this.onClose, this.onPurchaseSuccess});
+
   final VoidCallback onProceedWithLimited;
+  final VoidCallback? onClose;
+  final VoidCallback? onPurchaseSuccess;
 
   @override
   State<GutPaywallScreen> createState() => _GutPaywallScreenState();
@@ -68,7 +76,11 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text(AppStrings.welcomeToPremium), backgroundColor: context.appColorScheme.success));
-      context.pop();
+      if (widget.onPurchaseSuccess != null) {
+        widget.onPurchaseSuccess!();
+      } else {
+        context.pop();
+      }
     }
   }
 
@@ -81,7 +93,11 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
 
     if (restored) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text(AppStrings.restoreSuccess), backgroundColor: context.appColorScheme.success));
-      context.pop();
+      if (widget.onPurchaseSuccess != null) {
+        widget.onPurchaseSuccess!();
+      } else {
+        context.pop();
+      }
       return;
     }
 
@@ -181,7 +197,7 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const _PaywallHeader(),
+                          _PaywallHeader(onClose: widget.onClose),
                           Gap.h12,
                           Text(AppStrings.paywallEyebrow, style: context.eyebrow.copyWith(fontWeight: AppTextWeight.semibold.fontWeight)),
                           Gap.h4,
@@ -302,8 +318,12 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
                           Center(
                             child: TextButton(
                               onPressed: () {
-                                context.pop();
-                                widget.onProceedWithLimited();
+                                if (widget.onClose != null) {
+                                  widget.onProceedWithLimited();
+                                } else {
+                                  context.pop();
+                                  widget.onProceedWithLimited();
+                                }
                               },
                               style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(0, isCupertino ? 44 : 32)),
                               child: Text(
@@ -387,13 +407,22 @@ class _FooterDot extends StatelessWidget {
 // =============================================================================
 
 class _PaywallHeader extends StatelessWidget {
-  const _PaywallHeader();
+  const _PaywallHeader({this.onClose});
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCupertino = AppVisualStyle.useCupertinoLook;
     final closeTargetSize = isCupertino ? 44.0 : 30.0;
+
+    void handleClose() {
+      if (onClose != null) {
+        onClose!();
+      } else {
+        context.pop();
+      }
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -402,13 +431,13 @@ class _PaywallHeader extends StatelessWidget {
         Semantics(
           button: true,
           label: AppStrings.close,
-          onTap: () => context.pop(),
+          onTap: handleClose,
           excludeSemantics: true,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: closeTargetSize, minHeight: closeTargetSize),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => context.pop(),
+              onTap: handleClose,
               child: Center(
                 child: Container(
                   width: 30,

@@ -5,23 +5,42 @@ part of 'symptom_detail_screen.dart';
 /// The selected symptom's shared pattern artwork and palette lead the page;
 /// meal photos stay in the meal-context section so they don't read as the
 /// symptom itself.
-class SymptomDetailScreen extends StatelessWidget {
+class SymptomDetailScreen extends StatefulWidget {
   const SymptomDetailScreen({super.key, required this.symptom});
 
   final SymptomLog symptom;
 
   @override
+  State<SymptomDetailScreen> createState() => _SymptomDetailScreenState();
+}
+
+class _SymptomDetailScreenState extends State<SymptomDetailScreen> {
+  late SymptomLog _symptom;
+
+  @override
+  void initState() {
+    super.initState();
+    _symptom = widget.symptom;
+  }
+
+  void _updateSymptom(SymptomLog updated) {
+    setState(() {
+      _symptom = updated;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = context.bentoTheme;
     final hasMealContext =
-        (symptom.foodName?.trim().isNotEmpty ?? false) ||
-        (symptom.lastMealFirestoreId?.trim().isNotEmpty ?? false) ||
-        (symptom.imageUrl?.trim().isNotEmpty ?? false);
-    final hasNotes = symptom.notes?.trim().isNotEmpty ?? false;
+        (_symptom.foodName?.trim().isNotEmpty ?? false) ||
+        (_symptom.lastMealFirestoreId?.trim().isNotEmpty ?? false) ||
+        (_symptom.imageUrl?.trim().isNotEmpty ?? false);
+    final hasNotes = _symptom.notes?.trim().isNotEmpty ?? false;
     final hasPersonalMetrics =
-        symptom.energyLevel != null ||
-        (symptom.mood?.trim().isNotEmpty ?? false) ||
-        (symptom.sleep?.trim().isNotEmpty ?? false);
+        _symptom.energyLevel != null ||
+        (_symptom.mood?.trim().isNotEmpty ?? false) ||
+        (_symptom.sleep?.trim().isNotEmpty ?? false);
 
     return Scaffold(
       backgroundColor: theme.screenBackground,
@@ -41,24 +60,27 @@ class SymptomDetailScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 28.h),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                _SymptomHeader(symptom: symptom),
+                _SymptomHeader(symptom: _symptom),
                 if (hasPersonalMetrics) ...[
                   Gap.h14,
-                  _SymptomMetricsRow(symptom: symptom),
+                  _SymptomMetricsRow(symptom: _symptom),
                 ],
                 if (hasMealContext) ...[
                   Gap.h14,
-                  _SymptomTriggerSection(symptom: symptom),
+                  _SymptomTriggerSection(symptom: _symptom),
                 ],
                 if (hasNotes) ...[
                   Gap.h14,
                   _SymptomNotesSection(
-                    notes: symptom.notes!.trim(),
-                    visual: insightPatternVisual(symptom.symptom),
+                    notes: _symptom.notes!.trim(),
+                    visual: insightPatternVisual(_symptom.symptom),
                   ),
                 ],
                 Gap.h14,
-                _SymptomDetailsCard(symptom: symptom),
+                _SymptomDetailsCard(
+                  symptom: _symptom,
+                  onSymptomUpdated: _updateSymptom,
+                ),
               ]),
             ),
           ),

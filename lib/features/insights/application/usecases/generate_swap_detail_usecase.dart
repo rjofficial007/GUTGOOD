@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:gutgood/core/ai/prompts/ai_personalization_context.dart';
+import 'package:gutgood/core/ai/prompts/prompt_catalog.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/insights/food_swap.dart';
+import 'package:gutgood/core/models/insights/swap_request_context.dart';
 import 'package:gutgood/core/models/user/user_profile.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/features/chat/domain/repositories/chat_repository.dart';
@@ -21,13 +23,13 @@ class GenerateSwapDetailUseCase {
 
   Future<SwapDetailEnrichment?> execute({required SwapAlternative alternative, required String sourceFoodName, UserProfile? profile}) {
     final requestContext = _buildRequestContext(alternative: alternative, sourceFoodName: sourceFoodName, profile: profile);
-    final key = <Object?>[AiVersions.swapDetailPromptVersion, profile?.uid ?? '', jsonEncode(requestContext)].join('|');
+    final key = <Object?>[AiVersions.swapDetailPromptVersion, profile?.uid ?? '', jsonEncode(requestContext.toMap())].join('|');
     final memoryCached = _memoryCache[key];
     if (memoryCached != null) return Future.value(memoryCached);
     final activeRequest = _inFlight[key];
     if (activeRequest != null) return activeRequest;
 
-    final request = _loadOrGenerate(alternative: alternative, sourceFoodName: sourceFoodName, requestContext: requestContext);
+    final request = _loadOrGenerate(alternative: alternative, sourceFoodName: sourceFoodName, requestContext: requestContext, profile: profile);
     _inFlight[key] = request;
     return request
         .then((details) {
@@ -44,7 +46,7 @@ class GenerateSwapDetailUseCase {
         });
   }
 
-  Future<SwapDetailEnrichment?> _loadOrGenerate({required SwapAlternative alternative, required String sourceFoodName, required Map<String, Object?> requestContext}) async {
+  Future<SwapDetailEnrichment?> _loadOrGenerate({required SwapAlternative alternative, required String sourceFoodName, required SwapRequestContext requestContext, UserProfile? profile}) async {
     final cached = await _swapCache.getCachedSwapDetails(
       sourceFoodName: sourceFoodName,
       alternativeName: alternative.name,
@@ -53,11 +55,23 @@ class GenerateSwapDetailUseCase {
     );
     if (cached != null && _isComplete(cached)) return cached;
 
-    final promptContext = Map<String, Object?>.from(requestContext)
-      ..remove('personalization');
+    final clientProfileBlock = Prompts.buildClientProfileBlock(
+      displayName: profile?.displayName,
+      goals: profile?.goals,
+      sensitivities: profile?.sensitivities,
+      lifestyle: profile?.lifestyle,
+      cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
+      cyclePhase: profile?.cyclePhase,
+      aiPreferences: profile?.aiPrefs,
+      gutScore: profile?.gutScore,
+      streak: profile?.streak,
+    );
+    final systemInstruction = clientProfileBlock.isNotEmpty ? '$_instruction\n\n=================== ACTIVE USER & TURN CONTEXT ===================\n\n$clientProfileBlock' : _instruction;
+
+    final promptContext = requestContext.toPromptMap();
     final response = StringBuffer();
     await for (final chunk in _chatRepository.sendMessageStream(
-      systemInstruction: _instruction,
+      systemInstruction: systemInstruction,
       history: const [],
       userText: ModelUtils.safeJsonEncode(promptContext),
       intent: 'meal_swaps',
@@ -146,15 +160,15 @@ class GenerateSwapDetailUseCase {
 
   bool _hasValue(String? value) => value?.trim().isNotEmpty == true;
 
-  Map<String, Object?> _buildRequestContext({required SwapAlternative alternative, required String sourceFoodName, required UserProfile? profile}) => {
-    'source_food': sourceFoodName.trim(),
-    'alternative_food': alternative.name.trim(),
-    'category': alternative.category.trim(),
-    'swap_reason': alternative.reason?.trim() ?? '',
-    'why_better_option': alternative.whyBetterOption?.trim() ?? '',
-    'benefit_tags': alternative.benefitTags,
-    'nutrition_basis': 'one typical serving',
-    'personalization': AiPersonalizationContext(
+  SwapRequestContext _buildRequestContext({required SwapAlternative alternative, required String sourceFoodName, required UserProfile? profile}) => SwapRequestContext(
+    sourceFood: sourceFoodName.trim(),
+    alternativeFood: alternative.name.trim(),
+    category: alternative.category.trim(),
+    swapReason: alternative.reason?.trim() ?? '',
+    whyBetterOption: alternative.whyBetterOption?.trim() ?? '',
+    benefitTags: alternative.benefitTags,
+    nutritionBasis: 'one typical serving',
+    personalization: AiPersonalizationContext(
       goals: profile?.goals ?? const [],
       sensitivities: profile?.sensitivities ?? const [],
       lifestyle: profile?.lifestyle ?? const [],
@@ -162,7 +176,7 @@ class GenerateSwapDetailUseCase {
       cycleSyncEnabled: profile?.cycleSyncEnabled ?? false,
       aiPreferences: profile?.aiPrefs,
     ).toCacheMap(use: AiPersonalizationUse.recommendation),
-  };
+  );
 
   static const String _instruction = '''
 Create the detail content for the swap alternative using the source food, alternative name, category, and card explanation in the request. This request runs only when the user opens the detail screen; return the full detail data needed by that screen.

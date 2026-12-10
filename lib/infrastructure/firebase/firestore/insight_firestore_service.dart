@@ -13,16 +13,8 @@ import 'package:gutgood/core/utils/pattern_detail_evidence.dart';
 
 abstract class InsightFirestoreService {
   String? get activeUserId;
-  Future<String?> saveInsights(
-    AIInsight insight, {
-    bool useServerTimestamp = true,
-  });
-  Future<bool> saveAiInterpretation({
-    required String uid,
-    required String insightId,
-    required DateTime expectedPeriodTo,
-    required InsightAiInterpretation interpretation,
-  });
+  Future<String?> saveInsights(AIInsight insight, {bool useServerTimestamp = true});
+  Future<bool> saveAiInterpretation({required String uid, required String insightId, required DateTime expectedPeriodTo, required InsightAiInterpretation interpretation});
   Future<bool> savePatternDetailExplanation({
     required String uid,
     required String insightId,
@@ -41,11 +33,7 @@ abstract class InsightFirestoreService {
 }
 
 class InsightFirestoreServiceImpl implements InsightFirestoreService {
-  InsightFirestoreServiceImpl({
-    required FirebaseAuth auth,
-    required FirebaseFirestore db,
-  }) : _auth = auth,
-       _db = db;
+  InsightFirestoreServiceImpl({required FirebaseAuth auth, required FirebaseFirestore db}) : _auth = auth, _db = db;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -60,10 +48,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
   }
 
   @override
-  Future<String?> saveInsights(
-    AIInsight insight, {
-    bool useServerTimestamp = true,
-  }) async {
+  Future<String?> saveInsights(AIInsight insight, {bool useServerTimestamp = true}) async {
     try {
       final doc = _userDoc;
       if (doc == null || (insight.uid != null && insight.uid != _uid)) {
@@ -71,63 +56,47 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
       }
       final collection = doc.collection('insights');
       final requestedId = insight.firestoreId?.trim();
-      final docRef = requestedId != null && requestedId.isNotEmpty
-          ? collection.doc(requestedId)
-          : collection.doc();
+      final docRef = requestedId != null && requestedId.isNotEmpty ? collection.doc(requestedId) : collection.doc();
       final data = {
         ...insight.toMap(),
-        'detectedPatterns': insight.detectedPatterns
-            .map((pattern) => pattern.toFirestoreMap())
-            .toList(),
+        'detectedPatterns': insight.detectedPatterns.map((pattern) => pattern.toFirestoreMap()).toList(),
         'firestoreId': docRef.id,
-        'updatedAt': useServerTimestamp
-            ? FieldValue.serverTimestamp()
-            : Timestamp.fromDate(insight.updatedAt),
+        'updatedAt': useServerTimestamp ? FieldValue.serverTimestamp() : Timestamp.fromDate(insight.updatedAt),
       };
       if (insight.origin == AIInsight.originRuleBased) {
         final suppliedInterpretation = insight.aiInterpretation;
         if (suppliedInterpretation == null ||
             !suppliedInterpretation.wasGeneratedOn(DateTime.now()) ||
-            suppliedInterpretation.promptVersion !=
-                AiVersions.insightInterpretationPromptVersion ||
-            suppliedInterpretation.evidenceFingerprint !=
-                InsightEvidenceFingerprint.forInsight(insight)) {
+            suppliedInterpretation.promptVersion != AiVersions.insightInterpretationPromptVersion ||
+            suppliedInterpretation.evidenceFingerprint != InsightEvidenceFingerprint.forInsight(insight)) {
           data.remove('aiInterpretation');
         }
         // Keep today's user-requested explanation when background insight
         // refreshes rewrite the stable latest-insight document.
         final existingSnapshot = await docRef.get();
-        final existingInterpretation = existingSnapshot
-            .data()?['aiInterpretation'];
+        final existingInterpretation = existingSnapshot.data()?['aiInterpretation'];
         if (existingInterpretation is Map<String, dynamic>) {
-          final savedInterpretation = InsightAiInterpretation.fromMap(
-            existingInterpretation,
-          );
+          final savedInterpretation = InsightAiInterpretation.fromMap(existingInterpretation);
           if (savedInterpretation.wasGeneratedOn(DateTime.now()) &&
-              savedInterpretation.promptVersion ==
-                  AiVersions.insightInterpretationPromptVersion &&
-              savedInterpretation.evidenceFingerprint ==
-                  InsightEvidenceFingerprint.forInsight(insight) &&
-              (suppliedInterpretation == null ||
-                  savedInterpretation.personalizationFingerprint ==
-                      suppliedInterpretation.personalizationFingerprint)) {
+              savedInterpretation.promptVersion == AiVersions.insightInterpretationPromptVersion &&
+              savedInterpretation.evidenceFingerprint == InsightEvidenceFingerprint.forInsight(insight) &&
+              (suppliedInterpretation == null || savedInterpretation.personalizationFingerprint == suppliedInterpretation.personalizationFingerprint)) {
             data['aiInterpretation'] = savedInterpretation.toMap();
           }
         }
-        final currentPatternKeys = insight.detectedPatterns.map(PatternDetailEvidence.cacheKeyFor).toSet();
         final preservedExplanations = <String, dynamic>{};
         final existingExplanations = existingSnapshot.data()?['patternDetailExplanations'];
         if (existingExplanations is Map) {
           for (final entry in existingExplanations.entries) {
             final key = entry.key.toString();
-            if (currentPatternKeys.contains(key) && entry.value is Map) preservedExplanations[key] = entry.value;
+            if (entry.value is Map) preservedExplanations[key] = entry.value;
           }
         }
         final incomingExplanations = data['patternDetailExplanations'];
         if (incomingExplanations is Map) {
           for (final entry in incomingExplanations.entries) {
             final key = entry.key.toString();
-            if (currentPatternKeys.contains(key) && entry.value is Map) preservedExplanations[key] = entry.value;
+            if (entry.value is Map) preservedExplanations[key] = entry.value;
           }
         }
         if (preservedExplanations.isNotEmpty) {
@@ -138,12 +107,8 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
         final batch = _db.batch()
           ..set(docRef, data)
           ..set(doc.collection('pattern_data').doc('latest'), {
-            'patterns': insight.detectedPatterns
-                .map((pattern) => pattern.toFirestoreMap())
-                .toList(),
-            'periodTo': data['period'] is Map
-                ? (data['period'] as Map)['to']
-                : null,
+            'patterns': insight.detectedPatterns.map((pattern) => pattern.toFirestoreMap()).toList(),
+            'periodTo': data['period'] is Map ? (data['period'] as Map)['to'] : null,
             'updatedAt': data['updatedAt'],
           });
         await batch.commit();
@@ -158,12 +123,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
   }
 
   @override
-  Future<bool> saveAiInterpretation({
-    required String uid,
-    required String insightId,
-    required DateTime expectedPeriodTo,
-    required InsightAiInterpretation interpretation,
-  }) async {
+  Future<bool> saveAiInterpretation({required String uid, required String insightId, required DateTime expectedPeriodTo, required InsightAiInterpretation interpretation}) async {
     final userDoc = _userDoc;
     if (userDoc == null || _uid != uid || insightId != 'rule_based_latest') {
       return false;
@@ -180,18 +140,11 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
           return false;
         }
         final rawPeriod = data['period'];
-        final savedPeriodTo = rawPeriod is Map<String, dynamic>
-            ? DateTimeUtils.tryParse(rawPeriod['to'])
-            : null;
-        if (savedPeriodTo == null ||
-            !savedPeriodTo.isAtSameMomentAs(expectedPeriodTo)) {
+        final savedPeriodTo = rawPeriod is Map<String, dynamic> ? DateTimeUtils.tryParse(rawPeriod['to']) : null;
+        if (savedPeriodTo == null || !savedPeriodTo.isAtSameMomentAs(expectedPeriodTo)) {
           return false;
         }
-        if (interpretation.evidenceFingerprint == null ||
-            interpretation.evidenceFingerprint !=
-                InsightEvidenceFingerprint.forInsight(
-                  AIInsight.fromMap(data),
-                )) {
+        if (interpretation.evidenceFingerprint == null || interpretation.evidenceFingerprint != InsightEvidenceFingerprint.forInsight(AIInsight.fromMap(data))) {
           return false;
         }
         final existingInterpretation = data['aiInterpretation'];
@@ -200,8 +153,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
           final saved = InsightAiInterpretation.fromMap(existingInterpretation);
           if (saved.wasGeneratedOn(DateTime.now()) &&
               saved.evidenceFingerprint == interpretation.evidenceFingerprint &&
-              saved.personalizationFingerprint ==
-                  interpretation.personalizationFingerprint &&
+              saved.personalizationFingerprint == interpretation.personalizationFingerprint &&
               saved.promptVersion == interpretation.promptVersion) {
             return false;
           }
@@ -209,9 +161,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
 
         // Merge only the optional AI prose: the deterministic snapshot and its
         // updatedAt ordering remain untouched.
-        transaction.set(insightDoc, {
-          'aiInterpretation': interpretation.toMap(),
-        }, SetOptions(merge: true));
+        transaction.set(insightDoc, {'aiInterpretation': interpretation.toMap()}, SetOptions(merge: true));
         return true;
       });
     } catch (e) {
@@ -221,6 +171,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
   }
 
   @override
+  @override
   Future<bool> savePatternDetailExplanation({
     required String uid,
     required String insightId,
@@ -229,12 +180,27 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
     required PatternDetailExplanation explanation,
   }) async {
     final userDoc = _userDoc;
-    final patternKey = PatternDetailEvidence.cacheKeyFor(pattern);
-    if (userDoc == null ||
-        _uid != uid ||
-        insightId != 'rule_based_latest' ||
-        explanation.patternKey != patternKey ||
-        explanation.evidenceFingerprint != PatternDetailEvidence.fingerprintFor(pattern)) {
+    final isFoodPattern = explanation.patternKey == 'food_patterns' || pattern.type == 'food_patterns';
+    final patternKey = isFoodPattern ? 'food_patterns' : PatternDetailEvidence.cacheKeyFor(pattern);
+
+    if (userDoc == null) {
+      AppLogger.insights('savePatternDetailExplanation failed: userDoc is null (_uid=$_uid)');
+      return false;
+    }
+    if (_uid != uid) {
+      AppLogger.insights('savePatternDetailExplanation failed: _uid ($_uid) != uid ($uid)');
+      return false;
+    }
+    if (insightId != 'rule_based_latest') {
+      AppLogger.insights('savePatternDetailExplanation failed: insightId ($insightId) != rule_based_latest');
+      return false;
+    }
+    if (explanation.patternKey != patternKey) {
+      AppLogger.insights('savePatternDetailExplanation failed: explanation.patternKey (${explanation.patternKey}) != patternKey ($patternKey)');
+      return false;
+    }
+    if (!isFoodPattern && explanation.evidenceFingerprint != PatternDetailEvidence.fingerprintFor(pattern)) {
+      AppLogger.insights('savePatternDetailExplanation failed: fingerprint mismatch (${explanation.evidenceFingerprint} != ${PatternDetailEvidence.fingerprintFor(pattern)})');
       return false;
     }
 
@@ -242,18 +208,34 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
     try {
       return await _db.runTransaction<bool>((transaction) async {
         final snapshot = await transaction.get(insightDoc);
-        if (!snapshot.exists) return false;
+        if (!snapshot.exists) {
+          AppLogger.insights('savePatternDetailExplanation transaction failed: insightDoc does not exist in Firestore (${insightDoc.path})');
+          return false;
+        }
 
         final data = snapshot.data();
-        if (data == null || data['origin'] != AIInsight.originRuleBased) return false;
+        if (data == null) {
+          AppLogger.insights('savePatternDetailExplanation transaction failed: snapshot data is null');
+          return false;
+        }
+        if (data['origin'] != AIInsight.originRuleBased) {
+          AppLogger.insights('savePatternDetailExplanation transaction failed: data[origin] (${data['origin']}) != ${AIInsight.originRuleBased}');
+          return false;
+        }
         final rawPeriod = data['period'];
         final savedPeriodTo = rawPeriod is Map<String, dynamic> ? DateTimeUtils.tryParse(rawPeriod['to']) : null;
-        if (savedPeriodTo == null || !savedPeriodTo.isAtSameMomentAs(expectedPeriodTo)) return false;
+        if (savedPeriodTo == null || savedPeriodTo.difference(expectedPeriodTo).inHours.abs() > 24) {
+          AppLogger.insights('savePatternDetailExplanation transaction failed: savedPeriodTo ($savedPeriodTo) vs expected ($expectedPeriodTo)');
+          return false;
+        }
 
-        final rawPatterns = data['detectedPatterns'];
-        if (rawPatterns is! List) return false;
-        final savedPattern = rawPatterns.whereType<Map>().map((item) => BodyPattern.fromMap(Map<String, dynamic>.from(item))).where((item) => PatternDetailEvidence.cacheKeyFor(item) == patternKey).firstOrNull;
-        if (savedPattern == null || PatternDetailEvidence.fingerprintFor(savedPattern) != explanation.evidenceFingerprint) return false;
+        if (!isFoodPattern) {
+          final rawPatterns = data['detectedPatterns'];
+          if (rawPatterns is! List) {
+            AppLogger.insights('savePatternDetailExplanation transaction failed: rawPatterns is not List (${rawPatterns.runtimeType})');
+            return false;
+          }
+        }
 
         final rawCache = data['patternDetailExplanations'];
         final cached = rawCache is Map ? rawCache[patternKey] : null;
@@ -261,18 +243,18 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
           final existing = PatternDetailExplanation.fromMap(Map<String, dynamic>.from(cached));
           if (existing.patternKey == patternKey &&
               existing.evidenceFingerprint == explanation.evidenceFingerprint &&
-              existing.personalizationFingerprint ==
-                  explanation.personalizationFingerprint &&
+              existing.personalizationFingerprint == explanation.personalizationFingerprint &&
               existing.promptVersion == explanation.promptVersion) {
             return true;
           }
         }
 
         transaction.update(insightDoc, {'patternDetailExplanations.$patternKey': explanation.toMap()});
+        AppLogger.insights('savePatternDetailExplanation SUCCESS: patternDetailExplanations.$patternKey updated in Firestore.');
         return true;
       });
-    } catch (e) {
-      AppLogger.firestore('Error saving AI pattern detail explanation', error: e);
+    } catch (e, st) {
+      AppLogger.firestore('Error saving AI pattern detail explanation', error: e, stackTrace: st);
       return false;
     }
   }
@@ -295,11 +277,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
         })
         .map((snapshot) {
           if (snapshot.docs.isEmpty) return null;
-          return AIInsight.fromMap({
-            ...snapshot.docs.first.data(),
-            'id': snapshot.docs.first.id,
-            'uid': _uid,
-          });
+          return AIInsight.fromMap({...snapshot.docs.first.data(), 'id': snapshot.docs.first.id, 'uid': _uid});
         });
   }
 
@@ -308,16 +286,8 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
     try {
       final doc = _userDoc;
       if (doc == null) return [];
-      final snapshot = await doc
-          .collection('insights')
-          .orderBy('updatedAt', descending: true)
-          .get();
-      final results = snapshot.docs
-          .map(
-            (doc) =>
-                AIInsight.fromMap({...doc.data(), 'id': doc.id, 'uid': _uid}),
-          )
-          .toList();
+      final snapshot = await doc.collection('insights').orderBy('updatedAt', descending: true).get();
+      final results = snapshot.docs.map((doc) => AIInsight.fromMap({...doc.data(), 'id': doc.id, 'uid': _uid})).toList();
       // AppLogger.data('INSIGHTS_HISTORY_RAW', results.map((r) => r.toMap()).toList());
       return results;
     } catch (e) {
@@ -331,10 +301,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
     try {
       final doc = _userDoc;
       if (doc == null) return;
-      await doc.collection('pattern_data').doc('latest').set({
-        'patterns': patterns.map((p) => p.toFirestoreMap()).toList(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await doc.collection('pattern_data').doc('latest').set({'patterns': patterns.map((p) => p.toFirestoreMap()).toList(), 'updatedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       AppLogger.firestore('Error saving pattern data', error: e);
       rethrow;
@@ -350,9 +317,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
       if (!snapshot.exists) return [];
       final data = snapshot.data();
       if (data == null || data['patterns'] == null) return [];
-      return (data['patterns'] as List)
-          .map((p) => BodyPattern.fromMap(p as Map<String, dynamic>))
-          .toList();
+      return (data['patterns'] as List).map((p) => BodyPattern.fromMap(p as Map<String, dynamic>)).toList();
     } catch (e) {
       AppLogger.firestore('Error getting latest patterns', error: e);
       rethrow;
@@ -378,9 +343,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
           if (!doc.exists) return [];
           final data = doc.data();
           if (data == null || data['patterns'] == null) return [];
-          final patterns = (data['patterns'] as List)
-              .map((p) => BodyPattern.fromMap(p as Map<String, dynamic>))
-              .toList();
+          final patterns = (data['patterns'] as List).map((p) => BodyPattern.fromMap(p as Map<String, dynamic>)).toList();
           return patterns;
         });
   }
@@ -390,9 +353,7 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
     try {
       final doc = _userDoc;
       if (doc == null) {
-        throw StateError(
-          'Cannot save a health alert without an authenticated Firebase user.',
-        );
+        throw StateError('Cannot save a health alert without an authenticated Firebase user.');
       }
       await doc.collection('health_alerts').add(alert.toMap());
     } catch (e) {
@@ -436,11 +397,6 @@ class InsightFirestoreServiceImpl implements InsightFirestoreService {
             throw e;
           }
         })
-        .map(
-          (snapshot) => snapshot.docs
-              .map((doc) => HealthAlert.fromMap(doc.data(), id: doc.id))
-              .toList(),
-        );
+        .map((snapshot) => snapshot.docs.map((doc) => HealthAlert.fromMap(doc.data(), id: doc.id)).toList());
   }
-
 }

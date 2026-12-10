@@ -6,8 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:gutgood/core/models/navigation/route_arguments.dart';
-import 'package:gutgood/core/models/user/notification_preferences.dart';
+import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/router/notification_navigation_port.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
@@ -29,11 +28,7 @@ abstract class NotificationService {
   Future<void> showNotification({required int id, required String title, required String body, String? payload});
   Future<void> scheduleNotification({required int id, required String title, required String body, required DateTime scheduledDate, String? payload});
   Future<void> schedulePostMealCheckIn();
-  Future<void> showPatternAlert({
-    required String body,
-    required NoticingDetailArgs details,
-    required String notificationKey,
-  });
+  Future<void> showPatternAlert({required String body, required NoticingDetailArgs details, required String notificationKey});
   Future<void> cancelPatternAlerts();
   Future<void> scheduleBreakfastReminder(int hour, int minute);
   Future<void> scheduleLunchReminder(int hour, int minute);
@@ -68,12 +63,7 @@ class NotificationServiceImpl implements NotificationService {
        _authFirestoreService = authFirestoreService,
        _prefs = prefs,
        _payloadRouter = NotificationPayloadRouter(navigation: navigation),
-       _scheduler = NotificationScheduler(
-         notifications: notifications,
-         historyFirestoreService: historyFirestoreService,
-         prefs: prefs,
-         notificationBudgetService: authFirestoreService,
-       );
+       _scheduler = NotificationScheduler(notifications: notifications, historyFirestoreService: historyFirestoreService, prefs: prefs, notificationBudgetService: authFirestoreService);
 
   final FlutterLocalNotificationsPlugin _notifications;
   final FirebaseAuth _auth;
@@ -150,8 +140,7 @@ class NotificationServiceImpl implements NotificationService {
     try {
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission(alert: true, badge: true, sound: true);
-      final canReceivePush = settings.authorizationStatus == AuthorizationStatus.authorized ||
-          settings.authorizationStatus == AuthorizationStatus.provisional;
+      final canReceivePush = settings.authorizationStatus == AuthorizationStatus.authorized || settings.authorizationStatus == AuthorizationStatus.provisional;
       _pushPermissionGranted = canReceivePush;
 
       if (kDebugMode) AppLogger.notifs('FCM notification permission: ${settings.authorizationStatus}');
@@ -179,16 +168,10 @@ class NotificationServiceImpl implements NotificationService {
         // here. `onRegistered` emits a Firebase Installation ID (FID), which
         // is a different identifier and is not compatible with that backend.
         // ignore: deprecated_member_use
-        _tokenRefreshSubscription ??= messaging.onTokenRefresh.listen(
-          (token) {
-            _printFcmTokenForDebug(token);
-            unawaited(_saveFcmTokenForCurrentUser(token));
-          },
-          onError: (Object error) => AppLogger.warning(
-            'NotificationService: FCM token refresh failed',
-            error: error,
-          ),
-        );
+        _tokenRefreshSubscription ??= messaging.onTokenRefresh.listen((token) {
+          _printFcmTokenForDebug(token);
+          unawaited(_saveFcmTokenForCurrentUser(token));
+        }, onError: (Object error) => AppLogger.warning('NotificationService: FCM token refresh failed', error: error));
 
         try {
           final token = await getFcmToken();
@@ -205,20 +188,13 @@ class NotificationServiceImpl implements NotificationService {
         }
       }
 
-      _authStateSubscription ??= _auth.authStateChanges().listen(
-        (user) {
-          if (user == null) {
-            _fcmTokenSyncedUid = null;
-          } else if (user.uid != _fcmTokenSyncedUid) {
-            unawaited(_syncFcmTokenForUser(user.uid));
-          }
-        },
-        onError: (Object error, StackTrace stackTrace) => AppLogger.warning(
-          'NotificationService: Auth listener failed while syncing FCM token',
-          error: error,
-          stackTrace: stackTrace,
-        ),
-      );
+      _authStateSubscription ??= _auth.authStateChanges().listen((user) {
+        if (user == null) {
+          _fcmTokenSyncedUid = null;
+        } else if (user.uid != _fcmTokenSyncedUid) {
+          unawaited(_syncFcmTokenForUser(user.uid));
+        }
+      }, onError: (Object error, StackTrace stackTrace) => AppLogger.warning('NotificationService: Auth listener failed while syncing FCM token', error: error, stackTrace: stackTrace));
     } catch (e, stackTrace) {
       AppLogger.error('NotificationService: FCM init failed', error: e, stackTrace: stackTrace);
     }
@@ -238,12 +214,7 @@ class NotificationServiceImpl implements NotificationService {
 
   @override
   Future<void> dispose() async {
-    final subscriptions = [
-      _foregroundMessageSubscription,
-      _messageOpenedSubscription,
-      _tokenRefreshSubscription,
-      _authStateSubscription,
-    ];
+    final subscriptions = [_foregroundMessageSubscription, _messageOpenedSubscription, _tokenRefreshSubscription, _authStateSubscription];
     _foregroundMessageSubscription = null;
     _messageOpenedSubscription = null;
     _tokenRefreshSubscription = null;
@@ -261,7 +232,10 @@ class NotificationServiceImpl implements NotificationService {
     if (rawDetails == null) return type;
     try {
       final details = rawDetails is String ? jsonDecode(rawDetails) : rawDetails;
-      if (details is Map) return jsonEncode({'type': type, 'details': Map<String, dynamic>.from(details)});
+      if (details is Map) {
+        final payload = NotificationPayload(type: type!, details: Map<String, dynamic>.from(details));
+        return jsonEncode(payload.toJson());
+      }
     } catch (error) {
       AppLogger.warning('NotificationService: Could not decode pattern alert details', error: error);
     }
@@ -323,9 +297,7 @@ class NotificationServiceImpl implements NotificationService {
       }
 
       if (!apnsTokenAvailable) {
-        AppLogger.warning(
-          'NotificationService: APNs token is not available yet; skipping FCM token sync for this launch.',
-        );
+        AppLogger.warning('NotificationService: APNs token is not available yet; skipping FCM token sync for this launch.');
         return null;
       }
     }
@@ -378,11 +350,8 @@ class NotificationServiceImpl implements NotificationService {
   }
 
   @override
-  Future<void> showPatternAlert({
-    required String body,
-    required NoticingDetailArgs details,
-    required String notificationKey,
-  }) => _scheduler.showPatternAlert(body: body, details: details.toMap(), notificationKey: notificationKey);
+  Future<void> showPatternAlert({required String body, required NoticingDetailArgs details, required String notificationKey}) =>
+      _scheduler.showPatternAlert(body: body, details: details, notificationKey: notificationKey);
 
   @override
   Future<void> cancelPatternAlerts() => _scheduler.cancelPatternAlerts();
@@ -418,9 +387,8 @@ class NotificationServiceImpl implements NotificationService {
   Future<void> markAppOpened() async {
     try {
       final profile = await _authFirestoreService.getUserMetadata();
-      final remotePreferences = profile?.notificationPreferences;
-      if (remotePreferences != null && remotePreferences.isNotEmpty) {
-        final preferences = NotificationPreferences.fromMap(remotePreferences);
+      if (profile != null) {
+        final preferences = profile.notifPrefs;
         await Future.wait([
           _prefs.setBool('notif_enable_all', preferences.enableAll),
           _prefs.setBool('notif_pattern_alerts', preferences.patternAlerts),

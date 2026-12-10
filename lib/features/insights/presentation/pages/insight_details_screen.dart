@@ -26,7 +26,7 @@ import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
 /// Pattern details for an item selected from the Insights feed.
-class InsightDetailsScreen extends StatelessWidget {
+class InsightDetailsScreen extends StatefulWidget {
   const InsightDetailsScreen({super.key, required this.insight, this.selectedPattern, this.selectedFoodImpact});
 
   final InsightSummary insight;
@@ -34,24 +34,37 @@ class InsightDetailsScreen extends StatelessWidget {
   final FoodImpact? selectedFoodImpact;
 
   @override
+  State<InsightDetailsScreen> createState() => _InsightDetailsScreenState();
+}
+
+class _InsightDetailsScreenState extends State<InsightDetailsScreen> {
+  List<FoodToTryInstead>? _cachedSuggestions;
+
+  @override
   Widget build(BuildContext context) {
     final notifier = context.watch<InsightsNotifier>();
     final latestInsight = notifier.latestInsight;
-    final isFoodPattern = insight.domain == FoodPatternSummary.domain;
+    final isFoodPattern = widget.insight.domain == FoodPatternSummary.domain;
     final foodPattern = isFoodPattern && notifier.foodPatternSummary.isReady ? notifier.foodPatternSummary : null;
     final relatedPattern =
-        selectedPattern ?? (!isFoodPattern && selectedFoodImpact == null ? _relatedPattern(insight, notifier.prioritizedPatterns, latestInsight?.detectedPatterns ?? const []) : null);
-    final relatedFoodImpact = selectedFoodImpact ?? (!isFoodPattern && selectedPattern == null ? _relatedFoodImpact(insight, latestInsight) : null);
+        widget.selectedPattern ??
+        (!isFoodPattern && widget.selectedFoodImpact == null ? _relatedPattern(widget.insight, notifier.prioritizedPatterns, latestInsight?.detectedPatterns ?? const []) : null);
+    final relatedFoodImpact = widget.selectedFoodImpact ?? (!isFoodPattern && widget.selectedPattern == null ? _relatedFoodImpact(widget.insight, latestInsight) : null);
     final rawObservationCount =
-        insight.frequency ?? (relatedPattern != null && relatedPattern.frequency > 0 ? relatedPattern.frequency : _foodImpactCount(relatedFoodImpact?.food ?? '', latestInsight));
+        widget.insight.frequency ?? (relatedPattern != null && relatedPattern.frequency > 0 ? relatedPattern.frequency : _foodImpactCount(relatedFoodImpact?.food ?? '', latestInsight));
     final observationCount = rawObservationCount != null && rawObservationCount > 0 ? rawObservationCount : null;
-    final foods = _resolveFoods(insight, latestInsight, relatedPattern, observationCount);
-    final symptom = selectedFoodImpact == null ? _resolveSymptom(insight, latestInsight, relatedPattern) : null;
+    final foods = _resolveFoods(widget.insight, latestInsight, relatedPattern, observationCount);
+    final symptom = widget.selectedFoodImpact == null ? _resolveSymptom(widget.insight, latestInsight, relatedPattern) : null;
     final leadingFood = foods.firstOrNull;
-    final heroImageUrl = leadingFood?.imageUrl ?? _imageForFood(latestInsight, relatedPattern, insight.involvedFoods.firstOrNull ?? '') ?? foodPattern?.meals.firstOrNull?.imageUrl;
+    final heroImageUrl = leadingFood?.imageUrl ?? _imageForFood(latestInsight, relatedPattern, widget.insight.involvedFoods.firstOrNull ?? '') ?? foodPattern?.meals.firstOrNull?.imageUrl;
     final profile = Provider.of<ProfileNotifier?>(context)?.profile;
+
+    if (_cachedSuggestions == null && foodPattern != null) {
+      _cachedSuggestions = foodPattern.suggestions(goals: profile?.goals ?? const [], sensitivities: profile?.sensitivities ?? const [], shuffle: true);
+    }
+
     return _NoticingDetailPage(
-      insight: insight,
+      insight: widget.insight,
       sourceInsight: latestInsight,
       pattern: relatedPattern,
       foodImpact: relatedFoodImpact,
@@ -60,7 +73,7 @@ class InsightDetailsScreen extends StatelessWidget {
       foodName: leadingFood?.name ?? relatedFoodImpact?.food ?? relatedPattern?.trigger ?? foodPattern?.meals.firstOrNull?.foods.firstOrNull,
       imageUrl: heroImageUrl ?? relatedFoodImpact?.userImageUrl ?? relatedFoodImpact?.imageUrl,
       foodPattern: foodPattern,
-      foodSuggestions: foodPattern?.suggestions(goals: profile?.goals ?? const [], sensitivities: profile?.sensitivities ?? const []) ?? const [],
+      foodSuggestions: _cachedSuggestions ?? const [],
     );
   }
 }
@@ -660,12 +673,10 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
   }
 
   void _loadCachedOrGenerate() {
-    final pattern = widget.pattern;
     final sourceInsight = widget.sourceInsight;
-    if (pattern == null || sourceInsight == null) return;
+    if (sourceInsight == null) return;
 
     if (_requestStarted ||
-        !PatternDetailEvidence.canExplain(pattern) ||
         sourceInsight.firestoreId != 'rule_based_latest' ||
         sourceInsight.uid?.isNotEmpty != true ||
         sourceInsight.periodTo == null ||
@@ -673,9 +684,46 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
       return;
     }
 
+    final foodPattern = widget.foodPattern;
+    if (foodPattern != null) {
+      _requestStarted = true;
+      _isGenerating = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _generateForFoodPattern(foodPattern, sourceInsight));
+      return;
+    }
+
+    final pattern = widget.pattern;
+    if (pattern == null || !PatternDetailEvidence.canExplain(pattern)) return;
+
     _requestStarted = true;
     _isGenerating = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _generate(pattern, sourceInsight));
+  }
+
+  Future<void> _generateForFoodPattern(FoodPatternSummary foodPattern, AIInsight sourceInsight) async {
+    if (!mounted) return;
+    final expectedUid = sourceInsight.uid;
+    final expectedPeriod = sourceInsight.periodTo;
+    PatternDetailExplanation? explanation;
+    try {
+      explanation = await context.read<InsightsNotifier>().generateFoodPatternExplanation(sourceInsight, foodPattern);
+    } catch (error) {
+      if (!mounted || widget.foodPattern == null || widget.sourceInsight?.uid != expectedUid || widget.sourceInsight?.periodTo != expectedPeriod) {
+        return;
+      }
+      setState(() {
+        _isGenerating = false;
+        _quotaExceeded = error is AiQuotaExceededException;
+      });
+      return;
+    }
+    if (!mounted || widget.foodPattern == null || widget.sourceInsight?.uid != expectedUid || widget.sourceInsight?.periodTo != expectedPeriod) {
+      return;
+    }
+    setState(() {
+      _explanation = explanation;
+      _isGenerating = false;
+    });
   }
 
   Future<void> _generate(BodyPattern pattern, AIInsight sourceInsight) async {
@@ -742,7 +790,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
           const _GreatVarietyCard(),
         ],
         if (isLoadingExplanation && widget.foodPattern == null) ...[Gap.h12, const _FoodsToTryInsteadCard.shimmer()],
-        if (widget.foodPattern == null && _explanation?.tipsForYou.isNotEmpty == true) ...[Gap.h12, _TipsForYouCard(items: _explanation!.tipsForYou)],
+        if (widget.foodPattern == null && _explanation?.tipsForYou.isNotEmpty == true) ...[Gap.h12, _TipsForYouCard(items: _explanation!.tipsForYou, patternVisual: widget.whyVisual)],
         if (isLoadingExplanation && widget.foodPattern == null) ...[Gap.h12, const _TipsForYouCard.shimmer()],
       ],
     );
@@ -939,11 +987,12 @@ class _FoodTryInsteadTile extends StatelessWidget {
 }
 
 class _TipsForYouCard extends StatelessWidget {
-  const _TipsForYouCard({required this.items}) : _isShimmer = false;
+  const _TipsForYouCard({required this.items, this.patternVisual}) : _isShimmer = false;
 
-  const _TipsForYouCard.shimmer() : items = const [], _isShimmer = true;
+  const _TipsForYouCard.shimmer() : items = const [], patternVisual = null, _isShimmer = true;
 
   final List<PatternTip> items;
+  final InsightPatternVisual? patternVisual;
   final bool _isShimmer;
 
   @override
@@ -970,7 +1019,7 @@ class _TipsForYouCard extends StatelessWidget {
           Gap.h8,
           for (var index = 0; index < (_isShimmer ? 3 : items.length); index++) ...[
             if (index > 0) Gap.h5,
-            if (_isShimmer) _PatternTipRowShimmer(baseColor: shimmerColors.base, highlightColor: shimmerColors.highlight) else _PatternTipRow(item: items[index]),
+            if (_isShimmer) _PatternTipRowShimmer(baseColor: shimmerColors.base, highlightColor: shimmerColors.highlight) else _PatternTipRow(item: items[index], patternVisual: patternVisual),
           ],
         ],
       ),
@@ -1019,17 +1068,18 @@ class _PatternTipRowShimmer extends StatelessWidget {
 }
 
 class _PatternTipRow extends StatelessWidget {
-  const _PatternTipRow({required this.item});
+  const _PatternTipRow({required this.item, this.patternVisual});
 
   final PatternTip item;
+  final InsightPatternVisual? patternVisual;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColorScheme;
     final visual = _tipVisualFor(item);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? visual.darkAccent : visual.accent;
-    final background = isDark ? _detailTint(colors.elevatedSurface, visual.darkAccent) : visual.background;
+    final accent = patternVisual?.accent ?? (isDark ? visual.darkAccent : visual.accent);
+    final background = patternVisual?.background ?? (isDark ? _detailTint(colors.elevatedSurface, visual.darkAccent) : visual.background);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 0.w, vertical: 9.w),

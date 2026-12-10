@@ -377,27 +377,28 @@ class ChatScreenState extends State<ChatScreen> {
     } finally {
       captureRequest.dispose();
     }
-    final returnedBytes = result is Map ? result['bytes'] : null;
+    ScannerCaptureResult? captureResult;
+    if (result is ScannerCaptureResult) {
+      captureResult = result;
+    } else if (result is Map<String, dynamic>) {
+      captureResult = ScannerCaptureResult.fromMap(result);
+    } else if (result is Map) {
+      captureResult = ScannerCaptureResult.fromMap(Map<String, dynamic>.from(result));
+    }
+
+    final returnedBytes = captureResult?.bytes;
     AppLogger.scanner(
       '[MealSnapTrace] Chat received scanner result: resultType=${result.runtimeType}, '
-      'keys=${result is Map ? result.keys.toList() : 'n/a'}, '
-      'bytesType=${returnedBytes.runtimeType}, '
-      'bytes=${returnedBytes is Uint8List ? returnedBytes.lengthInBytes : 'n/a'}, mounted=$mounted',
+      'bytes=${returnedBytes != null ? returnedBytes.lengthInBytes : 'n/a'}, mounted=$mounted',
     );
 
-    if (result is! Map || !result.containsKey('bytes')) {
-      AppLogger.scanner('[MealSnapTrace] Chat ignored scanner result: missing or unexpected result map.');
+    if (captureResult == null || captureResult.bytes.isEmpty) {
+      AppLogger.scanner('[MealSnapTrace] Chat ignored scanner result: missing or empty result bytes.');
       return;
     }
 
-    final returnedImage = result['bytes'];
-    if (returnedImage is! Uint8List || returnedImage.isEmpty) {
-      AppLogger.scanner('[MealSnapTrace] Chat ignored scanner result: bytes are empty or not Uint8List.');
-      return;
-    }
-    final bytes = returnedImage;
-
-    final type = result['type'] as String? ?? (mode?.name ?? 'food');
+    final bytes = captureResult.bytes;
+    final type = captureResult.type.name;
     AppLogger.scanner('[MealSnapTrace] Chat adding image attachment: type=$type, bytes=${bytes.lengthInBytes}.');
 
     final added = await composerNotifier.handleImageAttachment(bytes, type: type);

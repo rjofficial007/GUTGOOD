@@ -2,19 +2,11 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:gutgood/core/models/notification/day_notification_state.dart';
 import 'package:gutgood/core/models/user/notification_preferences.dart';
 import 'package:gutgood/core/models/user/user_profile.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
-
-class _NotificationDayState {
-  _NotificationDayState({this.count = 0, Set<String>? events}) : events = events ?? <String>{};
-
-  int count;
-  final Set<String> events;
-
-  Map<String, dynamic> toMap() => {'count': count, 'events': events.toList()};
-}
 
 class _PostMealReservation {
   const _PostMealReservation({required this.day, required this.scheduledAt, required this.deviceId});
@@ -220,9 +212,9 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
         if (eventKey == 'insight_summary' && (patternAlreadyNotified || postMealPending)) return false;
         if (dayState.events.contains(eventKey) || dayState.count >= _dailyNotificationLimit) return false;
 
-        dayState.events.add(eventKey);
-        dayState.count++;
-        budget[day] = dayState.toMap();
+        final updatedEvents = Set<String>.from(dayState.events)..add(eventKey);
+        final updatedState = DayNotificationState(count: dayState.count + 1, events: updatedEvents);
+        budget[day] = updatedState.toMap();
         transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget)});
         return true;
       });
@@ -246,13 +238,13 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
         final day = _notificationDayKey(date, timezoneOffsetMinutes: _profileTimezoneOffset(profileData, date));
         final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
         final dayState = _readNotificationDay(budget[day]);
-        if (!dayState.events.remove(eventKey)) return;
+        final updatedEvents = Set<String>.from(dayState.events);
+        if (!updatedEvents.remove(eventKey)) return;
 
-        dayState.count = dayState.events.length;
-        if (dayState.count == 0) {
+        if (updatedEvents.isEmpty) {
           budget.remove(day);
         } else {
-          budget[day] = dayState.toMap();
+          budget[day] = DayNotificationState(count: updatedEvents.length, events: updatedEvents).toMap();
         }
         transaction.update(doc, {_notificationBudgetField: _pruneNotificationBudget(budget)});
       });
@@ -292,12 +284,12 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
 
         if (reservation != null && reservation.scheduledAt.isAfter(now)) {
           final oldDayState = _readNotificationDay(budget[reservation.day]);
-          if (oldDayState.events.remove(_postMealEventKey)) {
-            oldDayState.count = oldDayState.events.length;
-            if (oldDayState.count == 0) {
+          final updatedOldEvents = Set<String>.from(oldDayState.events);
+          if (updatedOldEvents.remove(_postMealEventKey)) {
+            if (updatedOldEvents.isEmpty) {
               budget.remove(reservation.day);
             } else {
-              budget[reservation.day] = oldDayState.toMap();
+              budget[reservation.day] = DayNotificationState(count: updatedOldEvents.length, events: updatedOldEvents).toMap();
             }
           }
         }
@@ -309,9 +301,9 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
           return false;
         }
 
-        dayState.events.add(_postMealEventKey);
-        dayState.count++;
-        budget[targetDay] = dayState.toMap();
+        final updatedTargetEvents = Set<String>.from(dayState.events)..add(_postMealEventKey);
+        final updatedTargetState = DayNotificationState(count: dayState.count + 1, events: updatedTargetEvents);
+        budget[targetDay] = updatedTargetState.toMap();
         transaction.update(doc, {
           _notificationBudgetField: _pruneNotificationBudget(budget),
           _postMealReservationField: {'day': targetDay, 'scheduledAtMillis': scheduledAt.millisecondsSinceEpoch, 'deviceId': deviceId},
@@ -342,12 +334,12 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
         final budget = _readNotificationBudget(profileData[_notificationBudgetField]);
         if (reservation.scheduledAt.isAfter(now)) {
           final dayState = _readNotificationDay(budget[reservation.day]);
-          if (dayState.events.remove(_postMealEventKey)) {
-            dayState.count = dayState.events.length;
-            if (dayState.count == 0) {
+          final updatedEvents = Set<String>.from(dayState.events);
+          if (updatedEvents.remove(_postMealEventKey)) {
+            if (updatedEvents.isEmpty) {
               budget.remove(reservation.day);
             } else {
-              budget[reservation.day] = dayState.toMap();
+              budget[reservation.day] = DayNotificationState(count: updatedEvents.length, events: updatedEvents).toMap();
             }
           }
         }
@@ -378,11 +370,9 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
     return budget;
   }
 
-  static _NotificationDayState _readNotificationDay(Object? raw) {
-    if (raw is! Map) return _NotificationDayState();
-    final events = raw['events'] is List ? (raw['events'] as List).map((event) => event.toString()).toSet() : <String>{};
-    final savedCount = raw['count'] is num ? (raw['count'] as num).toInt() : events.length;
-    return _NotificationDayState(count: savedCount > events.length ? savedCount : events.length, events: events);
+  static DayNotificationState _readNotificationDay(Object? raw) {
+    if (raw is! Map) return const DayNotificationState(count: 0, events: {});
+    return DayNotificationState.fromMap(Map<String, dynamic>.from(raw));
   }
 
   static _PostMealReservation? _readPostMealReservation(Object? raw) {
@@ -407,5 +397,4 @@ class AuthFirestoreServiceImpl implements AuthFirestoreService {
       return null;
     }
   }
-
 }

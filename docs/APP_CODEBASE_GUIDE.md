@@ -511,7 +511,7 @@ lib/features/insights/presentation/widgets/insight_feed/
 
 The former full AI Insights synthesis prompt/API and supporting journal-generation pipeline remain removed. Legacy `AIInsight` fields remain readable so previously persisted documents continue to render; new snapshots are composed deterministically and saved to Firestore. A separate optional `GenerateInsightAiInterpretationUseCase` adds only user-requested cross-pattern prose for rule findings from multiple areas, stores it under `aiInterpretation`, and merges that field without rewriting the deterministic snapshot.
 
-Pattern-detail AI copy and food-swap recommendations/details use separate on-demand cache rules; they are not part of the deterministic scoring step. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for their cache paths and the current pattern-detail write limitation.
+Pattern-detail AI copy and food-swap recommendations/details use separate on-demand cache rules; they are not part of the deterministic scoring step. When `GetBetterFoodSwapsUseCase.reuseChatSwaps` is `true`, `GetBetterFoodSwapsUseCase` queries recent `ChatMessage`s via `ChatRepository.getRecentMessages` and directly converts existing `ProductSwap`s from Chat and Scans into `FoodSwap`s without sending duplicate AI stream requests. See [AI Data Persistence](AI_DATA_PERSISTENCE.md) for detailed cache paths and rules.
 
 ---
 

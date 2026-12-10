@@ -63,12 +63,10 @@ final GlobalKey<NavigatorState> _shellNavigatorHistoryKey = GlobalKey<NavigatorS
 final GlobalKey<NavigatorState> _shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'profile');
 
 Widget _scanDetailsPage(ScanResult scanData, {String? heroTag}) {
-  final isLabel = (scanData.category ?? '').toLowerCase().contains('label') || (scanData.source ?? '').toLowerCase().contains('label');
-  if (isLabel) {
+  if (scanData.isLabelScan) {
     return LabelDetailScreen(scanData: scanData);
   }
-  final isMenu = (scanData.category ?? '').toLowerCase().contains('menu') || (scanData.source ?? '').toLowerCase().contains('menu');
-  if (isMenu) {
+  if (scanData.isMenuScan) {
     return MenuDetailScreen(scanData: scanData);
   }
   return ScanResultScreen(scanData: scanData, heroTag: heroTag);
@@ -99,9 +97,7 @@ class AppRouter {
       final currentUid = authNotifier.user?.uid;
       final profile = profileNotifier.profile;
       final profileMatchesUser = loggedIn && profile?.uid == currentUid;
-      final localOnboarded = currentUid != null &&
-          prefs.getString(StorageKeys.onboardedUid) == currentUid &&
-          prefs.getBool(StorageKeys.onboarded) == true;
+      final localOnboarded = currentUid != null && prefs.getString(StorageKeys.onboardedUid) == currentUid && prefs.getBool(StorageKeys.onboarded) == true;
       final isInit = profileNotifier.isInitialized;
       final profileUid = profile?.uid;
       final profileOnboarded = profileMatchesUser ? profile?.onboarded : null;

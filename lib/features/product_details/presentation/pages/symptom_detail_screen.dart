@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
+import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -10,10 +14,14 @@ import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/insight_pattern_visuals.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/journal_event_sheet.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
+import 'package:gutgood/features/chat/presentation/providers/chat_history_notifier.dart';
+import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 part 'symptom_detail_screen_body.dart';
 part 'symptom_details_card.dart';
