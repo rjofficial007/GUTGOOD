@@ -1229,5 +1229,48 @@ Enjoying this pizza can be a great way to satisfy cravings while still aligning 
       expect(scan.cycleInsight!.phase, 'Ovulatory Phase');
       expect(scan.cycleInsight!.description, 'Protein-rich meals like these tacos can support energy needs during this phase.');
     });
+
+    test('respects explicit empty pairings array in cycleInsight without injecting fallbacks', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': 'Pure Mineral Water',
+            'category': 'meal',
+            'foodType': 'beverage',
+            'score': 100,
+            'time': '2026-12-10T14:52:34Z',
+            'cycleInsight': {'phase': 'Follicular Phase', 'statusBadge': 'Helpful hydration boost', 'headline': 'Stay hydrated with mineral water!', 'description': 'Mineral water supports hydration.', 'pairings': []},
+          },
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+        cyclePhase: 'Follicular Phase',
+      );
+
+      final scan = result.scan!;
+      expect(scan.cycleInsight, isNotNull);
+      expect(scan.cycleInsight!.pairings, isNull);
+    });
+
+    test('preserves cycleInsight null when AI explicitly returns cycleInsight: null', () {
+      final result = useCase.call(
+        '[GUTGOOD_DATA]${jsonEncode({
+          'image_mode': 'FOOD',
+          'scan': {
+            'productName': "Cheetos Flamin' Hot",
+            'category': 'food',
+            'foodType': 'snack',
+            'score': 25,
+            'time': '2026-12-10T15:45:53Z',
+            'cycleInsight': null,
+          },
+        })}[/GUTGOOD_DATA]',
+        isFinal: true,
+        cyclePhase: 'Follicular Phase',
+      );
+
+      final scan = result.scan!;
+      expect(scan.cycleInsight, isNull);
+    });
   });
 }

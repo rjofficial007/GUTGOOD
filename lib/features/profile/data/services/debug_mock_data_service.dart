@@ -1,25 +1,22 @@
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
-import 'package:gutgood/core/utils/yuka_score.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 
-part 'debug_mock_thirty_days.dart';
 part 'debug_mock_chat_history.dart';
 part 'debug_mock_showcase_scans.dart';
+part 'debug_mock_thirty_days.dart';
 
 /// Service to generate pattern-rich mock data for testing.
 class DebugMockDataService {
-  DebugMockDataService({
-    required HistoryFirestoreService historyFirestoreService,
-    required ChatFirestoreService chatFirestoreService,
-    required GenerateInsightUseCase generateInsightUseCase,
-  }) : _historyFirestoreService = historyFirestoreService,
-       _chatFirestoreService = chatFirestoreService,
-       _generateInsightUseCase = generateInsightUseCase;
+  DebugMockDataService({required HistoryFirestoreService historyFirestoreService, required ChatFirestoreService chatFirestoreService, required GenerateInsightUseCase generateInsightUseCase})
+    : _historyFirestoreService = historyFirestoreService,
+      _chatFirestoreService = chatFirestoreService,
+      _generateInsightUseCase = generateInsightUseCase;
 
   final HistoryFirestoreService _historyFirestoreService;
   final ChatFirestoreService _chatFirestoreService;

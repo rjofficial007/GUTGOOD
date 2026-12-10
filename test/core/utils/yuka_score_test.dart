@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
-import 'package:gutgood/core/utils/yuka_score.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 
 /// Helper: build an additive concern at a given level.
 AdditiveConcern concern(AdditiveConcernLevel level) => AdditiveConcern(code: 'E999', name: 'Test additive', whatItIs: 'test', whyUsed: 'test', level: level, whyFlagged: 'test', explanation: 'test');
@@ -134,16 +134,7 @@ void main() {
 
   test('plain sparkling water with zero calories and sugar scores very highly', () {
     final isWater = YukaScore.isPlainWater(productName: 'Saratoga Sparkling Water', category: 'en:sparkling-waters', energyKcal: 0, sugarG: 0);
-    final breakdown = YukaScore.evaluate(
-      energyKcal: 0,
-      sugarG: 0,
-      saturatedFatG: 0,
-      saltG: 0.01,
-      additiveConcerns: const [],
-      novaGroup: 1,
-      isBeverage: true,
-      isWater: isWater,
-    );
+    final breakdown = YukaScore.evaluate(energyKcal: 0, sugarG: 0, saturatedFatG: 0, saltG: 0.01, additiveConcerns: const [], novaGroup: 1, isBeverage: true, isWater: isWater);
 
     expect(isWater, isTrue);
     expect(breakdown.grade, NutriScoreGrade.a);

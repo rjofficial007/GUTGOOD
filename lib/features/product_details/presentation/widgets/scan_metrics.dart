@@ -14,7 +14,8 @@ class ScanMetricsRow extends StatelessWidget {
       _MetricCard(icon: _impactIcon, color: _impactColor(context), value: _impactWord, label: 'Impact'),
       _MetricCard(icon: AppIcons.sparkles, color: _novaColor(context, nova), value: _novaWord(nova), label: 'NOVA ${nova.group}'),
       if (scanData.scoreAvailable) _MetricCard(icon: AppIcons.shield, color: _barrierColor(context), value: _barrierWord, label: 'Barrier'),
-      if (scanData.foodType.trim().isNotEmpty) _MetricCard(icon: AppIcons.utensils, color: context.bentoTheme.textSecondary, value: _singleFoodType(scanData.foodType), label: 'Food Type'),
+      if (scanData.foodType.trim().isNotEmpty)
+        _MetricCard(icon: _foodTypeIcon(scanData.foodType), color: _foodTypeColor(context, scanData.foodType), value: _singleFoodType(scanData.foodType), label: 'Food Type'),
     ];
     final row = Row(
       crossAxisAlignment: isCupertino ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
@@ -107,6 +108,78 @@ class ScanMetricsRow extends StatelessWidget {
     final t = context.bentoTheme;
     if (!scanData.scoreAvailable) return t.textTertiary;
     return GutScoreUtils.getScoreColor(scanData.score);
+  }
+
+  Color _foodTypeColor(BuildContext context, String foodType) {
+    final t = context.bentoTheme;
+    final type = foodType.toLowerCase();
+
+    if (type.contains('drink') || type.contains('beverage') || type.contains('water') || type.contains('tea') || type.contains('juice') || type.contains('smoothie') || type.contains('coffee')) {
+      return const Color(0xFF0284C7); // Sky Blue for drinks
+    }
+    if (type.contains('snack') ||
+        type.contains('chip') ||
+        type.contains('sweet') ||
+        type.contains('dessert') ||
+        type.contains('candy') ||
+        type.contains('cookie') ||
+        type.contains('cake') ||
+        type.contains('ice cream')) {
+      return const Color(0xFFEC4899); // Pink / Rose for snacks & desserts
+    }
+    if (type.contains('veg') || type.contains('fruit') || type.contains('salad') || type.contains('green') || type.contains('produce') || type.contains('plant')) {
+      return t.positive; // Emerald Green for produce
+    }
+    if (type.contains('grain') ||
+        type.contains('bread') ||
+        type.contains('pasta') ||
+        type.contains('noodle') ||
+        type.contains('rice') ||
+        type.contains('cereal') ||
+        type.contains('bakery') ||
+        type.contains('wrap') ||
+        type.contains('sandwich')) {
+      return const Color(0xFFD97706); // Warm Amber for grains & bakery
+    }
+    if (type.contains('dairy') || type.contains('yogurt') || type.contains('cheese') || type.contains('milk')) {
+      return const Color(0xFF6366F1); // Indigo for dairy
+    }
+    if (type.contains('bean') || type.contains('legume') || type.contains('lentil') || type.contains('nut') || type.contains('seed')) {
+      return const Color(0xFFB45309); // Ochre / Brown for nuts & legumes
+    }
+
+    return const Color(0xFF8B5CF6); // Vibrant Purple for mains, stir-fry, meats & seafood
+  }
+
+  IconData _foodTypeIcon(String foodType) {
+    final type = foodType.toLowerCase();
+
+    if (type.contains('drink') || type.contains('beverage') || type.contains('water') || type.contains('juice') || type.contains('tea') || type.contains('coffee')) {
+      return AppIcons.droplet;
+    }
+    if (type.contains('snack') || type.contains('sweet') || type.contains('dessert') || type.contains('candy') || type.contains('cookie')) {
+      return AppIcons.cookie;
+    }
+    if (type.contains('veg') || type.contains('fruit') || type.contains('salad') || type.contains('green')) {
+      return AppIcons.salad;
+    }
+    if (type.contains('grain') || type.contains('bread') || type.contains('rice') || type.contains('wheat')) {
+      return AppIcons.wheat;
+    }
+    if (type.contains('dairy') || type.contains('milk') || type.contains('cheese') || type.contains('yogurt')) {
+      return AppIcons.milk;
+    }
+    if (type.contains('meat') || type.contains('beef') || type.contains('chicken') || type.contains('pork')) {
+      return AppIcons.beef;
+    }
+    if (type.contains('fish') || type.contains('seafood')) {
+      return AppIcons.fish;
+    }
+    if (type.contains('stir') || type.contains('flame')) {
+      return AppIcons.flame;
+    }
+
+    return AppIcons.utensils;
   }
 
   String _singleFoodType(String value) => value.split(RegExp(r'[,;|\n]')).first.trim().capitalizeFirst();

@@ -54,7 +54,7 @@ The previous response omitted one or more values required by the scan result. Re
     "productName": "string|null",
     "brand": "string|null",
     "category": "food|meal|menu|label|packaging|non-food",
-    "foodType": "concise food class (e.g. Pizza, Salad)",
+    "foodType": "one concise dish class named by structure or composition, never a list and never a NOVA label",
     "foodTags": [],
     "servingSize": "string|null",
     "badge": "string|null",
@@ -83,13 +83,13 @@ The previous response omitted one or more values required by the scan result. Re
     },
     "servingsPerPack": "number|null",
     "portionEaten": "string|null",
-    "allergens": "Common major allergens as string (e.g. Dairy, Wheat/Gluten, Eggs, Nuts) or null",
+    "allergens": "Common major allergens implied by the identified compositions as a string (cereals containing gluten, crustaceans, molluscs, fish, egg, milk, peanut, tree nuts, soy, sesame, mustard, celery, lupin, sulphites) or null",
     "additives": null,
     "additiveItems": ["E-code or additive name per item, e.g. E621, E150d, Palm Oil"],
     "impacts": ["string"],
     "ingredients": [
       {
-        "name": "Specific core ingredient (e.g. Cocoa, Wheat Flour, Cream/Milk, Sugar, Tomato Sauce), NEVER the dish title",
+        "name": "Specific core ingredient resolved to its composition class, NEVER the dish title",
         "impact": "Positive|Negative|Neutral|Caution — concise factual explanation",
         "confidence": 0.8,
         "quantity": null
@@ -154,12 +154,12 @@ The previous response omitted one or more values required by the scan result. Re
   "swaps": [
     {
       "foodId": "string",
-      "title": "Specific descriptive food dish title (e.g. 'Fresh Kiwi Fruit Salad', 'Turkey Breast Sandwich')",
+      "title": "Specific descriptive dish name; add a short structural gloss when the dish has no common English name",
       "subtitle": "Short 1-sentence card description",
       "whyBetterOption": "Short source-vs-swap comparison",
       "replaces": "exact source food or dish",
       "category": "string",
-      "imageKeyword": "Explicit food photography search term (e.g. 'Red Apple Fruit', 'Subway Sandwich', 'Salmon Sushi Roll', 'Cooked Turkey Breast')",
+      "imageKeyword": "Descriptive food photography search term matching this exact dish, not a generically similar one",
       "benefitTags": ["Benefit 1", "Benefit 2", "Benefit 3"]
     }
   ],
@@ -196,14 +196,16 @@ SCHEMA RULES:
 - image_mode: one of ${ImageMode.all.map((v) => '"$v"').join(', ')}.
 - intent: one of ${UserIntent.all.map((v) => '"$v"').join(', ')}.
 - category: "food", "meal", "menu", "label", "packaging", or "non-food".
-- foodType: concise dish/food class (e.g., "Grain bowl", "Pizza").
-- productName, swap title & imageKeyword: MUST ALWAYS use explicit, unambiguous food names (e.g., "Red Apple Fruit", "Fresh Kiwi Fruit", "Subway Sandwich"). NEVER output bare single-word brand, animal, or tech names like "Apple", "Kiwi", "Turkey", "Subway", or "Target" without food context.
+- foodType: one concise dish or food class described by structure or composition. Never a comma-separated list, an ingredient list, a routing category, or a NOVA label.
+- productName, swap title & imageKeyword: MUST ALWAYS use explicit, unambiguous food names. Never output a bare single word that is also a brand, country, animal, tech or place name without food context. For a dish with no common English name, give the authentic name plus a short structural gloss so it is unambiguous and searchable in any region.
 - score: integer 0-100 or null. Never use 0 as a missing-value/default marker. Use the same GutGood criteria across camera, gallery, and chat images; mark score null only when missing evidence.
-- novaGroup: integer 1-4 or null. MUST BE EVALUATED SOLELY ON PHYSICAL FOOD PROCESSING LEVEL (1 = Unprocessed/Whole, 2 = Culinary, 3 = Processed, 4 = Ultra-Processed). NEVER set novaGroup to 4 ("Ultra-Processed") merely because a food matches an active user sensitivity or allergy (e.g. Sardines, Salmon, Cheese, Eggs, or Milk are NOVA 1-3 and MUST ALWAYS remain NOVA 1, 2, or 3 even when Fish, Shellfish, Eggs, or Dairy sensitivities are active).
+- novaGroup: integer 1-4 or null. MUST BE EVALUATED SOLELY ON PHYSICAL FOOD PROCESSING LEVEL (1 = Unprocessed/Whole, 2 = Culinary, 3 = Processed, 4 = Ultra-Processed). NEVER set novaGroup to 4 ("Ultra-Processed") merely because a food matches an active user sensitivity or allergy: a whole or lightly processed food MUST ALWAYS remain NOVA 1-3 even when that sensitivity is active, because processing level is independent of any profile.
 - impactType: "positive", "neutral", or "negative".
-- scan.nutrientLevels: STRICTLY MANDATORY AND REQUIRED. MUST NOT BE OMITTED, left null, or unknown for identifiable foods/meals. Populate sugars, salt, fat, and saturated-fat with best-fit ratings ("high", "moderate", or "low") based on typical single-serving preparation (for example, for Desserts/Sweets: sugars "high", fat "high", saturated-fat "high", salt "low"; for Pizza: sugars "low", fat "moderate", saturated-fat "high", salt "high"; for Corn/Tacos: sugars "low", salt "moderate", fat "moderate", saturated-fat "low").
-- scan.ingredients: DO NOT use dish titles (like "Chocolate Cake", "Lemon Tart", "Dessert Platter") as ingredient names. Break down every composite food into its underlying core ingredients. For example: for Chocolate Cake return ["Cocoa / Chocolate", "Wheat Flour", "Sugar", "Butter", "Eggs"]; for Lemon Tart return ["Lemon Curd", "Pastry Crust", "Sugar", "Butter"]; for Coffee return ["Coffee Beans"].
-- scan.allergens: For identifiable foods/meals, list common major potential food allergens corresponding to visible ingredients as a string (for example, "Dairy" for ice cream/cheese/cream, "Wheat/Gluten" for bread/crust/pastry, "Eggs", "Nuts", "Soy"). Use null ONLY when no major allergen applies or food cannot be identified; do not claim exact allergens or additives without visible label evidence.
+- scan.nutrientLevels: STRICTLY MANDATORY AND REQUIRED. MUST NOT BE OMITTED, left null, or unknown for identifiable foods/meals. Populate sugars, salt, fat, and saturated-fat with best-fit ratings ("high", "moderate", or "low") from the composition of a typical serving, on a stated serving basis (record the basis in scan.servingSize). Rate the same attributes the same way for every cuisine: sugars high when the serving carries a large share of added sugar; salt high when sodium dominates the serving (cured, pickled, fermented, stock-based or industrially seasoned); fat high when the dish is oil-heavy or fried; saturated-fat high when the fat is solid at room temperature or comes from repeated frying. Never raise or lower a rating because a dish is unfamiliar, regional or foreign.
+- score independence: the GutGood score is food-intrinsic and profile-independent. Goals, sensitivities and dislikes change impactType, the explanation and the swaps, never `score` or `novaGroup`. Any number written in prose must equal scan.score.
+- serving basis: state one basis per scan - per typical serving for plated food, per 250 ml for drinks poured on the spot, per 100 g dry for grains and noodles sold dry, per 100 g or 100 ml for a labelled product. Never score across different bases without normalising first.
+- scan.ingredients: never use a dish title as an ingredient name. Break down every composite food into its underlying core components, then resolve each component to its composition class: cereal type, dairy form, legume, nut or seed, animal protein, added sugar, added fat, salt, additive function. Judge what the ingredient is made of, not what it is called, and apply the culinary convention of the dish class: if a dish conventionally contains a composition, list it with a confidence below 1.0. This must work the same way for every cuisine, so derive components from the identified dish and its visible structure rather than from a memorised recipe.
+- scan.allergens: For identifiable foods/meals, list the common major potential allergens implied by the identified compositions, as a string. Cover the full range present in global food, not only the obvious Western cases: cereals containing gluten, crustaceans, molluscs, fish, egg, milk, peanut, tree nuts, soy, sesame, mustard, celery, lupin and sulphites. Derive each one from a composition class you identified, including the forms that composition takes in that cuisine (cultured, clarified, fermented, dried, powdered, sauced or pasted). Use null ONLY when no major allergen applies or the food cannot be identified. Never claim exact allergens or additives without visible label evidence, and never state or imply that a food is allergen-free.
 - time: ALWAYS ISO 8601 format string.
 - symptoms: top-level array of reported symptom objects or [].
 - swaps: JSON array containing 3 distinct complete-meal alternatives WHEN swaps are generated, or [] when no swaps are needed.

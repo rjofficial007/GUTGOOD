@@ -4,12 +4,12 @@ import 'package:gutgood/core/ai/classification/explicit_symptom_report_detector.
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/ai/validation/ai_response_validator.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/ai_display_text.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/core/utils/nutrient_inference_utils.dart';
 import 'package:gutgood/features/insights/domain/utils/negative_food_evidence.dart';
-import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 
 final _swapSourceFamilies = <String, RegExp>{
   'pizza': RegExp(r'\b(pizzas?|flatbreads?|crusts?|pies?|margheritas?)\b', caseSensitive: false),
@@ -440,8 +440,18 @@ List<CyclePairing> _fallbackCyclePairings(Map<String, dynamic> scanMap, String p
 }
 
 void _normalizeCycleInsight(Map<String, dynamic> scanMap, String? selectedPhase, {List<String> userSensitivities = const []}) {
+  final rawInsight = scanMap['cycleInsight'];
+  if (rawInsight == null || rawInsight is! Map) {
+    scanMap['cycleInsight'] = null;
+    return;
+  }
+  final existing = Map<String, dynamic>.from(rawInsight);
+  if (existing.isEmpty) {
+    scanMap['cycleInsight'] = null;
+    return;
+  }
+
   final activePhase = _selectedCyclePhase(selectedPhase);
-  final existing = scanMap['cycleInsight'] is Map ? Map<String, dynamic>.from(scanMap['cycleInsight'] as Map) : <String, dynamic>{};
 
   String? clean(Object? value) {
     final text = value?.toString().trim();
@@ -475,7 +485,7 @@ void _normalizeCycleInsight(Map<String, dynamic> scanMap, String? selectedPhase,
               .toList()
         : <CyclePairing>[];
 
-    if (pairingsList.isEmpty) {
+    if (pairingsList.isEmpty && rawPairings == null) {
       pairingsList = _fallbackCyclePairings(scanMap, activePhase, userSensitivities);
     }
 
@@ -823,6 +833,22 @@ class ProcessChatTagUseCase {
         }
 
         final isFoodPhoto = !isLabelOrMenuSignal && imageMode?.toUpperCase() == ImageMode.food;
+
+        final rawAllergens = scanMap['allergens']?.toString().trim();
+        if (rawAllergens != null &&
+            (rawAllergens.contains('Common major allergens') || rawAllergens.toLowerCase().contains('implied by') || rawAllergens.contains('cereals containing gluten, crustaceans'))) {
+          scanMap['allergens'] = null;
+        }
+
+        final rawFoodType = scanMap['foodType']?.toString().trim();
+        if (rawFoodType == null || rawFoodType.isEmpty || {'string', 'null', 'unknown'}.contains(rawFoodType.toLowerCase())) {
+          final mealType = (decoded['meal'] is Map ? (decoded['meal'] as Map)['mealType'] : null)?.toString().trim();
+          if (mealType != null && mealType.isNotEmpty && !{'string', 'null', 'unknown'}.contains(mealType.toLowerCase())) {
+            scanMap['foodType'] = mealType;
+          } else if (scanMap['productName'] != null && scanMap['productName'].toString().trim().isNotEmpty) {
+            scanMap['foodType'] = scanMap['productName'];
+          }
+        }
 
         // Fix AI hallucinated 'non_food' verdict for food photo scans
         final currentVerdict = decoded['verdict']?.toString().toLowerCase();

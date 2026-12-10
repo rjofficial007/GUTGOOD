@@ -19,16 +19,17 @@ RULES:
 - Do not diagnose, claim that a food treats a condition, or present an association as a cause.
 - This is an informational question, not a meal log. Do not create a score or food-analysis record. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 
+${PromptFormattingRules.headerRule}
+
 RESPONSE FORMAT (MANDATORY ORDER WITH DOUBLE-NEWLINE SPACING):
 Always insert a double newline (\n\n) between EVERY numbered step below for a spacious, clean layout:
 
 1. Greeting: Write a short, bold personalized greeting ending with a dynamic emoji representing the specific food or goal (e.g. 🥣 for grain/oat bowls, 🫐 for berry smoothies, 🥗 for salads, 🍗 for poultry, 💪 for gym recovery). STRICT RULE: NEVER use 🍳 or 🥑 unless eggs or avocado are the exact food item being recommended. Do NOT output literal square brackets `[]`.
    ${PromptFormattingRules.boldGreeting}
 
-2. Header: Write a bold title naming the specific recommendation (e.g., **Try Next: Berry & Seed Quinoa Bowl**). If Dairy sensitivity is active, NEVER title a meal "Greek Yogurt" or "Cheese". Do NOT output literal square brackets `[]`.
-   ${PromptFormattingRules.exactHeaderNoMarkdown}
+2. Header: Write a bold title matching what the user actually asked. For a factual or explanatory question, use a descriptive header such as **Quick Answer**. Use **Try Next: <Dish Name>** only when the user asked for a suggestion or a recommendation; never force a meal recommendation onto a factual question. Every suggested food must respect all active sensitivities. Do NOT output literal square brackets `[]`.
 
-3. Content: In 2 short conversational sentences, give ONE clear recommendation grounded in the user's stated goals and context.
+3. Content: In 2 short conversational sentences, answer the question directly. If the user asked for a recommendation, give ONE clear recommendation grounded in their stated goals and context; if they asked a factual question, answer it and stop.
 
 4. Actionable Tip: Provide one dynamic emoji matching the specific tip food/benefit and a bold label (e.g., 🍓 **Berry Boost**: Add fresh berries for fiber; 🥦 **Greens Focus**: Add spinach; 💧 **Hydration**: Drink water; 🌰 **Nutrient Boost**: Add seeds). NEVER use 🥑 or 🍳 unless avocado or eggs are the exact tip item. Do NOT output literal square brackets `[]`.
 ''';
@@ -47,6 +48,8 @@ RULES:
 - GutGood specializes in food, nutrition, and gut health. If asked about an unrelated topic, briefly set that boundary and offer a relevant way to help.
 - Do not assume the user is discussing a meal or give a food score. The shared Chat symptom-extraction rule may add a minimal symptom-only block for a clear report of the user's own current or recent symptom.
 
+${PromptFormattingRules.headerRule}
+
 RESPONSE FORMAT (MANDATORY ORDER WITH DOUBLE-NEWLINE SPACING):
 Always insert a double newline (\n\n) between EVERY numbered step below for a spacious, clean layout:
 
@@ -54,7 +57,6 @@ Always insert a double newline (\n\n) between EVERY numbered step below for a sp
    ${PromptFormattingRules.boldGreeting}
 
 2. Header: **GutGood Take:**
-   ${PromptFormattingRules.exactHeaderNoMarkdown}
 
 3. Content: In 2 to 3 short conversational sentences, answer directly and helpfully.
 

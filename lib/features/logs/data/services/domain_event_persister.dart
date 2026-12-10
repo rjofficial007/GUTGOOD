@@ -8,8 +8,8 @@ import 'package:gutgood/core/models/journal/meal_log.dart';
 import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/menu_scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
-import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 
 /// Why a turn's records were deliberately kept out of permanent history.

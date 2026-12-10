@@ -38,6 +38,9 @@ STRICT CLASSIFICATION RULES:
 - If the user asks whether a food or meal would fit their stated weight goal (including a current-to-target goal such as "going from 80 kg to 70 kg"), use `${UserIntent.weightSupport}`. Use a food-analysis intent only when they explicitly ask for a score, detailed nutrition/ingredient analysis, or full meal review; use meal planning or symptom analysis when that is the main request.
 - Explicit Phrase: If the user says "What am I getting from this?", you MUST return `${UserIntent.completeAnalysis}`.
 - If the user says "What do you think of this meal?", use `${UserIntent.completeAnalysis}` for the full meal review.
+- LANGUAGE: classify on meaning, not on English keywords. The message may be in any language, script or transliteration and may name a dish you do not recognise. An unfamiliar dish name is still a food message: choose the intent from what the user wants to do with it, and never route it to general chat for being unfamiliar.
+- BEVERAGES AND SINGLE INGREDIENTS: "rate my chai", "what is in this drink" and "how healthy is ghee" are food intents (rating, ingredient analysis, health assessment), not general chat and not meal planning.
+- AMBIGUOUS NAMES: a word that is a food in one language and something else in another is a food intent when the message is about eating, ordering or cooking.
 - If the latest message is only a greeting, casual conversation, or app-support request, use `${UserIntent.generalChat}`.
 - Select exactly one category from the list. Return its exact uppercase token; never invent, abbreviate, or lowercase it (e.g. `meal_overview`, `menu`, `full_analysis` are invalid).
 

@@ -15,6 +15,11 @@ class ModePrompts {
   /// Shared safety and evidence rules used by all vision modes.
   static String get _sharedRules => '${VisionSafetyPrompt.instruction}\n${GeneralRulesPrompt.analysisDiscipline}';
 
+  /// The ONE place the structured-output contract is appended. VisionSafety no
+  /// longer embeds typeRules, so schema + type rules appear exactly once in
+  /// every composed vision prompt.
+  static String get _schemaBundle => '${SchemaDefinitions.unifiedDataSchema}\n${SchemaDefinitions.typeRules}';
+
   /// 📸 MEAL SNAP MODE
   static String mealSnapInstruction() =>
       '''
@@ -24,8 +29,7 @@ VISION MODE: Complete Meal Analysis
 
 ${FullAnalysisPrompt.instruction}
 
-${SchemaDefinitions.unifiedDataSchema}
-${SchemaDefinitions.typeRules}
+$_schemaBundle
 ''';
 
   /// 🔍 INGREDIENT LABEL MODE
@@ -37,7 +41,7 @@ VISION MODE: Ingredient Label
 
 ${IngredientsLabelPrompt.scannerInstruction}
 
-${SchemaDefinitions.unifiedDataSchema}
+$_schemaBundle
 ''';
 
   /// 🍽️ RESTAURANT MENU MODE
@@ -49,7 +53,7 @@ VISION MODE: Restaurant Menu
 
 ${RestaurantMenuPrompt.instruction}
 
-${SchemaDefinitions.unifiedDataSchema}
+$_schemaBundle
 ''';
 
   /// 📦 BARCODE MODE
@@ -57,7 +61,6 @@ ${SchemaDefinitions.unifiedDataSchema}
       '''
 ${BarcodeAnalysisPrompt.instruction}
 
-${SchemaDefinitions.unifiedDataSchema}
-${SchemaDefinitions.typeRules}
+$_schemaBundle
 ''';
 }

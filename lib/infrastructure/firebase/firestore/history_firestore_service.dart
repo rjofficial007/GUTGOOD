@@ -9,7 +9,7 @@ import 'package:gutgood/core/models/journal/symptom_log.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
 import 'package:gutgood/core/models/user/food_image.dart';
-import 'package:gutgood/core/services/gut_score_calculator_service.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/date_time_utils.dart';
 import 'package:gutgood/core/utils/image_hash.dart';
 import 'package:gutgood/core/utils/logger_service.dart';

@@ -8,49 +8,13 @@ import 'package:material_ui/material_ui.dart';
 /// • 25–49:  Limited (Less nutritious, occasional choices)
 /// • 0–24:   Very limited (Minimal nutritional value)
 enum GutScoreBand {
-  excellent(
-    minScore: 80,
-    maxScore: 100,
-    label: 'Excellent',
-    description: 'High nutritional quality',
-    color: Color(0xFF10B981),
-  ),
-  good(
-    minScore: 60,
-    maxScore: 79,
-    label: 'Good',
-    description: 'Provides meaningful nutritional benefits',
-    color: Color(0xFF84CC16),
-  ),
-  moderate(
-    minScore: 50,
-    maxScore: 59,
-    label: 'Moderate',
-    description: 'Mixed nutritional quality',
-    color: Color(0xFFEAB308),
-  ),
-  limited(
-    minScore: 25,
-    maxScore: 49,
-    label: 'Limited',
-    description: 'Less nutritious, occasional choices',
-    color: Color(0xFFF97316),
-  ),
-  veryLimited(
-    minScore: 0,
-    maxScore: 24,
-    label: 'Very limited',
-    description: 'Minimal nutritional value',
-    color: Color(0xFFEF4444),
-  );
+  excellent(minScore: 80, maxScore: 100, label: 'Excellent', description: 'High nutritional quality', color: Color(0xFF10B981)),
+  good(minScore: 60, maxScore: 79, label: 'Good', description: 'Provides meaningful nutritional benefits', color: Color(0xFF84CC16)),
+  moderate(minScore: 50, maxScore: 59, label: 'Moderate', description: 'Mixed nutritional quality', color: Color(0xFFEAB308)),
+  limited(minScore: 25, maxScore: 49, label: 'Limited', description: 'Less nutritious, occasional choices', color: Color(0xFFF97316)),
+  veryLimited(minScore: 0, maxScore: 24, label: 'Very limited', description: 'Minimal nutritional value', color: Color(0xFFEF4444));
 
-  const GutScoreBand({
-    required this.minScore,
-    required this.maxScore,
-    required this.label,
-    required this.description,
-    required this.color,
-  });
+  const GutScoreBand({required this.minScore, required this.maxScore, required this.label, required this.description, required this.color});
 
   final int minScore;
   final int maxScore;
@@ -74,9 +38,6 @@ enum GutScoreBand {
 }
 
 class GutScoreUtils {
-  // Product scoring lives in `yuka_score.dart` (Yuka-style 60/30/10).
-  // This file keeps only the band/label helpers.
-
   static String getStatus(int score) => GutScoreBand.fromScore(score).label;
 
   static String getDescription(int score) => GutScoreBand.fromScore(score).description;

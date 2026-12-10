@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gutgood/core/utils/gut_score_utils.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 
 void main() {
   group('GutScoreBand', () {

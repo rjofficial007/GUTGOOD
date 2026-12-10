@@ -5,10 +5,9 @@ import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/off_product.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/barcode_validator.dart';
-import 'package:gutgood/core/utils/gut_score_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
-import 'package:gutgood/core/utils/yuka_score.dart';
 import 'package:openfoodfacts/openfoodfacts.dart' as off;
 
 abstract class OffService {

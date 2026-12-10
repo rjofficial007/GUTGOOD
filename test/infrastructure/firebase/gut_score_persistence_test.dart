@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/core/services/gut_score_calculator_service.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/gut_score_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';

@@ -128,7 +128,7 @@ class AppLogger {
   // --- Feature Categorized Logs ---
 
   static void auth(Object? message, {Object? error, StackTrace? stackTrace}) {
-    _printLog(AppLoggerStrings.logAuth, message, error, stackTrace, enabled: enableAuth);
+    // _printLog(AppLoggerStrings.logAuth, message, error, stackTrace, enabled: enableAuth);
   }
 
   static void firestore(Object? message, {Object? error, StackTrace? stackTrace}) {

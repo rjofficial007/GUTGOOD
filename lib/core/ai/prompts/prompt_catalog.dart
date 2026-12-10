@@ -255,7 +255,7 @@ Then emit exactly ONE [GUTGOOD_DATA] block matching the JSON schema defined abov
 REQUIRED TOP-LEVEL JSON FIELDS IN [GUTGOOD_DATA]:
 - "scan": object containing productName, score, impactType, novaGroup, nutrientLevels, ingredients.
 - "meal": object containing mealType, items, balance, summary.
-- "swaps": JSON array containing 3 distinct complete-dish swap objects matching the 3 options in "Would I swap anything?" WHEN swaps are generated (when score < 70, when food contains an ingredient matching an active user sensitivity, or when swaps were requested). Return [] ONLY when score >= 70, zero active sensitivity conflicts exist, and no swap was requested.
+- "swaps": JSON array matching the options in "Would I swap anything?" one-to-one. When swaps are required is defined once in SCHEMA RULES; do not restate a different rule here.
 - "symptoms": array of reported symptoms or [].
 '''
         : '''
@@ -601,23 +601,28 @@ CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZAT
       return '';
     }
 
+    // Sensitivity exclusions are keyed to COMPOSITION CLASSES, not to a short
+    // list of Western ingredient words, so that the same sensitivity is enforced
+    // across every cuisine's forms of that composition (see prompt-audit §0.3).
     const sensitivityRules = <String, String>{
       'dairy':
-          '- Dairy: Exclude milk, cheese, butter, cream, whey, and yogurt from all titles and suggestions. NEVER name a dish "Greek Yogurt" or "Cheese" unless explicitly "Dairy-Free". Do NOT use 🥛/🧀 emojis.',
-      'gluten': '- Gluten: Exclude wheat, barley, rye, and standard pasta/bread.',
-      'sugar': '- Sugar: Avoid high-added-sugar ingredients, syrups, and sweetened choices.',
-      'seed oils': '- Seed oils: Exclude canola, soybean, corn, and sunflower oils.',
+          '- Dairy: Exclude milk in every form - fresh, cultured (yogurt, curd, dahi, raita, lassi), clarified (ghee), fermented, dried or powdered (milk powder, khoya/mawa, whey, casein, milk solids) - plus cheese, paneer, cream, malai, butter, buttermilk and condensed milk. Plant milks and coconut cream are NOT dairy. Never title or suggest a dish containing a dairy form unless it is explicitly dairy-free. Do NOT use 🥛/🧀 emojis.',
+      'gluten':
+          '- Gluten: Exclude wheat in every form (atta, maida, semolina/rava/sooji, durum, spelt, seitan, bread, pasta, noodles, pastry) plus barley, rye and malt, and the brewed condiments that carry them (soy sauce, hoisin, malt vinegar, some stock cubes). Rice, millets, buckwheat, amaranth and legume flours are NOT gluten grains. Oats are excluded only when the label declares wheat, barley or malt.',
+      'sugar':
+          '- Sugar: Avoid high-added-sugar ingredients, syrups, jaggery, honey, sweetened drinks and sweetened choices.',
+      'seed oils': '- Seed oils: Exclude canola, soybean, corn, sunflower and blended vegetable oils, including in packaged snacks, fried foods and dressings.',
       'artificial dyes': '- Artificial dyes: Exclude artificial food dyes and dyed items.',
-      'fast food': '- Fast food: Exclude fast-food items and deep-fried foods.',
-      'spicy foods': '- Spicy foods: Exclude chilies, hot peppers, and spicy sauces.',
-      'peanuts': '- Peanuts: Exclude peanuts, peanut butter, and peanut oil. Do NOT use 🥜 emojis.',
+      'fast food': '- Fast food: Exclude fast-food items and deep-fried foods from any cuisine.',
+      'spicy foods': '- Spicy foods: Exclude chilies, hot peppers, pepper sauces, wasabi, horseradish and spicy pastes such as harissa, gochujang, sambal and peri-peri.',
+      'peanuts': '- Peanuts: Exclude peanuts, groundnut, peanut butter, peanut oil, satay sauce and peanut-based chutneys. Do NOT use 🥜 emojis.',
       'tree nuts':
-          '- Tree nuts: Exclude almonds, almond milk, almond flour, almond butter, walnuts, cashews, cashew milk, pecans, hazelnuts, pistachios, macadamia nuts, and pine nuts. Do NOT use 🥜 emojis.',
-      'shellfish': '- Shellfish: Exclude shrimp, crab, lobster, and shellfish. Do NOT use 🦐 emojis.',
-      'eggs': '- Eggs: Exclude whole eggs, egg whites, egg noodles, mayonnaise, and egg ingredients. Do NOT use 🍳 emojis.',
-      'soy': '- Soy: Exclude tofu, edamame, soy milk, soy sauce, and soy lecithin.',
-      'fish': '- Fish: Exclude finfish, salmon, tuna, and fish items. Do NOT use 🐟 emojis.',
-      'sesame': '- Sesame: Exclude sesame seeds, tahini, and sesame oil.',
+          '- Tree nuts: Exclude almonds, cashews, walnuts, pecans, hazelnuts, pistachios, macadamia, Brazil nuts, pine nuts and chestnuts, plus their milks, flours, butters, pastes and oils, pesto, marzipan, praline and gianduja. Peanut and coconut are NOT tree nuts. Do NOT use 🥜 emojis.',
+      'shellfish': '- Shellfish: Exclude crustaceans and molluscs - shrimp, prawn, crab, lobster, clam, mussel, oyster, squid, octopus - and their sauces and pastes such as oyster sauce, shrimp paste and belacan. Do NOT use 🦐 emojis.',
+      'eggs': '- Eggs: Exclude whole eggs, egg whites, egg noodles, mayonnaise, aioli, meringue, custards and egg-enriched baked goods. Do NOT use 🍳 emojis.',
+      'soy': '- Soy: Exclude tofu, tempeh, edamame, soy milk, soy protein isolate, textured vegetable protein, soy sauce, miso, teriyaki and soy lecithin.',
+      'fish': '- Fish: Exclude all finfish and fish ingredients, including fish sauce, fish paste, anchovy in dressings, Worcestershire sauce and dashi. Do NOT use 🐟 emojis.',
+      'sesame': '- Sesame: Exclude sesame seeds, tahini, sesame oil, halva, hummus and sesame-crusted breads.',
     };
 
     final buffer = StringBuffer()

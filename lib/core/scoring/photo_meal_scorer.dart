@@ -2,8 +2,8 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/constants/app_config_data.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
+import 'package:gutgood/core/scoring/barcode_product_scorer.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
-import 'package:gutgood/core/utils/yuka_score.dart';
 
 /// Optional diagnostic sink supplied by the infrastructure caller.
 ///
@@ -11,7 +11,7 @@ import 'package:gutgood/core/utils/yuka_score.dart';
 /// repository can continue sending the same diagnostics to `AppLogger`.
 typedef ScannerDiagnosticLogger = void Function(Object? message);
 
-/// Applies the deterministic scanner score and sensitivity overlays.
+/// Applies the deterministic scanner score and sensitivity overlays to food photo scans.
 ///
 /// This is deliberately separate from [ScannerRepositoryImpl]'s orchestration
 /// of Open Food Facts, AI, Firestore, analytics, and persistence. It has no
@@ -104,6 +104,9 @@ class ScannerScoreService {
     if (isFoodPhoto || isMealAnalysis) {
       if (scan.scoreAvailable) {
         var effectiveScore = scan.score;
+
+        // Sensitivity score penalties disabled/commented out for now
+        /*
         final hasSensitivityConflict = scan.flaggedIngredients.isNotEmpty;
 
         if (hasSensitivityConflict) {
@@ -119,6 +122,7 @@ class ScannerScoreService {
             }
           }
         }
+        */
 
         onDiagnostic?.call('ScannerRepository: food-photo score $effectiveScore (penalizeSensitivities: ${AppConfigData.penalizeScoreForSensitivities})');
         return scan.copyWith(score: effectiveScore);

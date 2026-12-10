@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/core/services/gut_score_calculator_service.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/insights/data/services/pattern_engine_service.dart';
 import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';

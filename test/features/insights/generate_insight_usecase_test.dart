@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
-import 'package:gutgood/core/services/gut_score_calculator_service.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_insight_usecase.dart';
 import 'package:gutgood/features/insights/data/services/pattern_engine_service.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';

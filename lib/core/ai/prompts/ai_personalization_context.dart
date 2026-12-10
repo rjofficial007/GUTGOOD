@@ -139,20 +139,20 @@ class AiPersonalizationContext {
   };
 
   static const Map<String, String> _sensitivityGuidance = {
-    'dairy': 'Dairy: Avoid milk, cheese, butter, or yogurt in suggestions.',
-    'gluten': 'Gluten: Avoid wheat, barley, and rye; verify product labels.',
+    'dairy': 'Dairy: Avoid milk in every form (fresh, cultured, clarified, fermented, dried, powdered), plus cheese, paneer, cream, butter and whey. Plant milks and coconut cream are not dairy.',
+    'gluten': 'Gluten: Avoid wheat in every form (including atta, maida, semolina, durum, bread, pasta, noodles, pastry), plus barley, rye and malt, and brewed condiments that carry them such as soy sauce and malt vinegar. Rice, millets, buckwheat, amaranth and legume flours are not gluten grains.',
     'sugar': 'Sugar: Prefer lower-added-sugar options when reliable data is available.',
     'seed oils': 'Seed oils: Avoid identifiable seed oils; do not assume missing oils.',
     'artificial dyes': 'Artificial dyes: Avoid dyes listed in available ingredient data.',
     'fast food': 'Fast food: Do not recommend fast-food options; offer practical alternatives.',
-    'spicy foods': 'Spicy foods: Avoid chilies and spicy sauces in suggestions.',
-    'peanuts': 'Peanuts: Exclude peanut ingredients; never assure cross-contact safety.',
-    'tree nuts': 'Tree nuts: Exclude nut ingredients; never assure cross-contact safety.',
-    'shellfish': 'Shellfish: Exclude shrimp, crab, and other shellfish.',
+    'spicy foods': 'Spicy foods: Avoid chilies, hot peppers, pepper sauces, wasabi, horseradish and spicy pastes such as harissa, gochujang, sambal and peri-peri.',
+    'peanuts': 'Peanuts: Exclude peanuts, groundnut, peanut butter, peanut oil and satay sauce; never assure cross-contact safety.',
+    'tree nuts': 'Tree nuts: Exclude tree nuts and their milks, flours, butters, pastes, pesto and praline; peanut and coconut are not tree nuts; never assure cross-contact safety.',
+    'shellfish': 'Shellfish: Exclude crustaceans and molluscs (shrimp, prawn, crab, lobster, clam, mussel, oyster, squid, octopus) and their sauces and pastes.',
     'eggs': 'Eggs: Exclude eggs and egg-derived ingredients.',
-    'soy': 'Soy: Exclude soy foods and identifiable soy ingredients.',
-    'fish': 'Fish: Exclude finfish from suggestions.',
-    'sesame': 'Sesame: Exclude sesame seeds, tahini, and sesame oil.',
+    'soy': 'Soy: Exclude tofu, tempeh, edamame, soy milk, soy protein isolate, textured vegetable protein, soy sauce, miso, teriyaki and soy lecithin.',
+    'fish': 'Fish: Exclude all finfish, plus fish sauce, fish paste, anchovy in dressings, Worcestershire sauce and dashi.',
+    'sesame': 'Sesame: Exclude sesame seeds, tahini, sesame oil, halva, hummus and sesame-crusted breads.',
     'not sure yet': 'Not sure yet: Do not infer a sensitivity; ask if needed.',
   };
 

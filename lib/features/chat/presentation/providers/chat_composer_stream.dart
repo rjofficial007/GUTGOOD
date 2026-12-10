@@ -527,7 +527,7 @@ EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
       final scan = result.scan;
       if (scan != null) {
         if (UserIntent.requiresGutGoodScore(result.intent)) {
-          final scoredScan = const ScannerScoreService().applyEngineScore(scan, deferToModelWhenNoData: true, refreshExplanation: true, onDiagnostic: AppLogger.ai);
+          final scoredScan = const ScannerScoreService().applyEngineScore(scan, deferToModelWhenNoData: true, refreshExplanation: true);
           result = result.copyWith(scan: scoredScan, text: scoredScan.scoreAvailable ? NarrativeText.injectRating(result.text, scoredScan.score) : NarrativeText.withoutRating(result.text));
         } else {
           result = result.copyWith(scan: scan.copyWith(scoreAvailable: false), text: NarrativeText.withoutRating(result.text));

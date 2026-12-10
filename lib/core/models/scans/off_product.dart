@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/scan_result_details.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
-import 'package:gutgood/core/utils/yuka_score.dart';
 
 enum AdditiveDataStatus { unknown, detected, noneDetected }
 
@@ -134,11 +134,7 @@ class OffProduct extends Equatable {
         nutrientData?.proteins != null ||
         nutrientData?.salt != null;
 
-    return hasAnyNutrition ||
-        yukaBreakdown.hasData ||
-        additivesCount != null ||
-        hasDetectedAdditives ||
-        (hasIngredientEvidence && additiveDataReliable);
+    return hasAnyNutrition || yukaBreakdown.hasData || additivesCount != null || hasDetectedAdditives || (hasIngredientEvidence && additiveDataReliable);
   }
 
   /// Returns the deterministically calculated Gut Score (0-100) for this
@@ -260,27 +256,16 @@ class OffProduct extends Equatable {
   /// True when the ingredient list is explicitly incomplete or no usable
   /// ingredient evidence was provided. An empty additive list alone does not
   /// establish that the product contains no additives.
-  bool get areAdditivesUnreliable =>
-      ingredientDataIncomplete || !hasIngredientEvidence;
+  bool get areAdditivesUnreliable => ingredientDataIncomplete || !hasIngredientEvidence;
 
-  bool get ingredientDataIncomplete =>
-      statesTags?.any(
-        (tag) => tag.toLowerCase().contains('ingredients-to-be-completed'),
-      ) ??
-      false;
+  bool get ingredientDataIncomplete => statesTags?.any((tag) => tag.toLowerCase().contains('ingredients-to-be-completed')) ?? false;
 
   bool get hasIngredientEvidence =>
       (ingredientsText?.trim().isNotEmpty ?? false) ||
-      (ingredients?.any((ingredient) => ingredient.trim().isNotEmpty) ??
-          false) ||
-      (ingredientsDetail?.any(
-            (ingredient) => ingredient.text.trim().isNotEmpty,
-          ) ??
-          false);
+      (ingredients?.any((ingredient) => ingredient.trim().isNotEmpty) ?? false) ||
+      (ingredientsDetail?.any((ingredient) => ingredient.text.trim().isNotEmpty) ?? false);
 
-  bool get hasDetectedAdditives =>
-      (additivesCount ?? 0) > 0 ||
-      (additives?.any((additive) => additive.trim().isNotEmpty) ?? false);
+  bool get hasDetectedAdditives => (additivesCount ?? 0) > 0 || (additives?.any((additive) => additive.trim().isNotEmpty) ?? false);
 
   /// Three-way result used by the scanner UI: no evidence is kept separate
   /// from a complete ingredient list with no detected additives.

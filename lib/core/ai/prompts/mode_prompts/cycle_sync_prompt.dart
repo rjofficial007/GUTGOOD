@@ -73,13 +73,14 @@ description
 pairings
   MUST be an array of 2 to 4 food-specific complementary recommendations grounded in the scanned meal.
   Each pairing MUST be a structured object:
-    food     — specific food name (e.g., "Spinach & arugula salad", "Pumpkin seeds", "Avocado")
-    nutrient — key nutrient(s) it contributes (e.g., "Folate & dietary fiber", "Magnesium & zinc")
+    food     — a specific food or small dish, named so it can be bought or cooked, in a form this user would plausibly eat alongside THIS dish in their own cuisine
+    nutrient — key nutrient(s) it contributes, named in plain words
     reason   — one sentence explaining why it complements THIS meal in THIS phase
   Rules:
   - MANDATORY PAIRING RULE: `scan.cycleInsight.pairings` MUST be a non-empty array containing 2 to 4 complementary food recommendations tailored to the scanned food and the user's active cycle phase. NEVER return `pairings: []` or an empty array when Cycle Sync is active.
   - STRICT ALLERGY CONSTRAINTS: Respect all user sensitivities and dietary restrictions. NEVER suggest a pairing food or nutrient that contains a user sensitivity listed under STRICT ALLERGY & SENSITIVITY EXCLUSIONS.
-  - Base the pairings on the actual scanned food's nutritional composition and gaps. For carbs/refined meals like pizza or pasta, suggest fiber greens, protein, or healthy fats. For high-sugar treats, suggest berries, seeds, or protein. For protein meals, suggest fiber-rich greens or complex carbs.
+  - DERIVE PAIRINGS FROM THE GAP, NOT FROM THE DISH NAME: identify what the scanned food is short of in composition terms (fibre, protein, unsaturated fat, micronutrient-dense vegetables or fruit, fermented component), then name a specific food that fills that gap in the same eating context. A refined-starch-dominant dish calls for fibre and protein; a sweet dish calls for protein, fat or fibre; a protein-dominant dish calls for fibre-rich plant components or a whole grain. Never assume a Western recipe, never turn a pairing into a whole new meal, and never suggest an addition the dish already contains.
+  - CUISINE PLAUSIBILITY: the pairing must be something a person would actually eat with this dish, in this cuisine and this setting. Do not pair a regional dish with an unrelated foreign ingredient when a local equivalent fills the same gap. Cuisine, familiarity and price are never nutrient facts.
 
 gutGoodTake
   1-2 short, actionable, conversational sentences that:

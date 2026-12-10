@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:gutgood/core/di/di_instance.dart';
-import 'package:gutgood/core/services/gut_score_calculator_service.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/services/streak_service.dart';
 import 'package:gutgood/core/theme/theme_provider.dart';
 import 'package:gutgood/features/auth/data/services/link_service.dart';
@@ -23,8 +23,6 @@ void initFeatureServiceDI() {
     ..registerLazySingleton<PatternEngineService>(() => PatternEngineServiceImpl(historyFirestoreService: sl(), insightFirestoreService: sl()))
     ..registerLazySingleton<LinkService>(() => LinkServiceImpl(authRepository: sl(), prefs: sl(), firebaseAuth: sl(), appStateService: sl()))
     ..registerLazySingleton<UsageService>(() => UsageServiceImpl(authRepository: sl(), authFirestoreService: sl(), usageFirestoreService: sl(), purchaseService: sl(), prefs: sl()))
-    ..registerLazySingleton<DebugMockDataService>(
-      () => DebugMockDataService(historyFirestoreService: sl(), chatFirestoreService: sl(), generateInsightUseCase: sl()),
-    )
+    ..registerLazySingleton<DebugMockDataService>(() => DebugMockDataService(historyFirestoreService: sl(), chatFirestoreService: sl(), generateInsightUseCase: sl()))
     ..registerLazySingleton(() => ThemeNotifier(sl()));
 }

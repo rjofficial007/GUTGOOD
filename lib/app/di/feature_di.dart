@@ -1,4 +1,5 @@
 import 'package:gutgood/core/di/di_instance.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/services/streak_service.dart';
 import 'package:gutgood/features/auth/data/repositories/auth_repository_impl.dart';
@@ -27,7 +28,6 @@ import 'package:gutgood/features/profile/domain/repositories/profile_repository.
 import 'package:gutgood/features/profile/presentation/providers/profile_provider.dart';
 import 'package:gutgood/features/profile/presentation/providers/usage_notifier.dart';
 import 'package:gutgood/features/scanner/data/repositories/scanner_repository_impl.dart';
-import 'package:gutgood/features/scanner/data/services/scanner_score_service.dart';
 import 'package:gutgood/features/scanner/domain/repositories/scanner_repository.dart';
 import 'package:gutgood/features/scanner/presentation/providers/scanner_notifier.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
@@ -110,26 +110,11 @@ void initFeatureDI() {
       ),
     )
     // --- Insights ---
-    ..registerLazySingleton<InsightRepository>(
-      () => InsightRepositoryImpl(
-        historyFirestoreService: sl(),
-        insightFirestoreService: sl(),
-      ),
-    )
+    ..registerLazySingleton<InsightRepository>(() => InsightRepositoryImpl(historyFirestoreService: sl(), insightFirestoreService: sl()))
     ..registerLazySingleton(
-      () => GetBetterFoodSwapsUseCase(
-        insightRepository: sl<InsightRepository>(),
-        chatRepository: sl<ChatRepository>(),
-        authFirestoreService: sl<AuthFirestoreService>(),
-        swapCache: sl(),
-      ),
+      () => GetBetterFoodSwapsUseCase(insightRepository: sl<InsightRepository>(), chatRepository: sl<ChatRepository>(), authFirestoreService: sl<AuthFirestoreService>(), swapCache: sl()),
     )
-    ..registerLazySingleton(
-      () => GenerateSwapDetailUseCase(
-        chatRepository: sl<ChatRepository>(),
-        swapCache: sl(),
-      ),
-    )
+    ..registerLazySingleton(() => GenerateSwapDetailUseCase(chatRepository: sl<ChatRepository>(), swapCache: sl()))
     ..registerLazySingleton(
       () => InsightsNotifier(
         sl<InsightRepository>(),
@@ -160,13 +145,7 @@ void initFeatureDI() {
       ),
     )
     ..registerLazySingleton(
-      () => ScannerNotifier(
-        repository: sl(),
-        authFirestoreService: sl(),
-        offService: sl(),
-        storageService: sl(),
-        onScanCompleted: () => sl<ProfileNotifier>().triggerPendingCelebration(),
-      ),
+      () => ScannerNotifier(repository: sl(), authFirestoreService: sl(), offService: sl(), storageService: sl(), onScanCompleted: () => sl<ProfileNotifier>().triggerPendingCelebration()),
     )
     // --- Logs ---
     ..registerLazySingleton<LogRepository>(() => LogRepositoryImpl(firestoreService: sl(), analyticsService: sl(), streakService: sl(), appStateService: sl()))

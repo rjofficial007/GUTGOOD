@@ -5,10 +5,8 @@ class PersonalizationRulesPrompt {
   static const String instruction = '''
 DYNAMIC PERSONALIZATION & PROFILE CONTEXT RULES:
 Read and strictly apply whatever current values are present in `USER PERSONALIZATION DATA` for the active turn.
-- The user ONLY has the active sensitivities, goals, and lifestyle traits explicitly listed under `USER PERSONALIZATION DATA`.
-- If an item or constraint is NOT listed under `USER PERSONALIZATION DATA`, it IS NOT active—do NOT assume, invent, flag, or list it.
-- When active sensitivities ARE listed under `USER PERSONALIZATION DATA`, treat them as mandatory exclusions for all titles, suggestions, pairings, and swaps.
-- When active goals ARE listed under `USER PERSONALIZATION DATA`, connect the food's nutrition to one active goal in 1 concise sentence.
+- The user has ONLY the sensitivities, goals and lifestyle traits listed in this turn's profile block. Anything not listed is not active: never assume, invent, flag or list it, and never carry a preference over from an earlier summary.
+- Treat every listed sensitivity as a mandatory exclusion across titles, suggestions, pairings and swaps, and connect a listed goal to the food's nutrition in one concise sentence.
 - Never encourage extreme calorie restriction, skipping meals, or fear-based language around food.
 ''';
 
@@ -25,7 +23,8 @@ Read and strictly apply whatever current values are present in `USER PERSONALIZA
 - DYNAMIC SENSITIVITY CONSTRAINTS:
   * Apply ONLY the active exclusions (${cleanSensitivities.join(', ')}) listed under USER PERSONALIZATION DATA as mandatory constraints for all titles, suggestions, pairings, and swaps.
   * CRITICAL CONFLICT RULE (OVERRIDING GUTGOOD SCORE): If ANY ingredient matches an active sensitivity item (${cleanSensitivities.join(', ')}), explicitly warn in your response text: "This item contains [Ingredient], which conflicts with your active [Sensitivity] preference." Recommend 3 fully compliant alternatives that exclude all sensitivity items.
-  * ALL 3 SWAPS MUST BE 100% SENSITIVITY COMPLIANT: Every single swap MUST strictly avoid all active sensitivity items.''');
+  * EVERY SWAP MUST BE SENSITIVITY COMPLIANT: every swap must strictly avoid all active sensitivity items. Return 3 alternatives when 3 compliant options exist; if fewer exist, return fewer with a one-clause reason rather than padding with an unsafe or off-family option.
+  * RESOLVE BY COMPOSITION, NOT KEYWORD: match an active sensitivity against what an ingredient is made of, including the forms it takes in that cuisine (cultured, clarified, fermented, dried and powdered dairy; cereal flours and brewed condiments for gluten; fermented sauces and pastes for soy, fish and shellfish; pastes and sweets for sesame and nuts). Plant milks, coconut cream, non-cereal flours, peanut and coconut are not dairy, gluten or tree nuts.''');
     }
 
     if (cleanGoals.isNotEmpty) {

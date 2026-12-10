@@ -1,6 +1,6 @@
 library;
 
-import 'package:gutgood/core/utils/gut_score_utils.dart';
+import 'package:gutgood/core/scoring/scoring.dart';
 
 /// Post-processing for AI-authored narrative text before it is displayed or
 /// persisted to chat.
@@ -16,9 +16,9 @@ import 'package:gutgood/core/utils/gut_score_utils.dart';
 class NarrativeText {
   NarrativeText._();
 
-  static final RegExp _existingRatingLine = RegExp(r'^[^\n]*GutGood Rating:[^\n]*(?:\n|$)', caseSensitive: false, multiLine: true);
+  static final RegExp _existingRatingLine = RegExp(r'^[^\n]*(?:GutGood\s+)?(?:Rating|Score|Grade)\b[^\n]*(?:\d{1,3}\s*/\s*100|\b\d{1,3}\b)[^\n]*(?:\n|$)', caseSensitive: false, multiLine: true);
   static final RegExp _identificationLine = RegExp(r"^[^\n]*(?:I'm seeing|I’m seeing)[^\n]*$", caseSensitive: false, multiLine: true);
-  static final RegExp _inlineIdentificationAfterRating = RegExp(r"(GutGood Rating:[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)", caseSensitive: false);
+  static final RegExp _inlineIdentificationAfterRating = RegExp(r"((?:GutGood\s+)?(?:Rating|Score|Grade)\b[^\n]*?)(?:[ \t]*\n[ \t]*|[ \t]+)(I(?:'|’)m seeing\b)", caseSensitive: false);
   static final RegExp _swapHeading = RegExp(r'(?:\*\*|__)?\s*Would I swap anything\?(?:\*\*|__)?', caseSensitive: false);
 
   /// Matches whitespace + one or more emoji-ish codepoints (pictographs,
@@ -64,7 +64,7 @@ class NarrativeText {
     // into its own paragraph for consistent chat rendering.
     final normalizedText = swapFormattedText.replaceAllMapped(_inlineIdentificationAfterRating, (match) => '${match.group(1)}\n\n${match.group(2)}');
     final lines = normalizedText.split('\n');
-    final ratingIndex = lines.indexWhere((line) => line.contains('GutGood Rating:'));
+    final ratingIndex = lines.indexWhere((line) => RegExp(r'(?:GutGood\s+)?(?:Rating|Score|Grade)', caseSensitive: false).hasMatch(line));
     if (ratingIndex == -1) return normalizedText;
 
     final greetingIndex = lines.indexWhere((line) => line.trim().isNotEmpty);

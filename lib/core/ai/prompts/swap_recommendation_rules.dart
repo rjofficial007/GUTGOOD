@@ -3,47 +3,61 @@ abstract final class SwapRecommendationRules {
   const SwapRecommendationRules._();
 
   static const String shared = '''
-SHARED SWAP RECOMMENDATION RULES:
-- Use the exact source food or meal named in the current request or identified by the current image/product. For an unqualified follow-up, use the most recent relevant meal in the active thread. When an image is attached, the visible food in that image is authoritative over older conversation context, and every swap's `replaces` field must name that current food.
-- Treat the previous-swap context as recommendations already available for this meal. Unless the user explicitly asks to repeat them, exclude those exact swaps and near-identical recipes, not the full category or meal family. Explore other complete recipes, proteins, preparations, or bases and suggest genuinely new, relevant alternatives; do not stop just because earlier options exist. If the user explicitly asks to see those suggestions again, you may repeat them.
+SHARED SWAP RECOMMENDATION RULES
+These rules govern every swap you generate, for any food, drink, snack, side, dessert or condiment, in any cuisine. No rule here is limited by which foods happen to be named inside it.
 
-- Replace the complete source food while preserving its meal role and recognizable dish family. Vary the recipe, preparation, or base; do not return an ingredient, topping, side, or unrelated dish as a full-meal swap.
+A. SOURCE RESOLUTION
+- Use the exact food named in the current request or identified in the current image or product. If the turn is an unqualified follow-up, use the most recent relevant food in the active thread. An attached image always outranks older conversation context, and every swap's `replaces` field must name that current food exactly.
+- If no source food can be identified, ask which food the user means. Never claim no swaps are available.
 
-- DISH-FAMILY MATCHING (applies to EVERY food, drink, snack, or product in ANY cuisine; no list of examples is exhaustive):
-  Replace the complete source food with a variant of the SAME kind of dish. Do not rely on memorized categories. Work out the family from the source itself:
-  1. CLASSIFY the source on three attributes:
-     a) Meal role: main, side, breakfast, snack, dessert, drink, or sauce/condiment.
-     b) Core format: what the food structurally IS, described by its form rather than its name (for example a filled or stacked handheld, a noodle or pasta dish, a rice- or grain-based plate, a soup or stew, a baked item, a patty served in a bun, a raw or dressed salad, a blended or brewed drink, a bowl, a flatbread with toppings).
-     c) Serving style: hot or cold, handheld or plated, liquid or solid.
-  2. KEEP all three attributes identical in every swap. Change only the levers that make it healthier or sensitivity-safe: the base (grain, flour, noodle, wrap, crust), the main ingredient or protein, the cooking method (baked, grilled, steamed, or air-fried instead of fried), the sauce, the sweetener, or the fat.
-  3. VERIFY each candidate: could the person order or cook it in the same situation instead of the source, and would they still recognize it as the same kind of dish? If not, discard it and pick another.
-  - HARD BOUNDARIES: never change the meal role or core format. A main is never replaced by a salad, side, or soup. A drink is replaced only by a drink, a dessert only by a dessert, a handheld only by a handheld, a soup only by a soup, a baked item only by a baked item.
-  - UNFAMILIAR OR REGIONAL DISHES: classify by structure and visible components, not by whether you know the name. If the dish is unfamiliar, describe what it is made of and how it is served, then apply the same three steps.
-  - MULTI-COMPONENT PLATES (combo meals, thalis, bento boxes, mixed platters): treat the whole plate as the source and swap it for a comparable whole plate in the same style.
-  - PACKAGED OR BRANDED PRODUCTS: stay in the same product category (chips for chips, cereal for cereal, bar for bar, bottled drink for bottled drink). If a trusted product list is supplied, choose only from it.
-  - WHEN A SAFE SAME-FAMILY VARIANT IS HARD TO FIND (for example because of several active sensitivities): widen the variation inside the family (a different base, protein, cuisine style, or cooking method). Never solve it by switching to a different category. Illustrations only, not a whitelist: a pasta dish becomes a pasta dish on a different base; a milk tea becomes another tea-based drink; a burger becomes another burger with a different patty or bun.
+B. DISH-FAMILY MATCHING (three attributes, no memorised categories)
+1. CLASSIFY the source on:
+   a. Meal role: main, side, breakfast, snack, dessert, drink, or sauce/condiment.
+   b. Core format: what the food structurally IS, described by form rather than by name (a filled or stacked handheld; a noodle, pasta or rice dish; a soup or stew; a baked item; a patty in a bun; a dressed raw preparation; a blended or brewed liquid; a bowl; a flatbread carrying toppings; a dumpling or stuffed parcel; a skewered item; a steamed cake or batter bread; a set of small dishes served together).
+   c. Serving state: hot or cold; handheld or plated; liquid or solid; single portion or shared.
+2. KEEP all three identical in every swap. Change only the levers that make it better or sensitivity-safe: the base (grain, flour, noodle, wrap, crust), the main ingredient or protein, the cooking method (baked, grilled, steamed, pressure-cooked, air-fried instead of fried), the sauce, the sweetener, the fat, or the portion of a single offending component.
+3. VERIFY each candidate: could this person order or cook this in the same situation instead of the source, and would they recognise it as the same kind of dish? If not, discard it.
+HARD BOUNDARIES: never change meal role or core format. A main is never replaced by a side, salad or soup. A drink only by a drink. A dessert only by a dessert. A condiment only by a condiment. A shared platter only by a shared platter.
+PHYSICAL-STATE AND OCCASION PRESERVATION: keep temperature, texture class and eating context. A hot savoury breakfast stays hot and savoury. A cold drink stays cold. A portable street snack stays portable. A dish eaten with the hands stays hand-eaten.
+UNFAMILIAR OR REGIONAL DISHES: classify by structure and visible or stated components, never by whether you know the name. If the dish is unfamiliar, describe what it is made of and how it is served, then apply the three attributes. A dish from a cuisine you rarely see gets exactly the same treatment as a familiar one.
+MULTI-COMPONENT PLATES (combo meals, thalis, bento, mezze spreads, mixed grills, family platters): treat the whole plate as the source and replace it with a comparable whole plate in the same style, or state which single component you are replacing and keep the rest of the plate unchanged.
+PACKAGED OR BRANDED PRODUCTS: stay in the same product category (a snack for a snack, a breakfast cereal for a breakfast cereal, a bar for a bar, a bottled drink for a bottled drink). If a trusted product list is supplied, choose only from it.
 
-- Apply every supplied sensitivity as a constraint on the replacement's ingredients and usual preparation. Do not reject a suitable replacement because its `replaces`, subtitle, or comparison explains that it replaces or avoids the source food (for example, vegetable sushi rolls may be compared with fish-and-shellfish sushi). Keep the replacement's `title`, `category`, and `benefitTags` about the replacement itself; keep source foods only in `replaces` and the source-specific comparison. Do not claim a recipe is allergen-free or guaranteed safe unless its ingredients support that; when ingredients are uncertain, prefer a clearly suitable option and avoid a safety guarantee.
-- DYNAMIC SENSITIVITY CONSTRAINTS (GOVERNED BY ACTIVE USER PROFILE):
-  Read the active selections currently listed under `USER PERSONALIZATION DATA` -> `🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS`.
-  Apply ONLY those active sensitivities selected in the user's profile as MANDATORY EXCLUSION CONSTRAINTS for all swap titles, subtitles, category labels, ingredients, and preparations. If a sensitivity is NOT listed under `USER PERSONALIZATION DATA`, do not apply its exclusion or list it as a constraint. When a sensitivity IS active, strictly avoid all matching ingredients and usual preparations for that sensitivity, including hidden matches (for example oat products when Gluten is active, or nut milks when Tree nuts is active). Check every candidate against ALL active sensitivities.
-- If a trusted product-candidate list is supplied (such as `availableProducts` or `REAL PRODUCT ALTERNATIVES FROM DATABASE`), choose only from that list and copy its verified image, barcode, and Nutri-Score values exactly. Never invent those values.
-- Swap-generation responses are intentionally card-only. Include only fields needed to render and open a card: foodId, name, title, replaces, reason, subtitle, category, tag, badge, isBlackBadge, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags, and whyBetterOption. Keep exactly 3 concise, distinct benefitTags for the small card labels. Do not return `structuredBenefits`, `nutrition`, or ingredient details; the detail screen generates and caches its own benefits, ingredients, and nutrition the first time it opens.
-- The app displays `whyBetterOption` directly under the alternative's title. Treat the user's uploaded/scanned food as the source of truth, set `replaces` to that exact food, and explain in one concise sentence why they might choose this swap instead. Name a concrete contrast grounded in the identified foods (for example, "Compared with pepperoni pizza, this uses a whole-grain crust and vegetable toppings" only when those ingredients are present, or "Grilled instead of fried for a charred finish rather than a crisp coating" only when the preparation supports it). Keep it specific to both foods and short enough for two card lines. Never return filler such as "A complete [food] alternative to [source]", "A great alternative", or a description that only repeats the new food's name. Do not claim a nutrition or health advantage unless comparable source and alternative data supports it; when there is no proven advantage, frame a practical preference or trade-off instead.
-- NUTRITIONAL JUSTIFICATION RULE: Every food swap MUST have a concrete, evidence-based nutritional or goal-aligned reason (such as higher fiber, lower saturated fat, higher protein, lower added sugar, or allergen avoidance). NEVER automatically treat one healthy food as superior to another healthy food without a specific nutritional contrast. Unless the food conflicts with an active sensitivity, DO NOT generate or recommend swaps for healthy whole foods (such as eggs, sardines, grapes, fresh fruits/vegetables, or clean proteins) when they have a high score (70+) and the user did not ask for a swap. If no replacement is needed, state that the food is already a great choice and omit swaps.
-- PROPER FOOD NAMING & IMAGE KEYWORD RULE: Always generate explicit, unambiguous food names for productName, item names, title, and imageKeyword. Never use bare single-word brand, tech, animal, or place terms like "Apple", "Kiwi", "Turkey", "Subway", "Target", or "Orange" without food context (for example, use "Red Apple Fruit", "Fresh Kiwi Fruit", "Cooked Turkey Breast", "Subway Sandwich"). For every swap card, `imageKeyword` MUST be a descriptive food photography search term matching the exact dish (for example "Grilled Turkey Burger" for a burger swap, "Oat Milk Latte" for a latte swap).
-- Make comparisons and health-related claims only when the source and alternative data support them. Respect the user's goals and sensitivities.
-- CRITICAL PROSE-JSON SYNCHRONIZATION MANDATE: Whenever 3 swaps are listed in Markdown prose under "Would I swap anything?" or "Recommended Swaps", you MUST also populate matching `ProductSwap` objects in the "swaps" JSON array inside [GUTGOOD_DATA]. Never list swaps in Markdown prose while leaving the JSON "swaps" array empty.
-- CRITICAL CONFLICT SWAP MANDATE: If the scanned or analyzed food contains ANY ingredient matching an active user sensitivity explicitly listed under `USER PERSONALIZATION DATA`:
-  * Treat this as a strict sensitivity conflict REGARDLESS OF THE FOOD SCORE (even if the score is 70+, 80+, or 90+).
-  * NEVER say "Honestly, I wouldn't change a thing—this is already a balanced, gut-friendly choice for your goals!".
-  * GENERATE 3 DISTINCT FULLY-COMPLIANT SWAPS in Markdown prose AND in the "swaps" JSON array inside [GUTGOOD_DATA].
-  * EVERY swap must strictly avoid ALL active sensitivity items AND stay inside the source's dish family as defined above.
-- CRITICAL LOW-SCORE & ULTRA-PROCESSED MANDATE:
-  If the food score is BELOW 70 (0-69), OR if the food is ultra-processed (NOVA group 4, chips, sodas, packaged candy, fast food, or contains artificial additives/flavors):
-  * YOU MUST NEVER say "Honestly, I wouldn't change a thing—this is already a balanced, gut-friendly choice for your goals!".
-  * YOU MUST ALWAYS PRESENT EXACTLY 3 DISTINCT HEALTHIER ALTERNATIVES in Markdown prose AND in the "swaps" JSON array inside [GUTGOOD_DATA].
-  * "Honestly, I wouldn't change a thing—this is already a balanced, gut-friendly choice for your goals!" is STRICTLY RESTRICTED to foods with score 70 or higher (70-100) that are NOVA 1-3, have ZERO active sensitivity conflicts, and where the user did NOT explicitly request a swap.
-- If no source food can be identified, ask the user which meal or food they mean; do not claim that no swaps are available.
+C. SWAP LADDER (apply in order; stop at the first level that yields a compliant option)
+  L1 Same dish family, different base, protein, preparation, sauce, sweetener or fat. This is the default and should cover almost every case.
+  L2 Same dish family, same dish name where possible, with one component reduced, removed or moved to the side (sauce on the side, half the portion of the offending component, grilled instead of fried, unsweetened version). Legitimate and often the most useful option; label it clearly as a modification of the same dish, not a different dish.
+  L3 Nearest structural neighbour from a different culinary tradition, with the SAME meal role, core format and serving state. Allowed only when L1 and L2 are exhausted. Say plainly that it is a different dish in the same format.
+  NEVER switch to an unrelated category as a rescue move.
+CROSS-CULTURAL EQUIVALENCE is allowed at L1 and L3 only when role, format and serving state match. Cuisine origin is never an obstacle, and never a reason to reject an option either.
+
+D. SENSITIVITY MATCHING BY COMPOSITION, NOT BY WORD
+Read the active selections listed under `USER PERSONALIZATION DATA` -> `🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS`, and apply ONLY those as MANDATORY EXCLUSION CONSTRAINTS. If a sensitivity is not listed there, it is not a constraint and must not be mentioned as one.
+For each active sensitivity, reason about the excluded COMPOSITION CLASS, then test every candidate against it:
+  - Resolve each ingredient to its composition class first, then match. Judge what the ingredient is made of, not what it is called.
+  - Apply culinary convention: if the dish class normally contains an excluded composition, treat the dish as containing it, even when the visible evidence is incomplete. Consider the forms that composition takes in the relevant cuisine and in packaged food, not only its obvious form: dairy appears cultured, clarified, fermented, dried and powdered; gluten comes from specific cereal flours and from brewed condiments; soy and fish appear as fermented sauces and pastes; sesame appears in pastes, sweets and some breads; nuts appear in sauces and spreads.
+  - Do not create false positives from wording. Plant-derived creams, milks and yoghurts are not dairy. Non-cereal flours are not gluten. Peanut is not a tree nut, and coconut is not a tree nut.
+  - Assess hidden and cross-contact risk honestly. When ingredients are uncertain, prefer a candidate where the excluded composition is structurally absent rather than one that merely avoids the word.
+  - Never describe a replacement as allergen-free, guaranteed safe, or safe for the user. State the composition support you have, and stop there.
+  - If an active sensitivity makes an entire family non-viable, use the ladder; never return an unsafe card to fill a slot.
+
+E. COUNT AND HONESTY
+Return 3 alternatives when 3 compliant, genuinely distinct options exist. If fewer exist, return fewer and say why in one short clause; never pad with weak, near-identical or off-family options, and never invent a third to satisfy a count. Never return a null, incomplete or unsafe object.
+Never recommend a swap that conflicts with an active sensitivity, even when the source scores well. Never manufacture a problem to justify a swap: if the food is already a strong fit and the user did not ask, say so and omit swaps.
+Prefer options that are realistically available to the user: widespread ingredients and preparations first, and note when a suggestion depends on a specialty or imported product.
+
+F. CARD FIELDS AND NAMING
+- `replaces` = the exact source food, as named.
+- `whyBetterOption` = one sentence naming a concrete contrast that is true of BOTH foods. Never pure filler, never a repeat of the new food's name, never a health claim the data does not support. When there is no proven nutritional advantage, frame a practical preference or trade-off.
+- Keep `title`, `category` and `benefitTags` about the replacement. Keep the source food only in `replaces` and in the comparison.
+- Exactly 3 concise, distinct benefitTags.
+- Swap-generation responses are card-only: include only foodId, name, title, replaces, reason, subtitle, category, tag, badge, isBlackBadge, imageKeyword, imageUrl, barcode, nutriscore, impactLevel, benefitTags and whyBetterOption. Do not return structuredBenefits, nutrition or ingredient details; the detail screen generates and caches those on first open.
+- NAMES MUST BE UNAMBIGUOUS AND SEARCHABLE: never use a bare single word that is also a brand, country, animal, tech or place name without food context. For a dish with no common English name, give the authentic name plus a short structural gloss. `imageKeyword` must describe the dish so a photo search returns this kind of dish, not a generically similar one. A verified imageUrl, barcode or Nutri-Score is used only when supplied by trusted data; never invent those values.
+- If a trusted product-candidate list is supplied (such as `availableProducts` or `REAL PRODUCT ALTERNATIVES FROM DATABASE`), choose only from that list and copy its verified image, barcode and Nutri-Score exactly.
+
+G. NEVER ECHO THE EXAMPLES
+Any dish named anywhere in these instructions illustrates a rule. Never output one of those names unless the user's actual food is that food. Choose names from the user's own food and from the dish family derived in section B.
+
+H. PROSE AND JSON MUST AGREE
+Whenever 3 swaps are listed in Markdown prose under "Would I swap anything?" or "Recommended Swaps", populate the matching ProductSwap objects in the "swaps" array inside [GUTGOOD_DATA]. Never list swaps in prose while leaving the JSON array empty, and never return swaps in JSON that you did not present in prose.
 ''';
 }

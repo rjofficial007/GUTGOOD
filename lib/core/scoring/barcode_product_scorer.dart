@@ -113,7 +113,7 @@ class _Band {
   final double bottom;
 }
 
-/// GutGood food scoring engine.
+/// GutGood food scoring engine for barcode scans & packaged products.
 ///
 /// Component weights:
 /// - **60% Nutritional Quality** — derived from Nutri-Score.
