@@ -50,7 +50,6 @@ class AiClassifierServiceImpl implements AiClassifierService {
     'food' => ImageMode.food,
     'menu' => ImageMode.restaurantMenu,
     'label' => ImageMode.ingredientsLabel,
-    'barcode' => ImageMode.productBarcode,
     _ => null,
   };
 

@@ -9,7 +9,7 @@ library;
 /// `PromptFormattingRules.deterministicScoreBenchmarks` located in
 /// `lib/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart`.
 
-export 'barcode_product_scorer.dart';
 export 'photo_meal_scorer.dart';
 export 'score_bands.dart';
 export 'user_profile_scorer.dart';
+export 'yuka_score.dart';

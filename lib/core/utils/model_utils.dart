@@ -346,10 +346,6 @@ class ModelUtils {
       if (nutrientLevels['fat']?.toString().toLowerCase() == 'high') score -= 5;
     }
 
-    // Impact override
-    if (impactType == 'positive' || impactType == 'healing') score += 10;
-    if (impactType == 'negative' || impactType == 'trigger') score -= 20;
-
     return score.clamp(1, 100).toInt();
   }
 

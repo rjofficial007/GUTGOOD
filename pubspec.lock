@@ -885,14 +885,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  json_annotation:
-    dependency: transitive
-    description:
-      name: json_annotation
-      sha256: "2a743920d81b7910627f68ee2c9ac1fc0bfee32b9fc3403587d7c6791ca12f80"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.12.0"
   leak_tracker:
     dependency: transitive
     description:
@@ -1045,14 +1037,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.5"
-  openfoodfacts:
-    dependency: "direct main"
-    description:
-      name: openfoodfacts
-      sha256: "20875cc92af0dbff93e78487949aea1ccef4d0f3f5acd5b014355238dc3589cf"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.32.0"
   package_config:
     dependency: transitive
     description:

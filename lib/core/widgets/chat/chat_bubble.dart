@@ -703,7 +703,6 @@ class ChatBubble extends StatelessWidget {
 
     const cards = [
       _GreetingActionCardData(mode: ScannerMode.food, icon: AppIcons.camera, title: AppStrings.snapFoodTitle, isDarkCard: true),
-      if (ScannerFeatureFlags.barcodeScanningEnabled) _GreetingActionCardData(mode: ScannerMode.barcode, icon: AppIcons.barcode, title: AppStrings.scanBarcodeTitle, isDarkCard: false),
       _GreetingActionCardData(mode: ScannerMode.label, icon: AppIcons.fileText, title: AppStrings.ingredientsLabelTitle, isDarkCard: false),
       _GreetingActionCardData(mode: ScannerMode.menu, icon: AppIcons.bookOpen, title: AppStrings.restaurantMenuLabel, isDarkCard: false),
     ];

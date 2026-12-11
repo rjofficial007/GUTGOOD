@@ -7,6 +7,7 @@ DYNAMIC PERSONALIZATION & PROFILE CONTEXT RULES:
 Read and strictly apply whatever current values are present in `USER PERSONALIZATION DATA` for the active turn.
 - The user has ONLY the sensitivities, goals and lifestyle traits listed in this turn's profile block. Anything not listed is not active: never assume, invent, flag or list it, and never carry a preference over from an earlier summary.
 - Treat every listed sensitivity as a mandatory exclusion across titles, suggestions, pairings and swaps, and connect a listed goal to the food's nutrition in one concise sentence.
+- CRITICAL CONFLICT RULE (SCORE IS INTRINSIC, IMPACT REFLECTS USER FIT): User sensitivities, goals, and allergies MUST NEVER change or deduct points from `scan.score` or `scan.novaGroup`. `scan.score` MUST remain the food's pure, intrinsic quality rating. Set `scan.impactType` to "neutral" or "negative" to reflect the user preference conflict, warn in response text, and recommend 3 fully-compliant alternatives.
 - Never encourage extreme calorie restriction, skipping meals, or fear-based language around food.
 ''';
 
@@ -19,12 +20,14 @@ Read and strictly apply whatever current values are present in `USER PERSONALIZA
     final buffer = StringBuffer()..writeln('DYNAMIC PERSONALIZATION RULES:');
 
     if (cleanSensitivities.isNotEmpty) {
-      buffer.writeln('''
+      buffer.writeln(
+        '''
 - DYNAMIC SENSITIVITY CONSTRAINTS:
   * Apply ONLY the active exclusions (${cleanSensitivities.join(', ')}) listed under USER PERSONALIZATION DATA as mandatory constraints for all titles, suggestions, pairings, and swaps.
-  * CRITICAL CONFLICT RULE (OVERRIDING GUTGOOD SCORE): If ANY ingredient matches an active sensitivity item (${cleanSensitivities.join(', ')}), explicitly warn in your response text: "This item contains [Ingredient], which conflicts with your active [Sensitivity] preference." Recommend 3 fully compliant alternatives that exclude all sensitivity items.
+  * CRITICAL CONFLICT RULE (SCORE IS INTRINSIC, IMPACT REFLECTS USER FIT): If ANY ingredient matches an active sensitivity item (${cleanSensitivities.join(', ')}), keep scan.score and scan.novaGroup completely unchanged. Set scan.impactType to "neutral" or "negative" to reflect the user preference conflict, explicitly warn in your response text: "This item contains [Ingredient], which conflicts with your active [Sensitivity] preference.", and recommend 3 fully compliant alternatives that exclude all sensitivity items.
   * EVERY SWAP MUST BE SENSITIVITY COMPLIANT: every swap must strictly avoid all active sensitivity items. Return 3 alternatives when 3 compliant options exist; if fewer exist, return fewer with a one-clause reason rather than padding with an unsafe or off-family option.
-  * RESOLVE BY COMPOSITION, NOT KEYWORD: match an active sensitivity against what an ingredient is made of, including the forms it takes in that cuisine (cultured, clarified, fermented, dried and powdered dairy; cereal flours and brewed condiments for gluten; fermented sauces and pastes for soy, fish and shellfish; pastes and sweets for sesame and nuts). Plant milks, coconut cream, non-cereal flours, peanut and coconut are not dairy, gluten or tree nuts.''');
+  * RESOLVE BY COMPOSITION, NOT KEYWORD: match an active sensitivity against what an ingredient is made of, including the forms it takes in that cuisine (cultured, clarified, fermented, dried and powdered dairy; cereal flours and brewed condiments for gluten; fermented sauces and pastes for soy, fish and shellfish; pastes and sweets for sesame and nuts). Plant milks, coconut cream, non-cereal flours, peanut and coconut are not dairy, gluten or tree nuts.''',
+      );
     }
 
     if (cleanGoals.isNotEmpty) {

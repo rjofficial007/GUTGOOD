@@ -1256,14 +1256,7 @@ Enjoying this pizza can be a great way to satisfy cravings while still aligning 
       final result = useCase.call(
         '[GUTGOOD_DATA]${jsonEncode({
           'image_mode': 'FOOD',
-          'scan': {
-            'productName': "Cheetos Flamin' Hot",
-            'category': 'food',
-            'foodType': 'snack',
-            'score': 25,
-            'time': '2026-12-10T15:45:53Z',
-            'cycleInsight': null,
-          },
+          'scan': {'productName': "Cheetos Flamin' Hot", 'category': 'food', 'foodType': 'snack', 'score': 25, 'time': '2026-12-10T15:45:53Z', 'cycleInsight': null},
         })}[/GUTGOOD_DATA]',
         isFinal: true,
         cyclePhase: 'Follicular Phase',
@@ -1271,6 +1264,26 @@ Enjoying this pizza can be a great way to satisfy cravings while still aligning 
 
       final scan = result.scan!;
       expect(scan.cycleInsight, isNull);
+    });
+
+    test('removes sensitive praise item from What\'s working section in markdown prose', () {
+      const response = '''
+**What's working**
+
+🥚 **Eggs**: A great source of protein and healthy fats, which can support your energy levels.
+
+🥬 **Spinach**: Rich in iron and vitamins.
+
+**One thing to consider**
+
+This meal contains eggs.
+''';
+
+      final result = useCase.call(response, isFinal: true, userSensitivities: const ['Eggs']);
+
+      expect(result.text, isNot(contains('🥚 **Eggs**')));
+      expect(result.text, contains('🥬 **Spinach**'));
+      expect(result.text, contains('Eggs appears to match your selected Eggs sensitivity'));
     });
   });
 }

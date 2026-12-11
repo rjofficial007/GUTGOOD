@@ -147,20 +147,15 @@ class ScanScoreSection extends StatelessWidget {
       }
     }
 
-    final applySensitivityPenalty = AppConfigData.penalizeScoreForSensitivities;
-    final hasConflict = sensitivityConflicts.isNotEmpty;
-    final sensitivityPenalty = (hasConflict && applySensitivityPenalty) ? 20 : 0;
-
-    // Food's intrinsic score before sensitivity penalty
-    final baseNutritionalScore = (targetScore + sensitivityPenalty).clamp(0, 100);
+    // Food's intrinsic score
+    final baseNutritionalScore = targetScore;
 
     // Pillar 1: Degree of Processing (Max 10)
     final processingPts = (YukaScore.processingSubscore(novaGroupInt, isOrganic) * YukaScore.processingWeight / 100).round().clamp(0, YukaScore.processingWeight);
 
     // Pillar 2: Additives & Risk (Max 30)
     int additivePts;
-    final isAdditiveUnreliable =
-        scanData.additiveDataReliable == false || (scanData.additiveDataReliable == null && (scanData.isBarcodeScan || novaGroupInt == 4 || scanData.impactType == ImpactType.negative));
+    final isAdditiveUnreliable = scanData.additiveDataReliable == false || (scanData.additiveDataReliable == null && (scanData.isBarcodeScan || novaGroupInt == 4));
 
     if (isAdditiveUnreliable && concerns.isEmpty) {
       additivePts = 15;
@@ -185,14 +180,6 @@ class ScanScoreSection extends StatelessWidget {
     }
 
     final factors = <ScoreFactor>[];
-
-    // Factor 1: Sensitivity Conflict (if active and enabled)
-    if (hasConflict && applySensitivityPenalty) {
-      final conflictNames = sensitivityConflicts.isNotEmpty ? sensitivityConflicts.join(', ') : 'Sensitivity';
-      factors.add(
-        ScoreFactor(label: 'Sensitivity Conflict · $conflictNames flagged • active profile conflict', delta: -sensitivityPenalty, phrase: '$conflictNames conflicts with active profile sensitivities'),
-      );
-    }
 
     // Factor 2: Nutritional Quality
     final String nutritionSummary;

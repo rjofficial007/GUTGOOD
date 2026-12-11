@@ -336,12 +336,7 @@ class _HistoryEmptyState extends StatelessWidget {
         footerTitle: 'Your food scan history starts here',
         footerDescription: 'Food photo scans will appear here.',
       ),
-      HistoryFilter.barcode => (
-        headline: 'No barcode scans yet',
-        description: 'Scan a product barcode to see its result here.',
-        footerTitle: 'Your barcode history starts here',
-        footerDescription: 'Products you scan by barcode will appear here.',
-      ),
+
       HistoryFilter.label => (
         headline: 'No label scans yet',
         description: 'Scan a product label to review its ingredients and details here.',

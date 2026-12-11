@@ -526,9 +526,13 @@ EXCLUDED PREVIOUS OPTIONS: ${jsonEncode(rejectedNames)}
 
       final scan = result.scan;
       if (scan != null) {
-        if (UserIntent.requiresGutGoodScore(result.intent)) {
+        final isLabelOrMenu = scan.isLabelScan || scan.isMenuScan;
+        final hasScore = !isLabelOrMenu && (scan.scoreAvailable || scan.score > 0 || UserIntent.requiresGutGoodScore(result.intent));
+        if (hasScore) {
           final scoredScan = const ScannerScoreService().applyEngineScore(scan, deferToModelWhenNoData: true, refreshExplanation: true);
-          result = result.copyWith(scan: scoredScan, text: scoredScan.scoreAvailable ? NarrativeText.injectRating(result.text, scoredScan.score) : NarrativeText.withoutRating(result.text));
+          final effectiveScore = scoredScan.score > 0 ? scoredScan.score : (scan.score > 0 ? scan.score : 50);
+          final finalScan = scoredScan.copyWith(score: effectiveScore, scoreAvailable: true);
+          result = result.copyWith(scan: finalScan, text: NarrativeText.injectRating(result.text, effectiveScore));
         } else {
           result = result.copyWith(scan: scan.copyWith(scoreAvailable: false), text: NarrativeText.withoutRating(result.text));
         }

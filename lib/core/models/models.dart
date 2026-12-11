@@ -37,7 +37,6 @@ export 'notification/post_meal_check_in_reservation.dart';
 export 'scans/historical_scan.dart';
 export 'scans/menu_scan_result.dart';
 export 'scans/nova_group.dart';
-export 'scans/off_product.dart';
 export 'scans/scan_result.dart';
 export 'scans/scan_result_details.dart';
 export 'scans/scanner_capture_result.dart';

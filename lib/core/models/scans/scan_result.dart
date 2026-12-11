@@ -155,7 +155,7 @@ class ScanResult extends Equatable {
 
     if (scoreAvailable) {
       normalizedNova ??= _inferNovaGroupString(map: map, resolvedRaw: resolvedRaw, score: score, type: type, foodType: foodType);
-      if (normalizedNova == '4' || type == ImpactType.negative) {
+      if (normalizedNova == '4') {
         score = math.min(score, 45);
       }
     }
@@ -314,7 +314,7 @@ class ScanResult extends Equatable {
       return NovaGroup.ultraProcessed;
     }
     if (scoreAvailable) {
-      if (score < 40 || impactType == ImpactType.negative) {
+      if (score < 40) {
         return NovaGroup.ultraProcessed;
       }
       if (score >= 75 && (isOrganic == true || ingredients.isEmpty)) {
@@ -415,8 +415,8 @@ class ScanResult extends Equatable {
   /// SHA-256 hash of the user image for deterministic caching.
   final String? imageHash;
 
-  /// Barcode scans use the product catalog image when available.
-  bool get isBarcodeScan => barcode?.trim().isNotEmpty == true || (source?.toUpperCase().contains('BARCODE') ?? false);
+  /// Barcode scans are disabled; returns false.
+  bool get isBarcodeScan => false;
 
   /// Label scans are generic utility scans of ingredient/nutrition facts labels.
   bool get isLabelScan {
@@ -972,17 +972,17 @@ class ScanResult extends Equatable {
     if (isOrganic && additives.isEmpty) {
       return '1';
     }
-    if (isWholeFood && additives.isEmpty && type != ImpactType.negative) {
+    if (isWholeFood && additives.isEmpty) {
       return '1';
     }
 
-    if (score >= 75 && type == ImpactType.positive && additives.isEmpty) {
+    if (score >= 75 && additives.isEmpty) {
       return '1';
     }
-    if (score >= 60 && type != ImpactType.negative) {
+    if (score >= 60) {
       return '2';
     }
-    if (score < 40 || type == ImpactType.negative) {
+    if (score < 40) {
       return '4';
     }
     return '3';

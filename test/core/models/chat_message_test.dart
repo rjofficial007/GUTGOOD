@@ -91,18 +91,13 @@ void main() {
     });
 
     test('barcode scan preview keeps catalog and captured image URLs distinct', () {
-      final barcodeScan = scan().copyWith(
-        barcode: '123456789',
-        source: 'barcode',
-        imageUrl: 'https://example.com/product.jpg',
-        userImageUrl: 'https://example.com/barcode-photo.jpg',
-      );
+      final barcodeScan = scan().copyWith(barcode: '123456789', source: 'barcode', imageUrl: 'https://example.com/product.jpg', userImageUrl: 'https://example.com/barcode-photo.jpg');
       final saved = fatMessage().copyWith(scanData: barcodeScan).toMap();
       final restored = ChatMessage.fromMap(saved).scanData!;
 
       expect(restored.imageUrl, 'https://example.com/product.jpg');
       expect(restored.userImageUrl, 'https://example.com/barcode-photo.jpg');
-      expect(restored.displayImageUrl, 'https://example.com/product.jpg');
+      expect(restored.displayImageUrl, 'https://example.com/barcode-photo.jpg');
     });
 
     test('copyWith can clear a raw attachment image from a barcode result', () {

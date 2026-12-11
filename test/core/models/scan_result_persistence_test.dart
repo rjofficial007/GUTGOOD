@@ -117,8 +117,7 @@ void main() {
     expect(persisted['consumed'], isFalse);
     expect(ScanResult.fromMap(persisted).foodTags, ['dairy']);
   });
-  test('barcode display prefers the catalog product image and photo scans prefer the captured image', () {
-    final barcode = _testScan().copyWith(imageUrl: 'https://example.com/product.jpg', userImageUrl: 'https://example.com/barcode-photo.jpg');
+  test('displayImageUrl prefers the captured image when userImageUrl is available', () {
     final photo = ScanResult(
       productName: 'Meal',
       brand: 'GutGood',
@@ -132,8 +131,7 @@ void main() {
       createdAt: DateTime(2026, 5, 1),
     );
 
-    expect(barcode.displayImageUrl, 'https://example.com/product.jpg');
-    expect(ScanResult.fromMap(barcode.toPersistenceMap()).displayImageUrl, 'https://example.com/product.jpg');
+    expect(photo.displayImageUrl, 'https://example.com/meal-photo.jpg');
     final barcodeWithoutCatalogImage = ScanResult(
       productName: 'Meal',
       brand: 'Brand',
@@ -145,7 +143,7 @@ void main() {
       userImageUrl: 'https://example.com/barcode-photo.jpg',
       createdAt: DateTime(2026, 5, 1),
     );
-    expect(barcodeWithoutCatalogImage.displayImageUrl, isNull);
+    expect(barcodeWithoutCatalogImage.displayImageUrl, 'https://example.com/barcode-photo.jpg');
     expect(photo.displayImageUrl, 'https://example.com/meal-photo.jpg');
     expect(ScanResult.fromMap(photo.toPersistenceMap()).displayImageUrl, 'https://example.com/meal-photo.jpg');
   });

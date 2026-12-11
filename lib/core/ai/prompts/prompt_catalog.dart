@@ -401,17 +401,6 @@ $latestMealText$previousSwapText$summaryText$pinsText
       'RESTAURANT_MENU' || 'MENU' => ModePrompts.restaurantMenuInstruction(),
       'FOOD' || 'MEAL' => ModePrompts.mealSnapInstruction(),
       'INGREDIENTS_LABEL' || 'LABEL' || 'INGREDIENT' || 'NUTRITION_LABEL' => ModePrompts.ingredientLabelInstruction(),
-      'PRODUCT_BARCODE' || 'BARCODE' => barcodeAnalysisSystemInstruction(
-        displayName: displayName,
-        goals: goals,
-        sensitivities: sensitivities,
-        lifestyle: lifestyle,
-        cycleSyncEnabled: cycleSyncEnabled,
-        cyclePhase: cyclePhase,
-        aiPreferences: aiPreferences,
-        gutScore: gutScore,
-        streak: streak,
-      ),
       _ => _unknownVisionModeInstruction(),
     };
 
@@ -484,48 +473,6 @@ ${UnknownVisionPrompt.instruction}
 ${SchemaDefinitions.unifiedDataSchema}
 ${SchemaDefinitions.typeRules}
 ''';
-
-  // ---------------------------------------------------------------------------
-  // BARCODE ANALYSIS
-  // ---------------------------------------------------------------------------
-
-  /// System instruction for Open Food Facts barcode analysis.
-  static String barcodeAnalysisSystemInstruction({
-    String? displayName,
-    List<String>? goals,
-    List<String>? sensitivities,
-    List<String>? lifestyle,
-    bool cycleSyncEnabled = false,
-    String? cyclePhase,
-    AiPreferences? aiPreferences,
-    int? gutScore,
-    int? streak,
-  }) {
-    final clientProfileBlock = buildClientProfileBlock(
-      displayName: displayName,
-      goals: goals,
-      sensitivities: sensitivities,
-      lifestyle: lifestyle,
-      cycleSyncEnabled: cycleSyncEnabled,
-      cyclePhase: cyclePhase,
-      aiPreferences: aiPreferences,
-      gutScore: gutScore,
-      streak: streak,
-    );
-    final baseInstruction =
-        '''
-$_identity
-
-$_corePhilosophy
-
-$_safetyRules
-
-${ModePrompts.barcodeAnalysisInstruction()}
-''';
-    final profileText = clientProfileBlock.isNotEmpty ? '\n\n$clientProfileBlock' : '';
-    // Barcode analysis also renders on the scan screen → use rich cycle schema.
-    return '${baseInstruction.replaceFirst('"cycleInsight": null', _richCycleInsightPlaceholder).trimRight()}$profileText\n\n$_cycleSyncScanInstruction';
-  }
 
   // ---------------------------------------------------------------------------
   // PRODUCT ANALYSIS
@@ -609,8 +556,7 @@ CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZAT
           '- Dairy: Exclude milk in every form - fresh, cultured (yogurt, curd, dahi, raita, lassi), clarified (ghee), fermented, dried or powdered (milk powder, khoya/mawa, whey, casein, milk solids) - plus cheese, paneer, cream, malai, butter, buttermilk and condensed milk. Plant milks and coconut cream are NOT dairy. Never title or suggest a dish containing a dairy form unless it is explicitly dairy-free. Do NOT use 🥛/🧀 emojis.',
       'gluten':
           '- Gluten: Exclude wheat in every form (atta, maida, semolina/rava/sooji, durum, spelt, seitan, bread, pasta, noodles, pastry) plus barley, rye and malt, and the brewed condiments that carry them (soy sauce, hoisin, malt vinegar, some stock cubes). Rice, millets, buckwheat, amaranth and legume flours are NOT gluten grains. Oats are excluded only when the label declares wheat, barley or malt.',
-      'sugar':
-          '- Sugar: Avoid high-added-sugar ingredients, syrups, jaggery, honey, sweetened drinks and sweetened choices.',
+      'sugar': '- Sugar: Avoid high-added-sugar ingredients, syrups, jaggery, honey, sweetened drinks and sweetened choices.',
       'seed oils': '- Seed oils: Exclude canola, soybean, corn, sunflower and blended vegetable oils, including in packaged snacks, fried foods and dressings.',
       'artificial dyes': '- Artificial dyes: Exclude artificial food dyes and dyed items.',
       'fast food': '- Fast food: Exclude fast-food items and deep-fried foods from any cuisine.',
@@ -618,7 +564,8 @@ CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZAT
       'peanuts': '- Peanuts: Exclude peanuts, groundnut, peanut butter, peanut oil, satay sauce and peanut-based chutneys. Do NOT use 🥜 emojis.',
       'tree nuts':
           '- Tree nuts: Exclude almonds, cashews, walnuts, pecans, hazelnuts, pistachios, macadamia, Brazil nuts, pine nuts and chestnuts, plus their milks, flours, butters, pastes and oils, pesto, marzipan, praline and gianduja. Peanut and coconut are NOT tree nuts. Do NOT use 🥜 emojis.',
-      'shellfish': '- Shellfish: Exclude crustaceans and molluscs - shrimp, prawn, crab, lobster, clam, mussel, oyster, squid, octopus - and their sauces and pastes such as oyster sauce, shrimp paste and belacan. Do NOT use 🦐 emojis.',
+      'shellfish':
+          '- Shellfish: Exclude crustaceans and molluscs - shrimp, prawn, crab, lobster, clam, mussel, oyster, squid, octopus - and their sauces and pastes such as oyster sauce, shrimp paste and belacan. Do NOT use 🦐 emojis.',
       'eggs': '- Eggs: Exclude whole eggs, egg whites, egg noodles, mayonnaise, aioli, meringue, custards and egg-enriched baked goods. Do NOT use 🍳 emojis.',
       'soy': '- Soy: Exclude tofu, tempeh, edamame, soy milk, soy protein isolate, textured vegetable protein, soy sauce, miso, teriyaki and soy lecithin.',
       'fish': '- Fish: Exclude all finfish and fish ingredients, including fish sauce, fish paste, anchovy in dressings, Worcestershire sauce and dashi. Do NOT use 🐟 emojis.',
@@ -641,6 +588,12 @@ CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZAT
       buffer
         ..writeln('\n🚫 STRICT ALLERGY & SENSITIVITY EXCLUSIONS (MANDATORY):')
         ..writeln('- Active Exclusions: ${cleanSensitivities.join(', ')}')
+        ..writeln(
+          '- CRITICAL SCORE INDEPENDENCE MANDATE: Active Exclusions MUST NEVER change, lower, or deduct points from GutGood Rating (scan.score). The GutGood Rating (scan.score) is the pure, intrinsic quality score of the dish itself (e.g. 85/100) and MUST remain 100% identical whether Active Exclusions are present or not! Active Exclusions ONLY set scan.impactType to "negative", trigger 3 swaps under "Would I swap anything?", and add a warning in "One thing to consider".',
+        )
+        ..writeln(
+          '- CRITICAL WHAT\'S WORKING MANDATE: NEVER list, praise, highlight, or display an active exclusion item (e.g. ${cleanSensitivities.join(', ')}) under "What\'s working". Move all active exclusion items exclusively into "One thing to consider" or "Would I swap anything?".',
+        )
         ..writeln('- You MUST NOT suggest, recommend, title, pair, or swap any meal or ingredient containing these active items:');
       for (final s in cleanSensitivities) {
         final key = s.trim().toLowerCase();
@@ -719,6 +672,7 @@ CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZAT
     return '''
 USER PERSONALIZATION DATA (explicit user profile selections):
 ${buffer.toString().trim()}
+[PERSONALIZATION END]
 ''';
   }
 }

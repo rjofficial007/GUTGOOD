@@ -22,7 +22,6 @@ import 'package:gutgood/features/profile/presentation/providers/profile_provider
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
-import 'package:gutgood/infrastructure/open_food_facts/off_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -36,8 +35,6 @@ class MockAiService extends Mock implements AiClient {}
 class MockAiClassifierService extends Mock implements AiClassifierService {}
 
 class MockStorageService extends Mock implements StorageService {}
-
-class MockOffService extends Mock implements OffService {}
 
 class MockFirebaseAuth extends Mock implements FirebaseAuth {}
 
@@ -73,7 +70,6 @@ void main() {
   late MockChatHistoryNotifier historyNotifier;
   late MockAiClassifierService aiClassifierService;
   late MockStorageService storageService;
-  late MockOffService offService;
   late MockFirebaseAuth auth;
   late MockInternetConnectionChecker connectionChecker;
   late MockSendMessageStreamUseCase sendMessageStreamUseCase;
@@ -110,7 +106,6 @@ void main() {
     historyNotifier = MockChatHistoryNotifier();
     aiClassifierService = MockAiClassifierService();
     storageService = MockStorageService();
-    offService = MockOffService();
     auth = MockFirebaseAuth();
     connectionChecker = MockInternetConnectionChecker();
     sendMessageStreamUseCase = MockSendMessageStreamUseCase();
@@ -155,7 +150,6 @@ void main() {
       repository: repository,
       historyNotifier: historyNotifier,
       storageService: storageService,
-      offService: offService,
       aiClassifierService: aiClassifierService,
       auth: auth,
       connectionChecker: connectionChecker,
@@ -190,8 +184,7 @@ void main() {
         messages[0] = invocation.positionalArguments[1] as ChatMessage;
       });
       when(() => repository.saveMessage(any())).thenAnswer((invocation) async => invocation.positionalArguments[0] as ChatMessage);
-      when(() => offService.getProduct(scan.barcode!)).thenAnswer((_) async => const OffProduct(productName: 'Packaged snack', categoryTag: 'en:snacks'));
-      when(() => offService.getBetterAlternatives(any(), any())).thenAnswer((_) async => const [OffProduct(productName: 'One catalog option', barcode: '9876543210123')]);
+
       when(
         () => repository.sendMessageStream(
           systemInstruction: any(named: 'systemInstruction'),

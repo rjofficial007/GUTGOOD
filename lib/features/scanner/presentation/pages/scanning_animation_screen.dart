@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
-import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
@@ -264,7 +263,7 @@ class _PulseIcon extends StatelessWidget {
       width: 100,
       height: 100,
       decoration: BoxDecoration(color: context.appColorScheme.border.withAlpha(77), shape: BoxShape.circle),
-      child: Icon(ScannerFeatureFlags.barcodeScanningEnabled ? AppIcons.barcode : AppIcons.scan, size: AppSizes.icon40, color: context.appColorScheme.textPrimary),
+      child: Icon(AppIcons.scan, size: AppSizes.icon40, color: context.appColorScheme.textPrimary),
     ),
   );
 }

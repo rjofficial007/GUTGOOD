@@ -23,36 +23,6 @@ extension ChatComposerSwaps on ChatComposerNotifier {
       final swapContextMessages = await _historyNotifier.loadSwapContextMessages(throughTime: message.createdAt);
       final existing = ChatPromptContext.swapsShownForLatestMeal(swapContextMessages, throughMessageId: message.localId);
       final existingNames = existing.map((swap) => swap.title).toSet();
-      final existingBarcodes = existing.map((swap) => swap.barcode?.trim()).whereType<String>().where((barcode) => barcode.isNotEmpty).toSet();
-
-      // Barcode alternatives are real product candidates. Remove choices
-      // already displayed before asking the model to select new ones.
-      List<ProductSwap>? groundedSwaps;
-      final barcode = scan?.barcode;
-      if (barcode != null && barcode.isNotEmpty) {
-        try {
-          final product = await _offService.getProduct(barcode);
-          final category = product?.categoryTag;
-          if (category != null && category.isNotEmpty) {
-            final alternatives = await _offService.getBetterAlternatives(category, scan?.nutriscore ?? product?.nutriscore);
-            final unseen = ChatPromptContext.unseenSwaps(alternatives.map((product) => product.toSwap()).where((swap) => !swapConflictsWithSensitivities(swap, sensitivities)), existing)
-                // ponytail: cap the catalog context at eight candidates; it
-                // is enough to select four and keeps the request payload small.
-                .take(8)
-                .toList();
-            // The model is restricted to this list when it is supplied. A
-            // shorter list cannot satisfy the UI's all-or-four card contract,
-            // so fall back to general food suggestions instead of failing.
-            if (unseen.length >= kSwapCardCount) groundedSwaps = unseen;
-          }
-        } catch (e) {
-          if (e is AiQuotaExceededException) {
-            AppLogger.ai('Fetch alternatives quota exceeded');
-          } else {
-            AppLogger.ai('Fetch alternatives failed', error: e);
-          }
-        }
-      }
 
       final foodItems = [...message.mealLogs.expand((meal) => meal.items), ...message.foodMentions];
       final messagesThroughCurrent = swapContextMessages.where((item) => !item.createdAt.isAfter(message.createdAt)).toList();
@@ -64,17 +34,6 @@ extension ChatComposerSwaps on ChatComposerNotifier {
         if (scan?.brand.isNotEmpty == true) 'brand': scan!.brand,
         if (scan?.category?.isNotEmpty == true) 'category': scan!.category!,
         'alreadyShown': ChatPromptContext.swapPromptEntries(existing),
-        if (groundedSwaps != null)
-          'availableProducts': groundedSwaps
-              .map(
-                (swap) => {
-                  'name': swap.title,
-                  if (swap.barcode != null) 'barcode': swap.barcode,
-                  if (swap.nutriscore != null) 'nutriscore': swap.nutriscore,
-                  if (swap.imageUrl != null) 'imageUrl': swap.imageUrl,
-                },
-              )
-              .toList(),
       };
 
       final clientProfileBlock = Prompts.buildClientProfileBlock(
@@ -117,17 +76,15 @@ extension ChatComposerSwaps on ChatComposerNotifier {
           .map((item) => ProductSwap.fromMap(Map<String, dynamic>.from(item)))
           .where((swap) {
             final name = swap.title.trim().toLowerCase();
-            final code = swap.barcode?.trim();
             return name.isNotEmpty &&
                 name != 'string' &&
                 swap.subtitle.trim().isNotEmpty &&
                 !swapConflictsWithSensitivities(swap, sensitivities) &&
-                !existingNames.any((shown) => shown.trim().toLowerCase() == name) &&
-                (code == null || code.isEmpty || !existingBarcodes.contains(code));
+                !existingNames.any((shown) => shown.trim().toLowerCase() == name);
           })
           .take(kSwapCardCount)
           .toList();
-      final newSwaps = normalizeSwapCards(ChatPromptContext.unseenSwaps(parsed, existing), groundedSwaps ?? const [], sourceFoodName: foodName);
+      final newSwaps = normalizeSwapCards(ChatPromptContext.unseenSwaps(parsed, existing), const [], sourceFoodName: foodName);
       if (newSwaps.isEmpty) return null;
 
       final currentIndex = _historyNotifier.messages.indexWhere((item) => item.localId == message.localId);

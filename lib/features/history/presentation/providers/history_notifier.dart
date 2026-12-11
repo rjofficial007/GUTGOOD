@@ -7,7 +7,7 @@ import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum HistoryFilter { all, scans, barcode, label, menu, meals, body }
+enum HistoryFilter { all, scans, label, menu, meals, body }
 
 class HistoryNotifier with ChangeNotifier {
   HistoryNotifier({required HistoryRepository repository, required AppStateService appStateService, required FirebaseAuth auth})
@@ -41,9 +41,6 @@ class HistoryNotifier with ChangeNotifier {
   HistoryFilter get currentFilter => _currentFilter;
 
   void setFilter(HistoryFilter filter) {
-    if (filter == HistoryFilter.barcode && !ScannerFeatureFlags.barcodeScanningEnabled) {
-      return;
-    }
     if (_currentFilter == filter) return;
     _currentFilter = filter;
     notifyListeners();
@@ -109,10 +106,8 @@ class HistoryNotifier with ChangeNotifier {
     return combined;
   }
 
-  /// Scans shown in the scan-history UI. Keep [allScans] complete for
-  /// internal links and saved meal matching, while hiding the disabled
-  /// barcode-scanning feature from user-facing history.
-  List<ScanResult> get visibleScans => ScannerFeatureFlags.barcodeScanningEnabled ? allScans : allScans.where((scan) => !_isBarcodeScannerRecord(scan)).toList(growable: false);
+  /// Scans shown in the scan-history UI.
+  List<ScanResult> get visibleScans => allScans;
 
   bool get scansLoading => _scansLoading || _labelScansLoading || _menuScansLoading;
 
@@ -162,8 +157,6 @@ class HistoryNotifier with ChangeNotifier {
         return scansHasMore || _mealsHasMore || _symptomsHasMore;
       case HistoryFilter.scans:
         return _scansHasMore;
-      case HistoryFilter.barcode:
-        return _scansHasMore;
       case HistoryFilter.label:
         return _labelScansHasMore;
       case HistoryFilter.menu:
@@ -182,9 +175,6 @@ class HistoryNotifier with ChangeNotifier {
 
     if (_currentFilter == HistoryFilter.all) {
       for (final s in _scans) {
-        if (!ScannerFeatureFlags.barcodeScanningEnabled && _isBarcodeScannerRecord(s)) {
-          continue;
-        }
         final id = s.scanId ?? 'scan_${s.createdAt.millisecondsSinceEpoch}';
         entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: s.createdAt, scan: s);
       }
@@ -199,11 +189,6 @@ class HistoryNotifier with ChangeNotifier {
     } else if (_currentFilter == HistoryFilter.scans) {
       for (final scan in allScans.where(_isFoodPhotoScan)) {
         final id = scan.scanId ?? 'food_${scan.createdAt.millisecondsSinceEpoch}';
-        entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
-      }
-    } else if (_currentFilter == HistoryFilter.barcode) {
-      for (final scan in allScans.where((scan) => !_isLabelScan(scan) && scan.isBarcodeScan)) {
-        final id = scan.scanId ?? 'barcode_${scan.createdAt.millisecondsSinceEpoch}';
         entriesMap['scan:$id'] = JournalEntry(id: id, type: JournalEntryType.scan, createdAt: scan.createdAt, scan: scan);
       }
     } else if (_currentFilter == HistoryFilter.label) {
@@ -248,12 +233,10 @@ class HistoryNotifier with ChangeNotifier {
 
   bool _isMenuScan(ScanResult scan) => (scan.category?.toLowerCase().contains('menu') ?? false) || (scan.source?.toLowerCase().contains('menu') ?? false);
 
-  bool _isBarcodeScannerRecord(ScanResult scan) => !_isLabelScan(scan) && !_isMenuScan(scan) && scan.isBarcodeScan;
-
   bool _isFoodPhotoScan(ScanResult scan) {
     final category = (scan.category ?? '').trim().toLowerCase();
     final source = (scan.source ?? '').trim().toLowerCase();
-    if (_isLabelScan(scan) || category.contains('menu') || source.contains('menu') || scan.isBarcodeScan) {
+    if (_isLabelScan(scan) || category.contains('menu') || source.contains('menu')) {
       return false;
     }
 
@@ -323,8 +306,6 @@ class HistoryNotifier with ChangeNotifier {
         await Future.wait([loadMoreScans(), loadMoreMeals(), loadMoreSymptoms()]);
       case HistoryFilter.scans:
         await loadMoreScans();
-      case HistoryFilter.barcode:
-        await _loadMoreProductScans();
       case HistoryFilter.label:
         await _loadMoreLabelScans();
       case HistoryFilter.menu:

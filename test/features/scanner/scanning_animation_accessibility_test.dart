@@ -38,7 +38,7 @@ void main() {
             builder: (context) {
               Responsive.init(context);
               return const SizedBox.expand(
-                child: ScannerOverlay(mode: ScannerMode.barcode, state: ScanningState.scanning),
+                child: ScannerOverlay(mode: ScannerMode.food, state: ScanningState.scanning),
               );
             },
           ),

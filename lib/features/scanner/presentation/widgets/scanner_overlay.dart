@@ -42,8 +42,6 @@ class ScannerOverlay extends StatelessWidget {
 
   static Size getFrameSize(Size screenSize, ScannerMode mode) {
     switch (mode) {
-      case ScannerMode.barcode:
-        return Size(screenSize.width * 0.85, 150);
       case ScannerMode.label:
         return Size(screenSize.width * 0.85, 240);
       case ScannerMode.menu:
@@ -356,8 +354,6 @@ class _GuidanceOverlay extends StatelessWidget {
 
   String _getPrimaryInstruction() {
     switch (mode) {
-      case ScannerMode.barcode:
-        return AppStrings.barcodeGuidancePrimary;
       case ScannerMode.food:
         return AppStrings.mealGuidancePrimary;
       case ScannerMode.label:
@@ -369,8 +365,6 @@ class _GuidanceOverlay extends StatelessWidget {
 
   String? _getSecondaryInstruction() {
     switch (mode) {
-      case ScannerMode.barcode:
-        return AppStrings.barcodeGuidanceSecondary;
       case ScannerMode.food:
         return AppStrings.mealGuidanceSecondary;
       case ScannerMode.label:

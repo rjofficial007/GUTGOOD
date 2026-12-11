@@ -27,7 +27,7 @@ dependencies:
   app_links: ^7.2.2
 
   # State Management & DI
-  provider: ^6.1.5+1
+  provider: ^6.1.6
   get_it: ^9.3.0
   equatable: ^3.0.0
 
@@ -50,7 +50,6 @@ dependencies:
 
   # Networking & HTTP
   dio: ^5.11.1
-  openfoodfacts: ^3.32.0
 
   # Images & Media Handling
   cached_network_image: ^4.1.1
@@ -76,13 +75,13 @@ dependencies:
   intl: ^0.20.3
 
   # Monetization
-  purchases_flutter: ^12.1.0
+  purchases_flutter: ^12.2.0
 
   # Content & Utilities
-  flutter_markdown_plus: ^1.0.12
+  flutter_markdown_plus: ^1.1.0
   in_app_review: ^2.0.12
   upgrader: ^14.0.0
-  uuid: ^4.6.0
+  uuid: ^4.7.0
   rxdart: ^0.28.0
   smooth_page_indicator: ^3.0.0
 

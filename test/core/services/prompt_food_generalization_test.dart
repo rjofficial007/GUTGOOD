@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts.dart';
-import 'package:gutgood/core/ai/prompts/mode_prompts/barcode_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/cycle_sync_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/full_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/general_rules_prompt.dart';
@@ -221,12 +220,11 @@ void main() {
 
   group('the remaining prompts are food-general too', () {
     test('product prompts treat database gaps as gaps, not as negatives', () {
-      for (final prompt in [BarcodeAnalysisPrompt.instruction, ProductAnalysisPrompt.instruction]) {
+      for (final prompt in [ProductAnalysisPrompt.instruction]) {
         expect(prompt, contains('PRODUCT-DATA QUALITY RULES'));
         expect(prompt, contains('never infer ingredients from the product name'));
         expect(prompt, contains('allergen-free'));
       }
-      expect(BarcodeAnalysisPrompt.instruction, contains('E-numbers and regional INS numbers'));
     });
 
     test('comparison normalises before it crowns a winner', () {
@@ -304,7 +302,6 @@ void main() {
       ModePrompts.mealSnapInstruction(),
       ModePrompts.ingredientLabelInstruction(),
       ModePrompts.restaurantMenuInstruction(),
-      ModePrompts.barcodeAnalysisInstruction(),
       Prompts.chatSystemInstruction(mode: 'FOOD', intent: 'COMPLETE_ANALYSIS', hasImage: true),
       Prompts.chatSystemInstruction(intent: 'MEAL_RATING'),
       Prompts.chatSystemInstruction(intent: 'SWAP_REQUEST'),
@@ -333,7 +330,7 @@ void main() {
         expect(typeRulesMarker.allMatches(prompt).length, lessThanOrEqualTo(1), reason: 'schema type rules injected more than once');
       }
       // Every scanner prompt carries the structured contract exactly once.
-      for (final prompt in [ModePrompts.mealSnapInstruction(), ModePrompts.ingredientLabelInstruction(), ModePrompts.restaurantMenuInstruction(), ModePrompts.barcodeAnalysisInstruction()]) {
+      for (final prompt in [ModePrompts.mealSnapInstruction(), ModePrompts.ingredientLabelInstruction(), ModePrompts.restaurantMenuInstruction()]) {
         expect(typeRulesMarker.allMatches(prompt).length, 1);
       }
     });

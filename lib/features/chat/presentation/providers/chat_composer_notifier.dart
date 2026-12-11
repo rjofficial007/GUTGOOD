@@ -34,7 +34,6 @@ import 'package:gutgood/features/insights/presentation/providers/insights_notifi
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/food_image_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/storage_service.dart';
-import 'package:gutgood/infrastructure/open_food_facts/off_service.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -58,7 +57,6 @@ class ChatComposerNotifier with ChangeNotifier {
     required ChatRepository repository,
     required ChatHistoryNotifier historyNotifier,
     required StorageService storageService,
-    required OffService offService,
     required AiClassifierService aiClassifierService,
     required FirebaseAuth auth,
     required InternetConnectionChecker connectionChecker,
@@ -74,7 +72,6 @@ class ChatComposerNotifier with ChangeNotifier {
   }) : _repository = repository,
        _historyNotifier = historyNotifier,
        _storageService = storageService,
-       _offService = offService,
        _aiClassifierService = aiClassifierService,
        _auth = auth,
        _connectionChecker = connectionChecker,
@@ -103,7 +100,6 @@ class ChatComposerNotifier with ChangeNotifier {
   final ChatRepository _repository;
   final ChatHistoryNotifier _historyNotifier;
   final StorageService _storageService;
-  final OffService _offService;
   final AiClassifierService _aiClassifierService;
   final FirebaseAuth _auth;
   final InternetConnectionChecker _connectionChecker;

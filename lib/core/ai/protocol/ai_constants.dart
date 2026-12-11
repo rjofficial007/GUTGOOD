@@ -26,17 +26,7 @@ class ImageMode {
   static const String other = 'OTHER';
   static const String unknown = 'UNKNOWN';
 
-  static const List<String> all = [
-    food,
-    restaurantMenu,
-    productBarcode,
-    ingredientsLabel,
-    nutritionLabel,
-    packagedProduct,
-    foodRecipe,
-    other,
-    unknown,
-  ];
+  static const List<String> all = [food, restaurantMenu, productBarcode, ingredientsLabel, nutritionLabel, packagedProduct, foodRecipe, other, unknown];
 }
 
 class UserIntent {
@@ -91,16 +81,11 @@ class UserIntent {
   /// Whether an intent's response is expected to include a GutGood food score.
   /// Informational, wellness, swap, and comparison turns stay score-free unless
   /// the user explicitly asks for a rating.
-  static bool requiresGutGoodScore(String? intent) => const {
-    UserIntent.mealRecognition,
-    UserIntent.mealRating,
-    UserIntent.completeAnalysis,
-  }.contains(intent?.trim().toUpperCase());
+  static bool requiresGutGoodScore(String? intent) => const {UserIntent.mealRecognition, UserIntent.mealRating, UserIntent.completeAnalysis}.contains(intent?.trim().toUpperCase());
 }
 
 /// Compatibility wrapper for callers that use the original top-level API.
-bool intentRequiresGutGoodScore(String? intent) =>
-    UserIntent.requiresGutGoodScore(intent);
+bool intentRequiresGutGoodScore(String? intent) => UserIntent.requiresGutGoodScore(intent);
 
 /// Schema/envelope versioning (§17). Every versioned persisted record stamps
 /// [schemaVersion] as `v` (tolerant readers ignore unknown fields; future

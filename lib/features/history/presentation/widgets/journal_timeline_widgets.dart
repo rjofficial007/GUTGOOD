@@ -3,7 +3,6 @@ import 'package:gutgood/core/constants/app_icons.dart';
 import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/models/journal/journal_entry.dart';
-import 'package:gutgood/core/models/scans/scanner_mode.dart';
 import 'package:gutgood/core/scoring/scoring.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_palette.dart';
@@ -22,15 +21,7 @@ import 'package:shimmer/shimmer.dart';
 class JournalFilterBar extends StatelessWidget {
   const JournalFilterBar({super.key, required this.selectedFilter, required this.onFilterChanged});
 
-  static const _visibleFilters = [
-    HistoryFilter.all,
-    HistoryFilter.scans,
-    if (ScannerFeatureFlags.barcodeScanningEnabled) HistoryFilter.barcode,
-    HistoryFilter.label,
-    HistoryFilter.menu,
-    HistoryFilter.meals,
-    HistoryFilter.body,
-  ];
+  static const _visibleFilters = [HistoryFilter.all, HistoryFilter.scans, HistoryFilter.label, HistoryFilter.menu, HistoryFilter.meals, HistoryFilter.body];
 
   final HistoryFilter selectedFilter;
   final ValueChanged<HistoryFilter> onFilterChanged;
@@ -41,8 +32,6 @@ class JournalFilterBar extends StatelessWidget {
         return 'All';
       case HistoryFilter.scans:
         return 'Scans';
-      case HistoryFilter.barcode:
-        return 'Barcode';
       case HistoryFilter.label:
         return 'Label';
       case HistoryFilter.menu:

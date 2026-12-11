@@ -1,4 +1,3 @@
-import 'package:gutgood/core/ai/prompts/mode_prompts/barcode_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/full_analysis_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/general_rules_prompt.dart';
 import 'package:gutgood/core/ai/prompts/mode_prompts/ingredients_label_prompt.dart';
@@ -52,14 +51,6 @@ $_sharedRules
 VISION MODE: Restaurant Menu
 
 ${RestaurantMenuPrompt.instruction}
-
-$_schemaBundle
-''';
-
-  /// 📦 BARCODE MODE
-  static String barcodeAnalysisInstruction() =>
-      '''
-${BarcodeAnalysisPrompt.instruction}
 
 $_schemaBundle
 ''';

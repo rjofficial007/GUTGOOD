@@ -34,7 +34,6 @@ import 'package:gutgood/features/product_details/presentation/pages/additive_det
 import 'package:gutgood/features/product_details/presentation/pages/additives_list_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/label_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/menu_detail_screen.dart';
-import 'package:gutgood/features/product_details/presentation/pages/product_not_found_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/scan_list_detail_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/scan_result_screen.dart';
 import 'package:gutgood/features/product_details/presentation/pages/swap_detail_screen.dart';
@@ -359,17 +358,10 @@ class AppRouter {
         builder: (context, state) {
           final modeName = state.pathParameters['mode'];
           final requestedMode = modeName == 'meal' ? ScannerMode.food : (modeName != null ? ScannerMode.values.where((m) => m.name == modeName).firstOrNull : null);
-          final mode = requestedMode == ScannerMode.barcode && !ScannerFeatureFlags.barcodeScanningEnabled ? ScannerMode.food : requestedMode;
-          return SuperScannerScreen(initialMode: mode, resultRequestId: state.uri.queryParameters['requestId']);
+          return SuperScannerScreen(initialMode: requestedMode, resultRequestId: state.uri.queryParameters['requestId']);
         },
       ),
       GoRoute(parentNavigatorKey: rootNavigatorKey, path: AppRoutes.scanningAnimation, builder: (context, state) => const ScanningAnimationScreen()),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: AppRoutes.productNotFound,
-        redirect: (context, state) => ScannerFeatureFlags.barcodeScanningEnabled ? null : AppRoutes.scannerPath(ScannerMode.food.name),
-        builder: (context, state) => const ProductNotFoundScreen(),
-      ),
     ],
   );
 }

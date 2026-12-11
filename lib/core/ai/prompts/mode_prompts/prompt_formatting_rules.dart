@@ -178,7 +178,7 @@ STEP 5 - INVARIANCES (treat any violation as an error)
   - Cuisine, language, transliteration, price, restaurant prestige, packaging aesthetics and brand popularity are not inputs.
   - Missing data lowers CONFIDENCE (metadata.confidence), never the score. Never use 0, 50, 100 or a round number purely as a stand-in for unknown.
   - Trace amounts (garnish, a pinch, under about 2 percent of the portion) change nothing.
-  - The score is food-intrinsic and profile-independent: goals, sensitivities and dislikes never add or remove points. They change impactType, the explanation and the swaps.
+  - The score and NOVA group are food-intrinsic and profile-independent: user goals, sensitivities, and dislikes MUST NEVER change scan.score or scan.novaGroup. The exact same food photo MUST produce the exact same scan.score and scan.novaGroup regardless of selected sensitivities. User sensitivities personalize scan.impactType ("neutral" or "negative" when a conflict exists), warning cards, conversational text explanation, and recommended swaps.
   - Any rating written in prose (for example GutGood Rating: X/100) MUST equal scan.score exactly and MUST sit inside the range used.
 
 STEP 6 - WHEN IDENTIFICATION FAILS

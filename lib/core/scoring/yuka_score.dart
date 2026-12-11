@@ -113,7 +113,7 @@ class _Band {
   final double bottom;
 }
 
-/// GutGood food scoring engine for barcode scans & packaged products.
+/// GutGood food scoring engine.
 ///
 /// Component weights:
 /// - **60% Nutritional Quality** — derived from Nutri-Score.
@@ -403,12 +403,14 @@ class YukaScore {
     if (grade != null) {
       points ??= _gradeRepresentativePoints[grade]!;
     } else {
+      final resolvedSatFat = saturatedFatG ?? (energyKcal != null || sugarG != null ? 0 : null);
+      final resolvedSodium = saltG != null ? saltG * 400 : (energyKcal != null || sugarG != null ? 0 : null);
       final computed = computeNutriScore(
         energyKj: energyKcal == null ? null : energyKcal * 4.184,
         sugarsG: sugarG,
-        saturatedFatG: saturatedFatG,
+        saturatedFatG: resolvedSatFat,
         // Salt (g) → sodium (mg): sodium = salt / 2.5.
-        sodiumMg: saltG == null ? null : saltG * 400,
+        sodiumMg: resolvedSodium,
         fiberG: fiberG,
         proteinG: proteinG,
         fruitVegPct: fruitVegPct,

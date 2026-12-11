@@ -94,7 +94,6 @@ void initFeatureDI() {
         repository: sl(),
         historyNotifier: sl(),
         storageService: sl(),
-        offService: sl(),
         aiClassifierService: sl(),
         auth: sl(),
         connectionChecker: sl(),
@@ -131,7 +130,6 @@ void initFeatureDI() {
     ..registerLazySingleton<ScannerScoreService>(ScannerScoreService.new)
     ..registerLazySingleton<ScannerRepository>(
       () => ScannerRepositoryImpl(
-        offService: sl(),
         aiService: sl(),
         aiClassifierService: sl(),
         chatFirestoreService: sl(),
@@ -145,7 +143,7 @@ void initFeatureDI() {
       ),
     )
     ..registerLazySingleton(
-      () => ScannerNotifier(repository: sl(), authFirestoreService: sl(), offService: sl(), storageService: sl(), onScanCompleted: () => sl<ProfileNotifier>().triggerPendingCelebration()),
+      () => ScannerNotifier(repository: sl(), authFirestoreService: sl(), storageService: sl(), onScanCompleted: () => sl<ProfileNotifier>().triggerPendingCelebration()),
     )
     // --- Logs ---
     ..registerLazySingleton<LogRepository>(() => LogRepositoryImpl(firestoreService: sl(), analyticsService: sl(), streakService: sl(), appStateService: sl()))

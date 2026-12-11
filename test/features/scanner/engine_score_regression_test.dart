@@ -15,10 +15,7 @@ import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/chat_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/firestore/history_firestore_service.dart';
 import 'package:gutgood/infrastructure/firebase/notification_service.dart';
-import 'package:gutgood/infrastructure/open_food_facts/off_service.dart';
 import 'package:mocktail/mocktail.dart';
-
-class MockOffService extends Mock implements OffService {}
 
 class MockAiService extends Mock implements AiClient {}
 
@@ -41,7 +38,6 @@ class MockStreakService extends Mock implements StreakService {}
 /// Builds a repository wired entirely to mocks.
 ScannerRepositoryImpl buildRepository({required MockAiService ai, required MockAiClassifierService classifier, required ProcessChatTagUseCase tagUseCase, required MockAnalyticsService analytics}) =>
     ScannerRepositoryImpl(
-      offService: MockOffService(),
       aiService: ai,
       aiClassifierService: classifier,
       chatFirestoreService: MockChatFirestoreService(),
@@ -54,13 +50,13 @@ ScannerRepositoryImpl buildRepository({required MockAiService ai, required MockA
       eventPersister: DomainEventPersister(historyFirestoreService: MockHistoryFirestoreService()),
     );
 
-ScanResult bareScan({int score = 50, bool scoreAvailable = true, String? source}) => ScanResult(
+ScanResult bareScan({int score = 50, bool scoreAvailable = true, String? source, String? impact}) => ScanResult(
   productName: 'Grilled chicken salad',
   brand: '',
   score: score,
   scoreAvailable: scoreAvailable,
   impactType: ImpactType.neutral,
-  impact: 'A balanced plate',
+  impact: impact ?? 'A balanced plate',
   source: source,
   createdAt: DateTime(2026, 1, 1),
 );
@@ -233,7 +229,7 @@ void main() {
     });
 
     test('a photo scan with no measurable nutrients keeps the model score instead of 50', () async {
-      final scan = await runVision(bareScan(score: 82));
+      final scan = await runVision(bareScan(score: 82, impact: ''));
 
       expect(scan, isNotNull);
       expect(scan!.impact, contains('Provisional visual score'));
@@ -297,62 +293,7 @@ void main() {
     });
   });
 
-  group('Barcode path — engine scoring behaviour is unchanged', () {
-    Future<ScanResult?> runBarcode({required OffProduct product, required ScanResult modelScan}) async {
-      final repo = buildRepository(ai: mockAiService, classifier: mockClassifier, tagUseCase: mockTagUseCase, analytics: mockAnalytics);
-
-      when(
-        () => mockAiService.generateContent(
-          prompt: any(named: 'prompt'),
-          systemInstruction: any(named: 'systemInstruction'),
-          imageBytes: any(named: 'imageBytes'),
-          usageType: any(named: 'usageType'),
-          mode: any(named: 'mode'),
-          promptVersion: any(named: 'promptVersion'),
-        ),
-      ).thenAnswer((_) async => 'analysis text');
-      when(
-        () => mockTagUseCase(
-          any(),
-          source: any(named: 'source'),
-          cyclePhase: any(named: 'cyclePhase'),
-          userSensitivities: any(named: 'userSensitivities'),
-          promptVersion: any(named: 'promptVersion'),
-          servedModel: any(named: 'servedModel'),
-          fallbackSwaps: any(named: 'fallbackSwaps'),
-        ),
-      ).thenAnswer((invocation) {
-        final text = invocation.positionalArguments.first as String;
-        final src = invocation.namedArguments[#source] as String?;
-        if (text == 'analysis text') {
-          return AiAnalysisResult(text: 'analysis text', scan: modelScan);
-        }
-        return ProcessChatTagUseCase()(text, source: src);
-      });
-
-      final result = await repo.analyzeProductWithAi(product: product, sensitivities: const [], cyclePhase: 'none');
-      return result.scan;
-    }
-
-    test('Open Food Facts ground truth drives the score, not the model', () async {
-      final scan = await runBarcode(
-        product: const OffProduct(productName: 'Sugary cereal', nutriscore: 'e', novaGroup: 4),
-        modelScan: bareScan(score: 95, source: 'barcode'),
-      );
-
-      expect(scan!.score, lessThan(50), reason: 'Nutri-Score E / NOVA 4 must pull the score down regardless of what the model claimed.');
-    });
-
-    test('an OFF product with no scoring facts keeps the valid model estimate', () async {
-      final scan = await runBarcode(
-        product: const OffProduct(productName: 'Unknown item'),
-        modelScan: bareScan(score: 88, source: 'barcode'),
-      );
-
-      expect(scan!.score, 88, reason: 'No engine inputs means there is no basis for replacing a valid model estimate with a neutral placeholder.');
-      expect(scan.scoreAvailable, isTrue);
-    });
-
+  group('Additive reliability — incomplete additive data yields neutral subscore', () {
     test('when areAdditivesUnreliable is true, additives yield neutral subscore instead of 100', () {
       final breakdownNormal = YukaScore.evaluate(nutriscore: 'b', additiveConcerns: const [], areAdditivesUnreliable: false);
 

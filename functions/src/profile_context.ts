@@ -145,7 +145,9 @@ export function buildAiProfileBlock(profile: AiProfileFields | null | undefined)
   const streak = typeof profile?.streak === 'number' && profile.streak > 0 ? profile.streak : null;
   if (gutScore != null || streak != null) {
     lines.push('\n📊 USER HEALTH METRICS:');
-    if (gutScore != null) lines.push(`- GutScore: ${gutScore}/100`);
+    if (gutScore != null) {
+      lines.push(`- User's Overall GutScore: ${gutScore}/100 (User's personal historical profile metric; distinct from the food's intrinsic quality rating).`);
+    }
     if (streak != null) lines.push(`- Active Streak: ${streak} day${streak === 1 ? '' : 's'}`);
   }
 

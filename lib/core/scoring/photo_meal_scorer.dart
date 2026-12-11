@@ -1,8 +1,6 @@
-import 'package:gutgood/core/ai/protocol/ai_constants.dart';
-import 'package:gutgood/core/constants/app_config_data.dart';
 import 'package:gutgood/core/data/additive_concern_db.dart';
 import 'package:gutgood/core/models/scans/scan_result.dart';
-import 'package:gutgood/core/scoring/barcode_product_scorer.dart';
+import 'package:gutgood/core/scoring/yuka_score.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
 
 /// Optional diagnostic sink supplied by the infrastructure caller.
@@ -92,40 +90,25 @@ class ScannerScoreService {
     List<String>? miscTags,
     ScannerDiagnosticLogger? onDiagnostic,
   }) {
-    final isFoodPhoto = scan.source?.toUpperCase() == ImageMode.food;
-    final isPackagedFoodSource = {ImageMode.productBarcode, ImageMode.packagedProduct, ImageMode.ingredientsLabel, ImageMode.nutritionLabel}.contains(scan.source?.toUpperCase());
-    final isMealAnalysis = scan.category?.toLowerCase() == 'meal' || (scan.category?.toLowerCase() == 'food' && !scan.isBarcodeScan && !isPackagedFoodSource);
+    final isBarcodeScan = scan.isBarcodeScan;
+    final hasOfficialProductGrade = (scan.nutriscore?.trim().isNotEmpty == true) || scan.nutriscoreScore != null || nutriscore?.trim().isNotEmpty == true || nutriscoreScore != null;
+    final isVisualPhotoScan = !isBarcodeScan && !hasOfficialProductGrade;
 
-    // Meal analyses use the existing meal estimate rules: their nutrient
-    // values may be per pictured portion or typical serving, so the
-    // packaged-food Nutri-Score engine's per-100 g thresholds do not apply.
-    // A real model score is preserved; missing/default zero scores can be
-    // recovered only from actual meal signals, otherwise they stay unavailable.
-    if (isFoodPhoto || isMealAnalysis) {
-      if (scan.scoreAvailable) {
-        var effectiveScore = scan.score;
+    // Visual photo scans (meals, plated food, packaged product photos, etc.)
+    // preserve the AI model's score so the scan card score matches the rating
+    // written in AI chat prose. Official barcode database scans or scans with
+    // explicit Nutri-Score label grades continue to use the Yuka engine.
+    if (isVisualPhotoScan) {
+      if (scan.scoreAvailable || scan.score > 0) {
+        final effectiveScore = scan.score > 0 ? scan.score : (scan.scoreAvailable ? scan.score : 50);
 
-        // Sensitivity score penalties disabled/commented out for now
-        /*
-        final hasSensitivityConflict = scan.flaggedIngredients.isNotEmpty;
-
-        if (hasSensitivityConflict) {
-          if (AppConfigData.penalizeScoreForSensitivities) {
-            // Apply 20 pt penalty if score was not already penalized below 50
-            if (effectiveScore >= 60) {
-              effectiveScore = (effectiveScore - 20).clamp(1, 100);
-            }
-          } else {
-            // If penalty is disabled, recover pure intrinsic score
-            if (effectiveScore < 60) {
-              effectiveScore = (effectiveScore + 20).clamp(1, 100);
-            }
-          }
-        }
-        */
-
-        onDiagnostic?.call('ScannerRepository: food-photo score $effectiveScore (penalizeSensitivities: ${AppConfigData.penalizeScoreForSensitivities})');
-        return scan.copyWith(score: effectiveScore);
+        onDiagnostic?.call('ScannerRepository: food-photo intrinsic score $effectiveScore');
+        return scan.copyWith(
+          score: effectiveScore,
+          scoreAvailable: true,
+          scoreEstimated: scan.scoreEstimated,
+          impact: scan.impact.trim().isNotEmpty ? scan.impact : 'Provisional visual score: based on food photo analysis.',
+        );
       }
       final mealScore = _existingMealScore(scan);
       if (mealScore != null) {
@@ -179,28 +162,16 @@ class ScannerScoreService {
     // NOVA, or additives), don't award neutral nutrition points or preserve a
     // model score as though the label were complete.
     if (!breakdown.scoreAvailable) {
-      final hasPackagedEvidence = hasPackagedProductEvidence ?? breakdown.hasData;
-      if ((isPackagedFoodSource || scan.isBarcodeScan) && hasPackagedEvidence) {
-        final reason = ModelUtils.unscorableReason(miscTags) ?? breakdown.explanation;
-        onDiagnostic?.call('ScannerRepository: packaged-food score unavailable because required nutrition evidence is missing');
-        return scan.copyWith(score: 0, scoreAvailable: false, scoreEstimated: false, impact: reason);
+      if (scan.scoreAvailable && scan.score > 0) {
+        onDiagnostic?.call('ScannerRepository: engine had partial/no inputs — keeping model score ${scan.score}');
+        return scan.copyWith(scoreAvailable: true, scoreEstimated: true);
       }
-
-      // With no structured product facts at all, retain an existing model
-      // estimate as before. This also preserves a genuine score of zero.
-      if (scan.scoreAvailable) {
-        onDiagnostic?.call('ScannerRepository: engine had no usable inputs — keeping model score ${scan.score}');
-        if (deferToModelWhenNoData) {
-          return scan.copyWith(impact: 'Provisional visual score: there is not enough nutrition data to explain exact point deductions.');
-        }
-        return scan;
-      }
-      final reason = ModelUtils.unscorableReason(miscTags);
+      final reason = ModelUtils.unscorableReason(miscTags) ?? breakdown.explanation;
       return scan.copyWith(
         score: 0,
         scoreAvailable: false,
         scoreEstimated: false,
-        impact: reason ?? (breakdown.explanation.isNotEmpty ? breakdown.explanation : 'Score unavailable: there is not enough reliable nutrition information to calculate one.'),
+        impact: reason.isNotEmpty ? reason : 'Score unavailable: there is not enough reliable nutrition information to calculate one.',
       );
     }
 

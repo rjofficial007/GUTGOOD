@@ -34,6 +34,7 @@ void main() {
       expect(instruction, contains('Gluten'));
       expect(instruction, contains('Sugar'));
       expect(instruction, contains('MANDATORY EXCLUSION CONSTRAINTS'));
+      expect(instruction, contains('CRITICAL CONFLICT RULE (SCORE IS INTRINSIC, IMPACT REFLECTS USER FIT)'));
       expect(instruction, contains('MANDATORY CYCLE INSIGHT RULE: Cycle Sync is ACTIVE for Luteal Phase'));
       expect(instruction, contains('CYCLE INSIGHT REQUIREMENT:'));
     });
@@ -105,14 +106,11 @@ void main() {
       expect(instruction, contains('exactly ONE [GUTGOOD_DATA] block'));
     });
 
-    test('shares swap relevance and evidence rules across chat and barcode prompts', () {
+    test('shares swap relevance and evidence rules across chat prompts', () {
       final chatInstruction = Prompts.chatSystemInstruction(intent: 'MEAL_SWAPS', mode: 'FOOD');
-      final barcodeInstruction = Prompts.barcodeAnalysisSystemInstruction();
 
       expect(chatInstruction, contains('generate up to 4 new alternatives'));
       expect(chatInstruction, contains('Do NOT manufacture a problem'));
-      expect(barcodeInstruction, contains('top 10 most relevant ingredients'));
-      expect(barcodeInstruction.toLowerCase(), contains('open food facts product data'));
     });
 
     test('renders pinned entities in the dynamic section; omits the block when empty', () {
@@ -162,22 +160,20 @@ void main() {
     });
   });
 
-  test('vision prompts retain the old coaching format and data-block rules', () {
-    for (final mode in ['FOOD', 'BARCODE']) {
+  test('vision prompts retain coaching format and data-block rules', () {
+    for (final mode in ['FOOD']) {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode);
-      expect(prompt, contains('PURPOSE:'));
       expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
       expect(prompt, contains('cycleInsight'));
       if (mode == 'FOOD') {
         expect(prompt, contains('recognizable dish family'));
-        expect(prompt, contains('do not return an ingredient, topping, side, or unrelated dish as a full-meal swap'));
+        expect(prompt, contains('HARD BOUNDARIES: never change meal role or core format'));
         expect(prompt, contains('Never invent gram amounts'));
-        expect(prompt, contains('do not claim exact allergens or additives'));
+        expect(prompt, contains('Never claim a food is guaranteed "allergen-free"'));
       }
     }
     for (final mode in ['LABEL', 'MENU']) {
       final prompt = Prompts.visionAnalysisSystemInstruction(mode: mode);
-      expect(prompt, contains('PURPOSE:'));
       expect(prompt, contains('[GUTGOOD_DATA]'));
       if (mode == 'LABEL') {
         expect(prompt, contains('VISION MODE: Ingredient Label'));
@@ -207,28 +203,24 @@ void main() {
     expect(prompt, contains('Prioritize the primary score and key takeaway first'));
     expect(prompt, contains('exactly ONE [GUTGOOD_DATA] block'));
     expect(prompt, contains('3 distinct complete-dish alternatives'));
-    expect(prompt, contains('omit "swaps" key entirely'));
+    expect(prompt, contains('set "swaps": []'));
     expect(prompt, contains('recognizable dish family'));
     expect(prompt, contains('complete-dish alternatives'));
     expect(prompt, contains('Keep “I’m seeing” unbolded'));
     expect(prompt, contains('I’m seeing **Item 1 + Item 2 + Item 3.**'));
   });
 
-  test('sensitivity conflict rule strictly overrides food score in prompts', () {
+  test('sensitivity conflict rule does not alter food score in prompts', () {
     final fullAnalysis = Prompts.chatSystemInstruction(intent: 'COMPLETE_ANALYSIS', mode: 'FOOD');
 
     expect(fullAnalysis, contains('STEP 1 (MANDATORY INGREDIENT & SENSITIVITY AUDIT - ALWAYS EXECUTE FIRST)'));
-    expect(fullAnalysis, contains('STRICT SENSITIVITY CONFLICT. IT STRICTLY OVERRIDES EVERYTHING, INCLUDING A HIGH GUTGOOD SCORE'));
+    expect(fullAnalysis, contains('THIS IS A STRICT SENSITIVITY CONFLICT for warnings, impactType, and recommendations. IT NEVER CHANGES scan.score'));
     expect(fullAnalysis, contains('YOU MUST NEVER SAY "Honestly, I wouldn\'t change a thing'));
     expect(fullAnalysis, contains('WHEN swaps are generated'));
   });
 
   test('score-producing prompts separate a real zero from missing or unsupported scores', () {
-    final instructions = [
-      Prompts.chatSystemInstruction(intent: UserIntent.completeAnalysis, mode: 'FOOD'),
-      Prompts.visionAnalysisSystemInstruction(mode: 'FOOD'),
-      Prompts.barcodeAnalysisSystemInstruction(),
-    ];
+    final instructions = [Prompts.chatSystemInstruction(intent: UserIntent.completeAnalysis, mode: 'FOOD'), Prompts.visionAnalysisSystemInstruction(mode: 'FOOD')];
 
     for (final instruction in instructions) {
       expect(instruction, contains('Never use 0 as a missing-value/default marker'));
@@ -237,7 +229,6 @@ void main() {
     }
     expect(instructions[1], isNot(contains('the number itself is not yours to author')), reason: 'The conflicting legacy instruction must be removed.');
     expect(instructions[1], contains('nutritionEstimated to true'));
-    expect(instructions[2], isNot(contains('Set "score" to 50 as a placeholder')));
   });
 
   group('Classifier vocabulary consistency', () {
@@ -309,21 +300,14 @@ void main() {
         cyclePhase: profile.cyclePhase,
       );
 
-      final barcodePrompt = Prompts.barcodeAnalysisSystemInstruction(
-        displayName: profile.displayName,
-        goals: profile.goals,
-        sensitivities: profile.sensitivities,
-        lifestyle: profile.lifestyle,
-        cycleSyncEnabled: profile.cycleSyncEnabled,
-        cyclePhase: profile.cyclePhase,
-      );
-
       final productPrompt = Prompts.productAnalysisPrompt(productData: {'productName': 'Granola Bar'}, profile: profile);
 
-      final allPrompts = [chatPrompt, visionPrompt, barcodePrompt, productPrompt];
+      final allPrompts = [chatPrompt, visionPrompt, productPrompt];
 
       for (final prompt in allPrompts) {
         expect(prompt, contains('USER PERSONALIZATION DATA'));
+        expect(prompt, contains('[PERSONALIZATION END]'));
+        expect(prompt, contains('CRITICAL SCORE INDEPENDENCE MANDATE'));
         expect(prompt, contains('Sarah'));
         expect(prompt, contains('Active Exclusions: Dairy, Gluten, Sugar'));
         expect(prompt, contains('Selected Goals: Gym Performance'));
