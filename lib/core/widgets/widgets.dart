@@ -9,6 +9,7 @@ export 'gut_app_bar.dart';
 export 'gut_bottom_sheet.dart';
 export 'gut_button.dart';
 export 'gut_chip.dart';
+export 'gut_offline_error_card.dart';
 export 'gut_score_list_tile.dart';
 export 'gut_section.dart';
 export 'gut_text_field.dart';

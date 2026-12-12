@@ -73,7 +73,7 @@ proxy request is authenticated separately from the prompt content.
 | Food photo scan | Yes: goals, sensitivities, lifestyle, and enabled cycle phase. | Image, image mode, user text, and current timestamp. | Food/meal analysis and structured scan data. When the selected cycle phase is active and a scan is returned, a food-specific `cycleInsight` is requested. A response with a mismatched phase is normalized to the selected phase with a neutral note. |
 | Restaurant menu photo | Yes: goals and sensitivities. Lifestyle is not included in the menu-specific prompt. | Image, extracted menu items, and user text. The shared vision builder may also append the cycle-insight requirement when a phase is active. | Menu recommendations shaped by the supplied goals and sensitivity constraints; do not assume that the phase is relevant to a menu. |
 | Ingredient / nutrition label photo | Sensitivities are included. Goals and lifestyle are not included in the label-specific prompt. The shared vision builder may append a cycle-insight requirement when a phase is active. | Image and readable label details. | Label analysis with sensitivity-aware interpretation. A label itself usually has no meaningful cycle-phase relationship. |
-| Barcode product analysis | Yes: goals, sensitivities, lifestyle, and cycle phase are included in the AI product-analysis prompt. | Product facts from Open Food Facts and available catalog alternatives. | Personalized narrative/analysis and structured scan fields. The underlying barcode product facts themselves come from the product database, not from personalization. |
+| Product analysis | Yes: goals, sensitivities, lifestyle, and cycle phase are included in the AI product-analysis prompt. | Product metadata, barcode/label image, and catalog alternatives. | Personalized narrative/analysis and structured scan fields. |
 | “See more swaps” in chat | Yes: goals, sensitivities, lifestyle, and current cycle phase in the request JSON. | Source food, previous recommendations, and catalog alternatives when enough are available. | New swap cards constrained by food family and previous results. |
 | Better Food Swaps on Insights | Yes: goals, sensitivities, lifestyle, and enabled cycle phase. | Up to 30 days of logged meals/scans, relevant negative observations, and whether a food was selected because it was logged or linked to an observation. | Optional alternatives for recently logged foods. A negative association is treated as an observation, not proof that the food caused a symptom. |
 | Swap detail screen | Yes: goals, sensitivities, lifestyle, and enabled cycle phase. | Source food, alternative, category, card explanation, and benefit tags. | Three swap-specific benefits, typical ingredients, serving nutrition, and a GutGood tip. The prompt allows preferences to affect benefits and the tip, but specifically does **not** use profile data to change the ingredient list or nutrition estimate. |
@@ -105,10 +105,9 @@ structured record separately from the visible explanation.
 
 For a photo scan, `ScannerNotifier` loads profile data and passes it to
 `ScannerRepositoryImpl`. The repository chooses an image-mode prompt with the
-profile context. For a barcode, the product lookup first gets factual product
-data from Open Food Facts; the AI analysis then receives those facts plus the
-profile. The app parses the response, applies scan-specific normalization and
-scoring logic, and stores the scan record.
+profile context. For product scanning, the AI product analysis receives the photo
+or barcode metadata plus the profile. The app parses the response, applies scan-specific
+normalization and scoring logic, and stores the scan record.
 
 The cycle insight in a scan is specifically about the identified food and the
 selected phase. If the model omits the phase or returns a different phase, the

@@ -35,7 +35,7 @@ The refactor was intentionally incremental. It changes structure and dependency 
 11. Moved the app navigation adapter to `lib/app/router/app_navigator.dart` and updated notification integration.
 12. Moved the bento/semantic Insights theme extensions and shared `BentoMetrics` to `lib/core/theme/` after tracing their real use from Insights, History, and Product Details; bento cards/widgets remain feature-owned.
 13. Replaced notification infrastructure's direct app-router dependency with a `NotificationNavigationPort` supplied by the app composition root.
-14. Extracted deterministic scanner scoring and sensitivity re-flagging into `features/scanner/data/services/scanner_score_service.dart`, preserving the existing score inputs, fallback rules, diagnostics, and output values.
+14. Extracted deterministic scanner scoring and sensitivity re-flagging into `lib/core/scoring/photo_meal_scorer.dart`, preserving the existing score inputs, fallback rules, diagnostics, and output values.
 15. Extracted the existing chat medical-safety disclaimer policy into `features/chat/domain/services/chat_safety_guardrails.dart` and added focused unit coverage without changing response text or trigger words.
 16. Extracted pinned-entity context and grounded-swap prompt formatting into `features/chat/domain/services/chat_prompt_context.dart`, updating existing tests to target the domain service.
 17. Added a dependency-free `AppFailure` taxonomy and adopted it for Scanner operation state while preserving the existing `null` return contract and offline UI behavior.
@@ -46,7 +46,7 @@ The refactor was intentionally incremental. It changes structure and dependency 
 22. Added this report and aligned the code/documentation structure around the actual feature inventory.
 23. Moved shared AI infrastructure behind `core/ai/` (`AiClient`, proxy implementation, prompts, protocol models, and validation), while keeping Chat, Insights, and Scanner orchestration feature-owned and removing obsolete forwarding facades.
 24. Moved shared Firebase adapters and cross-cutting integrations from the former core service area into `lib/infrastructure/firebase/`, with Firestore adapters under `lib/infrastructure/firebase/firestore/`; Firebase initialization remains in `lib/app/bootstrap.dart` and feature repositories remain feature-owned.
-25. Moved the Open Food Facts adapter into `lib/infrastructure/open_food_facts/` and concrete device, app-version, connectivity, sharing, review, and URL integrations into `lib/infrastructure/platform/`; class contracts and runtime behavior remain unchanged.
+25. Concrete device, app-version, connectivity, sharing, review, and URL integrations moved into `lib/infrastructure/platform/`; class contracts and runtime behavior remain unchanged.
 26. Moved the concrete `AiProxyClient` implementation into `lib/infrastructure/ai/` while keeping the `AiClient` contract, exceptions, protocol, prompts, and validation under `lib/core/ai/`.
 27. Moved the concrete RevenueCat purchase adapter into `lib/infrastructure/payments/`; Auth presentation/data code continues to own entitlement, paywall, and quota orchestration through the unchanged `PurchaseService` contract.
 28. Moved profile-owned debug fixture generation into `features/profile/data/services/`, keeping the named seed parts and generated data behavior unchanged.
@@ -68,7 +68,7 @@ Static repository checks completed:
 - Active AI imports now target `core/ai/`; former AI service, prompt, validator, constants, and protocol facade files were removed.
 - Core notification infrastructure no longer imports `lib/app`; navigation is supplied through `NotificationNavigationPort` at bootstrap.
 - Shared Firebase imports resolve under `lib/infrastructure/firebase/`; no legacy Firebase service or Firestore path remains under `lib/core/services/`.
-- Open Food Facts and platform-service imports resolve under `lib/infrastructure/open_food_facts/` and `lib/infrastructure/platform/`; no legacy imports remain for those services.
+- Shared platform-service imports resolve under `lib/infrastructure/platform/`; no legacy imports remain for those services.
 - The concrete AI proxy import resolves under `lib/infrastructure/ai/`; feature code continues to depend on the `AiClient` contract under `lib/core/ai/`.
 - The RevenueCat purchase adapter import resolves under `lib/infrastructure/payments/`; no legacy purchase-service import remains.
 - Profile debug fixture imports resolve under `features/profile/data/services/`; all Dart `part` relationships remain valid.
@@ -282,9 +282,8 @@ ScannerNotifier
 ScannerRepository interface
   ↓
 ScannerRepositoryImpl
-  ├── OffService → Open Food Facts
   ├── AiClassifierService / AiClient → aiProxy
-  ├── ScannerScoreService → deterministic YukaScore / additive concerns
+  ├── PhotoMealScorer / UserProfileScorer → deterministic scoring / additive concerns
   ├── DomainEventPersister
   └── Firestore services
   ↓
@@ -353,13 +352,13 @@ Flutter client
 | Provider state | `features/*/presentation/providers` | Correct direction; several notifiers are too large and infrastructure-aware. |
 | Repository contracts | `features/*/domain/repositories` | Good seam, but not every feature has one. |
 | Repository implementations | `features/*/data/repositories` | Correct location, though implementations depend on shared Firebase adapters where persistence is cross-feature. |
-| Scanner scoring policy | `features/scanner/data/services/scanner_score_service.dart` | Extracted deterministic score/re-flagging policy; barcode/vision orchestration and persistence remain in the repository for the next incremental slice. |
+| Scanner scoring policy | `lib/core/scoring/photo_meal_scorer.dart` | Extracted deterministic score/re-flagging policy; barcode/vision orchestration and persistence remain in the repository for the next incremental slice. |
 | Chat safety policy | `features/chat/domain/services/chat_safety_guardrails.dart` | Pure response policy extracted from the composer notifier and covered independently; streaming/persistence orchestration remains in the notifier. |
 | Chat prompt context policy | `features/chat/domain/services/chat_prompt_context.dart` | Pinned-entity and grounded-swap formatting are pure domain helpers; network, persistence, and streaming remain outside. |
 | Failure taxonomy | `core/errors/app_failure.dart` | SDK-neutral categories retain structured diagnostics; Scanner adopts the type while preserving existing feature-specific user copy and return contracts. |
 | Use cases | Chat and Insights domain folders | Good and behaviorally important; logging/scanner use cases are still embedded in repositories/services. |
 | Firebase data access | `lib/infrastructure/firebase/firestore` | Shared Firebase adapters are isolated from `core`; feature-specific data-source ownership remains a future incremental step. |
-| AI/network access | `lib/core/ai/client/ai_client.dart` (contract), `lib/infrastructure/ai/ai_proxy_client.dart` (implementation), `lib/infrastructure/open_food_facts/off_service.dart` | Shared AI contracts and concrete external adapters have narrow boundaries; Chat, Insights, and Scanner retain feature-owned orchestration. |
+| AI/network access | `lib/core/ai/client/ai_client.dart` (contract), `lib/infrastructure/ai/ai_proxy_client.dart` (implementation) | Shared AI contracts and concrete external adapters have narrow boundaries; Chat, Insights, and Scanner retain feature-owned orchestration. |
 | Models/entities | Mostly `core/models` | Works, but mixes persistence, domain, and presentation shapes. Auth is the only clearly separated entity/model pair. |
 | App composition | `app/di`, `app/app.dart` | `app/app.dart` is the widget composition root; `core/di` retains only the GetIt handle. |
 | Navigation | `app/router/app_router.dart`, route constants in `core/router` | Router now belongs to app; route constants/codec remain shared because notification/model call sites still use them. |
@@ -443,7 +442,6 @@ lib/
 │   ├── ai/                              # Concrete AI proxy implementation
 │   ├── firebase/                        # Shared Firebase adapters and Firestore services
 │   │   └── firestore/                   # Firestore adapters and contracts
-│   ├── open_food_facts/                  # Open Food Facts/Dio adapter
 │   ├── payments/                         # RevenueCat purchase adapter
 │   └── platform/                         # Device, connectivity, app, and platform adapters
 │
@@ -493,7 +491,8 @@ The active public import paths now point directly to the canonical libraries. Im
 | `lib/infrastructure/firebase/notification_ids.dart` | Stable local notification identifiers |
 | `lib/infrastructure/firebase/notification_payload_router.dart` | Payload-to-route mapping through `NotificationNavigationPort` |
 | `lib/infrastructure/firebase/firestore/history_firestore_service.dart` | Explicit history contract and Firestore implementation files |
-| `lib/infrastructure/open_food_facts/off_service.dart` | Concrete Open Food Facts adapter and product mapping/cache implementation |
+| `lib/core/scoring/photo_meal_scorer.dart` | Concrete photo meal score evaluation and product rating |
+| `lib/core/scoring/user_profile_scorer.dart` | User profile gut score calculator |
 | `lib/infrastructure/payments/purchase_service.dart` | Concrete RevenueCat purchase and entitlement adapter |
 | `lib/infrastructure/platform/` | Concrete app-version, device-info, connectivity, sharing, review, and URL integrations |
 
@@ -531,7 +530,6 @@ lib/
 │   ├── ai/
 │   ├── firebase/
 │   │   └── firestore/
-│   ├── open_food_facts/
 │   ├── payments/
 │   └── platform/
 ├── features/
@@ -713,7 +711,7 @@ Notification payloads still map to the same existing route constants; only the d
 
 ### E.8 Deterministic scanner scoring policy
 
-`ScannerRepositoryImpl` now delegates score calculation and sensitivity re-flagging to `ScannerScoreService`. The service has no Firebase, network, Flutter, or storage dependency; production DI registers it explicitly, while the optional constructor seam keeps existing repository test fixtures source-compatible. The repository still owns AI, Open Food Facts, analytics, cache, persistence, and notification orchestration.
+`ScannerRepositoryImpl` now delegates score calculation and sensitivity re-flagging to `PhotoMealScorer` (`lib/core/scoring/photo_meal_scorer.dart`). The service has no Firebase, network, Flutter, or storage dependency; production DI registers it explicitly, while the optional constructor seam keeps existing repository test fixtures source-compatible. The repository still owns AI vision analysis, analytics, cache, persistence, and notification orchestration.
 
 ```dart
 final updatedScan = _scoreService.applyEngineScore(
@@ -878,15 +876,13 @@ app/bootstrap.dart
 └── AppNotificationNavigation → AppNavigator → GoRouter
 ```
 
-**Benefit:** core notification behavior is testable with a fake navigation port and no longer depends directly on the app/router implementation. Payload mapping and route behavior remain unchanged.
-
 ### F.7 Scanner scoring policy
 
 **Before**
 
 ```text
 ScannerRepositoryImpl
-├── Open Food Facts
+├── External lookup
 ├── AI/classification
 ├── score calculation
 ├── sensitivity matching
@@ -898,15 +894,15 @@ ScannerRepositoryImpl
 
 ```text
 ScannerRepositoryImpl
-├── Open Food Facts / AI orchestration
-├── ScannerScoreService
+├── AI vision orchestration
+├── PhotoMealScorer / UserProfileScorer (`lib/core/scoring/`)
 │   ├── deterministic score policy
 │   └── sensitivity re-flagging
 ├── persistence
 └── notifications
 ```
 
-**Benefit:** deterministic business policy is independently testable and the repository's remaining external-workflow responsibilities are explicit. No scan output or persistence behavior was changed.
+**Benefit:** deterministic business policy is independently testable in `lib/core/scoring/` and the repository's remaining external-workflow responsibilities are explicit. No scan output or persistence behavior was changed.
 
 ### F.8 Chat safety policy
 
@@ -1020,7 +1016,7 @@ Prioritize:
 - `AppFailure` classification and Scanner failure state;
 - `ChatPromptContext`, `ChatSafetyGuardrails`, `SendMessageStreamUseCase`, `ProcessChatTagUseCase`, `PersistAiResponseUseCase`;
 - `GenerateInsightUseCase`, `BuildUnifiedJournalUseCase`, `CheckInsightThresholdUseCase`;
-- `ScannerScoreService` deterministic score, no-data fallback, explanation preservation, and sensitivity re-flagging;
+- `PhotoMealScorer` deterministic score, no-data fallback, explanation preservation, and sensitivity re-flagging;
 - `ScannerRepositoryImpl` cache hit/stale/miss and persistence gating;
 - model mappers and legacy Firestore map compatibility;
 - `AuthRepositoryImpl` merge/error mapping;
@@ -1044,7 +1040,7 @@ Run against Firebase emulators where possible:
 1. anonymous sign-in → onboarding → chat;
 2. anonymous account upgrade and merge conflict resolution;
 3. chat streaming → passive meal/symptom persistence;
-4. barcode scan → Open Food Facts → AI analysis → history;
+4. product/barcode scan → AI vision analysis → history;
 5. vision scan → scan result → detail route;
 6. insight threshold → generation → dashboard stream;
 7. logout/login account switching and stream cleanup;
@@ -1073,7 +1069,7 @@ For the Firebase-dependent integration suite, start the configured emulators and
 ### P1 — High value
 
 1. Continue extracting Chat composer library-part workflows into cohesive application services/use cases; the files are now separated by responsibility, while stream protocol and outbox semantics still share the notifier state boundary.
-2. Continue splitting `ScannerRepositoryImpl` into barcode lookup, vision analysis, and persistence policies behind the existing `ScannerRepository` contract; deterministic scoring is now isolated in `ScannerScoreService`.
+2. Continue splitting `ScannerRepositoryImpl` into product lookup, vision analysis, and persistence policies behind the existing `ScannerRepository` contract; deterministic scoring is now isolated in `PhotoMealScorer` and `UserProfileScorer`.
 3. Move Firestore implementations into feature `data/datasources` with compatibility adapters.
 4. Continue applying the SDK-neutral `AppFailure` taxonomy at repository/use-case boundaries and map categories to current UI messages; Scanner operation state is the first migrated boundary.
 5. Migrate Chat/Scanner/Insights models from `core/models` into feature entities and DTOs one contract at a time.

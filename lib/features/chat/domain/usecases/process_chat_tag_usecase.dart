@@ -324,6 +324,35 @@ String _sanitizeSensitiveRecommendationProse(String output, List<String> sensiti
   return '${output.substring(0, heading.end)}\n\n$replacement${remainder.isEmpty ? '' : '\n\n$remainder'}';
 }
 
+final _hallucinatedSensitivityConflictPattern = RegExp(
+  r'[^\n.]*\bconflicts?\s+with\s+your\s+active\b[^\n.]*(?:sensitivity|preference|exclusion)[^\n.]*\.?[ \t]*',
+  caseSensitive: false,
+);
+
+bool _hasHallucinatedSensitivityConflict(String output, List<String> sensitivities) {
+  for (final match in _hallucinatedSensitivityConflictPattern.allMatches(output)) {
+    final sentence = match.group(0) ?? '';
+    if (_matchingSensitivities(sentence, sensitivities).isEmpty) {
+      return true;
+    }
+  }
+  return false;
+}
+
+String _stripHallucinatedSensitivityConflicts(String output, List<String> sensitivities) {
+  var changed = false;
+  final cleaned = output.replaceAllMapped(_hallucinatedSensitivityConflictPattern, (match) {
+    final sentence = match.group(0) ?? '';
+    if (_matchingSensitivities(sentence, sensitivities).isEmpty) {
+      changed = true;
+      return '';
+    }
+    return sentence;
+  });
+  if (!changed) return output;
+  return cleaned.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
 String _appendLinkedSymptomNote(String output, String? foodName, AIInsight? insight, List<BodyPattern> patterns) {
   if (foodName == null || foodName.trim().isEmpty) return output;
 
@@ -1000,8 +1029,17 @@ class ProcessChatTagUseCase {
         // 🚀 Professional ID Mapping: Ensure the scanId used in Firestore (convention: msgId_scan)
         // is attached to the model so hydration works correctly when viewing full reports.
         // We also pass 'decoded' as rawData so all context (meal strategy, etc.) is preserved.
-        final rawData = Map<String, dynamic>.from(decoded)..['scan'] = scanMap;
         final displayText = stripAiStructuredDataForDisplay(text);
+        if (_hasHallucinatedSensitivityConflict(displayText, userSensitivities) && scanMap['impactType']?.toString().toLowerCase() == 'negative') {
+          final score = (scanMap['score'] as num?)?.toInt();
+          final nova = (scanMap['novaGroup'] as num?)?.toInt();
+          final ingredients = scanMap['ingredients'] is List ? (scanMap['ingredients'] as List).whereType<Map>().map((e) => e['name']?.toString() ?? '').toList() : const <String>[];
+          final hasActualMatch = ingredients.any((name) => _matchingSensitivity(name, userSensitivities) != null);
+          if (!hasActualMatch && score != null && score >= 70 && (nova == null || nova <= 3)) {
+            scanMap['impactType'] = 'neutral';
+          }
+        }
+        final rawData = Map<String, dynamic>.from(decoded)..['scan'] = scanMap;
         scanData = ScanResult.fromMap(scanMap).copyWith(
           source: imageMode ?? source,
           userImageUrl: imageUrl,
@@ -1280,6 +1318,7 @@ class ProcessChatTagUseCase {
 
     // --- STEP 3: UI STRIPPING ---
     displayOutput = stripAiStructuredDataForDisplay(text);
+    displayOutput = _stripHallucinatedSensitivityConflicts(displayOutput, userSensitivities);
     displayOutput = _removeSensitivePraiseFromWorkingWell(displayOutput, userSensitivities);
     displayOutput = _sanitizeSensitiveRecommendationProse(displayOutput, userSensitivities);
     displayOutput = _appendLinkedSymptomNote(displayOutput, resolvedFoodName, insight, patterns);

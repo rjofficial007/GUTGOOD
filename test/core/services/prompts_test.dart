@@ -136,6 +136,19 @@ void main() {
       final withoutMeal = Prompts.chatSystemInstruction(intent: 'MEAL_RATING', mode: 'FOOD');
       expect(withoutMeal, isNot(contains('Latest Meal/Scan: Grilled Salmon Salad')));
     });
+
+    test('places CRITICAL PROFILE OVERRIDE guard right below RECENT CONVERSATION SUMMARY', () {
+      final withSummary = Prompts.chatSystemInstruction(
+        intent: 'COMPLETE_ANALYSIS',
+        mode: 'FOOD',
+        historySummary: 'Discussed tacos and cheese earlier.',
+        sensitivities: const ['Sugar'],
+      );
+
+      expect(withSummary, contains('RECENT CONVERSATION SUMMARY'));
+      expect(withSummary, contains('CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZATION DATA strictly override any past preferences mentioned in this summary.'));
+      expect(withSummary.indexOf('CRITICAL PROFILE OVERRIDE: The current selections'), greaterThan(withSummary.indexOf('RECENT CONVERSATION SUMMARY')));
+    });
   });
 
   group('Prompts.chatSystemInstruction — cacheability contract', () {

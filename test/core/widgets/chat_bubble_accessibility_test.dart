@@ -97,13 +97,13 @@ void main() {
       ),
     );
 
-    expect(find.text('Reading the menu…'), findsOneWidget);
-    expect(find.bySemanticsLabel('Reading the menu…'), findsOneWidget);
+    expect(find.text('Peeping the menu real quick…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Peeping the menu real quick…'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
 
-    expect(find.text('Preparing recommendations…'), findsOneWidget);
-    expect(find.bySemanticsLabel('Preparing recommendations…'), findsOneWidget);
+    expect(find.text('Cooking up recommendations…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Cooking up recommendations…'), findsOneWidget);
     semantics.dispose();
   });
 }

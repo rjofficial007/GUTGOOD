@@ -17,6 +17,7 @@ class _SymptomDetailsCardState extends State<_SymptomDetailsCard> {
 
   Future<void> _handleTimingPrompt() async {
     if (_isLoading) return;
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     setState(() => _isLoading = true);
 
     try {

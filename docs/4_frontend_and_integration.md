@@ -208,25 +208,13 @@ The Flutter implementation for this contract is `AiProxyClient` in `lib/infrastr
 
 ---
 
-### 5.2 Open Food Facts API Contract
+### 5.2 Pexels Media Service Contract
 
 #### Endpoint:
-`GET https://world.openfoodfacts.org/api/v2/product/{barcode}.json`
+`GET https://api.pexels.com/v1/search?query={query}&per_page={count}`
 
 #### Response Field Mapping:
-```json
-{
-  "status": 1,
-  "product": {
-    "product_name": "Organic Almond Milk",
-    "brands": "Clean Brand",
-    "image_front_url": "https://images.openfoodfacts.org/...",
-    "nova_group": 1,
-    "additives_tags": ["en:e322", "en:e415"],
-    "ingredients_text": "Filtered water, organic almonds, sea salt."
-  }
-}
-```
+Maps stock photo results to `PexelsPhoto` domain models (`lib/core/models/media/pexels_photo.dart`) for food swap visual representation.
 
 ---
 

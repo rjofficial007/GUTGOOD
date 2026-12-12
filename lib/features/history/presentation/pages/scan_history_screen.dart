@@ -13,6 +13,7 @@ import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/guided_empty_state.dart';
 import 'package:gutgood/core/widgets/gut_app_bar.dart';
+import 'package:gutgood/core/widgets/gut_offline_error_card.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
 import 'package:gutgood/features/history/presentation/widgets/journal_timeline_widgets.dart';
 import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
@@ -101,14 +102,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             child: Center(
               child: Padding(
                 padding: EdgeInsets.all(24.w),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(AppStrings.errorLoadSymptoms),
-                    Gap.h12,
-                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text(AppStrings.tryAgain)),
-                  ],
-                ),
+                child: GutOfflineErrorCard(title: AppStrings.errorLoadSymptoms, subtitle: 'Connect to the internet to load symptom log history.', onRetry: notifier.refreshSymptoms),
               ),
             ),
           )
@@ -121,12 +115,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16.w, 8.w, 16.w, 12.w),
-                child: Row(
-                  children: [
-                    const Expanded(child: Text(AppStrings.someSymptomsFailed)),
-                    TextButton(onPressed: notifier.refreshSymptoms, child: const Text(AppStrings.retry)),
-                  ],
-                ),
+                child: GutOfflineErrorCard(title: AppStrings.someSymptomsFailed, compact: true, onRetry: notifier.refreshSymptoms),
               ),
             ),
           _TimelineBody(entries: entries),

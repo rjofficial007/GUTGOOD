@@ -280,13 +280,29 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
 
   // Document cursors retain records sharing a timestamp at page boundaries.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _historyDocuments(Query<Map<String, dynamic>> query, {required bool allPages}) async {
-    if (!allPages) return (await query.get()).docs;
+    if (!allPages) {
+      try {
+        return (await query.get()).docs;
+      } catch (e) {
+        if (e is FirebaseException && (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
+          return (await query.get(const GetOptions(source: Source.cache))).docs;
+        }
+        rethrow;
+      }
+    }
     final documents = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     var page = query.limit(150);
     while (true) {
-      // A complete analysis requires server data; an incomplete offline cache
-      // must never overwrite the saved insight snapshot.
-      final snapshot = await page.get(const GetOptions(source: Source.server));
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      try {
+        snapshot = await page.get(const GetOptions(source: Source.server));
+      } catch (e) {
+        if (e is FirebaseException && (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
+          snapshot = await page.get(const GetOptions(source: Source.cache));
+        } else {
+          rethrow;
+        }
+      }
       documents.addAll(snapshot.docs);
       if (snapshot.docs.length < 150) return documents;
       page = query.startAfterDocument(snapshot.docs.last).limit(150);
@@ -361,7 +377,11 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
 
       return results;
     } catch (e) {
-      AppLogger.firestore('Error getting scan history', error: e);
+      if (e is FirebaseException && (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
+        AppLogger.firestore('Getting scan history unavailable (offline)');
+      } else {
+        AppLogger.firestore('Error getting scan history', error: e);
+      }
       if (throwOnError) rethrow;
       return [];
     }
@@ -681,7 +701,11 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       final results = documents.map((doc) => MealLog.fromMap({...doc.data(), 'id': doc.id})).toList();
       return results;
     } catch (e) {
-      AppLogger.firestore('Error getting recent meal logs', error: e);
+      if (e is FirebaseException && (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
+        AppLogger.firestore('Getting recent meal logs unavailable (offline)');
+      } else {
+        AppLogger.firestore('Error getting recent meal logs', error: e);
+      }
       if (throwOnError) rethrow;
       return [];
     }
@@ -788,7 +812,11 @@ class HistoryFirestoreServiceImpl implements HistoryFirestoreService {
       final snapshot = await query.count().get();
       return snapshot.count ?? 0;
     } catch (e) {
-      AppLogger.firestore('Count query failed ($label)', error: e);
+      if (e is FirebaseException && (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
+        AppLogger.firestore('Count query unavailable (offline) ($label)');
+      } else {
+        AppLogger.firestore('Count query failed ($label)', error: e);
+      }
       return onError;
     }
   }

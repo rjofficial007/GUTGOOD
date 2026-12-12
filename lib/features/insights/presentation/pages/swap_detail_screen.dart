@@ -9,10 +9,14 @@ import 'package:gutgood/core/constants/app_sizes.dart';
 import 'package:gutgood/core/constants/app_strings.dart';
 import 'package:gutgood/core/di/di_instance.dart';
 import 'package:gutgood/core/models/models.dart';
+import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/insight_theme.dart';
+import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/network_error_classifier.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/features/insights/application/usecases/generate_swap_detail_usecase.dart';
 import 'package:gutgood/features/insights/presentation/widgets/insight_ai_quota_notice.dart';
@@ -97,6 +101,8 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
     } catch (error, stackTrace) {
       if (error is AiQuotaExceededException) {
         AppLogger.ai('Swap detail generation quota exceeded for ${alternative.name}');
+      } else if (error is AiNetworkException || isOfflineError(error)) {
+        AppLogger.network('Swap detail generation offline for ${alternative.name}');
       } else {
         AppLogger.ai('Could not generate swap detail information for ${alternative.name}', error: error, stackTrace: stackTrace);
       }
@@ -184,6 +190,7 @@ class _SwapDetailScreenState extends State<SwapDetailScreen> {
                           ] else if (!_swapDetailsQuotaExceeded && _swapDetailsGenerationFailed) ...[
                             _SwapDetailsRetryCard(
                               onRetry: () {
+                                if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
                                 setState(() {
                                   _isLoadingSwapDetails = true;
                                   _swapDetailsGenerationFailed = false;
@@ -699,23 +706,83 @@ class _SwapDetailsRetryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.insightTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(12.w),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: theme.card,
-        borderRadius: BorderRadius.circular(18.w),
-        border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? theme.border : Colors.transparent),
+        borderRadius: BorderRadius.circular(22.r),
+        border: Border.all(color: isDark ? theme.border : theme.border.withValues(alpha: 0.6), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              'Could not load swap details.',
-              style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: theme.textSecondary),
+          Row(
+            children: [
+              Container(
+                width: 36.w,
+                height: 36.w,
+                decoration: BoxDecoration(color: context.appColorScheme.softWarning, shape: BoxShape.circle),
+                alignment: Alignment.center,
+                child: Icon(AppIcons.wifiOff, size: 18.sp, color: context.appColorScheme.warning),
+              ),
+              Gap.w12,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AI Swap Details Offline',
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: theme.textPrimary, fontSize: 15.sp),
+                    ),
+                    Gap.h2,
+                    Text(
+                      'Connect to the internet to load detailed benefits, ingredients, and gut health tips.',
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: theme.textSecondary, fontSize: 13.sp, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Gap.h14,
+          SizedBox(
+            width: double.infinity,
+            height: 42.h,
+            child: OutlinedButton(
+              onPressed: () {
+                HapticHelper.light();
+                onRetry();
+              },
+              style: OutlinedButton.styleFrom(
+                backgroundColor: isDark ? theme.card : Colors.white,
+                foregroundColor: theme.textPrimary,
+                side: BorderSide(color: theme.border.withValues(alpha: 0.8), width: 1.2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(AppIcons.refreshCw, size: 15.sp, color: theme.textPrimary),
+                  Gap.w8,
+                  Text(
+                    AppStrings.retry,
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: theme.textPrimary),
+                  ),
+                ],
+              ),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text(AppStrings.retry)),
         ],
       ),
     );

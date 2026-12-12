@@ -36,9 +36,9 @@ Key user pain points:
 
 ## 3. Core Features
 
-### 3.1 Hybrid Barcode & Vision Scanner
-* **Barcode Scanning:** Real-time barcode scanning via Open Food Facts database for instant product lookup, NOVA classification, and additive breakdown.
-* **Ingredient Label Vision-AI:** Uses OpenAI GPT Vision to parse raw ingredient lists from photos when barcodes are missing or unavailable.
+### 3.1 AI Vision Scanner
+* **Barcode & Product Analysis:** Barcode scanning and AI vision analysis for instant product lookup, component classification, and additive breakdown.
+* **Ingredient Label Vision-AI:** Uses OpenAI GPT Vision to parse raw ingredient lists from photos.
 * **Meal Snap:** Vision-AI analysis of cooked or raw meals to identify ingredients, estimate gut impact, and log meals effortlessly.
 * **Restaurant Menu Survival Mode:** Analyzes photographed restaurant menus, ranking dishes from safest to highest risk based on the user's profile.
 
@@ -98,7 +98,7 @@ Key user pain points:
 | Metric | Target | Measurement Method |
 |---|---|---|
 | **User Retention (30-Day)** | > 40% active retention | Firebase Analytics Cohort Analysis |
-| **Scan Resolution Rate** | > 95% successful scan parsing | Open Food Facts API + GPT Vision fallback logs |
+| **Scan Resolution Rate** | > 95% successful scan parsing | AI Vision scan parsing logs |
 | **AI Chat Latency** | < 2.0s Time-To-First-Token | Performance Monitoring on `aiProxy` Cloud Function |
 | **Symptom Reduction Impact** | +15 point avg Gut Score increase in 30 days | User historical Gut Score records |
 | **Paywall Conversion** | > 5% onboarding conversion | RevenueCat Purchase Events |

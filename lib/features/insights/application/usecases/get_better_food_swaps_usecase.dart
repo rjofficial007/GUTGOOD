@@ -10,6 +10,7 @@ import 'package:gutgood/core/ai/protocol/ai_constants.dart';
 import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 import 'package:gutgood/core/utils/model_utils.dart';
+import 'package:gutgood/core/utils/network_error_classifier.dart';
 import 'package:gutgood/features/chat/domain/repositories/chat_repository.dart';
 import 'package:gutgood/features/insights/domain/repositories/insight_repository.dart';
 import 'package:gutgood/features/insights/domain/services/better_food_swaps_prompt.dart';
@@ -74,13 +75,21 @@ class GetBetterFoodSwapsUseCase {
     final recentData = await Future.wait<dynamic>([
       _insightRepository.getRecentMeals(recentStart),
       _insightRepository.getRecentScans(recentStart).catchError((error) {
-        AppLogger.firestore('Could not load consumed scans for food swaps', error: error);
+        if (isOfflineError(error)) {
+          AppLogger.network('Could not load consumed scans for food swaps (offline)');
+        } else {
+          AppLogger.firestore('Could not load consumed scans for food swaps', error: error);
+        }
         return <ScanResult>[];
       }),
       if (profileLoaded) Future<UserProfile?>.value(profile) else _loadProfile(),
       if (reuseChatSwaps)
         _chatRepository.getRecentMessages(since: recentStart, limit: 50).catchError((error) {
-          AppLogger.firestore('Could not load recent chat messages for food swaps', error: error);
+          if (isOfflineError(error)) {
+            AppLogger.network('Could not load recent chat messages for food swaps (offline)');
+          } else {
+            AppLogger.firestore('Could not load recent chat messages for food swaps', error: error);
+          }
           return <ChatMessage>[];
         })
       else

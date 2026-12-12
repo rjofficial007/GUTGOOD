@@ -24,6 +24,8 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 | [Subscription flow](docs/SUBSCRIPTION_FLOW.md) | RevenueCat purchase and restore flow, Premium status synchronization, and free quotas. |
 | [AI coding workflow](docs/AI_AGENT_WORKFLOW.md) | Development, prompt changes, testing guidelines, and emulator usage. |
 | [App data specification](docs/APP_DATA_SPECIFICATION.md) | Persisted models, structured AI envelopes, and screen data requirements. |
+| [App models guide](docs/APP_MODELS_GUIDE.md) | Comprehensive guide to domain models, AI metadata, scans, notifications, and user state. |
+| [App prompts guide](docs/APP_PROMPTS_GUIDE.md) | Centralized guide to AI prompt modes, formatting rules, schemas, and usage rules. |
 | [App taxonomy and reference data](docs/APP_TAXONOMY_AND_REFERENCE_DATA.md) | Complete catalog of goals, sensitivities, lifestyle options, symptoms, and cycle phases. |
 | [Models and UI mapping](docs/MODELS_AND_UI_MAPPING.md) | Source model and presentation mapping with examples. |
 | [Firebase setup guide](docs/FIREBASE_SETUP_GUIDE.md) | Firebase, Secret Manager, Cloud Functions, rules, and emulator setup. |
@@ -40,7 +42,7 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 
 - **AI chat companion:** Streaming conversations about meals, symptoms, food quality, and gut health.
 - **Passive logging:** AI-structured meal and scan records, plus context-aware extraction of symptoms and body/energy feelings from Chat messages. A record is saved only when the user clearly reports experiencing it; questions, hypothetical examples, negations, and mentions about someone else are not logged. Symptom records use the user's `journal_logs` collection and appear in History → Body & Symptoms.
-- **Hybrid scanner:** Barcode lookup through Open Food Facts plus AI analysis for meals, labels, products, and restaurant menus.
+- **AI scanner:** Multi-mode vision scanning for meals, labels, products, and restaurant menus with custom scoring algorithms.
 - **Personalized food swaps:** Alternatives grounded in the user's goals, sensitivities, and available product data. Generated swaps from Chat messages and Scanner results are automatically reused on the Insights tab (`GetBetterFoodSwapsUseCase.reuseChatSwaps`) to eliminate redundant AI calls.
 - **Insights:** Daily Gut Score, recurring body patterns, food impacts, weekly recaps, next steps, and evidence.
 - **Activity-triggered notifications:** 100% client-side local notifications for dynamic Pattern Alerts (*"We noticed something..."*), Post-Meal Check-Ins (*"Quick gut check..."*), and Insight Summaries (*"Your food has a story..."*), with a strict daily budget cap of max 2/day.
@@ -59,7 +61,7 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 - **Navigation:** GoRouter with app-owned routing in `lib/app/router/`
 - **Backend:** Firebase Auth, Firestore, Storage, Remote Config, Cloud Functions, Messaging, Analytics, and Crashlytics
 - **AI:** OpenAI models through the `aiProxy` Cloud Function
-- **Nutrition data:** Open Food Facts
+- **Scoring & Analysis:** AI vision models and internal scoring engine (`lib/core/scoring/`)
 - **Subscriptions:** RevenueCat via `purchases_flutter`
 - **Monitoring:** Firebase Analytics and Crashlytics
 
@@ -70,9 +72,8 @@ All project documentation is in [`docs/`](docs/README.md). The documentation is 
 The application follows a practical feature-first Clean Architecture split:
 
 - `lib/app/` owns process bootstrap, composition-root DI, routing, navigation adapters, and global theme registration. DI registrations are grouped into `app/di/` modules for AI, Firebase, platform, external, feature services, repositories/providers, and use cases.
-- `lib/core/` contains shared models, application-level services, utilities, design tokens, and reusable core widgets. Firebase adapters do not live here.
+- `lib/core/` contains shared models, application-level services, scoring engines (`lib/core/scoring/`), utilities, design tokens, and reusable core widgets. Firebase adapters do not live here.
 - `lib/infrastructure/firebase/` contains shared Firebase adapters for Analytics, Crashlytics, Remote Config, Storage, Messaging/notifications, and Firestore access. Firebase initialization remains in `lib/app/bootstrap.dart`.
-- `lib/infrastructure/open_food_facts/` contains the Open Food Facts/Dio adapter used by Scanner and Chat.
 - `lib/infrastructure/payments/` contains the concrete RevenueCat purchase adapter; Auth owns entitlement and paywall orchestration.
 - `lib/infrastructure/platform/` contains concrete device, app-version, connectivity, sharing, review, and URL-launching integrations.
 - `lib/core/ai/` is the shared AI boundary:

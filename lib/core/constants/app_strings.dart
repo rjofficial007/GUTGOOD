@@ -51,6 +51,8 @@ class AppStrings {
   static const String paywallRestore = 'Restore purchases';
   static const String paywallTerms = 'Terms';
   static const String paywallPrivacy = 'Privacy';
+  static const String autoRenewalDisclosure =
+      'Payment charged to Apple ID account at confirmation. Subscription auto-renews unless canceled at least 24h before end of current period. Manage or cancel anytime in Apple ID Settings.';
   static const String cancelAnytime = 'Cancel anytime.';
   static const String bestValue = 'Best value';
   static const String yearly = 'Yearly';
@@ -358,6 +360,7 @@ class AppStrings {
   static const String reminders = 'Activity Notifications';
   static const String deleteAccountTitle = 'Delete Account?';
   static const String deleteAccountConfirm = 'This action is permanent and cannot be undone. All your data, history, and scans will be permanently deleted.';
+  static const String deleteAccountSubscriptionWarning = 'Note: Deleting your GutGood account does NOT automatically cancel an active Apple App Store subscription. Please manage or cancel active subscriptions in your iOS Account Settings.';
   static const String deletePermanently = 'Delete Permanently';
   static const String selectVisualStyle = 'Select your preferred visual style for the app.';
   static const String updatePreferencesSubtitle = 'Update your preferences to help personalize your experience.';

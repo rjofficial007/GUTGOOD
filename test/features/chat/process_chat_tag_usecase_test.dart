@@ -1285,5 +1285,71 @@ This meal contains eggs.
       expect(result.text, contains('🥬 **Spinach**'));
       expect(result.text, contains('Eggs appears to match your selected Eggs sensitivity'));
     });
+
+    test('strips hallucinated sensitivity conflict and neutralizes false negative impactType', () {
+      final response = '''
+**Would I swap anything?**
+
+This item contains cheese, which conflicts with your active sensitivity preference.
+
+🥗 **Quinoa Salad**: A fiber-rich option.
+
+[GUTGOOD_DATA]${jsonEncode({
+        'image_mode': 'FOOD',
+        'intent': 'COMPLETE_ANALYSIS',
+        'scan': {
+          'productName': 'Broccoli Cheese Casserole',
+          'category': 'meal',
+          'foodType': 'baked casserole',
+          'score': 75,
+          'impactType': 'negative',
+          'novaGroup': 3,
+          'ingredients': [
+            {'name': 'Broccoli', 'impact': 'Positive', 'confidence': 1.0},
+            {'name': 'Cheese', 'impact': 'Neutral', 'confidence': 1.0},
+          ],
+          'time': '2026-12-12T12:09:50Z',
+        },
+      })}[/GUTGOOD_DATA]
+''';
+
+      final result = useCase.call(response, isFinal: true, userSensitivities: const ['Sugar', 'Artificial dyes']);
+
+      expect(result.text, isNot(contains('conflicts with your active sensitivity preference')));
+      expect(result.scan?.impactType, ImpactType.neutral);
+    });
+
+    test('preserves sensitivity conflict when user actually has matching sensitivity', () {
+      final response = '''
+**Would I swap anything?**
+
+This item contains cheese, which conflicts with your active Dairy preference.
+
+🥗 **Quinoa Salad**: A fiber-rich option.
+
+[GUTGOOD_DATA]${jsonEncode({
+        'image_mode': 'FOOD',
+        'intent': 'COMPLETE_ANALYSIS',
+        'scan': {
+          'productName': 'Broccoli Cheese Casserole',
+          'category': 'meal',
+          'foodType': 'baked casserole',
+          'score': 75,
+          'impactType': 'negative',
+          'novaGroup': 3,
+          'ingredients': [
+            {'name': 'Broccoli', 'impact': 'Positive', 'confidence': 1.0},
+            {'name': 'Cheese', 'impact': 'Neutral', 'confidence': 1.0},
+          ],
+          'time': '2026-12-12T12:09:50Z',
+        },
+      })}[/GUTGOOD_DATA]
+''';
+
+      final result = useCase.call(response, isFinal: true, userSensitivities: const ['Dairy']);
+
+      expect(result.text, contains('conflicts with your active Dairy preference'));
+      expect(result.scan?.impactType, ImpactType.negative);
+    });
   });
 }

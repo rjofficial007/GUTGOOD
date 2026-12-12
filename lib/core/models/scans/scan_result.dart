@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
@@ -116,7 +115,7 @@ class ScanResult extends Equatable {
     // A real zero is valid. Missing, malformed, fractional, or out-of-range
     // values are unavailable and must not be represented as a scored zero.
     final parsedScore = ModelUtils.tryParseScore(map['score']);
-    var score = parsedScore ?? 0;
+    final score = parsedScore ?? 0;
     final scoreAvailable = parsedScore != null && (map.containsKey('scoreAvailable') ? ModelUtils.parseBool(map['scoreAvailable']) : true);
 
     if (map['impactType'] == null && scoreAvailable) {
@@ -155,9 +154,6 @@ class ScanResult extends Equatable {
 
     if (scoreAvailable) {
       normalizedNova ??= _inferNovaGroupString(map: map, resolvedRaw: resolvedRaw, score: score, type: type, foodType: foodType);
-      if (normalizedNova == '4') {
-        score = math.min(score, 45);
-      }
     }
 
     // 🟢 FIXED: nutriscore is normalized to uppercase A-E

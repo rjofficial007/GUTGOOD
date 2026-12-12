@@ -14,6 +14,7 @@ import 'package:gutgood/core/utils/model_utils.dart';
 import 'package:gutgood/infrastructure/firebase/analytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/crashlytics_service.dart';
 import 'package:gutgood/infrastructure/firebase/remote_config_service.dart';
+import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
 import 'package:uuid/uuid.dart';
 
 /// Secure OpenAI client talking exclusively to the `aiProxy` Cloud Function.
@@ -26,17 +27,26 @@ import 'package:uuid/uuid.dart';
 ///    accepted risks R1–R3 (client-authoritative premium, unvalidated timezone
 ///    offset, guest profile-delete reset) — see docs/ACCEPTED_RISKS.md.
 class AiProxyClient implements AiClient {
-  AiProxyClient({required Dio dio, required FirebaseAuth auth, required RemoteConfigService config, required AnalyticsService analyticsService, required CrashlyticsService crashlyticsService})
-    : _dio = dio,
-      _auth = auth,
-      _config = config,
-      _analyticsService = analyticsService,
-      _crashlyticsService = crashlyticsService;
+  AiProxyClient({
+    required Dio dio,
+    required FirebaseAuth auth,
+    required RemoteConfigService config,
+    required AnalyticsService analyticsService,
+    required CrashlyticsService crashlyticsService,
+    required InternetConnectionChecker connectionChecker,
+  }) : _dio = dio,
+       _auth = auth,
+       _config = config,
+       _analyticsService = analyticsService,
+       _crashlyticsService = crashlyticsService,
+       _connectionChecker = connectionChecker;
+
   final Dio _dio;
   final FirebaseAuth _auth;
   final RemoteConfigService _config;
   final AnalyticsService _analyticsService;
   final CrashlyticsService _crashlyticsService;
+  final InternetConnectionChecker _connectionChecker;
 
   static const int _maxRetries = 3;
 
@@ -53,6 +63,16 @@ class AiProxyClient implements AiClient {
 
   @override
   String? get lastServedModel => _lastServedModel;
+
+  Future<void> _ensureConnected() async {
+    if (!_connectionChecker.isInternetAvailable.value) {
+      await _connectionChecker.checkConnection();
+      if (!_connectionChecker.isInternetAvailable.value) {
+        AppLogger.network('AiProxyClient: Connectivity check failed — device is offline.');
+        throw const AiNetworkException();
+      }
+    }
+  }
 
   Future<Map<String, String>> _buildHeaders(String idempotencyKey) async {
     final user = _auth.currentUser;
@@ -108,6 +128,7 @@ class AiProxyClient implements AiClient {
     String? usageType,
     int? promptVersion,
   }) async* {
+    await _ensureConnected();
     _lastResponseTruncated = false;
     _lastTruncationKind = null;
     _lastPromptVersion = null;
@@ -334,6 +355,7 @@ class AiProxyClient implements AiClient {
     int? promptVersion,
     int? maxTokens,
   }) async {
+    await _ensureConnected();
     _lastResponseTruncated = false;
     _lastTruncationKind = null;
     _lastPromptVersion = null;
@@ -424,6 +446,7 @@ class AiProxyClient implements AiClient {
   @override
   Future<String> summarizeHistory(List<ChatMessage> history, {String? previousSummary}) async {
     if (history.isEmpty) return previousSummary ?? '';
+    await _ensureConnected();
 
     // 🟢 Fix: Use toAiMap() to avoid payload-too-large (502) errors.
     final historyMaps = history.map((m) => m.toAiMap()).toList();

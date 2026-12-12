@@ -16,8 +16,7 @@ GutGood is a health-intelligence application built around:
 - goals, sensitivities, lifestyle, and cycle information;
 - AI chat;
 - barcode and vision scanning;
-- Open Food Facts product information;
-- deterministic gut-health scoring;
+- deterministic gut-health scoring (`lib/core/scoring/`);
 - meal, symptom, and scan history;
 - deterministic, client-generated Insights and patterns;
 - AI-assisted photo and chat interpretation where it adds value;
@@ -48,8 +47,8 @@ Feature use cases and repositories
 Firebase adapters   AI client contract    External adapters
   |                    |                      |
   v                    v                      v
-Firestore/Auth/    AI proxy transport    Open Food Facts /
-Storage/FCM        and response logic    RevenueCat/platform APIs
+Firestore/Auth/    AI proxy transport    RevenueCat/Pexels/
+Storage/FCM        and response logic    platform APIs
 ```
 
 The composition root connects these parts:
@@ -149,7 +148,6 @@ lib/
 │   ├── ai/                       # Concrete AI proxy transport
 │   ├── firebase/                 # Firebase and local-notification adapters
 │   │   └── firestore/             # Firestore service implementations
-│   ├── open_food_facts/           # Open Food Facts adapter
 │   ├── payments/                  # RevenueCat adapter
 │   └── platform/                  # Device and platform integrations
 │
@@ -227,7 +225,7 @@ Infrastructure contains code that knows about external SDKs or APIs:
 - Firebase Storage;
 - Firebase Messaging;
 - RevenueCat;
-- Open Food Facts;
+- Pexels API;
 - Dio and HTTP transport;
 - device and platform APIs;
 - local notifications.
@@ -282,8 +280,8 @@ initUseCaseDI()
 | `platform_di.dart` | App state, configuration, app version, device information, connectivity. |
 | `ai_di.dart` | `AiClient`, `AiProxyClient`, and AI classification services. |
 | `firebase_di.dart` | Analytics, Crashlytics, Remote Config, Firestore adapters, Storage, notifications. |
-| `external_di.dart` | Open Food Facts and RevenueCat adapters. |
-| `feature_service_di.dart` | Shared policies, outboxes, scoring, profile-owned services, and theme state. |
+| `external_di.dart` | Pexels and RevenueCat adapters. |
+| `feature_service_di.dart` | Shared policies, outboxes, scoring (`lib/core/scoring/`), profile-owned services, and theme state. |
 | `feature_di.dart` | Feature repositories and Provider/ChangeNotifier objects. |
 | `usecase_di.dart` | Chat, Insights, logging, and journal use cases. |
 
@@ -432,9 +430,9 @@ ScannerNotifier
     ↓
 ScannerRepository
     ↓
-Open Food Facts and/or AI
+AI Vision and Scan analysis
     ↓
-ScannerScoreService
+PhotoMealScorer / UserProfileScorer (`lib/core/scoring/`)
     ↓
 ScanResult
     ↓
@@ -445,8 +443,8 @@ Product details presentation
 
 The Scanner supports:
 
-- barcode lookup;
-- barcode result caching;
+- barcode and product analysis;
+- scan result caching;
 - label and ingredient analysis;
 - meal, menu, and vision flows;
 - AI classification;
@@ -461,12 +459,12 @@ Important files:
 ```text
 lib/features/scanner/presentation/
 lib/features/scanner/data/repositories/scanner_repository_impl.dart
-lib/features/scanner/data/services/scanner_score_service.dart
+lib/core/scoring/photo_meal_scorer.dart
+lib/core/scoring/user_profile_scorer.dart
 lib/features/scanner/domain/
-lib/infrastructure/open_food_facts/off_service.dart
 ```
 
-`ScannerScoreService` contains deterministic scoring and sensitivity policy. The repository coordinates the external work and persistence around that policy.
+`PhotoMealScorer` and `UserProfileScorer` contain deterministic scoring and sensitivity policy. The repository coordinates the AI vision work and persistence around that policy.
 
 ---
 
@@ -773,7 +771,7 @@ AppRouter
   → ScannerNotifier
   → ScannerRepository
   → ScannerRepositoryImpl
-  → OffService / AiClient / Firestore services
+  → AiClient / PhotoMealScorer / Firestore services
   → ScanResult
   → product detail screens
 ```
@@ -833,8 +831,8 @@ Read:
 ```text
 lib/features/scanner/presentation/providers/scanner_notifier.dart
 lib/features/scanner/data/repositories/scanner_repository_impl.dart
-lib/features/scanner/data/services/scanner_score_service.dart
-lib/infrastructure/open_food_facts/off_service.dart
+lib/core/scoring/photo_meal_scorer.dart
+lib/core/scoring/user_profile_scorer.dart
 ```
 
 Goal: understand external data, caching, deterministic scoring, AI analysis, and persistence.

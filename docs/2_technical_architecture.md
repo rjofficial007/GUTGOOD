@@ -18,7 +18,7 @@
 | **Backend & Cloud Services** | Firebase (Auth, Firestore, Storage, Remote Config, Cloud Functions, Messaging, Crashlytics, Analytics) | User authentication, cloud database, serverless backend, and telemetry |
 | **Local Persistence** | Firestore offline persistence + `shared_preferences` + file-backed outbox | Offline Firestore reads, lightweight key-value preferences, and resilient chat/image queues |
 | **AI Processing** | `AiClient` in `lib/core/ai/` with `AiProxyClient` in `lib/infrastructure/ai/` via the `aiProxy` Cloud Function | Vision analysis, streaming chat responses, intent detection, structured validation, and quota-aware error handling |
-| **Nutrition Database** | Open Food Facts API (`openfoodfacts` package) | Global barcode lookup for food products and ingredients |
+| **Scoring Engine** | Centralized modules in `lib/core/scoring/` (`user_profile_scorer`, `photo_meal_scorer`, `score_bands`, `yuka_score`) | Deterministic scoring and sensitivity risk rating |
 | **In-App Purchases** | RevenueCat (`purchases_flutter`) | Cross-platform subscription & entitlement management |
 
 ---
@@ -42,6 +42,7 @@ gutgood_app/
 │   │   ├── errors/                  # SDK-neutral failure taxonomy
 │   │   ├── models/                  # Shared domain and persistence models
 │   │   ├── router/                  # Route values, codecs, navigation ports
+│   │   ├── scoring/                 # User profile scorer, photo meal scorer, score bands, yuka score
 │   │   ├── services/                # Shared app state, configuration, and policies
 │   │   ├── theme/                   # AppPalette, AppTextStyles, ThemeExtensions
 │   │   ├── utils/                   # Logger, haptics, date helpers, pure utilities
@@ -51,7 +52,6 @@ gutgood_app/
 │   │   ├── ai/                       # Concrete AI proxy implementation
 │   │   ├── firebase/                # Shared Firebase adapters and Firestore services
 │   │   │   └── firestore/            # Firestore adapters and contracts
-│   │   ├── open_food_facts/          # Open Food Facts/Dio adapter
 │   │   ├── payments/                # RevenueCat purchase adapter
 │   │   └── platform/                # Device, connectivity, app, and platform adapters
 │   │
@@ -91,8 +91,8 @@ gutgood_app/
 ### Current dependency boundaries
 
 - `lib/app/` composes the application. Firebase initialization remains in `lib/app/bootstrap.dart`; registration modules under `lib/app/di/` are grouped by AI, Firebase, platform, external, feature services, repositories/providers, and use cases; `lib/core/di/di_instance.dart` only owns the GetIt handle.
+- `lib/core/scoring/` owns the scoring engine, user profile gut scoring, photo meal scoring, and sensitivity score bands.
 - `lib/infrastructure/firebase/` owns shared Firebase adapters and Firestore services. Feature repositories remain under `lib/features/*/data/repositories` and retain orchestration ownership.
-- `lib/infrastructure/open_food_facts/` owns the concrete Open Food Facts adapter; Scanner and Chat retain feature orchestration and repository ownership.
 - `lib/infrastructure/payments/` owns the concrete RevenueCat purchase adapter; Auth retains entitlement, paywall, and usage orchestration.
 - `lib/infrastructure/platform/` owns concrete device, app-version, connectivity, sharing, review, and URL-launching integrations.
 - `lib/core/ai/client/ai_client.dart` is the neutral AI contract. `lib/infrastructure/ai/ai_proxy_client.dart` is the concrete implementation and is registered as `AiClient`.
@@ -281,9 +281,10 @@ Prompt construction is centralized under `lib/core/ai/prompts/`, structured resu
 ```
 
 ### 4.3 External Integrations
-* **Open Food Facts REST API:**
-  - `GET https://world.openfoodfacts.org/api/v2/product/{barcode}.json`
-  - Fetches product name, brand, ingredients, additives, NOVA group, and images.
+* **OpenAI API (via `aiProxy` Cloud Function):**
+  - Generates structured food analysis, vision scanning, chat responses, and personalized food swaps.
+* **Pexels API (`PexelsService`):**
+  - Fetches curated food swap stock photos (`PexelsPhoto`).
 * **RevenueCat SDK (`purchases_flutter`):**
   - Entitlement listener syncs `isPremium` status into local `PurchaseProvider` and `user_profiles/{uid}` in Firestore.
 

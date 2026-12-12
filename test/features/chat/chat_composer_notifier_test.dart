@@ -440,6 +440,12 @@ void main() {
           parameters: any(named: 'parameters'),
         ),
       ).thenAnswer((_) async {});
+      when(
+        () => analyticsService.logEvent(
+          name: any(named: 'name'),
+          parameters: any(named: 'parameters'),
+        ),
+      ).thenAnswer((_) async {});
       await notifier.addAttachment(Uint8List(10));
 
       final result = await notifier.send(text: 'hello');
@@ -475,6 +481,12 @@ void main() {
         });
         when(() => historyNotifier.precomputeSummary()).thenAnswer((_) async {});
         when(() => storageService.compressForAi(any())).thenAnswer((inv) async => inv.positionalArguments[0] as Uint8List);
+      when(
+        () => analyticsService.logEvent(
+          name: any(named: 'name'),
+          parameters: any(named: 'parameters'),
+        ),
+      ).thenAnswer((_) async {});
         when(
           () => uploadOutbox.uploadOrEnqueue(
             bytes: any(named: 'bytes'),
@@ -716,6 +728,106 @@ void main() {
       expect(patched.isSending, isFalse);
       expect(patched.imageUrls, isEmpty);
       expect(patched.localImages, isNotNull, reason: 'poison/purged photo stays visible session-locally');
+    });
+
+    test('stateless image scan omits cachedSummary from systemInstruction', () async {
+      final messages = <ChatMessage>[];
+      when(() => auth.currentUser).thenReturn(MockUser());
+      when(() => historyNotifier.messages).thenReturn(messages);
+      when(() => historyNotifier.cachedSummary).thenReturn('You enjoyed Tacos, which may not support your gut health due to the cheese content.');
+      when(() => historyNotifier.userSensitivities).thenReturn(const ['Sugar']);
+      when(() => historyNotifier.cyclePhase).thenReturn('');
+      when(() => historyNotifier.addOptimisticMessage(any())).thenAnswer((inv) {
+        messages.insert(0, inv.positionalArguments[0] as ChatMessage);
+      });
+      when(() => historyNotifier.replaceMessage(any(), any())).thenAnswer((inv) {
+        final idx = messages.indexWhere((m) => m.localId == inv.positionalArguments[0]);
+        if (idx != -1) {
+          messages[idx] = inv.positionalArguments[1] as ChatMessage;
+        }
+      });
+      when(() => historyNotifier.precomputeSummary()).thenAnswer((_) async {});
+      when(() => storageService.compressForAi(any())).thenAnswer((inv) async => inv.positionalArguments[0] as Uint8List);
+      when(
+        () => analyticsService.logEvent(
+          name: any(named: 'name'),
+          parameters: any(named: 'parameters'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => uploadOutbox.uploadOrEnqueue(
+          bytes: any(named: 'bytes'),
+          chatLocalId: any(named: 'chatLocalId'),
+          index: any(named: 'index'),
+        ),
+      ).thenAnswer((_) async => 'https://example.com/food.jpg');
+      when(
+        () => aiClassifierService.classifyImage(
+          imageBytes: any(named: 'imageBytes'),
+          userText: any(named: 'userText'),
+          modeHint: any(named: 'modeHint'),
+          historySummary: any(named: 'historySummary'),
+        ),
+      ).thenAnswer((_) async => const AiClassificationResult(imageMode: 'FOOD', intent: 'COMPLETE_ANALYSIS', confidence: 1.0));
+      when(() => repository.saveMessage(any())).thenAnswer((inv) async => (inv.positionalArguments[0] as ChatMessage).copyWith(firestoreId: 'f1'));
+      when(
+        () => sendMessageStreamUseCase.call(
+          systemInstruction: any(named: 'systemInstruction'),
+          history: any(named: 'history'),
+          userText: any(named: 'userText'),
+          images: any(named: 'images'),
+          intent: any(named: 'intent'),
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).thenAnswer((_) => Stream.value('Hello there'));
+      when(
+        () => processChatTagUseCase.call(
+          any(),
+          userText: any(named: 'userText'),
+          imageUrl: any(named: 'imageUrl'),
+          source: any(named: 'source'),
+          chatMessageId: any(named: 'chatMessageId'),
+          isFinal: any(named: 'isFinal'),
+          promptVersion: any(named: 'promptVersion'),
+          servedModel: any(named: 'servedModel'),
+          sourceFoodName: any(named: 'sourceFoodName'),
+          cyclePhase: any(named: 'cyclePhase'),
+          expectedIntent: any(named: 'expectedIntent'),
+          userSensitivities: any(named: 'userSensitivities'),
+          insight: any(named: 'insight'),
+          patterns: any(named: 'patterns'),
+        ),
+      ).thenAnswer((inv) => AiAnalysisResult(text: inv.positionalArguments[0] as String));
+      when(
+        () => persistAiResponseUseCase.call(
+          any(),
+          chatMessageId: any(named: 'chatMessageId'),
+          imageUrl: any(named: 'imageUrl'),
+          source: any(named: 'source'),
+          hasAttachedImage: any(named: 'hasAttachedImage'),
+          persistedTagBlocks: any(named: 'persistedTagBlocks'),
+        ),
+      ).thenAnswer((inv) async => inv.positionalArguments[0] as AiAnalysisResult);
+
+      await notifier.addAttachment(Uint8List.fromList([1, 2, 3]), source: 'FOOD');
+      final result = await notifier.send(text: '');
+
+      expect(result, isNull);
+      final captured = verify(
+        () => sendMessageStreamUseCase.call(
+          systemInstruction: captureAny(named: 'systemInstruction'),
+          history: any(named: 'history'),
+          userText: any(named: 'userText'),
+          images: any(named: 'images'),
+          intent: any(named: 'intent'),
+          promptVersion: any(named: 'promptVersion'),
+        ),
+      ).captured;
+      final instruction = captured.single as String;
+
+      expect(instruction, isNot(contains('RECENT CONVERSATION SUMMARY')));
+      expect(instruction, isNot(contains('cheese content')));
+      expect(instruction, contains('Active Exclusions: Sugar'));
     });
   });
 

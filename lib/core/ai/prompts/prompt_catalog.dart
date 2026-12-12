@@ -148,6 +148,7 @@ CRITICAL RULE ON LATEST MEAL CONTEXT:
         ? '''
 RECENT CONVERSATION SUMMARY (may include prior assistant wording; treat user-stated details as context, not verified food or medical facts)
 ${historySummary.trim()}
+CRITICAL PROFILE OVERRIDE: The current selections listed under USER PERSONALIZATION DATA strictly override any past preferences mentioned in this summary. You MUST NEVER list, infer, or enforce sensitivities (such as Dairy, Cheese, Gluten, Sugar, Eggs) if they are not currently listed under Active Exclusions in USER PERSONALIZATION DATA.
 '''
         : '';
 

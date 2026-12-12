@@ -294,6 +294,8 @@ class InsightsNotifier with ChangeNotifier {
       if (quotaExceeded) _betterFoodSwapsQuotaDate = _localDateKey();
       if (quotaExceeded) {
         AppLogger.info('Better food swaps paused because the daily AI limit was reached.');
+      } else if (isOfflineError(error)) {
+        AppLogger.network('Better food swaps offline for insight');
       } else {
         AppLogger.ai('Insights: Could not load better food swaps', error: error, stackTrace: stackTrace);
       }
@@ -512,7 +514,11 @@ class InsightsNotifier with ChangeNotifier {
       _countsError = 'Could not load recent log counts';
       _foodPatternSummary = const FoodPatternSummary();
       _readinessCountsLoaded = true;
-      AppLogger.error('InsightsNotifier: Failed to fetch recent readiness counts', error: e);
+      if (isOfflineError(e)) {
+        AppLogger.network('InsightsNotifier: Fetching readiness counts offline; keeping local state');
+      } else {
+        AppLogger.error('InsightsNotifier: Failed to fetch recent readiness counts', error: e);
+      }
       notifyListeners();
     }
   }

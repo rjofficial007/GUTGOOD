@@ -466,6 +466,10 @@ class ChatScreenState extends State<ChatScreen> {
 
     final hasImages = composerNotifier.pendingAttachments.isNotEmpty;
 
+    if (hasImages && !NetworkHelper.checkInternetOrShowSnackBar(context)) {
+      return;
+    }
+
     final msg = (quickText ?? _controller.text).trim();
 
     if (msg.isEmpty && !hasImages) {
@@ -525,7 +529,7 @@ class ChatScreenState extends State<ChatScreen> {
     switch (error) {
       case ChatSendError.offline:
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.offlineMessage), behavior: SnackBarBehavior.floating));
+          NetworkHelper.checkInternetOrShowSnackBar(context);
         }
 
       case ChatSendError.uploadFailed:

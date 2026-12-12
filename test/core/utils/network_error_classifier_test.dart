@@ -5,7 +5,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gutgood/core/utils/network_error_classifier.dart';
 
-DioException _dio(DioExceptionType type, {Object? inner}) => DioException(requestOptions: RequestOptions(path: '/x'), type: type, error: inner);
+DioException _dio(DioExceptionType type, {Object? inner}) => DioException(
+  requestOptions: RequestOptions(path: '/x'),
+  type: type,
+  error: inner,
+);
 
 void main() {
   group('isOfflineError', () {

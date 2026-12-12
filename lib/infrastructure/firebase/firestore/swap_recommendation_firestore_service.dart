@@ -8,25 +8,11 @@ import 'package:gutgood/core/models/insights/swap_request_context.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
 
 abstract class SwapRecommendationFirestoreService {
-  Future<List<SwapAlternative>?> getCachedSwaps({
-    required String sourceFoodName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-  });
+  Future<List<SwapAlternative>?> getCachedSwaps({required String sourceFoodName, required SwapRequestContext requestContext, required int promptVersion});
 
-  Future<void> saveSwaps({
-    required String sourceFoodName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-    required List<SwapAlternative> alternatives,
-  });
+  Future<void> saveSwaps({required String sourceFoodName, required SwapRequestContext requestContext, required int promptVersion, required List<SwapAlternative> alternatives});
 
-  Future<SwapDetailEnrichment?> getCachedSwapDetails({
-    required String sourceFoodName,
-    required String alternativeName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-  });
+  Future<SwapDetailEnrichment?> getCachedSwapDetails({required String sourceFoodName, required String alternativeName, required SwapRequestContext requestContext, required int promptVersion});
 
   Future<bool> saveSwapDetails({
     required String sourceFoodName,
@@ -37,13 +23,8 @@ abstract class SwapRecommendationFirestoreService {
   });
 }
 
-class SwapRecommendationFirestoreServiceImpl
-    implements SwapRecommendationFirestoreService {
-  SwapRecommendationFirestoreServiceImpl({
-    required FirebaseAuth auth,
-    required FirebaseFirestore db,
-  }) : _auth = auth,
-       _db = db;
+class SwapRecommendationFirestoreServiceImpl implements SwapRecommendationFirestoreService {
+  SwapRecommendationFirestoreServiceImpl({required FirebaseAuth auth, required FirebaseFirestore db}) : _auth = auth, _db = db;
 
   static const int _maxDetailEnrichmentsPerSource = 20;
 
@@ -55,52 +36,21 @@ class SwapRecommendationFirestoreServiceImpl
     if (uid == null) {
       return null;
     }
-    return _db
-        .collection('user_profiles')
-        .doc(uid)
-        .collection('swap_recommendations');
+    return _db.collection('user_profiles').doc(uid).collection('swap_recommendations');
   }
 
-  String _sourceKey(String sourceFoodName) => sha256
-      .convert(utf8.encode(_normalize(sourceFoodName)))
-      .toString()
-      .substring(0, 32);
+  String _sourceKey(String sourceFoodName) => sha256.convert(utf8.encode(_normalize(sourceFoodName))).toString().substring(0, 32);
 
-  String _contextHash(SwapRequestContext requestContext, int promptVersion) =>
-      sha256
-          .convert(
-            utf8.encode(
-              '$promptVersion|${jsonEncode(_canonicalize(requestContext.toMap()))}',
-            ),
-          )
-          .toString();
+  String _contextHash(SwapRequestContext requestContext, int promptVersion) => sha256.convert(utf8.encode('$promptVersion|${jsonEncode(_canonicalize(requestContext.toMap()))}')).toString();
 
-  String _detailKey(
-    String sourceFoodName,
-    String alternativeName,
-    SwapRequestContext requestContext,
-    int promptVersion,
-  ) {
+  String _detailKey(String sourceFoodName, String alternativeName, SwapRequestContext requestContext, int promptVersion) {
     final contextHash = _contextHash(requestContext, promptVersion);
-    final hash = sha256
-        .convert(
-          utf8.encode(
-            '${_normalize(sourceFoodName)}|${_normalize(alternativeName)}|$contextHash',
-          ),
-        )
-        .toString()
-        .substring(0, 32);
+    final hash = sha256.convert(utf8.encode('${_normalize(sourceFoodName)}|${_normalize(alternativeName)}|$contextHash')).toString().substring(0, 32);
     return 'detail_$hash';
   }
 
-  Map<String, dynamic> _boundedDetailEnrichments(
-    Object? rawEnrichments, {
-    String? key,
-    Map<String, dynamic>? record,
-  }) {
-    final enrichments = rawEnrichments is Map
-        ? Map<String, dynamic>.from(rawEnrichments)
-        : <String, dynamic>{};
+  Map<String, dynamic> _boundedDetailEnrichments(Object? rawEnrichments, {String? key, Map<String, dynamic>? record}) {
+    final enrichments = rawEnrichments is Map ? Map<String, dynamic>.from(rawEnrichments) : <String, dynamic>{};
     if (key != null && record != null) enrichments[key] = record;
     if (enrichments.length <= _maxDetailEnrichmentsPerSource) {
       return enrichments;
@@ -114,8 +64,7 @@ class SwapRecommendationFirestoreServiceImpl
       return 0;
     }
 
-    final oldestFirst = enrichments.entries.toList()
-      ..sort((a, b) => timestampOf(a).compareTo(timestampOf(b)));
+    final oldestFirst = enrichments.entries.toList()..sort((a, b) => timestampOf(a).compareTo(timestampOf(b)));
     while (oldestFirst.length > _maxDetailEnrichmentsPerSource) {
       enrichments.remove(oldestFirst.removeAt(0).key);
     }
@@ -123,43 +72,20 @@ class SwapRecommendationFirestoreServiceImpl
   }
 
   @override
-  Future<SwapDetailEnrichment?> getCachedSwapDetails({
-    required String sourceFoodName,
-    required String alternativeName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-  }) async {
+  Future<SwapDetailEnrichment?> getCachedSwapDetails({required String sourceFoodName, required String alternativeName, required SwapRequestContext requestContext, required int promptVersion}) async {
     final collection = _collection;
     if (collection == null || _normalize(alternativeName).isEmpty) return null;
     try {
-      final snapshot = await collection
-          .doc(_sourceKey(sourceFoodName))
-          .get();
+      final snapshot = await collection.doc(_sourceKey(sourceFoodName)).get();
       final data = snapshot.data();
       final detailsByAlternative = data?['detailEnrichments'];
-      final detailKey = _detailKey(
-        sourceFoodName,
-        alternativeName,
-        requestContext,
-        promptVersion,
-      );
-      final cachedRecord = detailsByAlternative is Map
-          ? detailsByAlternative[detailKey]
-          : null;
-      final record = cachedRecord is Map
-          ? Map<String, dynamic>.from(cachedRecord)
-          : null;
-      if (!snapshot.exists ||
-          record == null ||
-          record['promptVersion'] != promptVersion ||
-          record['contextHash'] !=
-              _contextHash(requestContext, promptVersion) ||
-          record['details'] is! Map) {
+      final detailKey = _detailKey(sourceFoodName, alternativeName, requestContext, promptVersion);
+      final cachedRecord = detailsByAlternative is Map ? detailsByAlternative[detailKey] : null;
+      final record = cachedRecord is Map ? Map<String, dynamic>.from(cachedRecord) : null;
+      if (!snapshot.exists || record == null || record['promptVersion'] != promptVersion || record['contextHash'] != _contextHash(requestContext, promptVersion) || record['details'] is! Map) {
         return null;
       }
-      final details = SwapDetailEnrichment.fromMap(
-        Map<String, dynamic>.from(record['details'] as Map),
-      );
+      final details = SwapDetailEnrichment.fromMap(Map<String, dynamic>.from(record['details'] as Map));
       return details.hasIngredients && details.hasGutGoodTip ? details : null;
     } catch (error) {
       AppLogger.firestore('Swap detail cache read failed', error: error);
@@ -176,21 +102,12 @@ class SwapRecommendationFirestoreServiceImpl
     required SwapDetailEnrichment details,
   }) async {
     final collection = _collection;
-    if (collection == null ||
-        _normalize(alternativeName).isEmpty ||
-        !details.hasIngredients ||
-        !details.hasBenefits ||
-        !details.hasGutGoodTip) {
+    if (collection == null || _normalize(alternativeName).isEmpty || !details.hasIngredients || !details.hasBenefits || !details.hasGutGoodTip) {
       return false;
     }
     try {
       final sourceDocument = collection.doc(_sourceKey(sourceFoodName));
-      final detailKey = _detailKey(
-        sourceFoodName,
-        alternativeName,
-        requestContext,
-        promptVersion,
-      );
+      final detailKey = _detailKey(sourceFoodName, alternativeName, requestContext, promptVersion);
       final detailRecord = {
         'contextHash': _contextHash(requestContext, promptVersion),
         'promptVersion': promptVersion,
@@ -202,30 +119,17 @@ class SwapRecommendationFirestoreServiceImpl
         final snapshot = await transaction.get(sourceDocument);
         final existing = snapshot.data() ?? <String, dynamic>{};
         final rawEnrichments = existing['detailEnrichments'];
-        final enrichments = _boundedDetailEnrichments(
-          rawEnrichments,
-          key: detailKey,
-          record: detailRecord,
-        );
+        final enrichments = _boundedDetailEnrichments(rawEnrichments, key: detailKey, record: detailRecord);
 
         final existingSourceName = existing['sourceFoodName'];
         final existingContextHash = existing['contextHash'];
         final existingPromptVersion = existing['promptVersion'];
         transaction.set(sourceDocument, {
           ...existing,
-          'sourceFoodName': existingSourceName is String &&
-                  existingSourceName.trim().isNotEmpty
-              ? existingSourceName
-              : sourceFoodName.trim(),
-          'contextHash': existingContextHash is String
-              ? existingContextHash
-              : contextHash,
-          'promptVersion': existingPromptVersion is num
-              ? existingPromptVersion
-              : promptVersion,
-          'alternatives': existing['alternatives'] is List
-              ? existing['alternatives']
-              : <Map<String, dynamic>>[],
+          'sourceFoodName': existingSourceName is String && existingSourceName.trim().isNotEmpty ? existingSourceName : sourceFoodName.trim(),
+          'contextHash': existingContextHash is String ? existingContextHash : contextHash,
+          'promptVersion': existingPromptVersion is num ? existingPromptVersion : promptVersion,
+          'alternatives': existing['alternatives'] is List ? existing['alternatives'] : <Map<String, dynamic>>[],
           'detailEnrichments': enrichments,
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -238,11 +142,7 @@ class SwapRecommendationFirestoreServiceImpl
   }
 
   @override
-  Future<List<SwapAlternative>?> getCachedSwaps({
-    required String sourceFoodName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-  }) async {
+  Future<List<SwapAlternative>?> getCachedSwaps({required String sourceFoodName, required SwapRequestContext requestContext, required int promptVersion}) async {
     final source = _normalize(sourceFoodName);
     final collection = _collection;
     if (collection == null || source.isEmpty) {
@@ -251,9 +151,7 @@ class SwapRecommendationFirestoreServiceImpl
     try {
       final snapshot = await collection.doc(_sourceKey(source)).get();
       final data = snapshot.data();
-      if (!snapshot.exists ||
-          data == null ||
-          data['contextHash'] != _contextHash(requestContext, promptVersion)) {
+      if (!snapshot.exists || data == null || data['contextHash'] != _contextHash(requestContext, promptVersion)) {
         return null;
       }
       final rawAlternatives = data['alternatives'];
@@ -264,14 +162,9 @@ class SwapRecommendationFirestoreServiceImpl
       final seen = <String>{};
       final alternatives = <SwapAlternative>[];
       for (final raw in rawAlternatives.whereType<Map>()) {
-        final alternative = SwapAlternative.fromMap(
-          Map<String, dynamic>.from(raw),
-        );
+        final alternative = SwapAlternative.fromMap(Map<String, dynamic>.from(raw));
         final name = _normalize(alternative.name);
-        if (name.isEmpty ||
-            name == source ||
-            alternative.reason?.trim().isNotEmpty != true ||
-            !seen.add(name)) {
+        if (name.isEmpty || name == source || alternative.reason?.trim().isNotEmpty != true || !seen.add(name)) {
           continue;
         }
         alternatives.add(alternative);
@@ -281,26 +174,16 @@ class SwapRecommendationFirestoreServiceImpl
       }
       return alternatives.isEmpty ? null : alternatives;
     } catch (error) {
-      AppLogger.firestore(
-        'Swap recommendation cache read failed',
-        error: error,
-      );
+      AppLogger.firestore('Swap recommendation cache read failed', error: error);
       return null;
     }
   }
 
   @override
-  Future<void> saveSwaps({
-    required String sourceFoodName,
-    required SwapRequestContext requestContext,
-    required int promptVersion,
-    required List<SwapAlternative> alternatives,
-  }) async {
+  Future<void> saveSwaps({required String sourceFoodName, required SwapRequestContext requestContext, required int promptVersion, required List<SwapAlternative> alternatives}) async {
     final source = sourceFoodName.trim();
     final collection = _collection;
-    if (collection == null ||
-        _normalize(source).isEmpty ||
-        alternatives.isEmpty) {
+    if (collection == null || _normalize(source).isEmpty || alternatives.isEmpty) {
       return;
     }
     try {
@@ -319,25 +202,17 @@ class SwapRecommendationFirestoreServiceImpl
           'sourceFoodName': source,
           'contextHash': _contextHash(requestContext, promptVersion),
           'promptVersion': promptVersion,
-          'alternatives': alternatives
-              .take(4)
-              .map((alternative) => alternative.toCardMap())
-              .toList(),
+          'alternatives': alternatives.take(4).map((alternative) => alternative.toCardMap()).toList(),
           if (enrichments.isNotEmpty) 'detailEnrichments': enrichments,
           'updatedAt': FieldValue.serverTimestamp(),
         });
         return true;
       });
       if (!saved) {
-        AppLogger.firestore(
-          'Swap detail cache had an unexpected format; preserving it by skipping swap-cache replacement.',
-        );
+        AppLogger.firestore('Swap detail cache had an unexpected format; preserving it by skipping swap-cache replacement.');
       }
     } catch (error) {
-      AppLogger.firestore(
-        'Swap recommendation cache write failed',
-        error: error,
-      );
+      AppLogger.firestore('Swap recommendation cache write failed', error: error);
     }
   }
 
@@ -352,6 +227,5 @@ class SwapRecommendationFirestoreServiceImpl
     return value;
   }
 
-  String _normalize(String value) =>
-      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  String _normalize(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 }

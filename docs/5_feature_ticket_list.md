@@ -15,7 +15,7 @@
    └── TICKET-103: Onboarding & Health Goal Personalization
 
  [EPIC 2: SCANNER & PRODUCT ANALYSIS]
-   ├── TICKET-201: Barcode Scanner & Open Food Facts Integration
+   ├── TICKET-201: Barcode & AI Product Analysis Scanner
    ├── TICKET-202: Vision-AI Ingredient Label Parser
    ├── TICKET-203: Meal Snap Vision Analyzer
    └── TICKET-204: Restaurant Menu Survival Mode
@@ -88,13 +88,13 @@ For the current save/cache behavior behind Chat, scan results, Insights, Better 
 
 ## EPIC 2: Scanner & Product Analysis
 
-### `TICKET-201`: Barcode Scanner & Open Food Facts Integration
-* **Task Description:** Live camera barcode scanning using `mobile_scanner` and Open Food Facts API query.
+### `TICKET-201`: Barcode & AI Product Analysis Scanner
+* **Task Description:** Live camera barcode and AI product scanning using `mobile_scanner` and AI vision analysis.
 * **Acceptance Criteria:**
-  1. Scanning valid barcode queries `https://world.openfoodfacts.org/api/v2/product/{barcode}.json`.
-  2. Returns product title, brand, ingredients, NOVA group, and additive list.
-  3. Displays result in `ScanResultScreen` with Gut Health Score.
-* **Dependencies:** `mobile_scanner`, `openfoodfacts` package
+  1. Scanning valid barcode or product captures product frame (`ScannerCaptureResult`).
+  2. Returns product title, brand, ingredients, NOVA group, and additive list via AI vision analysis.
+  3. Displays result in `ScanListDetailScreen` with Gut Health Score.
+* **Dependencies:** `mobile_scanner`, `aiProxy`
 * **Priority:** `P0` (Critical)
 
 ### `TICKET-202`: Vision-AI Ingredient Label Parser
@@ -168,7 +168,7 @@ For the current save/cache behavior behind Chat, scan results, Insights, Better 
   1. Score recalculates daily or upon new log entries.
   2. Score maps to band: Excellent (80-100), Good (60-79), Fair (40-59), Poor (0-39).
   3. Displays score gauge on home/insights tab.
-* **Dependencies:** `GutScoreCalculatorService`
+* **Dependencies:** `UserProfileScorer`
 * **Priority:** `P0` (Critical)
 
 ### `TICKET-402`: Bento Grid Insights Dashboard

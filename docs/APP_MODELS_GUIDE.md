@@ -132,11 +132,11 @@ This document provides a comprehensive mapping of all data models used in the **
 * **When Used:** Displaying food ultra-processing level badge (NOVA 1 to 4).
 * **Why Used:** Evaluates and formats food ultra-processing risk levels.
 
-### `OffProduct`
-* **File:** [off_product.dart](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/models/scans/off_product.dart)
-* **Target Screen(s) / Flow(s):** Barcode Scanner.
-* **When Used:** Fetching raw product data from Open Food Facts API before AI enrichment.
-* **Why Used:** Data transfer object (DTO) for Open Food Facts database integration.
+### `ScannerCaptureResult`
+* **File:** [scanner_capture_result.dart](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/models/scans/scanner_capture_result.dart)
+* **Target Screen(s) / Flow(s):** Super Scanner Screen, Scanner Notifier.
+* **When Used:** Capturing image frames and metadata during barcode/vision scanning sessions.
+* **Why Used:** Encapsulates captured image bytes, barcode string, scanner mode, and image metadata for processing by AI vision prompts.
 
 ---
 

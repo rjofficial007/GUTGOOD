@@ -14,6 +14,7 @@ import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/insight_values.dart';
 import 'package:gutgood/core/utils/pattern_detail_evidence.dart';
 import 'package:gutgood/core/utils/responsive.dart';
+import 'package:gutgood/core/widgets/gut_offline_error_card.dart';
 import 'package:gutgood/features/insights/domain/models/food_pattern_summary.dart';
 import 'package:gutgood/features/insights/presentation/pages/swap_detail_screen.dart';
 import 'package:gutgood/features/insights/presentation/providers/insights_notifier.dart';
@@ -651,6 +652,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
   bool _requestStarted = false;
   bool _isGenerating = false;
   bool _quotaExceeded = false;
+  bool _generationFailed = false;
 
   @override
   void didChangeDependencies() {
@@ -668,6 +670,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
       _requestStarted = false;
       _isGenerating = false;
       _quotaExceeded = false;
+      _generationFailed = false;
     }
     _loadCachedOrGenerate();
   }
@@ -714,6 +717,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
       setState(() {
         _isGenerating = false;
         _quotaExceeded = error is AiQuotaExceededException;
+        _generationFailed = error is! AiQuotaExceededException;
       });
       return;
     }
@@ -723,6 +727,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
     setState(() {
       _explanation = explanation;
       _isGenerating = false;
+      _generationFailed = false;
     });
   }
 
@@ -745,6 +750,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
       setState(() {
         _isGenerating = false;
         _quotaExceeded = error is AiQuotaExceededException;
+        _generationFailed = error is! AiQuotaExceededException;
       });
       return;
     }
@@ -758,6 +764,7 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
     setState(() {
       _explanation = explanation;
       _isGenerating = false;
+      _generationFailed = false;
     });
   }
 
@@ -781,7 +788,24 @@ class _InsightExplanationCardsState extends State<_InsightExplanationCards> {
         ),
         Gap.h12,
         widget.patternCard,
-        if (_quotaExceeded) ...[Gap.h12, const InsightAiQuotaNotice()],
+        if (_quotaExceeded) ...[
+          Gap.h12,
+          const InsightAiQuotaNotice(),
+        ] else if (_generationFailed) ...[
+          Gap.h12,
+          GutOfflineErrorCard(
+            title: 'AI Insight Explanation Offline',
+            subtitle: 'Connect to the internet to generate detailed AI analysis for this pattern.',
+            onRetry: () {
+              setState(() {
+                _requestStarted = false;
+                _generationFailed = false;
+                _quotaExceeded = false;
+              });
+              _loadCachedOrGenerate();
+            },
+          ),
+        ],
         if (foodSuggestions.isNotEmpty) ...[
           Gap.h12,
           _FoodsToTryInsteadCard(items: foodSuggestions, sourceFoodName: widget.foodPattern == null ? widget.sourceFoodName : ''),

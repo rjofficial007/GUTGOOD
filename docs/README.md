@@ -24,6 +24,8 @@ This documentation describes the current GutGood product and implementation. The
 | [Subscription Flow](SUBSCRIPTION_FLOW.md) | RevenueCat purchase and restore flow, Premium status synchronization, expiry behavior, and free AI quotas. |
 | [AI Coding Workflow](AI_AGENT_WORKFLOW.md) | Standard AI coding guidelines, testing instructions, local emulator usage, and optional MCPs. |
 | [App Data Specification](APP_DATA_SPECIFICATION.md) | Persisted data models, structured AI envelopes, and screen data requirements. |
+| [App Models Guide](APP_MODELS_GUIDE.md) | Comprehensive guide to domain models, AI metadata, scans, notifications, and user state. |
+| [App Prompts Guide](APP_PROMPTS_GUIDE.md) | Centralized guide to AI prompt modes, formatting rules, schemas, and usage rules. |
 | [App Taxonomy and Reference Data](APP_TAXONOMY_AND_REFERENCE_DATA.md) | Complete catalog of goals, sensitivities, lifestyle options, cataloged symptoms, and cycle phases. |
 | [Models and UI Mapping](MODELS_AND_UI_MAPPING.md) | Domain model, mock data, and presentation mapping. |
 | [Firebase Setup Guide](FIREBASE_SETUP_GUIDE.md) | Firebase project, rules, secrets, Functions, and emulator setup. |
@@ -62,6 +64,7 @@ lib/
 │   ├── errors/                  # SDK-neutral failure types
 │   ├── models/                  # Shared domain/persistence models
 │   ├── router/                  # Route values and navigation ports
+│   ├── scoring/                 # User, photo meal, yuka, and score bands calculation
 │   ├── services/                # Shared app state, configuration, and policies
 │   ├── theme/                   # Shared design tokens and extensions
 │   ├── utils/                   # Pure and platform-adjacent helpers
@@ -70,7 +73,6 @@ lib/
 │   ├── ai/                      # Concrete AI proxy implementation
 │   ├── firebase/                # Shared Firebase adapters and Firestore services
 │   │   └── firestore/
-│   ├── open_food_facts/         # Open Food Facts/Dio adapter
 │   ├── payments/                # RevenueCat purchase adapter
 │   └── platform/                # Device, connectivity, app, and platform adapters
 └── features/

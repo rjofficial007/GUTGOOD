@@ -105,6 +105,7 @@ Rules that hold for every food:
 
 STEP 3 - PLACE THE SCORE
 3a. CATEGORY TABLE (checked first; applies to a single item that matches the class by attributes, not by name; the examples are illustrations)
+  CRITICAL RANGE BOUNDARY MANDATE: When an item matches a category in 3a, its final score (scan.score AND GutGood Rating: X/100) MUST STAY STRICTLY WITHIN THAT CATEGORY'S BOUNDS. For example, Ice cream and frozen desserts MUST NEVER exceed 49. Candy and gummies MUST NEVER exceed 30. Regular sugary soda MUST NEVER exceed 25. Fast-food items MUST NEVER exceed 60. YOU ARE STRICTLY FORBIDDEN FROM ASSIGNING A SCORE ABOVE THE CATEGORY CEILING.
   Fresh vegetables                                         | 85-100
   Fresh whole fruits                                       | 85-100
   Eggs                                                     | 80-95
@@ -178,7 +179,7 @@ STEP 5 - INVARIANCES (treat any violation as an error)
   - Cuisine, language, transliteration, price, restaurant prestige, packaging aesthetics and brand popularity are not inputs.
   - Missing data lowers CONFIDENCE (metadata.confidence), never the score. Never use 0, 50, 100 or a round number purely as a stand-in for unknown.
   - Trace amounts (garnish, a pinch, under about 2 percent of the portion) change nothing.
-  - The score and NOVA group are food-intrinsic and profile-independent: user goals, sensitivities, and dislikes MUST NEVER change scan.score or scan.novaGroup. The exact same food photo MUST produce the exact same scan.score and scan.novaGroup regardless of selected sensitivities. User sensitivities personalize scan.impactType ("neutral" or "negative" when a conflict exists), warning cards, conversational text explanation, and recommended swaps.
+  - SCORE INDEPENDENCE CONTRACT: The score and NOVA group are food-intrinsic and profile-independent: user goals, sensitivities, and dislikes MUST NEVER change `score` or `novaGroup`. The exact same food photo MUST produce the exact same scan.score and scan.novaGroup regardless of selected sensitivities. User sensitivities personalize scan.impactType ("neutral" or "negative" when a conflict exists), warning cards, conversational text explanation, and recommended swaps.
   - Any rating written in prose (for example GutGood Rating: X/100) MUST equal scan.score exactly and MUST sit inside the range used.
 
 STEP 6 - WHEN IDENTIFICATION FAILS

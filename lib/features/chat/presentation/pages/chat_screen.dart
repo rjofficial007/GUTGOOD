@@ -17,6 +17,7 @@ import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/journal_event_sheet.dart';
 import 'package:gutgood/core/widgets/widgets.dart';

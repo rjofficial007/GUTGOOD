@@ -9,7 +9,7 @@
 The **GutGood Score** (`0–100`) evaluates the nutritional and gut-health quality of foods and tracks user progress over time. It operates on two distinct levels:
 
 1. **Individual Item Scoring (`ScanResult.score`):** Evaluates a scanned food photo or barcode product.
-2. **User Aggregate Dashboard Scoring (`GutScoreCalculatorService`):** Calculates the user's overall 28-day rolling average gut score displayed on the home dashboard.
+2. **User Aggregate Dashboard Scoring (`UserProfileScorer`):** Calculates the user's overall 28-day rolling average gut score displayed on the home dashboard.
 
 ---
 
@@ -58,13 +58,13 @@ Every food item in GutGood is evaluated across three core pillars that sum to **
   - **Fast Food Burgers & Fried Items** *(French Fries, Fried Chicken)*: **30 – 45**
   - **Balanced Cooked Meals** *(Chicken Rice Bowl, Broccoli Casserole)*: **60 – 75**
   - **Whole / Unprocessed Meals** *(Salmon with Veggies, Fresh Salad)*: **75 – 95**
-* **Preservation Rule ([`ScannerScoreService`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/services/scanner_score_service.dart)):**
+* **Preservation Rule ([`PhotoMealScorer`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/photo_meal_scorer.dart)):**
   When `isFoodPhoto = true` and `scan.scoreAvailable = true`, the app code **preserves the AI's returned score** directly.
 
 ---
 
-### Path B: Barcode Scans & Packaged Products (Open Food Facts Database)
-* **Score Source:** Calculated deterministically in Dart code via [`YukaScore.evaluate()`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/utils/yuka_score.dart#L286) using exact label data from Open Food Facts.
+### Path B: Barcode Scans & Packaged Products (Label & Product Evaluation)
+* **Score Source:** Calculated deterministically in Dart code via [`YukaScore.evaluate()`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/yuka_score.dart) using label and product nutrition facts.
 * **Mathematical Formula:**
   $$\text{Packaged Score} = \text{60\% Nutri-Score} + \text{30\% Additive Subscore} + \text{10\% NOVA Subscore} + \text{Organic Bonus}$$
 
@@ -169,9 +169,9 @@ if (sensitivityConflicts.isNotEmpty) {
 
 ---
 
-## 📈 6. User Aggregate Dashboard Score (`GutScoreCalculatorService`)
+## 📈 6. User Aggregate Dashboard Score (`UserProfileScorer`)
 
-The overall **User GutScore** displayed on the home dashboard (*e.g., 69/100*) is calculated deterministically by [`GutScoreCalculatorService`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/services/gut_score_calculator_service.dart#L175):
+The overall **User GutScore** displayed on the home dashboard (*e.g., 69/100*) is calculated deterministically by [`UserProfileScorer`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/user_profile_scorer.dart):
 
 1. **28-Day Rolling Window:** Evaluates a 28-day historical window (`continuityStart` = `asOf - 27 days`).
 2. **Daily Average Score:**
@@ -186,8 +186,9 @@ The overall **User GutScore** displayed on the home dashboard (*e.g., 69/100*) i
 
 * **Centralized AI Benchmark Guidelines:** [`lib/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/ai/prompts/mode_prompts/prompt_formatting_rules.dart)
 * **Full Analysis Prompt:** [`lib/core/ai/prompts/mode_prompts/full_analysis_prompt.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/ai/prompts/mode_prompts/full_analysis_prompt.dart)
-* **Yuka Score Engine:** [`lib/core/utils/yuka_score.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/utils/yuka_score.dart)
-* **Scanner Score Service:** [`lib/features/scanner/data/services/scanner_score_service.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/features/scanner/data/services/scanner_score_service.dart)
+* **Yuka Score Engine:** [`lib/core/scoring/yuka_score.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/yuka_score.dart)
+* **Photo Meal Scorer:** [`lib/core/scoring/photo_meal_scorer.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/photo_meal_scorer.dart)
+* **Score Bands Utilities:** [`lib/core/scoring/score_bands.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/score_bands.dart)
 * **Fallback Scoring Engine:** [`lib/core/utils/model_utils.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/utils/model_utils.dart)
 * **"Why This Score" Breakdown UI:** [`lib/features/product_details/presentation/widgets/scan_score_section.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/features/product_details/presentation/widgets/scan_score_section.dart)
-* **Dashboard GutScore Calculator:** [`lib/core/services/gut_score_calculator_service.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/services/gut_score_calculator_service.dart)
+* **User Profile Scorer:** [`lib/core/scoring/user_profile_scorer.dart`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/scoring/user_profile_scorer.dart)

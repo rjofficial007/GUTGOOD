@@ -7,14 +7,6 @@ import 'package:gutgood/infrastructure/ai/ai_proxy_client.dart';
 /// implementation.
 void initAiDI() {
   sl
-    ..registerLazySingleton<AiClient>(
-      () => AiProxyClient(
-        dio: sl(),
-        auth: sl(),
-        config: sl(),
-        analyticsService: sl(),
-        crashlyticsService: sl(),
-      ),
-    )
+    ..registerLazySingleton<AiClient>(() => AiProxyClient(dio: sl(), auth: sl(), config: sl(), analyticsService: sl(), crashlyticsService: sl(), connectionChecker: sl()))
     ..registerLazySingleton<AiClassifierService>(AiClassifierServiceImpl.new);
 }

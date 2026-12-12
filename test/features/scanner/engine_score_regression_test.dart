@@ -288,7 +288,7 @@ void main() {
       final scored = const ScannerScoreService().applyEngineScore(parsed.scan!);
 
       expect(scored.scoreAvailable, isTrue);
-      expect(scored.score, 85);
+      expect(scored.score, 75);
       expect(scored.impact, contains('available processing, balance, and nutrient signals'));
     });
   });

@@ -172,7 +172,7 @@ When Cycle Sync is enabled in Profile or Onboarding, the app adjusts food recomm
 
 ---
 
-## 📊 7. GutGood Score Generation Logic & Requirements (`GutScoreCalculatorService`)
+## 📊 7. GutGood Score Generation Logic & Requirements (`UserProfileScorer`)
 
 > **Dedicated Scoring & Breakdown Guide:** For the complete 3-pillar math formula and AI vision benchmark ranges, see [`GUTGOOD_SCORING_AND_BREAKDOWN_GUIDE.md`](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/docs/GUTGOOD_SCORING_AND_BREAKDOWN_GUIDE.md).
 
@@ -205,7 +205,7 @@ When a barcode is scanned or a meal photo is analyzed, the food item's `ScanResu
 
 ### 7.3 User Aggregate GutGood Score Generation (`0–100`)
 
-The user's overall dashboard score (*e.g., 62/100*) is calculated deterministically by `GutScoreCalculatorService` using confirmed food log history:
+The user's overall dashboard score (*e.g., 62/100*) is calculated deterministically by `UserProfileScorer` using confirmed food log history:
 
 1. **Confirmed Consumption Filter:**
    - Considers **ONLY** confirmed consumed food logs (`confirmedFoodScans` and `confirmedFoodMeals`). Unconfirmed or deleted scans are excluded.
@@ -251,7 +251,6 @@ Catalog of all HTTP/HTTPS endpoints, backend services, external APIs, CDN image 
 
 | URL / Endpoint Pattern | Service / Purpose | Why & When Used | Source Code Location |
 |---|---|---|---|
-| `https://search.openfoodfacts.org/search` | **Open Food Facts Search API** | Search-a-licious REST endpoint for querying packaged food items by name, brand, or ingredient terms during food database searches. | `OffServiceImpl.searchProductsByName`<br>`lib/infrastructure/open_food_facts/off_service.dart` |
 | `https://api.pexels.com/v1/search` | **Pexels REST API** | Default image provider for fetching high-quality, curated food dish photography across food swap cards, meal logging options, and recipe suggestions. Enabled by default in app preferences and Remote Config. | `PexelsService._fetchImage`<br>`lib/core/services/pexels_service.dart` |
 | `http://ip-api.com/json` | **IP Geolocation API** | Performs IP-based country lookup on startup to determine user country code (e.g., `US`, `GB`) for currency formatting and regional nutrition defaults when device locale is insufficient. | `AppServiceImpl.lookupUserCountry`<br>`lib/infrastructure/platform/app_service.dart` |
 
@@ -277,7 +276,10 @@ Catalog of all HTTP/HTTPS endpoints, backend services, external APIs, CDN image 
 
 ## 🔗 9. Source Code File Locations
 
-- **GutGood Score Calculator Service:** `lib/core/services/gut_score_calculator_service.dart`
+- **GutGood User Profile Scorer:** `lib/core/scoring/user_profile_scorer.dart`
+- **Photo Meal Scorer:** `lib/core/scoring/photo_meal_scorer.dart`
+- **Score Bands & Utilities:** `lib/core/scoring/score_bands.dart`
+- **Yuka Food Score Evaluator:** `lib/core/scoring/yuka_score.dart`
 - **Score Breakdown & Factor Screen:** `lib/features/insights/presentation/pages/score_breakdown_screen.dart`
 - **API & Endpoint Constants:** `lib/core/constants/api_constants.dart`
 - **Config & Web Links Service:** `lib/core/services/config_service.dart`
@@ -286,7 +288,6 @@ Catalog of all HTTP/HTTPS endpoints, backend services, external APIs, CDN image 
 - **Additive Concerns Reference DB:** `lib/core/data/additive_concern_db.dart`
 - **Cycle Sync Guidance & Data:** `lib/features/profile/presentation/data/cycle_sync_data.dart`
 - **Personalization AI Guidance Rules:** `lib/core/ai/prompts/ai_personalization_context.dart`
-- **Open Food Facts Service:** `lib/infrastructure/open_food_facts/off_service.dart`
 - **Food Image Utilities & Bing CDN:** `lib/core/utils/image_utils.dart`
 - **Pexels Service:** `lib/core/services/pexels_service.dart`
 - **Platform IP Geolocation Service:** `lib/infrastructure/platform/app_service.dart`

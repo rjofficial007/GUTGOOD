@@ -11,11 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// Card displayed on the Scan Result screen prompting the user "Did you eat this?"
 /// Styled to match the Bento cards on the Scan Result screen.
 class ScanConsumptionCard extends StatefulWidget {
-  const ScanConsumptionCard({
-    super.key,
-    required this.scanData,
-    required this.onConsumptionResolved,
-  });
+  const ScanConsumptionCard({super.key, required this.scanData, required this.onConsumptionResolved});
 
   final ScanResult scanData;
   final Future<bool> Function(bool consumed, DateTime? occurredAt) onConsumptionResolved;
@@ -32,10 +28,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
 
     DateTime? occurredAt;
     if (consumed) {
-      final choice = await showJournalEventSheet(
-        context,
-        title: 'When did you eat this?',
-      );
+      final choice = await showJournalEventSheet(context, title: 'When did you eat this?');
       if (choice == null) return;
       occurredAt = choice.occurredAt;
     }
@@ -46,9 +39,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
       await widget.onConsumptionResolved(consumed, occurredAt);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(AppStrings.errorGeneral)),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.errorGeneral)));
       }
     } finally {
       if (mounted) setState(() => _isResolving = false);
@@ -84,10 +75,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
               Container(
                 width: 34.w,
                 height: 34.w,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
                 alignment: Alignment.center,
                 child: Icon(AppIcons.utensils, size: 17.sp, color: t.textSecondary),
               ),
@@ -98,18 +86,12 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                   children: [
                     Text(
                       AppStrings.didYouEatThis,
-                      style: AppTextStyles.resolve(
-                        AppTextRole.bodySmall,
-                        weight: AppTextWeight.bold,
-                      ).copyWith(color: t.textPrimary, fontSize: 17.sp),
+                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold).copyWith(color: t.textPrimary, fontSize: 17.sp),
                     ),
                     Gap.h2,
                     Text(
                       'Track this scan in your history and journal',
-                      style: AppTextStyles.resolve(
-                        AppTextRole.caption,
-                        weight: AppTextWeight.medium,
-                      ).copyWith(color: t.textSecondary, fontSize: 13.sp),
+                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium).copyWith(color: t.textSecondary, fontSize: 13.sp),
                     ),
                   ],
                 ),
@@ -128,9 +110,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                 disabledBackgroundColor: t.textPrimary.withValues(alpha: 0.7),
                 disabledForegroundColor: t.cardBackground,
                 elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
                 padding: EdgeInsets.symmetric(horizontal: 16.w),
               ),
               child: _isResolving
@@ -145,10 +125,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                         Gap.w10,
                         Text(
                           AppStrings.loggingMeal,
-                          style: AppTextStyles.resolve(
-                            AppTextRole.bodySmall,
-                            weight: AppTextWeight.semibold,
-                          ).copyWith(color: t.cardBackground),
+                          style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.cardBackground),
                         ),
                       ],
                     )
@@ -165,10 +142,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                         Gap.w10,
                         Text(
                           AppStrings.yesIAteIt,
-                          style: AppTextStyles.resolve(
-                            AppTextRole.bodySmall,
-                            weight: AppTextWeight.semibold,
-                          ).copyWith(color: t.cardBackground),
+                          style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.cardBackground),
                         ),
                       ],
                     ),
@@ -185,9 +159,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                 foregroundColor: t.textPrimary,
                 side: BorderSide(color: t.border.withValues(alpha: 0.55)),
                 elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
                 padding: EdgeInsets.symmetric(horizontal: 16.w),
               ),
               child: Row(
@@ -207,10 +179,7 @@ class _ScanConsumptionCardState extends State<ScanConsumptionCard> {
                   Gap.w10,
                   Text(
                     AppStrings.justChecking,
-                    style: AppTextStyles.resolve(
-                      AppTextRole.bodySmall,
-                      weight: AppTextWeight.semibold,
-                    ).copyWith(color: t.textPrimary),
+                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.semibold).copyWith(color: t.textPrimary),
                   ),
                 ],
               ),

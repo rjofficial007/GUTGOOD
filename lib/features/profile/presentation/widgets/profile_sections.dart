@@ -21,6 +21,7 @@ import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/image_utils.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/profile_header.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
@@ -271,6 +272,7 @@ class AccountSection extends StatelessWidget {
   }
 
   Future<void> _handleRestorePurchases(BuildContext context, PurchaseProvider purchaseProvider) async {
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     final success = await purchaseProvider.restorePurchases();
     if (context.mounted) {
       ScaffoldMessenger.of(
@@ -408,6 +410,7 @@ class _RefreshInsightsDebugTileState extends State<_RefreshInsightsDebugTile> {
 
   Future<void> _refresh() async {
     if (_isRefreshing) return;
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     setState(() => _isRefreshing = true);
     try {
       final useCase = sl<GenerateInsightUseCase>();

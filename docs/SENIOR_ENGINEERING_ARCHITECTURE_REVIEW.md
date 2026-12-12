@@ -90,7 +90,7 @@ The GetIt handle remains a small core primitive (`core/di/di_instance.dart`), wh
 | `lib/infrastructure/ai` | Concrete AI proxy client and provider-facing request transport | Dio, Firebase Auth, Remote Config, Analytics, Crashlytics | External AI transport is isolated; features depend on `AiClient` |
 | `lib/infrastructure/payments` | RevenueCat purchase, restore, login/logout, and entitlement adapter | RevenueCat, Flutter platform APIs | Payment SDK is isolated; Auth owns entitlement and paywall orchestration |
 | `lib/infrastructure/firebase` | Firebase/Firestore, Storage, Remote Config, analytics, Crashlytics, and notifications | Firebase, Flutter, platform SDKs | Explicit shared Firebase boundary; feature repositories consume these adapters |
-| `lib/infrastructure/open_food_facts` | Open Food Facts product lookup, mapping, and session cache | Dio, Open Food Facts SDK | Concrete external API adapter; Scanner and Chat retain orchestration |
+| `lib/core/scoring` | Scoring engines for user profile gut score, photo meal score, score bands, and Yuka score | Internal Dart scoring logic, score bands | Centralized scoring architecture |
 | `lib/infrastructure/platform` | Device metadata, app version, connectivity, sharing, reviews, and URL launching | Flutter, platform SDKs | Concrete platform integrations are isolated from core |
 | `core/widgets` | Truly shared UI and application overlays | Flutter | Mostly appropriate; feature-owned widgets have been moved out |
 | `features/*/domain` | Repository contracts, pure policies, pure use cases | No Flutter/Firebase/SDK imports after the latest pass | Correct direction |
@@ -181,17 +181,17 @@ Completed chat turns are passed through tag processing and persistence use cases
 Scanner UI
   -> ScannerNotifier
   -> ScannerRepository
-       -> barcode: OffService -> alternatives -> AI product analysis
+       -> product/barcode: AI product analysis -> alternatives
        -> image: AiClassifierService -> AiClient / AiProxyClient vision analysis
        -> ProcessChatTagUseCase
-       -> ScannerScoreService deterministic score/explanation
+       -> PhotoMealScorer / UserProfileScorer deterministic score/explanation
        -> DomainEventPersister
        -> HistoryFirestoreService / ChatFirestoreService
        -> Analytics / streak / notifications
        -> scan result UI and history
 ```
 
-Barcode cache hits avoid Open Food Facts and AI calls, re-run deterministic scoring, re-apply current sensitivities, create a fresh chat turn, and reuse the existing scan-history document while ensuring its idempotent consumed-meal projection exists. Normal chat and scanner scans share the `DomainEventPersister`; every concrete scan, including label/menu/non-product and low-confidence variants, writes scan history plus a typed meal projection. A label/menu response with no scan remains chat-only.
+Scan cache hits avoid redundant AI calls, re-run deterministic scoring, re-apply current sensitivities, create a fresh chat turn, and reuse the existing scan-history document while ensuring its idempotent consumed-meal projection exists. Normal chat and scanner scans share the `DomainEventPersister`; every concrete scan, including label/menu/non-product and low-confidence variants, writes scan history plus a typed meal projection. A label/menu response with no scan remains chat-only.
 
 ### 3.4 Insights
 
@@ -397,7 +397,7 @@ The current normalized duplicate scan has no remaining high-confidence cross-fil
 
 1. **Positional GetIt registration:** calls such as `InsightsNotifier(sl(), sl(), sl(), ...)` obscure dependency meaning and make constructor changes risky. Prefer named constructor arguments at registration boundaries.
 2. **Shared model barrel:** `core/models/models.dart` is a compatibility convenience but mixes core models and feature entities. Keep it stable now; introduce feature-local barrels and migrate callers gradually.
-3. **Infrastructure boundaries:** shared Firebase adapters live under `lib/infrastructure/firebase/`, external Open Food Facts access under `lib/infrastructure/open_food_facts/`, RevenueCat under `lib/infrastructure/payments/`, and concrete device/platform integrations under `lib/infrastructure/platform/`. Remaining `core/services` entries should be application policies or shared state; new feature-specific data sources should live under their owning feature.
+3. **Infrastructure boundaries:** shared Firebase adapters live under `lib/infrastructure/firebase/`, RevenueCat under `lib/infrastructure/payments/`, Pexels under `lib/core/services/pexels_service.dart`, and concrete device/platform integrations under `lib/infrastructure/platform/`. Remaining `core/services` entries should be application policies or shared state; new feature-specific data sources should live under their owning feature.
 4. **Stringly-typed persistence keys and source values:** existing constants are good where present, but Firestore field names and source values remain distributed. Centralize schemas without changing serialized values.
 5. **Broad exception swallowing:** returning empty lists from infrastructure can make outages look like empty states. Add typed diagnostics before changing UI behavior.
 6. **Part-file decomposition:** parts reduced file size, but they share one library scope. Use them for cohesive presentation sections, not as a substitute for domain/application boundaries.

@@ -13,6 +13,7 @@ import 'package:gutgood/core/theme/insight_bento_theme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/insight_pattern_visuals.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/utils/responsive.dart';
 import 'package:gutgood/core/widgets/journal_event_sheet.dart';
 import 'package:gutgood/core/widgets/widgets.dart';

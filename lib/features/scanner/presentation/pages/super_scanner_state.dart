@@ -248,6 +248,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
   }
 
   Future<void> _capturePhoto() async {
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     final notifier = context.read<ScannerNotifier>();
     final captureId = DateTime.now().microsecondsSinceEpoch;
     AppLogger.scanner(
@@ -311,6 +312,7 @@ class _SuperScannerScreenState extends State<SuperScannerScreen> with WidgetsBin
 
   Future<void> _pickFromGallery() async {
     if (!mounted) return;
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     final notifier = context.read<ScannerNotifier>();
     final messenger = ScaffoldMessenger.of(context);
 

@@ -90,7 +90,7 @@ class CycleSyncChatCard extends StatelessWidget {
                   Text(
                     headline,
                     softWrap: true,
-                    style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold, height: 1.35).copyWith(color: t.textPrimary, fontSize: 16.5.sp),
+                    style: context.bodyBold.copyWith(color: t.textPrimary, fontSize: 16.0, height: 1.35),
                   ),
                 ],
 
@@ -100,7 +100,7 @@ class CycleSyncChatCard extends StatelessWidget {
                   Text(
                     description,
                     softWrap: true,
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.45).copyWith(color: t.textSecondary, fontSize: 15.5.sp),
+                    style: context.body.copyWith(color: t.textSecondary, fontSize: 15.0, height: 1.6),
                   ),
                 ],
 
@@ -109,7 +109,7 @@ class CycleSyncChatCard extends StatelessWidget {
                   Gap.h12,
                   Text(
                     'Try pairing with:',
-                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, height: 1.2).copyWith(color: t.textPrimary, fontSize: 14.5.sp),
+                    style: context.bodyBold.copyWith(color: t.textPrimary, fontSize: 15.0, height: 1.5),
                   ),
                   Gap.h6,
                   for (final p in pairings)
@@ -127,11 +127,11 @@ class CycleSyncChatCard extends StatelessWidget {
                           Expanded(
                             child: Text.rich(
                               TextSpan(
-                                style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.45).copyWith(color: t.textSecondary, fontSize: 14.5.sp),
+                                style: context.body.copyWith(color: t.textSecondary, fontSize: 15.0, height: 1.6),
                                 children: [
                                   TextSpan(
                                     text: p.food.trim(),
-                                    style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, height: 1.45).copyWith(color: t.textSecondary, fontSize: 14.5.sp),
+                                    style: context.bodyBold.copyWith(color: t.textSecondary, fontSize: 15.0, height: 1.6),
                                   ),
                                   if (p.nutrient.trim().isNotEmpty) TextSpan(text: ' — ${p.nutrient.trim()}'),
                                   if (p.reason.trim().isNotEmpty) TextSpan(text: '. ${p.reason.trim()}'),

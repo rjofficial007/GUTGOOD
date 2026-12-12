@@ -91,7 +91,7 @@ class _RichCycleInsightCard extends StatelessWidget {
                     Text(
                       insight.headline!.trim(),
                       softWrap: true,
-                      style: AppTextStyles.resolve(AppTextRole.bodySmall, weight: AppTextWeight.bold, height: 1.35).copyWith(color: t.textPrimary, fontSize: 16.sp),
+                      style: context.bodyBold.copyWith(color: t.textPrimary, fontSize: 16.0, height: 1.35),
                     ),
                   ],
 
@@ -101,7 +101,7 @@ class _RichCycleInsightCard extends StatelessWidget {
                     Text(
                       insight.description.trim(),
                       softWrap: true,
-                      style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.45).copyWith(color: t.textSecondary, fontSize: 14.sp),
+                      style: context.body.copyWith(color: t.textSecondary, fontSize: 15.0, height: 1.6),
                     ),
                   ],
 
@@ -143,7 +143,7 @@ class _PairingsSection extends StatelessWidget {
     children: [
       Text(
         'Try pairing with',
-        style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, height: 1.2).copyWith(color: theme.textPrimary, fontSize: 14.5.sp),
+        style: context.bodyBold.copyWith(color: theme.textPrimary, fontSize: 15.0, height: 1.5),
       ),
       Gap.h6,
       ...pairings.map((p) => _PairingRow(pairing: p, palette: palette, theme: theme)),
@@ -176,11 +176,11 @@ class _PairingRow extends StatelessWidget {
         Expanded(
           child: Text.rich(
             TextSpan(
-              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.45).copyWith(color: theme.textSecondary, fontSize: 14.5.sp),
+              style: context.body.copyWith(color: theme.textSecondary, fontSize: 15.0, height: 1.6),
               children: [
                 TextSpan(
                   text: pairing.food.trim(),
-                  style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.bold, height: 1.45).copyWith(color: theme.textSecondary, fontSize: 14.5.sp),
+                  style: context.bodyBold.copyWith(color: theme.textSecondary, fontSize: 15.0, height: 1.6),
                 ),
                 if (pairing.nutrient.trim().isNotEmpty) TextSpan(text: ' — ${pairing.nutrient.trim()}'),
                 if (pairing.reason.trim().isNotEmpty) TextSpan(text: '. ${pairing.reason.trim()}'),
@@ -261,7 +261,7 @@ class _CompactCycleInsightCard extends StatelessWidget {
                             Text(
                               insight.description.trim(),
                               softWrap: true,
-                              style: AppTextStyles.resolve(AppTextRole.caption, weight: AppTextWeight.medium, height: 1.35).copyWith(color: t.textSecondary),
+                              style: context.body.copyWith(color: t.textSecondary, fontSize: 15.0, height: 1.6),
                             ),
                           ],
                         ],

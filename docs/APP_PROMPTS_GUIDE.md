@@ -46,11 +46,11 @@ This document provides a comprehensive mapping of all AI system prompts, mode pr
 * **When Used:** User takes or uploads a photo of a plated meal or food dish.
 * **Why Used & Intent:** Instructs Gemini Vision to identify food items, estimate portion sizes, calculate gut health score (0-100), extract nutrients, and output a structured `MealLog` and `ScanResult`.
 
-### `BarcodeAnalysisPrompt`
-* **File:** [barcode_analysis_prompt.dart](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/ai/prompts/mode_prompts/barcode_analysis_prompt.dart)
-* **Associated Feature / Screen(s):** Super Scanner (Barcode Mode).
-* **When Used:** User scans a product barcode or inputs Open Food Facts data.
-* **Why Used & Intent:** Evaluates packaged food products, NOVA ultra-processing level, ingredients, health alerts, and gut score impact.
+### `ProductAnalysisPrompt`
+* **File:** [product_analysis_prompt.dart](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/ai/prompts/mode_prompts/product_analysis_prompt.dart)
+* **Associated Feature / Screen(s):** Super Scanner (Barcode & Product Analysis Mode).
+* **When Used:** User scans a product barcode or uploads a product photo.
+* **Why Used & Intent:** Evaluates packaged food products, NOVA ultra-processing level, ingredients, health alerts, and gut score impact based on AI vision analysis and product metadata.
 
 ### `IngredientsLabelPrompt`
 * **File:** [ingredients_label_prompt.dart](file:///Volumes/Data/SVN/gutgood_app/Source/gutgood_app/lib/core/ai/prompts/mode_prompts/ingredients_label_prompt.dart)

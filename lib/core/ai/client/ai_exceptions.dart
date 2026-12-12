@@ -33,3 +33,11 @@ class AiAuthException implements Exception {
   String toString() => 'AiAuthException: no authenticated user.';
 }
 
+/// Thrown when an AI request is attempted while the device is offline.
+class AiNetworkException implements Exception {
+  const AiNetworkException([this.message = 'No internet connection. Please check your network and try again.']);
+  final String message;
+
+  @override
+  String toString() => 'AiNetworkException: $message';
+}

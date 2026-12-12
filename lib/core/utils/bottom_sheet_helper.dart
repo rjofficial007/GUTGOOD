@@ -193,7 +193,21 @@ class BottomSheetHelper {
           textAlign: TextAlign.center,
           style: context.body.copyWith(color: context.appColorScheme.textSecondary, height: 1.5),
         ),
-        Gap.h32,
+        Gap.h12,
+        Container(
+          padding: EdgeInsets.all(Responsive.w(12.0)),
+          decoration: BoxDecoration(
+            color: context.appColorScheme.softWarning,
+            borderRadius: BorderRadius.circular(Responsive.r(8.0)),
+            border: Border.all(color: context.appColorScheme.warning.withAlpha(76)),
+          ),
+          child: Text(
+            AppStrings.deleteAccountSubscriptionWarning,
+            textAlign: TextAlign.center,
+            style: context.caption.copyWith(color: context.appColorScheme.warning, height: 1.35),
+          ),
+        ),
+        Gap.h24,
         GutButton(
           label: AppStrings.deletePermanently,
           onTap: () {

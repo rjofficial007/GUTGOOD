@@ -31,12 +31,11 @@ Evaluates packaged-food ingredient and additive lists against user sensitivities
 
 Analyzes photographed menus against user goals and sensitivities, ranking dishes and suggesting modifications such as dressing on the side or ingredient substitutions.
 
-### 📦 Barcode Mode
-**Source:** `lib/core/ai/prompts/mode_prompts/barcode_analysis_prompt.dart`
-**Data source:** Open Food Facts through `lib/infrastructure/open_food_facts/off_service.dart`
+### 📦 Product Analysis Mode
+**Source:** `lib/core/ai/prompts/mode_prompts/product_analysis_prompt.dart`
 **Orchestration:** `lib/features/scanner/`
 
-Uses barcode/product metadata, ingredient analysis, NOVA data, additive concerns, and AI explanation to produce a scan result and possible swaps. Barcode cache and persistence remain Scanner-owned.
+Uses vision analysis and product metadata, ingredient evaluation, processing level, additive concerns, and AI explanation to produce a scan result and potential food swaps. Cache and persistence remain Scanner-owned.
 
 ---
 

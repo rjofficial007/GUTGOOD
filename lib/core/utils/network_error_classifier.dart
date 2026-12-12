@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:gutgood/core/ai/client/ai_exceptions.dart';
 
 /// True when [error] looks like a reachability failure (device offline, DNS
 /// blocked, server unreachable, timeout) rather than an application error.
@@ -10,7 +11,7 @@ import 'package:dio/dio.dart';
 /// and, equally, to NOT blame the network for app bugs. Conservative by
 /// design: anything unrecognized returns false.
 bool isOfflineError(Object? error) {
-  if (error is SocketException || error is TimeoutException) return true;
+  if (error is AiNetworkException || error is SocketException || error is TimeoutException) return true;
   if (error is DioException) {
     switch (error.type) {
       case DioExceptionType.connectionError:

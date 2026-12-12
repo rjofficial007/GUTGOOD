@@ -12,9 +12,9 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/theme/app_visual_style.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/features/auth/presentation/providers/purchase_provider.dart';
 import 'package:gutgood/infrastructure/platform/app_service.dart';
-import 'package:gutgood/infrastructure/platform/internet_connection_checker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -57,10 +57,7 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
       return;
     }
 
-    if (!sl<InternetConnectionChecker>().isInternetAvailable.value) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text(AppStrings.noInternetConnection), backgroundColor: context.appColorScheme.error));
-      return;
-    }
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
 
     bool success;
     try {
@@ -86,6 +83,7 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
 
   Future<void> _handleRestore(BuildContext context, PurchaseProvider purchaseProvider) async {
     if (purchaseProvider.isPurchasing) return;
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
 
     final restored = await purchaseProvider.restorePurchases();
 
@@ -334,7 +332,16 @@ class _GutPaywallScreenState extends State<GutPaywallScreen> {
                           ),
                           Gap.h10,
                           const _TrustRow(),
-                          Gap.h10,
+                          Gap.h8,
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: AppSizes.p12),
+                            child: Text(
+                              AppStrings.autoRenewalDisclosure,
+                              textAlign: TextAlign.center,
+                              style: context.caption.copyWith(color: context.appColorScheme.textMuted.withAlpha(180), fontSize: AppTextRole.caption.fontSize * 0.9, height: 1.25),
+                            ),
+                          ),
+                          Gap.h8,
                           Center(
                             child: isRestoring
                                 ? Row(

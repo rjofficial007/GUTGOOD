@@ -180,7 +180,7 @@ extension ChatComposerStream on ChatComposerNotifier {
       aiPreferences: _historyNotifier.aiPreferences,
       gutScore: _historyNotifier.gutScore,
       streak: _historyNotifier.streak,
-      historySummary: _historyNotifier.cachedSummary,
+      historySummary: statelessScan ? null : _historyNotifier.cachedSummary,
       pinnedEntities: statelessScan ? null : _pinnedEntities(),
       latestMealContext: statelessScan ? null : ChatPromptContext.buildLatestMealContext(promptContextMessages),
       previousSwapHistory: _activeTurnIsSwapRequest ? jsonEncode(ChatPromptContext.swapPromptEntries(previouslyShownSwaps)) : null,

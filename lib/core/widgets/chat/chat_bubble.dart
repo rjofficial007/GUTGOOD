@@ -19,6 +19,7 @@ import 'package:gutgood/core/utils/date_formatter.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/insight_pattern_visuals.dart';
 import 'package:gutgood/core/utils/narrative_text.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/widgets/chat/image_preview_dialog.dart';
 import 'package:gutgood/core/widgets/chat/registry_food_image.dart';
 import 'package:gutgood/core/widgets/chat/thinking_indicator.dart';
@@ -69,6 +70,7 @@ class ChatBubble extends StatelessWidget {
     this.source,
     this.loadingLabel,
     this.loadingFollowupLabel,
+    this.loadingLabels,
   });
 
   final String text;
@@ -111,6 +113,7 @@ class ChatBubble extends StatelessWidget {
   final String? source;
   final String? loadingLabel;
   final String? loadingFollowupLabel;
+  final List<String>? loadingLabels;
 
   String get _displayText => isUser ? text : stripAiStructuredDataForDisplay(text);
 
@@ -144,16 +147,54 @@ class ChatBubble extends StatelessWidget {
   Widget _buildLoadingState(BuildContext context) {
     final colorScheme = context.appColorScheme;
     final normalizedSource = source?.trim().toUpperCase() ?? '';
-    final (defaultLabel, defaultFollowupLabel) = switch (normalizedSource) {
-      'RESTAURANT_MENU' || 'MENU' => ('Reading the menu…', 'Preparing recommendations…'),
-      'INGREDIENTS_LABEL' || 'NUTRITION_LABEL' || 'PACKAGED_PRODUCT' || 'LABEL' => ('Reading the label…', 'Preparing your analysis…'),
-      'PRODUCT_BARCODE' || 'BARCODE' => ('Checking product details…', 'Preparing personalized insights…'),
-      'FOOD' => ('Reviewing your meal…', 'Preparing your gut health summary…'),
-      'GALLERY' || 'UNKNOWN' => ('Reviewing your image…', 'Preparing your response…'),
-      _ => ('Thinking…', 'Putting your response together…'),
+    final defaultStageSequences = switch (normalizedSource) {
+      'RESTAURANT_MENU' || 'MENU' => const [
+        ['Peeping the menu real quick…', 'Scanning the food options…', 'Cooking up recommendations…', 'Picking the top slays for your gut…'],
+        ['Reading the menu vibe…', 'Browsing the dish list…', 'Finding what hits fr…', 'Selecting the best picks for your gut…'],
+        ['Checking the menu specs…', 'Evaluating the options…', 'Matching with your profile…', 'Serving up the recommendations…'],
+      ],
+      'INGREDIENTS_LABEL' || 'NUTRITION_LABEL' || 'PACKAGED_PRODUCT' || 'LABEL' => const [
+        ['Scanning the label specs…', 'Reading the fine print…', 'Decoding the ingredients real quick…', 'Getting the full breakdown for you…'],
+        ['Checking the receipts (label)…', 'Inspecting the nutrition panel…', 'Analyzing the tea on this food…', 'Calculating the gut score…'],
+        ['Reading the label real quick…', 'Checking all ingredients…', 'Filtering sneaky additives…', 'Wrapping up the analysis…'],
+      ],
+      'PRODUCT_BARCODE' || 'BARCODE' => const [
+        ['Checking the barcode real quick…', 'Scanning the product code…', 'Fetching the deets…', 'Unlocking your product insights…'],
+        ['Beeping the barcode…', 'Looking up item details…', 'Checking ingredient safety…', 'Gathering the lowdown for you…'],
+        ['Locating barcode data…', 'Reading item specs…', 'Comparing against your sensitivities…', 'Preparing personalized insights…'],
+      ],
+      'FOOD' => const [
+        ['Inspecting the plate…', 'Evaluating your meal vibes…', 'Calculating the gut health score…', 'Wrapping up your gut summary…'],
+        ['Peeping your food setup…', 'Checking ingredient portions…', 'Analyzing meal compatibility…', 'Cooking up your gut summary…'],
+        ['Analyzing the plate real quick…', 'Checking macros & ingredients…', 'Evaluating gut impact…', 'Getting your final score ready…'],
+      ],
+      'GALLERY' || 'UNKNOWN' => const [
+        ['Checking out your pic…', 'Analyzing the upload real quick…', 'Reading the image vibes…', 'Cooking up your response…'],
+        ['Peeping your photo…', 'Scanning image details…', 'Processing the visual tea…', 'Serving up your answer…'],
+        ['Inspecting the upload…', 'Extracting relevant text & items…', 'Connecting the dots…', 'Putting your response together…'],
+      ],
+      _ => const [
+        ['Hold up, let me cook…', 'Thinking real quick…', 'Putting it all together fr…', 'Serving your response…'],
+        ['Brainstorming for you…', 'Processing your request…', 'Assembling the facts…', 'Delivering the goods…'],
+        ['Let me analyze this real quick…', 'Synthesizing the details…', 'Refining the response…', 'Almost ready for you…'],
+      ],
     };
-    final label = loadingLabel ?? defaultLabel;
-    final followupLabel = loadingFollowupLabel ?? defaultFollowupLabel;
+
+    final sequenceIndex = createdAt.millisecondsSinceEpoch.abs() % defaultStageSequences.length;
+    final selectedSequence = defaultStageSequences[sequenceIndex];
+
+    final List<String> labels;
+    if (loadingLabels != null) {
+      labels = loadingLabels!;
+    } else if (loadingLabel != null) {
+      labels = [
+        loadingLabel!,
+        ...loadingFollowupLabel == null ? const <String>[] : [loadingFollowupLabel!],
+      ];
+    } else {
+      labels = selectedSequence;
+    }
+
     return Align(
       alignment: Alignment.centerLeft,
       child: Padding(
@@ -170,7 +211,7 @@ class ChatBubble extends StatelessWidget {
             ),
             border: Border.all(color: colorScheme.borderSubtle),
           ),
-          child: ThinkingIndicator(label: label, followupLabel: followupLabel),
+          child: ThinkingIndicator(labels: labels),
         ),
       ),
     );
@@ -387,7 +428,12 @@ class ChatBubble extends StatelessWidget {
         SizedBox(
           height: 44,
           child: FilledButton(
-            onPressed: isEnabled ? () => onScanConsumptionResolved!(true) : null,
+            onPressed: isEnabled
+                ? () {
+                    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
+                    onScanConsumptionResolved!(true);
+                  }
+                : null,
             style: FilledButton.styleFrom(
               backgroundColor: colors.textPrimary,
               foregroundColor: colors.cardBackground,
@@ -423,7 +469,12 @@ class ChatBubble extends StatelessWidget {
         SizedBox(
           height: 44,
           child: OutlinedButton(
-            onPressed: isEnabled ? () => onScanConsumptionResolved!(false) : null,
+            onPressed: isEnabled
+                ? () {
+                    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
+                    onScanConsumptionResolved!(false);
+                  }
+                : null,
             style: OutlinedButton.styleFrom(
               foregroundColor: colors.textPrimary,
               side: BorderSide(color: colors.border, width: 1.4),

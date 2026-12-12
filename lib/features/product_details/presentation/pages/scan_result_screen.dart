@@ -5,6 +5,7 @@ import 'package:gutgood/core/models/models.dart';
 import 'package:gutgood/core/services/app_state_service.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/history/domain/repositories/history_repository.dart';
 import 'package:gutgood/features/history/presentation/providers/history_notifier.dart';
@@ -72,6 +73,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   }
 
   Future<bool> _resolveConsumption(bool consumed, DateTime? occurredAt) async {
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return false;
     try {
       final scanId = _currentData.scanId ?? 'scan_${_currentData.createdAt.millisecondsSinceEpoch}';
       final scan = _currentData.copyWith(scanId: scanId, consumed: consumed);

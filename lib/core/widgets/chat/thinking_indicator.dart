@@ -1,15 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:gutgood/core/theme/app_color_scheme.dart';
 import 'package:gutgood/core/utils/accessibility_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ThinkingIndicator extends StatefulWidget {
-  const ThinkingIndicator({super.key, this.label = 'Thinking…', this.followupLabel});
+  const ThinkingIndicator({super.key, this.label = 'Thinking…', this.followupLabel, this.labels, this.stageDuration = const Duration(seconds: 2)});
 
   final String label;
   final String? followupLabel;
+  final List<String>? labels;
+  final Duration stageDuration;
 
   @override
   State<ThinkingIndicator> createState() => _ThinkingIndicatorState();
@@ -19,33 +22,55 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator> with SingleTicker
   late AnimationController _controller;
   bool _reduceMotion = false;
   bool _motionPreferenceInitialized = false;
-  bool _showFollowup = false;
+  int _currentStageIndex = 0;
   Timer? _stageTimer;
+
+  List<String> get _activeLabels {
+    if (widget.labels != null && widget.labels!.isNotEmpty) {
+      return widget.labels!;
+    }
+    if (widget.followupLabel != null && widget.followupLabel != widget.label) {
+      return [widget.label, widget.followupLabel!];
+    }
+    return [widget.label];
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
-    _scheduleFollowup();
+    _scheduleStageTimer();
   }
 
   @override
   void didUpdateWidget(covariant ThinkingIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.label != widget.label || oldWidget.followupLabel != widget.followupLabel) {
-      _showFollowup = false;
-      _scheduleFollowup();
+    if (!listEquals(oldWidget.labels, widget.labels) || oldWidget.label != widget.label || oldWidget.followupLabel != widget.followupLabel) {
+      _currentStageIndex = 0;
+      _scheduleStageTimer();
     }
   }
 
-  void _scheduleFollowup() {
+  void _scheduleStageTimer() {
     _stageTimer?.cancel();
-    if (widget.followupLabel == null || widget.followupLabel == widget.label) {
-      return;
-    }
-    _stageTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _showFollowup = true);
+    final labels = _activeLabels;
+    if (labels.length <= 1) return;
+
+    final interval = widget.labels == null ? const Duration(seconds: 4) : widget.stageDuration;
+
+    _stageTimer = Timer.periodic(interval, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_currentStageIndex < labels.length - 1) {
+        setState(() {
+          _currentStageIndex++;
+        });
+      } else {
+        timer.cancel();
+      }
     });
   }
 
@@ -88,7 +113,8 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    final activeLabel = _showFollowup ? widget.followupLabel! : widget.label;
+    final labels = _activeLabels;
+    final activeLabel = _currentStageIndex < labels.length ? labels[_currentStageIndex] : labels.last;
     return Semantics(
       label: activeLabel,
       liveRegion: true,

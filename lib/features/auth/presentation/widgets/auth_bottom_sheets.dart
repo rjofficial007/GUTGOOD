@@ -14,6 +14,7 @@ import 'package:gutgood/core/theme/app_text_styles.dart';
 import 'package:gutgood/core/utils/bottom_sheet_helper.dart';
 import 'package:gutgood/core/utils/haptic_helper.dart';
 import 'package:gutgood/core/utils/logger_service.dart';
+import 'package:gutgood/core/utils/network_helper.dart';
 import 'package:gutgood/core/widgets/widgets.dart';
 import 'package:gutgood/features/auth/data/utils/auth_error_handler.dart';
 import 'package:gutgood/features/auth/domain/entities/auth_user.dart';
@@ -98,11 +99,7 @@ class _LoginSheetState extends State<_LoginSheet> {
   }
 
   void _onAuthChanged() {
-    if (_authNotifier.isAuthenticated &&
-        !_authNotifier.isAnonymous &&
-        !_authNotifier.isMerging &&
-        sl<AppStateService>().pendingMergeConflict.value == null &&
-        mounted) {
+    if (_authNotifier.isAuthenticated && !_authNotifier.isAnonymous && !_authNotifier.isMerging && sl<AppStateService>().pendingMergeConflict.value == null && mounted) {
       AppLogger.auth('Authentication detected in background. Dismissing sheet.');
       // 🟢 Fix: If auth becomes permanent while the sheet is open (e.g. Magic Link resolve),
       // automatically close the sheet.
@@ -111,6 +108,7 @@ class _LoginSheetState extends State<_LoginSheet> {
   }
 
   Future<void> _handleSocialSignIn(BuildContext context, GutAuthNotifier authNotifier, Future<AuthUser?> Function() signInMethod) async {
+    if (!NetworkHelper.checkInternetOrShowSnackBar(context)) return;
     try {
       final user = await signInMethod();
       if (user != null && context.mounted) {

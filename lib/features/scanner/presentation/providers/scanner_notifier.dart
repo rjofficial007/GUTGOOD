@@ -101,7 +101,6 @@ class ScannerNotifier with ChangeNotifier {
         sensitivities: profile?.sensitivities ?? [],
         cyclePhase: cyclePhase,
         profile: profile,
-        historySummary: profile?.chatSummary,
         userText: userText,
       );
       final userImageUrl = await userImageUrlFuture;
